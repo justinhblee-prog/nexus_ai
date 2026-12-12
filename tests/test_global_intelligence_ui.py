@@ -199,7 +199,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("if (relatedTrend) el.addEventListener", self.js)
         self.assertIn("글로벌 트렌드 인텔리전스", self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
-        self.assertIn('render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence)', self.js)
+        self.assertIn('render(detached, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence)', self.js)
         self.assertIn("onRegionSelect?.(countryFilter.value)", self.js)
         self.assertIn("selectedRegion", self.js)
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
@@ -383,7 +383,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("aspect-ratio: 2 / 1;", self.css)
         self.assertIn('data-map-detail aria-live="polite"', self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
-        self.assertIn("render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence)", self.js)
+        self.assertIn("render(detached, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence)", self.js)
 
     def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
         self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
