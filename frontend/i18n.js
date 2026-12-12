@@ -82,13 +82,6 @@
  }
  dynamicPatterns.en.push(
 
-  [/^(\\d+)개 시장$/, count=>`${count} markets`],
-  [/^(\\d+)개 출처$/, count=>`${count} sources`],
-  [/^(\\d+)개 표시$/, count=>`${count} loaded`],
-  [/^(\\d+)개 신호$/, count=>`${count} signals`],
-  [/^(\\d+)개 관측$/, count=>`${count} observations`],
-  [/^(\\d+)개 신호 · (\\d+)개 시장$/, (signals,markets)=>`${signals} signals · ${markets} markets`],
-  [/^(\\d+)개 관측 · (\\d+)개 시장$/, (observations,markets)=>`${observations} observations · ${markets} markets`]
 ,  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`Fresh signals: ${fresh} · historical only: ${stale}`],
   [/^상위 (\d+)개 카테고리$/, count=>`Top ${count} categories`],
   [/^(\d+) \/ (\d+)$/, (current,total)=>`${current} / ${total}`],
