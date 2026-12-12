@@ -411,10 +411,6 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertNotIn("sensitive function signature", " ".join(captured.output))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_postgrest_undefined_column_sqlstate_is_preserved_for_legacy_projection_fallback(self):
         http = Mock()
         response = Mock(status_code=400)
@@ -431,3 +427,8 @@ if __name__ == "__main__":
         self.assertEqual(raised.exception.status_code, 400)
         self.assertEqual(raised.exception.provider_code, "42703")
         self.assertEqual(raised.exception.public_message, "Supabase rejected the workspace data request")
+
+
+
+if __name__ == "__main__":
+    unittest.main()
