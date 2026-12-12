@@ -559,9 +559,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.en[ko]', locale)
             self.assertIn(f'dictionaries.ja[ko]', locale)
         for dynamic_copy in (
-            "최신 신호 (\\\\d+) · 과거 신호만",
-            "상위 (\\\\d+)개 카테고리",
-            "관측 기록 (\\\\d+)",
+            "최신 신호 (\\d+) · 과거 신호만",
+            "상위 (\\d+)개 카테고리",
+            "관측 기록 (\\d+)",
         ):
             self.assertIn(dynamic_copy, locale)
 
