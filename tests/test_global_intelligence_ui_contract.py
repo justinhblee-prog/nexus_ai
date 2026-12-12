@@ -46,6 +46,7 @@ def test_global_intelligence_loading_animation_respects_reduced_motion():
     assert "animation:ngi-loading-sheen" in styles
     assert "@media(prefers-reduced-motion:reduce)" in styles
     assert "#global-intelligence-root .ngi-loading-skeleton span{animation:none" in styles
+    assert ".ngi-map-points text{pointer-events:none}" in styles
 
 
 def test_country_selection_renders_adjacent_market_intelligence_panel():
