@@ -792,7 +792,8 @@
     };
     document.addEventListener("nexus:localechange", () => {
       root.querySelectorAll(".ngi-detail-loading[data-i18n], .ngi-loading-label[data-i18n]").forEach((status) => {
-        status.textContent = status.dataset.i18n || status.textContent;
+        const sourceLabel = status.dataset.i18n || status.textContent;
+        status.textContent = window.NEXUS_I18N?.translate?.(sourceLabel) || sourceLabel;
       });
       root.querySelectorAll("[data-map-country]").forEach((node) => {
         const code = String(node.dataset.mapCountry || "").toUpperCase();
