@@ -81,15 +81,30 @@
   dictionaries.ja[ko] = values[1];
  }
  dynamicPatterns.en.push(
-  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`Fresh signals: ${fresh} · historical only: ${stale}`],
+
+  [/^(\\d+)개 시장$/, count=>`${count} markets`],
+  [/^(\\d+)개 출처$/, count=>`${count} sources`],
+  [/^(\\d+)개 표시$/, count=>`${count} loaded`],
+  [/^(\\d+)개 신호$/, count=>`${count} signals`],
+  [/^(\\d+)개 관측$/, count=>`${count} observations`],
+  [/^(\\d+)개 신호 · (\\d+)개 시장$/, (signals,markets)=>`${signals} signals · ${markets} markets`],
+  [/^(\\d+)개 관측 · (\\d+)개 시장$/, (observations,markets)=>`${observations} observations · ${markets} markets`]
+,  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`Fresh signals: ${fresh} · historical only: ${stale}`],
   [/^상위 (\d+)개 카테고리$/, count=>`Top ${count} categories`],
   [/^(\d+) \/ (\d+)$/, (current,total)=>`${current} / ${total}`],
   [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>`Observation ${current}/${total}. Chronological playback does not indicate a propagation path.`],
   [/^(.+) · (\d+)분$/, (market,minutes)=>`${translateText(market)} · ${minutes} min`],
   [/^(.+) · (\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count} observations`]
  );
- dynamicPatterns.ja.push(
-  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`最新シグナル: ${fresh} · 過去の観測のみ: ${stale}`],
+ 
+  [/^(\\d+)개 시장$/, count=>`${count}市場`],
+  [/^(\\d+)개 출처$/, count=>`${count}情報源`],
+  [/^(\\d+)개 표시$/, count=>`${count}件読み込み`],
+  [/^(\\d+)개 신호$/, count=>`${count}件のシグナル`],
+  [/^(\\d+)개 관측$/, count=>`${count}件の観測`],
+  [/^(\\d+)개 신호 · (\\d+)개 시장$/, (signals,markets)=>`${signals}件のシグナル · ${markets}市場`],
+  [/^(\\d+)개 관측 · (\\d+)개 시장$/, (observations,markets)=>`${observations}件の観測 · ${markets}市場`]
+,  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`最新シグナル: ${fresh} · 過去の観測のみ: ${stale}`],
   [/^상위 (\d+)개 카테고리$/, count=>`上位${count}カテゴリ`],
   [/^(\d+) \/ (\d+)$/, (current,total)=>`${current} / ${total}`],
   [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>`観測記録 ${current}/${total}。時系列再生は拡散経路を示しません。`],
