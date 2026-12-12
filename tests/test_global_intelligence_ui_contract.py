@@ -173,7 +173,7 @@ def test_remaining_global_intelligence_dynamic_copy_is_translated_in_english_and
     import re
 
     source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-    match = re.search(r"const dictionaries=(\\{.*?\\});", source, re.S)
+    match = re.search(r"const dictionaries=(\{.*?\});", source, re.S)
     assert match is not None
     dictionaries = json.loads(match.group(1))
 
