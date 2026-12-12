@@ -97,6 +97,25 @@
   [/^(.+) · (\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count}件の観測`]
  );
 
+
+ // Keep singular navigation/source labels distinct from market-coverage metric labels.
+ dictionaries.en["신규 신호 /"]="fresh signals /";
+ dictionaries.ja["신규 신호 /"]="新規シグナル /";
+ dictionaries.en["전체 신호"]="total signals";
+ dictionaries.ja["전체 신호"]="全シグナル";
+ dictionaries.en["이전 신호"]="stale signals";
+ dictionaries.ja["이전 신호"]="過去のシグナル";
+ dictionaries.en["수집 출처"]="sources collected";
+ dictionaries.ja["수집 출처"]="収集済み出典";
+ dictionaries.en["신호"]="Signal";
+ dictionaries.ja["신호"]="シグナル";
+ dictionaries.en["출처"]="Source";
+ dictionaries.ja["출처"]="出典";
+ dictionaries.en["이전"]="Previous";
+ dictionaries.ja["이전"]="前へ";
+ dictionaries.en["관측 출처 수"]="Observed sources";
+ dictionaries.ja["관측 출처 수"]="観測された出典数";
+
  dictionaries.en["선택 국가 데이터를 불러오는 중…"]="Loading selected market data…";
  dictionaries.ja["선택 국가 데이터를 불러오는 중…"]="選択した市場データを読み込み中…";
  dictionaries.en["국가 데이터를 불러오지 못했습니다. "]="Could not load market data. ";
@@ -325,14 +344,6 @@
  dictionaries.en["세계 시장 지도"]="World market map";
  dictionaries.ja["세계 시장 지도"]="世界市場マップ";
  dictionaries.en["글로벌 트렌드 인텔리전스 대시보드"]="Global Trend Intelligence dashboard";
- dictionaries.en["신호"]="signals";
- dictionaries.en["신규 /"]="fresh /";
- dictionaries.en["이전"]="stale";
- dictionaries.en["출처"]="sources";
- dictionaries.ja["신호"]="シグナル";
- dictionaries.ja["신규 /"]="新規 /";
- dictionaries.ja["이전"]="過去";
- dictionaries.ja["출처"]="出典";
  dictionaries.ja["글로벌 트렌드 인텔리전스 대시보드"]="グローバルトレンドインテリジェンスダッシュボード";
  dictionaries.en["NEXUS / 글로벌 트렌드 인텔리전스"]="NEXUS / GLOBAL TREND INTELLIGENCE";
  dictionaries.ja["NEXUS / 글로벌 트렌드 인텔리전스"]="NEXUS / グローバルトレンドインテリジェンス";
