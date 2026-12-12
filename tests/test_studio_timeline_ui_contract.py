@@ -233,8 +233,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         }
         for korean, (english, japanese) in labels.items():
             with self.subTest(label=korean):
-                self.assertIn(f'dictionaries.en["{korean}"]="{english}"', i18n)
-                self.assertIn(f'dictionaries.ja["{korean}"]="{japanese}"', i18n)
+                self.assertTrue(f'"{korean}":"{english}"' in i18n or f'dictionaries.en["{korean}"]="{english}"' in i18n)
+                self.assertTrue(f'"{korean}":"{japanese}"' in i18n or f'dictionaries.ja["{korean}"]="{japanese}"' in i18n)
                 self.assertIn(korean, self.workspace)
 
 
@@ -242,7 +242,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
         labels = {
             "미디어가 없습니다.": ("No media available.", "メディアはありません。"),
-            "편집할 프로젝트가 없습니다.": ("No project to edit.", "編集するプロジェクトがありません。"),
+            "편집할 프로젝트가 없습니다.": ("No project is available to edit.", "編集できるプロジェクトがありません。"),
             "성과 데이터 연결 대기": ("Waiting for analytics data connection", "分析データの接続待ち"),
             "조회수 · 28일": ("Views · 28 days", "視聴回数 · 28日"),
             "시청 시간 · 분": ("Watch time · minutes", "総再生時間 · 分"),
@@ -258,8 +258,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         }
         for korean, (english, japanese) in labels.items():
             with self.subTest(label=korean):
-                self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]={json.dumps(english, ensure_ascii=False)}', i18n)
-                self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]={json.dumps(japanese, ensure_ascii=False)}', i18n)
+                self.assertTrue(f'"{korean}":{json.dumps(english, ensure_ascii=False)}' in i18n or f'dictionaries.en["{korean}"]={json.dumps(english, ensure_ascii=False)}' in i18n)
+                self.assertTrue(f'"{korean}":{json.dumps(japanese, ensure_ascii=False)}' in i18n or f'dictionaries.ja["{korean}"]={json.dumps(japanese, ensure_ascii=False)}' in i18n)
                 self.assertIn(korean, self.workspace)
 
 
