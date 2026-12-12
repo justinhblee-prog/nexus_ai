@@ -6,6 +6,7 @@ const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const approvalRequests = [];
 const jobRequests = [];
 let intelligenceFetches = 0;
+let failDelayedUSIntelligence = false;
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
   total: 2,
@@ -83,7 +84,14 @@ try {
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({ items: [] });
-    if (path.endsWith("/intelligence")) { intelligenceFetches += 1; if (url.searchParams.get("region") === "US") await new Promise(resolve => setTimeout(resolve, 300)); return json(intelligence); }
+    if (path.endsWith("/intelligence")) {
+      intelligenceFetches += 1;
+      if (url.searchParams.get("region") === "US") {
+        await new Promise(resolve => setTimeout(resolve, 300));
+        if (failDelayedUSIntelligence) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "simulated stale request failure" }) });
+      }
+      return json(intelligence);
+    }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       approvalRequests.push(request.postDataJSON());
       return json({ approval: {
@@ -148,6 +156,26 @@ try {
   }
   if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("대한민국")) {
     throw new Error("Rapid country selection did not preserve the latest country detail");
+  }
+
+  // A stale request failure must be ignored just like a stale success response.
+  failDelayedUSIntelligence = true;
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await page.waitForFunction(() => {
+    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
+    return detail && !detail.hasAttribute("aria-busy");
+  }, null, { timeout: 10000 });
+  await page.waitForTimeout(350);
+  failDelayedUSIntelligence = false;
+  if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("대한민국")) {
+    throw new Error("A stale failed country request replaced the latest country detail");
+  }
+  if ((await radar.locator("[data-map-summary]").innerText()).includes("simulated stale request failure")) {
+    throw new Error("A stale failed country request overwrote the latest successful detail");
+  }
+  if (await radar.locator(".ngi-detail-loading").count()) {
+    throw new Error("A stale failed country request left the detail panel in a loading state");
   }
 
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
