@@ -206,7 +206,7 @@
         weightedY += (18 + (90 - coordinates[1]) / 180 * 464) * weight; totalWeight += weight;
       });
       const centerX = totalWeight ? weightedX / totalWeight : 500, centerY = totalWeight ? weightedY / totalWeight : 250;
-      const fontSize = Math.round(Math.min(27, Math.max(12, 12 + Math.log2(word.count + 1) * 2.1 + Math.log2(word.marketCount + 1) * 2.2)));
+      const fontSize = Math.round(Math.min(27, Math.max(12, 12 + Math.log2(word.count + 1) * 3.4)));
       const boxWidth = Math.min(220, Math.max(54, [...word.term].length * fontSize * 0.66 + 24)), boxHeight = fontSize + 18;
       let position = { x: centerX, y: centerY };
       for (let attempt = 0; attempt < 34; attempt += 1) {
