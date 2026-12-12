@@ -901,4 +901,28 @@
  dictionaries.en["날짜별 전체 시장 관측 건수"]="Total market observations by date"; dictionaries.ja["날짜별 전체 시장 관측 건수"]="日付別の全市場観測件数";
  dictionaries.en["글로벌 트렌드 데이터를 불러오는 중…"]="Loading global trend data…"; dictionaries.ja["글로벌 트렌드 데이터를 불러오는 중…"]="グローバルトレンドデータを読み込み中…";
 
+
+ // Remaining Global Intelligence headings, source states, and evidence qualifiers.
+ dictionaries.en["글로벌 상승 신호"]="Rising global signals"; dictionaries.ja["글로벌 상승 신호"]="世界的に上昇中のシグナル";
+ dictionaries.en["표준 주제 식별 분석"]="Canonical topic identification"; dictionaries.ja["표준 주제 식별 분석"]="標準トピック識別分析";
+ dictionaries.en["검증된 다국어 주제 연결 근거가 아직 없습니다."]="No verified evidence linking multilingual topics is available yet."; dictionaries.ja["검증된 다국어 주제 연결 근거가 아직 없습니다."]="多言語トピックを結び付ける検証済みの根拠はまだありません。";
+ dictionaries.en["주제 식별 후보"]="Topic identification candidates"; dictionaries.ja["주제 식별 후보"]="トピック識別候補";
+ dictionaries.en["공통 관측 트렌드 선택:"]="Select a commonly observed trend:"; dictionaries.ja["공통 관측 트렌드 선택:"]="共通観測トレンドを選択:";
+ dictionaries.en["언어별 원문 관측"]="Original observations by language"; dictionaries.ja["언어별 원문 관측"]="言語別の原文観測";
+ dictionaries.en["공통 엔티티 문자열이 발견된 검토 후보입니다. 동일 주제 또는 전파를 증명하지 않습니다."]="Review candidate based on a shared entity string. This does not prove topic identity or propagation."; dictionaries.ja["공통 엔티티 문자열이 발견된 검토 후보입니다. 동일 주제 또는 전파를 증명하지 않습니다."]="共通エンティティ文字列に基づく確認候補です。同一トピックや拡散を証明するものではありません。";
+ dictionaries.en["수집 성공"]="Collection succeeded"; dictionaries.ja["수집 성공"]="収集成功";
+ dictionaries.en["근거 설명 미제공"]="Evidence description unavailable"; dictionaries.ja["근거 설명 미제공"]="根拠の説明は未提供";
+ dictionaries.en["정규화 제목 일치"]="Normalized title match"; dictionaries.ja["정규화 제목 일치"]="正規化タイトル一致";
+ dictionaries.en["매칭 방식 미확인"]="Matching method unknown"; dictionaries.ja["매칭 방식 미확인"]="照合方法不明";
+ dictionaries.en["시장 미확인"]="Market unknown"; dictionaries.ja["시장 미확인"]="市場不明";
+ dictionaries.en["커버리지 미확인"]="Coverage unknown"; dictionaries.ja["커버리지 미확인"]="カバレッジ不明";
+ dictionaries.en["수치 미제공"]="Metric unavailable"; dictionaries.ja["수치 미제공"]="数値未提供";
+ dictionaries.en[" 신호"]=" signals"; dictionaries.ja[" 신호"]=" シグナル";
+ dictionaries.en["다중 시장 공통 관측"]="Common observation across markets"; dictionaries.ja["다중 시장 공통 관측"]="複数市場での共通観測";
+ dictionaries.en["단일 시장 관측"]="Single-market observation"; dictionaries.ja["단일 시장 관측"]="単一市場での観測";
+ dictionaries.en["뉴스 근거 조회가 비활성화되어 있습니다."]="News evidence retrieval is disabled."; dictionaries.ja["뉴스 근거 조회가 비활성화되어 있습니다."]="ニュース根拠の取得は無効です。";
+ dictionaries.en["이 작업공간의 뉴스 근거 조회 권한을 확인할 수 없습니다."]="Could not verify this workspace's permission to retrieve news evidence."; dictionaries.ja["이 작업공간의 뉴스 근거 조회 권한을 확인할 수 없습니다."]="このワークスペースのニュース根拠取得権限を確認できません。";
+ dictionaries.en["뉴스 근거 조회에 실패했습니다. 잠시 후 다시 시도해 주세요."]="News evidence retrieval failed. Please try again shortly."; dictionaries.ja["뉴스 근거 조회에 실패했습니다. 잠시 후 다시 시도해 주세요."]="ニュース根拠の取得に失敗しました。しばらくしてから再試行してください。";
+ dictionaries.en["현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다."]="This market is not configured for collection. Only its country boundary is shown; no collection signals are inferred."; dictionaries.ja["현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다."]="この市場は収集対象に設定されていません。国境のみを表示し、収集シグナルは推定しません。";
+
 })();
