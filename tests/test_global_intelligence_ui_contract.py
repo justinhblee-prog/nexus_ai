@@ -705,3 +705,14 @@ def test_decorative_propagation_routes_do_not_block_country_pointer_hits():
 
     assert ".ngi-map-propagation-routes{pointer-events:none}" in styles
 
+
+
+def test_global_map_labels_and_region_names_use_active_locale():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    for key in (
+        "세계 시장 지도", "글로벌 트렌드 확산 지도", "아메리카", "유럽·아프리카",
+        "아시아·태평양", "시장 분석", "최신 신호 관측", "과거 신호만 있음",
+        "수집 완료 · 신호 없음", "수집 대상 · 아직 미관측",
+    ):
+        assert f'tr("{key}")' in source or f'tr(\'{key}\')' in source
+    assert 'aria-label="${esc(tr("세계 시장 지도"))}"' in source
