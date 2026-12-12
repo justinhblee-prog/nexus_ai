@@ -144,6 +144,14 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertIsNone(result["as_of"])
         self.assertEqual(result["trends"][0]["observed_at"], "")
 
+    def test_snapshot_as_of_uses_all_input_rows_not_only_display_limit(self):
+        result = build_intelligence_snapshot([
+            {"topic": "Displayed row", "observed_at": "2026-12-03T01:00:00Z"},
+            {"topic": "Beyond display limit", "observed_at": "2026-12-03T02:00:00Z"},
+        ], limit=1)
+        self.assertEqual([item["topic"] for item in result["trends"]], ["Displayed row"])
+        self.assertEqual(result["as_of"], "2026-12-03T02:00:00Z")
+
     def test_zero_source_rank_is_preserved_instead_of_falling_back(self):
         item = normalize_trend({"topic": "A", "source_rank": 0, "rank_no": 7})
         self.assertEqual(item["source_rank"], 0)
