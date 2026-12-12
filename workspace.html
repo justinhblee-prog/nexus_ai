@@ -696,8 +696,14 @@ let activeNetworkRequests=0,networkLoadingTimer=null;
 window.fetch=(input,init)=>{
  let requestUrl;
  try{requestUrl=new URL(typeof input==='string'?input:input?.url||String(input),window.location.href)}catch(_){return nativeFetch(input,init)}
- const localAgentOrigins=new Set(['http://127.0.0.1:8503','http://localhost:8503']);
- const tracked=(requestUrl.origin===window.location.origin&&requestUrl.pathname.startsWith('/api/'))||localAgentOrigins.has(requestUrl.origin);
+ const localServiceOrigins=new Set([
+  'http://127.0.0.1:8503','http://localhost:8503',
+  'http://127.0.0.1:8765','http://localhost:8765',
+  'http://127.0.0.1:8766','http://localhost:8766',
+  'http://127.0.0.1:11434','http://localhost:11434'
+ ]);
+ const supabaseDataEndpoint=/^\/(?:auth|rest|storage|functions)\/v1(?:\/|$)/.test(requestUrl.pathname);
+ const tracked=(requestUrl.origin===window.location.origin&&requestUrl.pathname.startsWith('/api/'))||localServiceOrigins.has(requestUrl.origin)||supabaseDataEndpoint;
  if(!tracked)return nativeFetch(input,init);
  activeNetworkRequests+=1;
  if(activeNetworkRequests===1)networkLoadingTimer=window.setTimeout(()=>{
