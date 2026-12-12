@@ -27,6 +27,16 @@ try {
       } }) };`
     })
   );
+  await page.route("https://example.supabase.co/storage/v1/**", async route => {
+    const url = new URL(route.request().url());
+    await new Promise(resolve => setTimeout(resolve, Number(url.searchParams.get("delay")) || 400));
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ signedURL: "https://example.supabase.co/private-media" })
+    });
+  });
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -143,7 +153,8 @@ try {
   await page.evaluate(() => {
     window.__nexusLoadingProbe = Promise.all([
       fetch("/api/__test-loading?delay=280"),
-      fetch("/api/__test-loading?delay=720")
+      fetch("/api/__test-loading?delay=720"),
+      fetch("https://example.supabase.co/storage/v1/object/sign/mock?delay=560")
     ]);
   });
   const networkLoading = page.locator("#nexus-network-loading");
