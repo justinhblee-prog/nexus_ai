@@ -27,6 +27,41 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
                 self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]=', source)
                 self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]=', source)
 
+    def test_workspace_channel_analytics_and_approval_copy_has_english_and_japanese_translations(self):
+        source = (Path(__file__).resolve().parents[1] / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        required = [
+        '실제 워크스페이스 데이터',
+        '연결됨',
+        '확인 필요',
+        '활성',
+        '비활성',
+        'YouTube Analytics 연결 후 실제 성과가 표시됩니다.',
+        '채널',
+        '설정 ON · 프로세스 미확인',
+        '아직 기록된 작업 이벤트가 없습니다.',
+        '플랫폼별 파생본이 없습니다.',
+        '제목 미정',
+        '상태 미정',
+        '전체 작업',
+        '제작 대기열',
+        '트렌드 승인 대기',
+        '최종 검수 대기',
+        '활성 채널',
+        'YouTube Analytics 연결 상태를 확인하고 있습니다.',
+        '위임 내역을 불러오는 중입니다.',
+        '트렌드 승인 요청을 불러오는 중입니다.',
+        '제작 시작 승인 요청을 불러오는 중입니다.',
+        '승인 이력을 불러오는 중입니다.',
+        '승인된 비공개 작업 선택',
+        '예약 저장',
+        '성과 데이터 연결 대기',
+        '최종 승인된 TikTok 파생본을 검토한 뒤, 건별 명시적 동의로 크리에이터 인박스에 전달합니다. 공개 게시가 아니며 마지막 게시 단계는 TikTok 앱에서 직접 완료해야 합니다.'
+]
+        for korean in required:
+            with self.subTest(korean=korean):
+                self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]=', source)
+                self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]=', source)
+
 
 if __name__ == "__main__":
     unittest.main()
