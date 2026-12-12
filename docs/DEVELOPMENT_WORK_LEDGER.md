@@ -1,12 +1,24 @@
+## NEXUS-GLOBAL-INTELLIGENCE-KO-EN-JA-COPY-COVERAGE-20261212
+
+- **Status: VERIFIED — exact PR #175 head `258d160ff9e8cf63df6d43af7ae8323773de0865`; all four NEXUS-owned workflows SUCCESS.**
+- Finding: the global intelligence dashboard still contained Korean-only static labels, regional names, loading/replay captions, provenance caveats, and selected-market error copy. English/Japanese users could see mixed-language UI despite the locale dictionaries being otherwise aligned.
+- Fix: add matching English and Japanese translations for the remaining 36 global-intelligence labels; expose the shared translator through the existing i18n API; localize selected-market fetch errors; extend the UI contract test to require each added label in both locales.
+- Acceptance: English and Japanese dictionaries contain matching 1,030-key sets; all 36 newly covered labels are required by the locale contract test; selected-market error copy resolves through the active locale.
+- Track/write sets: `frontend/i18n.js`, `frontend/global-intelligence.js`, `tests/test_global_intelligence_ui_contract.py`.
+- Verification: exact-head NEXUS validation, UI/runtime (including production-container MP4 render and browser interaction checks), Graphify, and isolated Supabase migration validation all **SUCCESS** on the exact PR head.
+- Safety: frontend translation and tests only; no hosted DB mutation, worker activation, provider request, upload/publishing, paid service, merge, main write, or Production deployment.
+
+---
+
 ## NEXUS-MAP-INLINE-LOADING-REGRESSION-20261212
 
-- **Status: VERIFIED — exact implementation commit `3ec359242007c421f7bc2bc68058bf80bd8424e8`; all four NEXUS-owned workflows passed on that exact commit.**
+- **Status: VERIFIED — implementation commit `3ec359242007c421f7bc2bc68058bf80bd8424e8`; exact-head acceptance re-confirmed on `258d160ff9e8cf63df6d43af7ae8323773de0865` (all four NEXUS-owned workflows SUCCESS).**
 - Finding: existing map selection already keeps the map mounted and refreshes the right-side detail panel, but the browser smoke test waited only for the final content. It did not prove the loading indicator/busy state was visible during a delayed request.
 - Change: the KR intelligence fixture now delays its response; the browser test asserts the inline loading indicator and `aria-busy` state appear while the same world-map DOM node remains mounted, then verifies the selected market detail completes without navigation/remount.
 - Acceptance: delayed selected-market request shows loading feedback, preserves map identity, exposes busy state, and resolves into the KR-only detail panel.
 - Track/write set: UI runtime regression only; `integration_tests/workspace_market_studio_smoke.mjs`.
 - Branch: `fix/nexus-discussed-map-first-dashboard-20261211`; implementation/test commit: `3ec359242007c421f7bc2bc68058bf80bd8424e8`.
-- Verification: exact-head NEXUS UI/runtime and validation workflows must pass before VERIFIED; no test result is claimed yet.
+- Verification: exact-head NEXUS UI/runtime, NEXUS validation, Graphify, and isolated Supabase migration workflows all passed on `258d160ff9e8cf63df6d43af7ae8323773de0865`.
 - Safety: test fixture only; no live DB, worker, provider, upload, publishing, merge, main write, deployment, paid service, or credential action.
 
 ---
@@ -89,12 +101,12 @@
 
 ## NEXUS-MULTILINGUAL-IDENTITY-ATOMIC-REVIEW-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI running; no live/provider action.**
+- **Status: VERIFIED — all four exact-head workflows passed on `258d160ff9e8cf63df6d43af7ae8323773de0865`; no live/provider action.**
 - Scope: make human approval of a multilingual identity candidate atomic across every matched local trend row and the candidate review record. If any source row is stale/missing, roll back all identity stamps and retain `pending_human_review`.
 - Track: backend/data integrity; isolated write set `trend_identity_candidates.py` and `tests/test_trend_identity_candidates.py`.
 - Implementation commit: `c50a65876cc952ca800f725b2361b7b6737ff2ca`; regression-test commit / code+test head: `adcac78b559fcdcbd3ce057071f0105290d44a4d`.
 - Acceptance: successful approvals stamp all exact evidence rows and approve the candidate; stale evidence stamps none and leaves the candidate pending. Existing identity review and persistence tests remain unchanged.
-- Verification: exact-head runs were triggered for `adcac78b559fcdcbd3ce057071f0105290d44a4d`: NEXUS validation `48175104842` (Python suite in progress; frontend syntax passed), UI/runtime `48175104798` (render + validation in progress; Windows backup/restore passed), isolated Supabase migration validation `48175104821` (pending). Reconcile against the final branch HEAD before marking VERIFIED.
+- Verification: current exact-head NEXUS validation, UI/runtime, Graphify, and isolated Supabase migration workflows all passed on `258d160ff9e8cf63df6d43af7ae8323773de0865`; this supersedes the earlier incomplete run snapshot recorded above.
 - Safety: local SQLite test fixtures only; no hosted Supabase schema/data writes, worker activation, provider requests, uploads, paid services, merge, or Production deployment.
 
 ---
