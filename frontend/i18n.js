@@ -266,6 +266,8 @@
  dictionaries.en["주 메뉴"]="Main menu";
  dictionaries.ja["주 메뉴"]="メインメニュー";
  dictionaries.en["글로벌 트렌드 인텔리전스"]="Global Trend Intelligence";
+ dictionaries.en["대시보드"]="Dashboard";
+ dictionaries.ja["대시보드"]="ダッシュボード";
  dictionaries.en["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 오른쪽 단어를 선택하면 관련 트렌드를 확인할 수 있습니다."]="Word size reflects observed records; color and emphasis show the number of markets. Select a word on the right to inspect related trends.";
  dictionaries.ja["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 오른쪽 단어를 선택하면 관련 트렌드를 확인할 수 있습니다."]="単語の大きさは観測件数、色と強調は観測市場数を示します。右側の単語を選ぶと関連トレンドを確認できます。";
  dictionaries.ja["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 단어를 누르면 관련 시장과 트렌드를 확인할 수 있습니다."]="単語の大きさは観測件数、色と強調は観測市場数を示します。単語を選ぶと関連市場とトレンドを確認できます。";
