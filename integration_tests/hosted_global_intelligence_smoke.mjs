@@ -14,14 +14,14 @@ const intelligence = {
   regions: [{ country_code: "KR", trend_count: 2 }],
   country_coverage: [{ country_code: "KR", trend_count: 2 }],
   cross_market_topics: [{
-    topic: "NEXUS Global Radar Signal 인공지능",
+    topic: "NEXUS Global Radar Signal 인공지능 인공지능",
     market_count: 2,
     source_count: 3,
     regions: ["KR", "US"]
   }],
   trends: [
     {
-      topic: "NEXUS Global Radar Signal 인공지능",
+      topic: "NEXUS Global Radar Signal 인공지능 인공지능",
       country_code: "KR",
       category: "technology",
       source: "Google Trends KR",
@@ -114,7 +114,7 @@ try {
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
   await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
-  if (!(await radar.innerText()).includes("NEXUS Global Radar Signal")) throw new Error("Global Intelligence API signal did not render");
+  if (!(await radar.innerText()).includes("NEXUS Global Radar Signal 인공지능")) throw new Error("Global Intelligence API signal did not render");
   const mapBeforeKpis = await radar.locator(".ngi-market-map").evaluate(node =>
     Boolean(node.compareDocumentPosition(document.querySelector(".ngi-kpis")) & Node.DOCUMENT_POSITION_FOLLOWING)
   );
@@ -334,19 +334,19 @@ try {
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
-  if (approvalRequests[0].topic !== "NEXUS Global Radar Signal" || approvalRequests[0].region !== "KR" ||
+  if (approvalRequests[0].topic !== "NEXUS Global Radar Signal 인공지능" || approvalRequests[0].region !== "KR" ||
       approvalRequests[0].source_name !== "Google Trends KR") throw new Error("Approval request lost trend provenance");
   if (jobRequests.length) throw new Error("Trend selection bypassed approval and created a production job");
-  if (await page.locator("#topic").inputValue() !== "NEXUS Global Radar Signal") throw new Error("Approved trend topic was not handed to Studio");
+  if (await page.locator("#topic").inputValue() !== "NEXUS Global Radar Signal 인공지능") throw new Error("Approved trend topic was not handed to Studio");
   const context = await page.locator("#studio-source-context").innerText();
   if (!context.includes("KR") || !context.includes("Google Trends KR") || !context.includes("81")) {
     throw new Error("Approved trend provenance was not preserved in the Studio brief");
   }
 
   await page.locator('.nav button[data-view="dashboard"]').click();
-  await radar.locator('[data-cross-topic="NEXUS Global Radar Signal"]').click();
+  await radar.locator('[data-cross-topic="NEXUS Global Radar Signal 인공지능"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
-  if (approvalRequests.length !== 2 || approvalRequests[1].topic !== "NEXUS Global Radar Signal") {
+  if (approvalRequests.length !== 2 || approvalRequests[1].topic !== "NEXUS Global Radar Signal 인공지능") {
     throw new Error("Cross-market topic did not use the first-stage approval handoff");
   }
   if (jobRequests.length) throw new Error("Cross-market trend selection bypassed approval and created a production job");
