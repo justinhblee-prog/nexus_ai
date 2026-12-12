@@ -474,7 +474,13 @@ try {
   await uploadedAssetRow.locator("[data-bin-preview]").click();
   await page.locator("#studio-media-preview img").waitFor({ state: "visible", timeout: 10000 });
   const uploadedClipDelete = page.locator("#studio-media-track-rows tr[data-track-id] [data-clip-delete]");
+  const clipCleanupResponse = page.waitForResponse(response =>
+    response.url().includes("/studio-assets/" + uploadedStudioAssetId) &&
+    response.request().method() === "DELETE"
+  );
   await uploadedClipDelete.first().click();
+  const clipCleanup = await clipCleanupResponse;
+  if (!clipCleanup.ok()) throw new Error("Timeline clip deletion did not clean up its private media object");
   await page.locator("#studio-media-bin-refresh").click();
   await page.waitForFunction(() => document.querySelectorAll("#studio-media-bin-items [data-bin-asset]").length === 0);
   if (studioAssetDeleteCount !== 2 || studioAssets.length !== 0 ||
