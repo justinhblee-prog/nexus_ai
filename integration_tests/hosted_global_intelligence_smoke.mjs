@@ -112,8 +112,9 @@ try {
   const mapWords = radar.locator(".ngi-map-word");
   if (!(await mapWords.count())) throw new Error("Global trend word cloud did not render from collected trend records");
   await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.smokeIdentity = "preserve-world-map"; });
-  const selectedWord = await mapWords.first().getAttribute("data-map-word");
-  await mapWords.first().click();
+  const selectedWordButton = radar.locator(".ngi-market-word").first();
+  const selectedWord = await selectedWordButton.getAttribute("data-map-word");
+  await selectedWordButton.click();
   if (!(await radar.locator("[data-word-insight]").innerText()).includes(selectedWord)) {
     throw new Error("Selecting a global word did not show its related market/trend insight");
   }
