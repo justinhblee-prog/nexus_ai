@@ -17,7 +17,7 @@ def test_global_intelligence_loading_state_is_accessible():
     assert "window.NEXUS_I18N?.apply(root)" in source
     assert 'data-i18n="글로벌 트렌드 데이터를 불러오는 중…"' in source
     assert 'loading.setAttribute("data-i18n", "선택 국가 데이터를 불러오는 중…")' in source
-    assert 'root.querySelectorAll(".ngi-detail-loading[data-i18n], .ngi-loading-label[data-i18n]")' in source
+    assert 'root.querySelectorAll(".ngi-detail-loading[data-i18n], .ngi-loading-label[data-i18n], [data-gdelt-evidence][data-i18n]")' in source
     assert 'window.NEXUS_I18N?.translate?.("선택 국가 데이터를 불러오는 중…")' in source
 
 
