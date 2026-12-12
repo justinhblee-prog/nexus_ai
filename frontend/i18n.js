@@ -332,9 +332,9 @@
   dictionaries.ja[ko] = values[1];
  }
  dynamicPatterns.en.push(
-  [/^동일 제목\(공백·대소문자 정규화\)이 (\\d+)개 시장에서 관측되었습니다\. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다\.$/, count=>`The same normalized title was observed in ${count} markets. This is a lexical match only; it does not prove cross-country propagation order, causality, or semantic identity.`]
+  [/^동일 제목\(공백·대소문자 정규화\)이 (\d+)개 시장에서 관측되었습니다\. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다\.$/, count=>`The same normalized title was observed in ${count} markets. This is a lexical match only; it does not prove cross-country propagation order, causality, or semantic identity.`]
  );
  dynamicPatterns.ja.push(
-  [/^동일 제목\(공백·대소문자 정규화\)이 (\\d+)개 시장에서 관측되었습니다\. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다\.$/, count=>`同じ正規化タイトルが${count}市場で観測されました。これは語彙上の一致であり、国間の拡散順序・因果関係・意味上の同一性を証明するものではありません。`]
+  [/^동일 제목\(공백·대소문자 정규화\)이 (\d+)개 시장에서 관측되었습니다\. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다\.$/, count=>`同じ正規化タイトルが${count}市場で観測されました。これは語彙上の一致であり、国間の拡散順序・因果関係・意味上の同一性を証明するものではありません。`]
  );
 })();
