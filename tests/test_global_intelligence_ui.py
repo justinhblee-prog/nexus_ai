@@ -384,6 +384,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('data-map-detail aria-live="polite"', self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
         self.assertIn("render(detached, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence)", self.js)
+        self.assertIn("onFetchNewsEvidence, mapRoot = root", self.js)
+        self.assertIn('const routeLayer = mapRoot.querySelector("[data-map-propagation-routes]")', self.js)
+        self.assertIn('mapRoot.querySelectorAll(".ngi-map-point.is-evidence-active")', self.js)
+        self.assertIn("fetchEvidence, root);", self.js)
 
     def test_global_map_can_render_explicit_demo_data_without_api_fetch(self):
         self.assertIn('sampleData:samplePreview?demoGlobalIntelligenceSnapshot():null', (ROOT / "workspace.html").read_text(encoding="utf-8"))
