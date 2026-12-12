@@ -21,6 +21,15 @@ def _parse_timestamp(value):
         return None
 
 
+def _source_identity(item):
+    """Count a named provider once, or fall back to its normalized URL."""
+    name = str(item.get("source_name") or "").strip()
+    if name:
+        return ("name", name.casefold())
+    url = normalize_source_url(item.get("source_url"))
+    return ("url", url) if url else None
+
+
 
 _IDENTITY_COLUMNS = (
     "canonical_topic_id,canonical_topic_label,canonical_topic_language,"
@@ -454,6 +463,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             continue
         topic = " ".join(str(observation.get("topic") or "").casefold().split())
         source = str(observation.get("source_name") or "").strip()
+        source_identity = _source_identity(observation)
         bucket = observation_market_summary.setdefault(region, {
             "observation_count": 0, "topics": set(), "sources": set(),
             "latest_observed_at": None,
@@ -461,8 +471,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         bucket["observation_count"] += 1
         if topic:
             bucket["topics"].add(topic)
-        if source:
-            bucket["sources"].add(source)
+        if source_identity:
+            bucket["sources"].add(source_identity)
         stamp = _parse_timestamp(observation.get("observed_at"))
         latest = _parse_timestamp(bucket["latest_observed_at"])
         if stamp and (latest is None or stamp > latest):
@@ -472,6 +482,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     for region in REGIONS:
         market_items = [item for item in all_items if item["region"] == region]
         sources = sorted({str(item.get("source_name")) for item in market_items if item.get("source_name")})
+        source_identities = {identity for item in market_items if (identity := _source_identity(item))}
         region_health = [
             details for details in source_summary.values()
             if isinstance(details, dict) and str(details.get("region") or "").upper() == region
@@ -490,7 +501,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         market_summary[region] = {
             "signal_count": len(market_items),
             "fresh_signal_count": fresh_signal_count,
-            "source_count": len(sources),
+            "source_count": len(source_identities),
             "configured_source_count": len(region_health),
             "successful_source_count": successful_source_count,
             "failed_source_count": failed_source_count,
@@ -534,8 +545,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "recorded_at": (first_observation or {}).get("observed_at") or item.get("created_at"),
             "timestamp_basis": "source_observed_at" if first_observation and first_observation.get("observed_at") else "signal_record_created_at",
         })
-        if item.get("source_name"):
-            bucket["sources"].add(str(item["source_name"]))
+        source_identity = _source_identity(item)
+        if source_identity:
+            bucket["sources"].add(source_identity)
     cross_market_topics = []
     for normalized, bucket in topic_markets.items():
         if len(bucket["regions"]) < 2:
@@ -577,8 +589,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         bucket["methods"].add(identity["canonical_topic_match_method"])
         bucket["languages"].add(identity["canonical_topic_language"])
         bucket["regions"].add(item["region"])
-        if item.get("source_name"):
-            bucket["sources"].add(str(item.get("source_name")))
+        source_identity = _source_identity(item)
+        if source_identity:
+            bucket["sources"].add(source_identity)
         latest_observation = latest_observation_for_item(item)
         bucket["evidence"].append({
             "region": item["region"],
