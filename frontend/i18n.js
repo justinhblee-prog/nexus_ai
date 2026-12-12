@@ -84,7 +84,7 @@
   [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`Fresh signals: ${fresh} · historical only: ${stale}`],
   [/^상위 (\d+)개 카테고리$/, count=>`Top ${count} categories`],
   [/^(\d+) \/ (\d+)$/, (current,total)=>`${current} / ${total}`],
-  [/^관측 기록 (\d+)\/(\d+)\\. 시간순 재생은 전파 경로를 뜻하지 않습니다\\.$/, (current,total)=>`Observation ${current}/${total}. Chronological playback does not indicate a propagation path.`],
+  [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>`Observation ${current}/${total}. Chronological playback does not indicate a propagation path.`],
   [/^(.+) · (\d+)분$/, (market,minutes)=>`${translateText(market)} · ${minutes} min`],
   [/^(.+) · (\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count} observations`]
  );
@@ -92,7 +92,7 @@
   [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`最新シグナル: ${fresh} · 過去の観測のみ: ${stale}`],
   [/^상위 (\d+)개 카테고리$/, count=>`上位${count}カテゴリ`],
   [/^(\d+) \/ (\d+)$/, (current,total)=>`${current} / ${total}`],
-  [/^관측 기록 (\d+)\/(\d+)\\. 시간순 재생은 전파 경로를 뜻하지 않습니다\\.$/, (current,total)=>`観測記録 ${current}/${total}。時系列再生は拡散経路を示しません。`],
+  [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>`観測記録 ${current}/${total}。時系列再生は拡散経路を示しません。`],
   [/^(.+) · (\d+)분$/, (market,minutes)=>`${translateText(market)} · ${minutes}分`],
   [/^(.+) · (\d+)개 관측$/, (term,count)=>`${translateText(term)} · ${count}件の観測`]
  );
