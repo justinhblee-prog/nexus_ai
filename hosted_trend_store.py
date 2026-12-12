@@ -240,6 +240,20 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
     )
     rows = rows or []
+    # Prefer an attributable URL over an invalid/missing URL for the same
+    # market, provider label, and normalized title. This preserves legacy
+    # duplicate suppression without collapsing distinct valid article URLs.
+    valid_source_topics = {
+        (
+            str(row.get("region") or "").strip().upper(),
+            str(row.get("source_name") or "").strip().casefold(),
+            " ".join(str(row.get("topic") or "").strip().casefold().split()),
+        )
+        for row in rows
+        if isinstance(row, dict)
+        and normalize_source_url(row.get("source_url"))
+        and str(row.get("topic") or "").strip()
+    }
     all_items = []
     seen = set()
     for row in rows:
@@ -251,13 +265,16 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["region"] = region or "UN"
         source_url = str(item.get("source_url") or "")
         item["source_url"] = normalize_source_url(source_url) or None
+        source_topic_key = (region, source_name.casefold(), normalized)
+        if not item["source_url"] and source_topic_key in valid_source_topics:
+            continue
         # Keep distinct source articles even when a feed repeats the same title.
         # URL-only records must retain their URL in the key; otherwise unrelated
         # providers with blank source_name collapse into one market signal.
         article_identity = (
             ("url", item["source_url"]) if item["source_url"]
             else ("source", source_name.casefold()) if source_name
-            else ("unattributed",)
+            else ("source", source_name.casefold())
         )
         dedupe_key = (region, normalized, article_identity)
         if not topic or dedupe_key in seen:
