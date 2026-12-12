@@ -161,7 +161,7 @@
         <line x1="0" y1="18" x2="720" y2="18" class="ngi-chart-grid"/><line x1="0" y1="80" x2="720" y2="80" class="ngi-chart-grid"/><line x1="0" y1="142" x2="720" y2="142" class="ngi-chart-grid"/>
         <polygon points="${coordinates.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} 720,142 0,142" class="ngi-timeline-area"/>
         <path d="${line}" class="ngi-timeline-line"/>
-        ${coordinates.map(({x:cx,y:cy,point}) => `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" class="ngi-timeline-dot"><title>${esc(point.date)} · ${number(point.observation_count)}개 관측</title></circle>`).join("")}
+        ${coordinates.map(({x:cx,y:cy,point}) => `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" class="ngi-timeline-dot"><title>${esc(point.date)} · ${tr(`${number(point.observation_count)}개 관측`)}</title></circle>`).join("")}
         ${[0, Math.floor((timeline.length - 1) / 2), timeline.length - 1].filter((index, position, values) => values.indexOf(index) === position).map((index) => `<text x="${x(index).toFixed(1)}" y="174" text-anchor="${index === 0 ? "start" : index === timeline.length - 1 ? "end" : "middle"}" class="ngi-chart-label">${esc(timeline[index].date.slice(5))}</text>`).join("")}
       </svg>`;
     })() : '<div class="ngi-empty">실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다.</div>';
@@ -395,7 +395,7 @@
         ${identityCandidateMarkup}
         ${intelligencePanels}
         ${pipelineMarkup}
-        <section class="ngi-section ngi-timeline" aria-label="Global observation timeline">
+        <section class="ngi-section ngi-timeline" aria-label="${esc(tr("날짜별 전체 시장 관측 건수"))}">
           <div class="ngi-section-head"><div><span class="ngi-kicker">글로벌 신호 변화</span><h3>글로벌 관측 추이</h3><p class="ngi-disclaimer">실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.</p></div>
             <span>${timeline.length ? `${number(timeline.length)}일 관측 이력` : "이력 대기 중"}</span></div>
           ${timelineChart}
@@ -468,10 +468,10 @@
       const rows = replayByDate.get(date) || [];
       replayDate.textContent = date;
       replaySummary.innerHTML = rows.length
-        ? `<span class="ngi-replay-total">${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))}개 관측 · ${number(rows.length)}개 시장</span><div>${rows.map((row) => {
+        ? `<span class="ngi-replay-total">${tr(`${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))}개 관측 · ${number(rows.length)}개 시장`)}</span><div>${rows.map((row) => {
             const code = String(row.region).toUpperCase();
             const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code;
-            return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${number(row.observation_count)} observations</span></button>`;
+            return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${tr(`${number(row.observation_count)}건 관측`)}</span></button>`;
           }).join("")}</div>`
         : '<span class="ngi-replay-total">이 날짜에 저장된 시장별 관측이 없습니다.</span>';
       root.querySelectorAll(".ngi-map-point.is-replay-active").forEach((point) => point.classList.remove("is-replay-active"));
