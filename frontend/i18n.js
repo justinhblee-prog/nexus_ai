@@ -129,8 +129,8 @@
   [/^(\d+)\/(\d+) 수집 출처$/, (ready,total)=>`収集ソース: ${ready}/${total}`]
  );
 
- dictionaries.en["선택 국가 데이터를 불러오는 중…"]="Loading selected market data…";
- dictionaries.ja["선택 국가 데이터를 불러오는 중…"]="選択した市場データを読み込み中…";
+ dictionaries.en["선택 국가 데이터를 불러오는 중…"]="Loading data for the selected country…";
+ dictionaries.ja["선택 국가 데이터를 불러오는 중…"]="選択した国のデータを読み込み中…";
  dictionaries.en["국가 데이터를 불러오지 못했습니다. "]="Could not load market data. ";
  dictionaries.ja["국가 데이터를 불러오지 못했습니다. "]="市場データを読み込めませんでした。";
  dictionaries.en["지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다. 인과적 전파를 확정하지 않습니다."]="Map routes connect markets in source-observed timestamp order; they do not establish causal propagation.";
