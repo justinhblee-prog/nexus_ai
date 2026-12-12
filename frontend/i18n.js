@@ -81,18 +81,18 @@
   dictionaries.ja[ko] = values[1];
  }
  dynamicPatterns.en.push(
-  [/^(\\d+) 신규 신호 \\/ (\\d+) 전체 신호$/, (fresh,total)=>`Fresh signals: ${fresh} / ${total} total signals`],
-  [/^(\\d+) 이전 신호$/, count=>`Stale signals: ${count}`],
-  [/^(\\d+)\\/(\\d+) 수집 출처$/, (ready,total)=>`Sources: ${ready}/${total}`],
-  [/^(\\d+)개 관측 · (\\d+)개 시장$/, (observations,markets)=>`Observations: ${observations} · Markets: ${markets}`],
-  [/^(\\d+)건 관측$/, count=>`${count} observations`]
+  [/^(\d+) 신규 신호 \/ (\d+) 전체 신호$/, (fresh,total)=>`Fresh signals: ${fresh} / ${total} total signals`],
+  [/^(\d+) 이전 신호$/, count=>`Stale signals: ${count}`],
+  [/^(\d+)\/(\d+) 수집 출처$/, (ready,total)=>`Sources: ${ready}/${total}`],
+  [/^(\d+)개 관측 · (\d+)개 시장$/, (observations,markets)=>`Observations: ${observations} · Markets: ${markets}`],
+  [/^(\d+)건 관측$/, count=>`${count} observations`]
  );
  dynamicPatterns.ja.push(
-  [/^(\\d+) 신규 신호 \\/ (\\d+) 전체 신호$/, (fresh,total)=>`新規シグナル: ${fresh} / 全${total}件`],
-  [/^(\\d+) 이전 신호$/, count=>`過去のシグナル: ${count}`],
-  [/^(\\d+)\\/(\\d+) 수집 출처$/, (ready,total)=>`収集ソース: ${ready}/${total}`],
-  [/^(\\d+)개 관측 · (\\d+)개 시장$/, (observations,markets)=>`観測: ${observations} · 市場: ${markets}`],
-  [/^(\\d+)건 관측$/, count=>`${count}件の観測`]
+  [/^(\d+) 신규 신호 \/ (\d+) 전체 신호$/, (fresh,total)=>`新規シグナル: ${fresh} / 全${total}件`],
+  [/^(\d+) 이전 신호$/, count=>`過去のシグナル: ${count}`],
+  [/^(\d+)\/(\d+) 수집 출처$/, (ready,total)=>`収集ソース: ${ready}/${total}`],
+  [/^(\d+)개 관측 · (\d+)개 시장$/, (observations,markets)=>`観測: ${observations} · 市場: ${markets}`],
+  [/^(\d+)건 관측$/, count=>`${count}件の観測`]
  );
 
  dictionaries.en["선택 국가 데이터를 불러오는 중…"]="Loading data for the selected country…";
