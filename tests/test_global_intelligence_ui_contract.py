@@ -201,6 +201,10 @@ def test_remaining_global_intelligence_dynamic_copy_is_translated_in_english_and
         "관측 출처 ↗",
         "식별 근거 ↗",
         "원문 링크 미제공",
+        "글로벌 트렌드 인텔리전스", "전 세계 핵심 단어와 국가별 확산 흐름",
+        "전 세계 주요 단어", "국가별 주요 단어",
+        "단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다.",
+        "아직 수집된 트렌드 단어가 없습니다.",
         "글로벌 트렌드 확산 지도",
         "날짜별 관측 기록 재생",
         "데이터 불러오는 중…",
@@ -446,6 +450,25 @@ class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
         self.assertIn("const attributes=['title','placeholder','aria-label','alt'];", self.source)
         self.assertIn("translateText(method)", self.source)
         self.assertIn("translateText(label)", self.source)
+
+
+def test_global_word_cloud_is_the_primary_world_map_visual():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    assert "const tokenizeTrendTopic = (value) =>" in source
+    assert "const collectTrendWords = (items) =>" in source
+    assert "new Intl.Segmenter(activeLocale(), { granularity: \\"word\\" })" in source
+    assert "data-map-word-cloud" in source
+    assert 'data-map-word="${esc(word.term)}"' in source
+    assert "data-word-market-codes=" in source
+    assert 'class="ngi-market-words"' in source
+    assert 'class="ngi-word-insight" data-word-insight' in source
+    map_first = source.index('class="ngi-map-intelligence">${mapMarkup}</div>')
+    kpis_after_map = source.index('<div class="ngi-kpis">', map_first)
+    assert map_first < kpis_after_map
+    assert ".ngi-map-word.is-global" in styles
+    assert ".ngi-map-word.is-selected-market" in styles
+    assert "aspect-ratio:2 / 1" in styles
 
 
 def test_country_selection_refreshes_only_the_detail_panel_and_keeps_map_mounted():
