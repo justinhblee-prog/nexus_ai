@@ -355,7 +355,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         stamp = _parse_timestamp(observation.get("observed_at"))
         region = str(observation.get("region") or "").strip().upper()
         topic = " ".join(str(observation.get("topic") or "").casefold().split())
-        source = str(observation.get("source_name") or "").strip()
+        source_identity = _source_identity(observation)
         if not stamp or not region or not topic:
             continue
         day = stamp.date().isoformat()
@@ -365,8 +365,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         })
         bucket["observation_count"] += 1
         bucket["topics"].add(topic)
-        if source:
-            bucket["sources"].add(source)
+        if source_identity:
+            bucket["sources"].add(source_identity)
     market_timeseries = [
         {
             "date": bucket["date"], "region": bucket["region"],
@@ -403,7 +403,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         observation_url = normalize_source_url(observation.get("source_url")) or None
         key = (
             str(observation.get("region") or "").upper(),
-            str(observation.get("source_name") or ""),
+            str(observation.get("source_name") or "").strip().casefold(),
             " ".join(str(observation.get("topic") or "").casefold().split()),
             observation_url,
         )
@@ -415,7 +415,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     def earliest_observation_for_item(item):
         key = (
             str(item.get("region") or "").upper(),
-            str(item.get("source_name") or ""),
+            str(item.get("source_name") or "").strip().casefold(),
             " ".join(str(item.get("topic") or "").casefold().split()),
             normalize_source_url(item.get("source_url")) or None,
         )
@@ -429,7 +429,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["source_status"] = status or "unknown"
         item["stale"] = status != "success"
         key = (
-            item["region"], source_name,
+            item["region"], source_name.strip().casefold(),
             " ".join(str(item.get("topic") or "").casefold().split()),
             normalize_source_url(item.get("source_url")) or None,
         )
