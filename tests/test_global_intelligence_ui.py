@@ -538,5 +538,33 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} sources", source)
 
 
+    def test_global_intelligence_empty_states_and_dynamic_market_copy_are_localized(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        static_copy = (
+            "변화율이 실제 제공된 신호만 집계합니다.",
+            "시장 내 주요 변화 신호",
+            "변화율 자료 미제공",
+            "저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다.",
+            "이 단어와 연결된 개별 관측 신호가 없습니다.",
+            "첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.",
+            "GDELT 뉴스 출처를 조회하고 있습니다. 요청 간격 제한이 적용됩니다.",
+            "글로벌 트렌드 데이터를 불러오는 중…",
+            "트렌드 데이터를 불러오지 못했습니다.",
+            "트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요.",
+        )
+        for korean_copy in static_copy:
+            self.assertIn(korean_copy, source)
+            self.assertIn(f'"{korean_copy}"', locale)
+            self.assertIn(f'dictionaries.en[ko]', locale)
+            self.assertIn(f'dictionaries.ja[ko]', locale)
+        for dynamic_copy in (
+            "최신 신호 (\\\\d+) · 과거 신호만",
+            "상위 (\\\\d+)개 카테고리",
+            "관측 기록 (\\\\d+)",
+        ):
+            self.assertIn(dynamic_copy, locale)
+
+
 if __name__ == "__main__":
     unittest.main()
