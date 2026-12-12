@@ -122,7 +122,7 @@ try {
     throw new Error("Selecting a word replaced the primary world map");
   }
 
-  await radar.locator('.ngi-map-point[data-map-country="KR"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
   await page.waitForFunction(() => !document.querySelector("#global-intelligence-root [data-map-detail]")?.hasAttribute("aria-busy"));
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a country replaced the primary world map");
