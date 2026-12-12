@@ -694,13 +694,14 @@
       const existingDetail = root.querySelector("[data-map-detail]");
       const initialLoad = Boolean(options.initial) || !existingDetail;
       if (initialLoad) {
-        root.innerHTML = '<div class="ngi-loading ngi-loading-state" role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label">글로벌 트렌드 데이터를 불러오는 중…</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
+        root.innerHTML = '<div class="ngi-loading ngi-loading-state" role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label" data-i18n="글로벌 트렌드 데이터를 불러오는 중…">글로벌 트렌드 데이터를 불러오는 중…</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
         window.NEXUS_I18N?.apply(root);
       } else {
         existingDetail.setAttribute("aria-busy", "true");
         existingDetail.querySelector(".ngi-detail-loading")?.remove();
         const loading = document.createElement("div");
         loading.className = "ngi-detail-loading";
+        loading.setAttribute("data-i18n", "선택 국가 데이터를 불러오는 중…");
         loading.setAttribute("role", "status"); loading.setAttribute("aria-live", "polite");
         loading.textContent = window.NEXUS_I18N?.translate?.("선택 국가 데이터를 불러오는 중…") || "선택 국가 데이터를 불러오는 중…";
         existingDetail.appendChild(loading);
