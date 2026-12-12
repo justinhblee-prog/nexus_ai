@@ -292,7 +292,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_dashboard_replays_persisted_market_history_by_date(self):
         self.assertIn('data.market_timeseries', self.js)
         self.assertIn(r'/^\d{4}-\d{2}-\d{2}$/', self.js)
-        self.assertNotIn(r'/^\\d{4}-\\d{2}-\\d{2}$/', self.js)
+        self.assertNotIn(r'/^\d{4}-\d{2}-\d{2}$/', self.js)
         self.assertIn('data-market-replay', self.js)
         self.assertIn('data-replay-day', self.js)
         self.assertIn('data-replay-region', self.js)
@@ -562,9 +562,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.en[ko]', locale)
             self.assertIn(f'dictionaries.ja[ko]', locale)
         for dynamic_copy in (
-            "최신 신호 (\\d+) · 과거 신호만",
-            "상위 (\\d+)개 카테고리",
-            "관측 기록 (\\d+)",
+            "최신 신호 (\d+) · 과거 신호만",
+            "상위 (\d+)개 카테고리",
+            "관측 기록 (\d+)",
         ):
             self.assertIn(dynamic_copy, locale)
 
@@ -589,10 +589,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
         for korean_copy in ("개 시장", "개 출처", "개 표시", "개 신호", "개 관측", "출처 점수", "순위"):
             self.assertIn(korean_copy, source)
-        self.assertIn(r"/^(\\d+)개 시장$/", locale)
-        self.assertIn(r"/^(\\d+)개 신호 · (\\d+)개 시장$/", locale)
-        self.assertIn(r"/^(\\d+)개 관측 · (\\d+)개 시장$/", locale)
-        self.assertIn(r"/^(\\d+)개 시장$/", locale)
+        self.assertIn(r"/^(\d+)개 시장$/", locale)
+        self.assertIn(r"/^(\d+)개 신호 · (\d+)개 시장$/", locale)
+        self.assertIn(r"/^(\d+)개 관측 · (\d+)개 시장$/", locale)
+        self.assertIn(r"/^(\d+)개 시장$/", locale)
 
 
 if __name__ == "__main__":
