@@ -308,6 +308,28 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["trends"][0]["observed_at"], "")
         self.assertIsNone(result["as_of"])
 
+    def test_endpoint_preserves_explicit_provider_observation_timestamp(self):
+        client = Mock()
+        provider_timestamp = "2026-12-03T09:30:00Z"
+        trend_data = {
+            "items": [{
+                "topic": "Provider-stamped signal",
+                "region": "KR",
+                "source_name": "Example feed",
+                "created_at": "2026-12-03T10:00:00Z",
+                "observed_at": provider_timestamp,
+            }],
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["trends"][0]["observed_at"], provider_timestamp)
+        self.assertEqual(result["as_of"], provider_timestamp)
+
     def test_region_filter_limits_trends_but_preserves_global_market_aggregates(self):
         client = Mock()
         trend_data = {
