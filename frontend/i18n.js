@@ -732,7 +732,7 @@
  dictionaries.ja["동일 제목(공백·대소문자 정규화)이 "]="同一タイトル（空白・大文字小文字を正規化）が";
  dictionaries.en["개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다."]=" markets. This is a lexical overlap, not proof of cross-market propagation order, causality, or semantic topic identity.";
  dictionaries.ja["개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다."]="市場で観測されました。これは語句上の共通観測であり、国をまたぐ拡散順序・因果関係・意味的な同一トピックを証明するものではありません。";
-})();
-
  dictionaries.en["· 이전 관측"]="· Historical observation";
  dictionaries.ja["· 이전 관측"]="· 過去の観測";
+})();
+
