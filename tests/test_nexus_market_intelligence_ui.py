@@ -86,6 +86,8 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("const wordCloudItems = selectedRegion ? selectedMarketTrends : trends;", self.js)
         self.assertIn('class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="', self.js)
         self.assertIn("const nextWordCloud = detached.querySelector", self.js)
+        self.assertIn("if (related.length) showPropagation(related[0]);", self.js)
+        self.assertIn("이 단어와 연결된 개별 관측 신호가 없습니다.", self.js)
         self.assertIn("liveWordCloud.replaceWith(nextWordCloud)", self.js)
         self.assertIn("overlapsCountryTarget", self.js)
         self.assertIn('aria-label="${selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"}">'.replace("\\", ""), self.js)
