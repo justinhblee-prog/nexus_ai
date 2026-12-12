@@ -31,6 +31,20 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-gdelt-item', self.css)
         self.assertIn('@media(max-width:680px)', self.css)
 
+    def test_global_intelligence_map_copy_has_english_and_japanese_translations(self):
+        dictionary = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for source in ("아메리카", "유럽·아프리카", "아시아·태평양", "선택 국가 트렌드 단어 구름",
+                       "전 세계 트렌드 단어 구름", "국가별 트렌드 단어", "국가별 주요 단어",
+                       "전 세계 주요 단어", "단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다.",
+                       "시장별 출처 근거 미제공", "원문 근거 미제공", "원문 링크 미제공",
+                       "글로벌 트렌드 인텔리전스 대시보드"):
+            self.assertIn(json.dumps(source, ensure_ascii=False) + \":\", dictionary)
+        for locale in ("en", "ja"):
+            section = re.search(r'"' + locale + r'":\\{([\\s\\S]*?)\\},?"' + ("ja" if locale == "en" else "ko") + r'":', dictionary)
+            self.assertIsNotNone(section)
+            for source in ("아메리카", "유럽·아프리카", "아시아·태평양", "국가별 트렌드 단어", "시장별 출처 근거 미제공"):
+                self.assertIn(json.dumps(source, ensure_ascii=False) + \":\", section.group(1))
+
     def test_dashboard_renders_real_global_observation_timeline(self):
         self.assertIn('Array.isArray(data.global_timeseries)', self.js)
         self.assertIn('글로벌 신호 변화', self.js)
