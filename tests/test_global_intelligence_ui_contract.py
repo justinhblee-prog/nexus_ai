@@ -531,13 +531,17 @@ def test_world_map_country_names_use_active_ko_en_ja_locale():
     assert "window.NEXUS_I18N?.getLocale?.()" in source
 
 
-def test_selected_trend_draws_only_timestamp_backed_observation_routes_on_world_map():
+def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
     assert 'data-map-propagation-routes' in source
-    assert 'entry.timestamp_basis === "source_observed_at"' in source
-    assert 'const routeCodes = []' in source
-    assert 'ngi-propagation-route' in source and 'marker-end="url(#ngi-map-route-arrow)"' in source
+    assert 'shared?.relationships' in source
+    assert '["source_link", "documented_association"].includes(relationship?.kind)' in source
+    assert 'relationship?.status === "observed_relationship"' in source
+    assert 'evidenceIds.length > 0' in source
+    assert 'const routeCodes = []' not in source
+    assert 'ngi-propagation-route is-evidence-backed' in source
+    assert "국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다." in source
     assert "시간순 정렬 · 전파 경로 아님" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     assert "@keyframes ngi-route-flow" in styles
 
