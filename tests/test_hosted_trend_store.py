@@ -723,7 +723,12 @@ def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_
         }],
         [{
             "status": "success", "completed_at": "2026-12-10T12:00:00Z",
-            "source_summary": {},
+            "source_summary": {
+                "Feed KR": {
+                    "status": "success", "region": "KR",
+                    "source_url": "https://feed.example/ai-agents",
+                },
+            },
         }],
         [
             {
@@ -746,5 +751,7 @@ def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_
     assert result["market_timeseries"][0]["source_count"] == 1
     assert result["global_timeseries"][0]["source_count"] == 1
     assert result["country_coverage"][0]["observation_source_count"] == 1
+    assert result["items"][0]["source_status"] == "success"
+    assert result["items"][0]["stale"] is False
     assert len(result["items"][0]["history"]) == 2
 
