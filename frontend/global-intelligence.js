@@ -195,7 +195,8 @@
       const knownName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || country?.name || code;
       return { code, name: knownName, x, y, status, signals: signalCount(country?.signal_count), observations: signalCount(country?.observation_count) };
     });
-    const globalWordStats = collectTrendWords(trends).slice(0, 24);
+    const wordCloudItems = selectedRegion ? selectedMarketTrends : trends;
+    const globalWordStats = collectTrendWords(wordCloudItems).slice(0, 24);
     const placedWordBoxes = [];
     const globalWordMarkup = globalWordStats.map((word, index) => {
       let weightedX = 0, weightedY = 0, totalWeight = 0;
@@ -243,7 +244,7 @@
         <g class="ngi-country-shapes" fill-rule="evenodd">${countryShapes}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes aria-hidden="true"></g>
         <text class="ngi-map-label" x="115" y="275">아메리카</text><text class="ngi-map-label" x="475" y="55">유럽·아프리카</text><text class="ngi-map-label" x="770" y="300">아시아·태평양</text>
-      </svg><div class="ngi-map-word-cloud" data-map-word-cloud aria-label="전 세계 트렌드 단어 구름" aria-hidden="true">${globalWordMarkup || '<div class="ngi-word-cloud-empty">아직 수집된 트렌드 단어가 없습니다.</div>'}</div></div>
+      </svg><div class="ngi-map-word-cloud" data-map-word-cloud aria-label="${selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"}" aria-hidden="true">${globalWordMarkup || '<div class="ngi-word-cloud-empty">아직 수집된 트렌드 단어가 없습니다.</div>'}</div></div>
       <aside class="ngi-map-detail" data-map-detail aria-live="polite">
         <div class="ngi-map-detail-head"><span class="ngi-kicker">시장 분석</span><strong>${esc(selectedRegion ? (localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === selectedRegion)) || coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
         <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? '선택 시장의 수집 현황을 불러왔습니다.' : '지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.')}</p>
