@@ -337,4 +337,30 @@
  dynamicPatterns.ja.push(
   [/^동일 제목\(공백·대소문자 정규화\)이 (\d+)개 시장에서 관측되었습니다\. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다\.$/, count=>`同じ正規化タイトルが${count}市場で観測されました。これは語彙上の一致であり、国間の拡散順序・因果関係・意味上の同一性を証明するものではありません。`]
  );
+ dictionaries.en["아메리카"]="Americas";
+ dictionaries.en["유럽·아프리카"]="Europe · Africa";
+ dictionaries.en["아시아·태평양"]="Asia Pacific";
+ dictionaries.en["선택 국가 트렌드 단어 구름"]="Selected-country trend word cloud";
+ dictionaries.en["전 세계 트렌드 단어 구름"]="Global trend word cloud";
+ dictionaries.en["국가별 트렌드 단어"]="Market trend words";
+ dictionaries.en["국가별 주요 단어"]="Top words in this market";
+ dictionaries.en["전 세계 주요 단어"]="Global top words";
+ dictionaries.en["단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."]="Select a word to inspect related trends and markets.";
+ dictionaries.en["시장별 출처 근거 미제공"]="Market-level source evidence unavailable";
+ dictionaries.en["원문 근거 미제공"]="Original-source evidence unavailable";
+ dictionaries.en["원문 링크 미제공"]="Original-source link unavailable";
+ dictionaries.en["글로벌 트렌드 인텔리전스 대시보드"]="Global Trend Intelligence dashboard";
+ dictionaries.ja["아메리카"]="南北アメリカ";
+ dictionaries.ja["유럽·아프리카"]="ヨーロッパ・アフリカ";
+ dictionaries.ja["아시아·태평양"]="アジア太平洋";
+ dictionaries.ja["선택 국가 트렌드 단어 구름"]="選択した国のトレンドワードクラウド";
+ dictionaries.ja["전 세계 트렌드 단어 구름"]="世界のトレンドワードクラウド";
+ dictionaries.ja["국가별 트렌드 단어"]="国別トレンドワード";
+ dictionaries.ja["국가별 주요 단어"]="この市場の主要ワード";
+ dictionaries.ja["전 세계 주요 단어"]="世界の主要ワード";
+ dictionaries.ja["단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."]="単語を選ぶと関連トレンドと市場を確認できます。";
+ dictionaries.ja["시장별 출처 근거 미제공"]="市場別の出典根拠はありません";
+ dictionaries.ja["원문 근거 미제공"]="原文の根拠はありません";
+ dictionaries.ja["원문 링크 미제공"]="原文リンクはありません";
+ dictionaries.ja["글로벌 트렌드 인텔리전스 대시보드"]="グローバルトレンドインテリジェンスダッシュボード";
 })();
