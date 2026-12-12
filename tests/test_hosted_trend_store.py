@@ -600,3 +600,24 @@ def test_fallback_market_signals_join_exact_title_overlap_without_claiming_sourc
     assert all(item["timestamp_basis"] == "signal_record_created_at" for item in normalized["market_evidence"])
     assert all("GLOBAL" not in item["regions"] for item in merged)
     assert existing[0]["regions"] == ["KR", "US"]
+
+
+def test_market_without_source_attribution_is_not_counted_as_evidence():
+    existing = [{
+        "topic": "Sparse provenance",
+        "regions": ["KR", "US"],
+        "market_count": 2,
+        "source_count": 1,
+        "market_evidence": [{
+            "region": "KR",
+            "source_name": "",
+            "source_url": "",
+            "recorded_at": "2026-12-10T09:00:00Z",
+        }],
+    }]
+
+    merged = merge_fallback_cross_market_topics(existing, [])
+
+    topic = next(item for item in merged if item["topic"] == "Sparse provenance")
+    assert topic["markets_without_source_evidence"] == ["KR", "US"]
+    assert topic["market_count"] == 2
