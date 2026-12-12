@@ -13,6 +13,34 @@
     : "—";
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const normalizeTopic = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const tokenizeTrendTopic = (value) => {
+    const topic = String(value ?? "").normalize("NFKC").trim();
+    if (!topic) return [];
+    let tokens = [];
+    try {
+      if (typeof Intl.Segmenter === "function") {
+        const segmenter = new Intl.Segmenter(activeLocale(), { granularity: "word" });
+        tokens = [...segmenter.segment(topic)].filter((part) => part.isWordLike).map((part) => part.segment);
+      } else tokens = topic.match(/[\p{L}\p{N}]{2,}/gu) || [];
+    } catch (_) { tokens = topic.match(/[\p{L}\p{N}]{2,}/gu) || []; }
+    const stopWords = new Set(["the","and","for","with","from","this","that","are","was","were","have","has","will","your","about","global","trend","trends","news","signal","signals","nexus","technology","finance","관련","이슈","동향","트렌드","뉴스","분석","시장","국가","글로벌","정보","최신","の","に","は","を","と","が","で","から","まで","ニュース","トレンド","分析","市場","世界"]);
+    return [...new Set(tokens.map((token) => token.trim().toLocaleLowerCase(activeLocale())).filter((token) => [...token].length >= 2 && !stopWords.has(token) && !/^\d+$/.test(token)))];
+  };
+  const collectTrendWords = (items) => {
+    const stats = new Map();
+    (Array.isArray(items) ? items : []).forEach((trend, index) => {
+      const region = String(trend?.country_code || trend?.region || "").trim().toUpperCase();
+      tokenizeTrendTopic(trend?.topic).forEach((term) => {
+        if (!stats.has(term)) stats.set(term, { term, trendIndexes: new Set(), marketCounts: new Map(), sources: new Set(), titles: new Set() });
+        const item = stats.get(term); item.trendIndexes.add(index);
+        if (region) item.marketCounts.set(region, (item.marketCounts.get(region) || 0) + 1);
+        const source = String(trend?.source_name || trend?.source || "").trim(); if (source) item.sources.add(source);
+        const title = String(trend?.topic || "").trim(); if (title) item.titles.add(title);
+      });
+    });
+    return [...stats.values()].map((item) => ({ ...item, count: item.trendIndexes.size, marketCount: item.marketCounts.size, marketCodes: [...item.marketCounts.keys()] }))
+      .sort((a, b) => b.marketCount - a.marketCount || b.count - a.count || a.term.localeCompare(b.term));
+  };
   const localizedCountryName = (country) => {
     if (!country) return "";
     const code = String(country.code || "").toUpperCase();
@@ -167,6 +195,34 @@
       const knownName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || country?.name || code;
       return { code, name: knownName, x, y, status, signals: signalCount(country?.signal_count), observations: signalCount(country?.observation_count) };
     });
+    const globalWordStats = collectTrendWords(trends).slice(0, 24);
+    const placedWordBoxes = [];
+    const globalWordMarkup = globalWordStats.map((word, index) => {
+      let weightedX = 0, weightedY = 0, totalWeight = 0;
+      word.marketCounts.forEach((count, code) => {
+        const coordinates = NEXUS_MARKET_COORDINATES[code]; if (!coordinates) return;
+        const weight = Math.max(1, count);
+        weightedX += (20 + (coordinates[0] + 180) / 360 * 960) * weight;
+        weightedY += (18 + (90 - coordinates[1]) / 180 * 464) * weight; totalWeight += weight;
+      });
+      const centerX = totalWeight ? weightedX / totalWeight : 500, centerY = totalWeight ? weightedY / totalWeight : 250;
+      const fontSize = Math.round(Math.min(27, Math.max(12, 12 + Math.log2(word.count + 1) * 2.1 + Math.log2(word.marketCount + 1) * 2.2)));
+      const boxWidth = Math.min(220, Math.max(54, [...word.term].length * fontSize * 0.66 + 24)), boxHeight = fontSize + 18;
+      let position = { x: centerX, y: centerY };
+      for (let attempt = 0; attempt < 34; attempt += 1) {
+        const radius = attempt === 0 ? 0 : 18 + Math.ceil(attempt / 6) * 22, angle = index * 2.399963 + attempt * 2.399963;
+        const candidate = { x: Math.max(48, Math.min(952, centerX + Math.cos(angle) * radius)), y: Math.max(58, Math.min(458, centerY + Math.sin(angle) * radius)) };
+        const overlaps = placedWordBoxes.some((box) => Math.abs(candidate.x - box.x) < (boxWidth + box.width) / 2 + 9 && Math.abs(candidate.y - box.y) < (boxHeight + box.height) / 2 + 7);
+        position = candidate; if (!overlaps) break;
+      }
+      placedWordBoxes.push({ ...position, width: boxWidth, height: boxHeight });
+      const marketClass = word.marketCount >= 4 ? "is-global" : word.marketCount >= 2 ? "is-multi" : "is-local";
+      const selectedClass = selectedRegion && word.marketCodes.includes(selectedRegion) ? " is-selected-market" : "";
+      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" style="left:${(position.x / 1000 * 100).toFixed(2)}%;top:${(position.y / 500 * 100).toFixed(2)}%;--word-size:${fontSize}px" title="${esc(word.term)} · ${number(word.count)} observations · ${number(word.marketCount)} markets" aria-label="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가">${esc(word.term)}</button>`;
+    }).join("");
+    const marketWordSource = selectedRegion ? selectedMarketTrends : trends;
+    const marketWordStats = collectTrendWords(marketWordSource).slice(0, 8);
+    const marketWordMarkup = marketWordStats.length ? marketWordStats.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" title="${esc(word.term)} · ${number(word.count)} observations">${esc(word.term)} <small>${number(word.count)}</small></button>`).join("") : '<span class="ngi-market-words-empty">아직 수집된 트렌드 단어가 없습니다.</span>';
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
       const market = coverageByRegion.get(country.code);
       const rawStatus = market ? (market.coverage_status || "not_observed") : "not_configured";
@@ -187,7 +243,7 @@
         <g class="ngi-country-shapes" fill-rule="evenodd">${countryShapes}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes aria-hidden="true"></g>
         <text class="ngi-map-label" x="115" y="275">아메리카</text><text class="ngi-map-label" x="475" y="55">유럽·아프리카</text><text class="ngi-map-label" x="770" y="300">아시아·태평양</text>
-      </svg></div>
+      </svg><div class="ngi-map-word-cloud" data-map-word-cloud aria-label="Global trend word cloud">${globalWordMarkup || '<div class="ngi-word-cloud-empty">아직 수집된 트렌드 단어가 없습니다.</div>'}</div></div>
       <aside class="ngi-map-detail" data-map-detail aria-live="polite">
         <div class="ngi-map-detail-head"><span class="ngi-kicker">시장 분석</span><strong>${esc(selectedRegion ? (localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === selectedRegion)) || coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : '시장 선택 대기')}</strong></div>
         <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? '선택 시장의 수집 현황을 불러왔습니다.' : '지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.')}</p>
@@ -196,6 +252,8 @@
           <div><small>이력 관측</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.observation_count)}</strong></div>
           <div><small>수집 소스</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.successful_source_count)}</strong></div>
         </div>
+        <section class="ngi-market-words" aria-label="Market trend words"><div class="ngi-market-words-head"><strong>${selectedRegion ? "국가별 주요 단어" : "전 세계 주요 단어"}</strong><span>${number(marketWordStats.length)}개 단어</span></div><div class="ngi-market-word-list">${marketWordMarkup}</div></section>
+        <div class="ngi-word-insight" data-word-insight role="status" aria-live="polite">단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다.</div>
         ${selectedMarketAnalysisMarkup}
         <div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>') : '<p>국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.</p>'}</div>
       </aside></div>
@@ -313,9 +371,10 @@
     }).join("");
     root.innerHTML = `
       <section class="ngi-shell" aria-label="Global intelligence dashboard">
-        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / 신호 인텔리전스</span><h2>Global Command Center</h2><p>국가별 신호와 수집 상태를 한눈에 비교하고 승인된 트렌드만 제작으로 전달합니다.</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
+        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / GLOBAL TREND INTELLIGENCE</span><h2>글로벌 트렌드 인텔리전스</h2><p>전 세계 핵심 단어와 국가별 확산 흐름</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
+        <div class="ngi-map-intelligence">${mapMarkup}</div>
         <div class="ngi-kpis"><div><small>발견 신호</small><strong>${number(total)}</strong></div><div><small>관측 시장</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong><small class="ngi-kpi-detail">최신 신호 ${number(freshMarkets)} · 과거 신호만 ${number(staleOnlyMarkets)}</small></div><div><small>관측 출처</small><strong>${number(sources)}</strong></div><div><small>시장 수집 범위</small><strong>${pct(coveragePct)}</strong></div></div>
-        <div class="ngi-map-intelligence">${mapMarkup}${trendPropagationPanel}${crossMarketMarkup}${crossLanguageMarkup}</div>
+        ${trendPropagationPanel}${crossMarketMarkup}${crossLanguageMarkup}
         ${identityCandidateMarkup}
         ${intelligencePanels}
         ${pipelineMarkup}
@@ -333,6 +392,21 @@
         <div class="ngi-grid">${cards || '<div class="ngi-empty">표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.</div>'}<div class="ngi-filter-empty" role="status" hidden>조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.</div></div>
         <footer class="ngi-foot">국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.</footer>
       </section>`;
+    const wordInsight = root.querySelector("[data-word-insight]");
+    root.querySelectorAll("[data-map-word]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const term = String(button.dataset.mapWord || "");
+        const related = trends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));
+        const marketCodes = [...new Set(related.map((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase()).filter(Boolean))];
+        root.querySelectorAll("[data-map-word]").forEach((node) => node.classList.toggle("is-selected", node === button));
+        if (wordInsight) {
+          const marketNames = marketCodes.map((code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code);
+          const titles = [...new Set(related.map((trend) => String(trend.topic || "").trim()).filter(Boolean))].slice(0, 3);
+          wordInsight.innerHTML = `<strong>${esc(term)}</strong><span>${number(related.length)}개 관측 · ${number(marketCodes.length)}개 국가</span><small>${marketNames.map(esc).join(" · ") || "국가 정보 미제공"}</small><p>${titles.map(esc).join(" / ") || "연관 트렌드 정보가 없습니다."}</p>`;
+          window.NEXUS_I18N?.apply(wordInsight);
+        }
+      });
+    });
     const countryFilter = root.querySelector('[data-filter="country"]');
     const categoryFilter = root.querySelector('[data-filter="category"]');
     const filterSummary = root.querySelector(".ngi-filter-summary");
