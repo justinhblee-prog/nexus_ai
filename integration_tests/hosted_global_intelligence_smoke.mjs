@@ -14,14 +14,14 @@ const intelligence = {
   regions: [{ country_code: "KR", trend_count: 2 }],
   country_coverage: [{ country_code: "KR", trend_count: 2 }],
   cross_market_topics: [{
-    topic: "NEXUS Global Radar Signal 인공지능 인공지능",
+    topic: "NEXUS Global Radar Signal 인공지능",
     market_count: 2,
     source_count: 3,
     regions: ["KR", "US"]
   }],
   trends: [
     {
-      topic: "NEXUS Global Radar Signal 인공지능 인공지능",
+      topic: "NEXUS Global Radar Signal 인공지능",
       country_code: "KR",
       category: "technology",
       source: "Google Trends KR",
