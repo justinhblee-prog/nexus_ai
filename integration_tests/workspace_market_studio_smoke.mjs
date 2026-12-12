@@ -155,6 +155,25 @@ try {
   if (!englishIntelligenceText.includes("2 markets · 2 sources") || !englishIntelligenceText.includes("0 jobs")) {
     throw new Error("English UI locale did not translate interpolated cross-market and workflow counts");
   }
+  const englishPreviewAlt = await page.evaluate(() => {
+    const image = document.createElement("img");
+    image.alt = "비공개 미디어 미리보기";
+    document.body.append(image);
+    window.NEXUS_I18N.apply(image);
+    const result = image.alt;
+    image.remove();
+    return result;
+  });
+  if (englishPreviewAlt !== "Private media preview") throw new Error("English locale did not translate private-media preview alternative text");
+  const englishKeyframeLabels = await page.evaluate(() => [
+    window.NEXUS_I18N.translate("자동"),
+    window.NEXUS_I18N.translate("키프레임 속성"),
+    window.NEXUS_I18N.translate("클립 시작 기준 키프레임 시간(ms)"),
+    window.NEXUS_I18N.translate("키프레임 값"),
+  ]);
+  if (englishKeyframeLabels.join("|") !== "Auto|Keyframe property|Keyframe time from clip start (ms)|Keyframe value") {
+    throw new Error("English locale did not translate keyframe controls: " + englishKeyframeLabels);
+  }
   const englishDynamicLabels = await page.evaluate(() => [
     window.NEXUS_I18N.translate("1차 승인 요청: Future Leak"),
     window.NEXUS_I18N.translate("관측 출처 열기: Google Trends"),
@@ -193,6 +212,25 @@ try {
   }
   if (!japaneseIntelligenceText.includes("2市場 · 2情報源") || !japaneseIntelligenceText.includes("0件のジョブ")) {
     throw new Error("Japanese UI locale did not translate interpolated cross-market and workflow counts");
+  }
+  const japanesePreviewAlt = await page.evaluate(() => {
+    const image = document.createElement("img");
+    image.alt = "비공개 미디어 미리보기";
+    document.body.append(image);
+    window.NEXUS_I18N.apply(image);
+    const result = image.alt;
+    image.remove();
+    return result;
+  });
+  if (japanesePreviewAlt !== "非公開メディアのプレビュー") throw new Error("Japanese locale did not translate private-media preview alternative text");
+  const japaneseKeyframeLabels = await page.evaluate(() => [
+    window.NEXUS_I18N.translate("자동"),
+    window.NEXUS_I18N.translate("키프레임 속성"),
+    window.NEXUS_I18N.translate("클립 시작 기준 키프레임 시간(ms)"),
+    window.NEXUS_I18N.translate("키프레임 값"),
+  ]);
+  if (japaneseKeyframeLabels.join("|") !== "自動|キーフレーム属性|クリップ開始からのキーフレーム時間 (ms)|キーフレーム値") {
+    throw new Error("Japanese locale did not translate keyframe controls: " + japaneseKeyframeLabels);
   }
   const japaneseDynamicLabels = await page.evaluate(() => [
     window.NEXUS_I18N.translate("1차 승인 요청: Future Leak"),
