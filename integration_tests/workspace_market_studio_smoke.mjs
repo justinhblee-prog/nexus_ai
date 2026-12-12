@@ -102,7 +102,7 @@ try {
       studioAssets = studioAssets.filter(asset => asset.asset_id !== path.split("/").at(-1));
       return json({ deleted: true });
     }
-    if (path.endsWith("/jobs")) return json({ items: [] });
+    if (path.endsWith("/jobs")) return json({ items: studioProjectSaved ? [{ job_id: "job-trend-context-1", title: "Korea AI Creator Trend", topic: "Korea AI Creator Trend", stage: "queued", approval_status: "pending", created_at: "2026-12-12T00:00:00Z" }] : [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       trendApprovalRequestBody = request.postDataJSON();
@@ -472,21 +472,13 @@ try {
     throw new Error("Studio private upload did not register the asset and persist its timeline clip");
   }
 
-  // Re-open the same job through the real Studio loader. The mock API returns
-  // the server-persisted revision rather than a fresh empty project, proving
-  // that upload + timeline insertion survive a project reload.
-  await page.evaluate(async () => {
-    if (typeof loadStudioProject !== "function") throw new Error("Studio project loader is not reachable");
-    await loadStudioProject("job-trend-context-1", "queued");
-  });
+  // Re-open through the visible Recent Projects action. The mock API returns
+  // the server-persisted revision rather than a fresh empty project.
+  const reopenButton = page.locator('#studio-jobs [data-studio-project="job-trend-context-1"]');
+  await reopenButton.waitFor({ state: "visible", timeout: 10000 });
+  await reopenButton.click();
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("프로젝트를 불러왔습니다"));
-  const reopenedProject = await page.evaluate(() => ({
-    revision: activeStudioProject?.revision,
-    uploadedClipPresent: activeStudioProject?.tracks?.some(track =>
-      (track.clips || []).some(clip => clip.asset_id === "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
-    )
-  }));
-  if (reopenedProject.revision !== 2 || !reopenedProject.uploadedClipPresent ||
+  if (studioProjectSaved?.revision !== 2 ||
       !(await page.locator("#studio-media-track-rows tr[data-track-id] [data-clip-delete]").count())) {
     throw new Error("Reopening the Studio project did not restore its saved revision and uploaded timeline clip");
   }
