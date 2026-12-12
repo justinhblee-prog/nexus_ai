@@ -594,3 +594,13 @@ for _contract_name, _contract_test in tuple(globals().items()):
             _contract_name,
             _bind_global_intelligence_contract(_contract_test),
         )
+
+def test_browser_smoke_exercises_real_pointer_hit_inside_country_shape():
+    smoke = (ROOT / "integration_tests" / "hosted_global_intelligence_smoke.mjs").read_text(encoding="utf-8")
+
+    assert "path.getBBox()" in smoke
+    assert 'typeof path.isPointInFill !== "function"' in smoke
+    assert "point.matrixTransform(matrix)" in smoke
+    assert 'usaPath.click({ position: pointerTarget })' in smoke
+    assert "A real pointer click inside the USA country shape did not select that country" in smoke
+
