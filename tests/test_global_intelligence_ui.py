@@ -593,6 +593,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(r"/^(\d+)개 관측 · (\d+)개 시장$/", locale)
         self.assertIn(r"/^(\d+)개 시장$/", locale)
 
+    def test_global_intelligence_fallback_labels_are_localized(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for label in ("전 세계", "제목 미확인", "출처 점수", "수집 소스", "선택 트렌드 뉴스 근거 조회 · 최근 7일"):
+            self.assertIn(label, source)
+            self.assertIn(f'dictionaries.en["{label}"]', locale)
+            self.assertIn(f'dictionaries.ja["{label}"]', locale)
+
 
 if __name__ == "__main__":
     unittest.main()
