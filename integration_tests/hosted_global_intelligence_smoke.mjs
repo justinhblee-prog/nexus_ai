@@ -314,7 +314,9 @@ try {
       sourceLink: i18n.translate("출처 ↗"),
       observedSourceLink: i18n.translate("관측 출처 ↗"),
       identityEvidenceLink: i18n.translate("식별 근거 ↗"),
-      staleBadge: i18n.translate("· 이전 관측")
+      staleBadge: i18n.translate("· 이전 관측"),
+      marketMetric: i18n.translate("3개 시장"),
+      signalMetric: i18n.translate("8개 신호 · 3개 시장")
     };
     i18n.setLocale("ko");
     return { en, enValues, jaValues };
