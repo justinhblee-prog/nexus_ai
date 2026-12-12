@@ -777,8 +777,6 @@
  dictionaries.en["수집 소스"]="Collection sources"; dictionaries.ja["수집 소스"]="収集ソース";
  dictionaries.en["선택 트렌드 뉴스 근거 조회 · 최근 7일"]="Retrieve news evidence for selected trend · last 7 days";
  dictionaries.ja["선택 트렌드 뉴스 근거 조회 · 최근 7일"]="選択したトレンドのニュース根拠を取得・過去7日間";
-})();
-
 
  dictionaries.en["작업공간 모드"]="Workspace mode";
  dictionaries.ja["작업공간 모드"]="ワークスペースモード";
@@ -800,3 +798,4 @@
  dictionaries.ja["글로벌 분석 · 국가·출처·점수·변화를 비교합니다."]="グローバル分析 · 市場・ソース・スコア・変化を比較します。";
  dictionaries.en["이그제큐티브 · 작업 큐·승인·운영 안정성을 우선합니다."]="Executive · prioritizes job queues, approvals, and operational reliability.";
  dictionaries.ja["이그제큐티브 · 작업 큐·승인·운영 안정성을 우선합니다."]="エグゼクティブ · ジョブキュー・承認・運用の安定性を優先します。";
+})();
