@@ -10,6 +10,8 @@ let voicePreviewBody = null;
 let createJobBody = null;
 let preferencesSaveBody = null;
 const studioAssetId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const uploadedStudioAssetId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+let studioAssetUploadCount = 0;
 let studioAssets = [{
   asset_id: studioAssetId, asset_kind: "image", media_type: "image/png", size_bytes: 68
 }];
@@ -69,11 +71,29 @@ try {
     }
     if (path.endsWith("/studio-project") && request.method() === "GET") return json({ project: null });
     if (path.endsWith("/studio-project") && request.method() === "PUT") {
-      studioProjectSaved = request.postDataJSON().project;
-      studioProjectSaved = { ...studioProjectSaved, revision: 1 };
-      return json({ saved: true, revision: 1, project: studioProjectSaved });
+      const body = request.postDataJSON();
+      studioProjectSaved = { ...body.project, revision: Number(body.expected_revision || 0) + 1 };
+      return json({ saved: true, revision: studioProjectSaved.revision, project: studioProjectSaved });
+    }
+    if (path.endsWith("/studio-project/commands") && request.method() === "POST") {
+      const body = request.postDataJSON();
+      const project = structuredClone(studioProjectSaved);
+      if (body.command?.type === "delete") {
+        const track = project.tracks.find(item => item.id === body.command.track_id);
+        if (track) track.clips = (track.clips || []).filter(clip => clip.id !== body.command.clip_id);
+      }
+      studioProjectSaved = { ...project, revision: Number(body.expected_revision) + 1 };
+      return json({ project: studioProjectSaved });
     }
     if (path.endsWith("/studio-assets") && request.method() === "GET") return json({ assets: studioAssets });
+    if (path.endsWith("/studio-assets") && request.method() === "POST") {
+      studioAssetUploadCount += 1;
+      const asset = {
+        asset_id: uploadedStudioAssetId, asset_kind: "image", media_type: "image/png", size_bytes: 68
+      };
+      studioAssets.push(asset);
+      return json({ asset });
+    }
     if (path.endsWith("/signed-url")) return json({
       url: "https://example.supabase.co/private-media", media_type: "image/png", expires_in: 300
     });
@@ -438,6 +458,30 @@ try {
   if (studioAssetDeleteCount !== 1 || studioAssets.length !== 0) {
     throw new Error("Studio media-bin deletion did not remove the private asset through the authenticated API");
   }
+
+  await page.locator("#studio-media-file").setInputFiles({
+    name: "nexus-private-source.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9XcAAAAASUVORK5CYII=", "base64")
+  });
+  await page.locator("#studio-media-upload").click();
+  const uploadedAssetRow = page.locator("#studio-media-bin-items [data-bin-asset='" + uploadedStudioAssetId + "']");
+  await uploadedAssetRow.waitFor({ state: "visible", timeout: 10000 });
+  if (studioAssetUploadCount !== 1 || studioProjectSaved?.revision !== 2 ||
+      !studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
+    throw new Error("Studio private upload did not register the asset and persist its timeline clip");
+  }
+  await uploadedAssetRow.locator("[data-bin-preview]").click();
+  await page.locator("#studio-media-preview img").waitFor({ state: "visible", timeout: 10000 });
+  const uploadedClipDelete = page.locator("#studio-media-track-rows tr[data-track-id] [data-clip-delete]");
+  await uploadedClipDelete.first().click();
+  await page.locator("#studio-media-bin-refresh").click();
+  await page.waitForFunction(() => document.querySelectorAll("#studio-media-bin-items [data-bin-asset]").length === 0);
+  if (studioAssetDeleteCount !== 2 || studioAssets.length !== 0 ||
+      studioProjectSaved?.revision !== 3 ||
+      studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
+    throw new Error("Deleting the last timeline clip did not clean up its private media object and revisioned project");
+  }
   const viewportChecks = [];
   for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
@@ -482,7 +526,7 @@ try {
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", privateMediaLifecycle: "passed", privateMediaUpload: "passed", mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }
