@@ -155,6 +155,15 @@ try {
   if (!englishIntelligenceText.includes("2 markets · 2 sources") || !englishIntelligenceText.includes("0 jobs")) {
     throw new Error("English UI locale did not translate interpolated cross-market and workflow counts");
   }
+  const englishDynamicLabels = await page.evaluate(() => [
+    window.NEXUS_I18N.translate("1차 승인 요청: Future Leak"),
+    window.NEXUS_I18N.translate("관측 출처 열기: Google Trends"),
+    window.NEXUS_I18N.translate("공통 관측 트렌드 선택: Shared AI Trend"),
+    window.NEXUS_I18N.translate("검증된 다국어 주제 선택: Future Leak"),
+  ]);
+  if (englishDynamicLabels.join("|") !== "Request first-stage approval: Future Leak|Open source observation: Google Trends|Select shared observed trend: Shared AI Trend|Select verified multilingual topic: Future Leak") {
+    throw new Error("English UI locale did not translate dynamic trend action labels and accessibility names: " + englishDynamicLabels.join("|"));
+  }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "작업 준비"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "Preparing job");
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "예약 시간을 변경했습니다."; });
@@ -184,6 +193,15 @@ try {
   }
   if (!japaneseIntelligenceText.includes("2市場 · 2情報源") || !japaneseIntelligenceText.includes("0件のジョブ")) {
     throw new Error("Japanese UI locale did not translate interpolated cross-market and workflow counts");
+  }
+  const japaneseDynamicLabels = await page.evaluate(() => [
+    window.NEXUS_I18N.translate("1차 승인 요청: Future Leak"),
+    window.NEXUS_I18N.translate("관측 출처 열기: Google Trends"),
+    window.NEXUS_I18N.translate("공통 관측 트렌드 선택: Shared AI Trend"),
+    window.NEXUS_I18N.translate("검증된 다국어 주제 선택: Future Leak"),
+  ]);
+  if (japaneseDynamicLabels.join("|") !== "一次承認を申請: Future Leak|出典の観測を開く: Google Trends|共通観測トレンドを選択: Shared AI Trend|検証済み多言語トピックを選択: Future Leak") {
+    throw new Error("Japanese UI locale did not translate dynamic trend action labels and accessibility names: " + japaneseDynamicLabels.join("|"));
   }
   await page.locator("#studio-project-status").evaluate(el => { el.textContent = "영상 생성"; });
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent === "動画生成中");
