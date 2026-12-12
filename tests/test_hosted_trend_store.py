@@ -688,3 +688,27 @@ def test_cross_market_source_count_dedupes_case_variants_of_same_provider_name()
     topic = next(item for item in merged if item["topic"] == "Case-insensitive source")
     assert topic["source_count"] == 1
     assert topic["markets_without_source_evidence"] == []
+
+def test_url_only_same_market_signals_keep_distinct_articles_and_rank_cohorts():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "",
+             "source_url": "https://feed-one.example/ai-agents",
+             "created_at": "2026-12-10T09:00:00Z", "rank_no": 1},
+            {"region": "KR", "topic": "AI agents", "source_name": None,
+             "source_url": "https://feed-two.example/ai-agents",
+             "created_at": "2026-12-10T09:01:00Z", "rank_no": 2},
+        ],
+        [{"status": "success", "completed_at": "2026-12-10T09:02:00Z",
+          "source_summary": {}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert len(result["items"]) == 2
+    assert result["market_summary"]["KR"]["signal_count"] == 2
+    assert result["market_summary"]["KR"]["source_count"] == 2
+    assert [item["source_rank_percentile"] for item in result["items"]] == [None, None]
+
