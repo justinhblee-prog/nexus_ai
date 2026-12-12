@@ -132,7 +132,8 @@ try {
     throw new Error("Selecting a word replaced the primary world map");
   }
 
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
   await radar.locator(".ngi-market-words-head strong").filter({ hasText: "국가별 주요 단어" }).waitFor({ state: "visible" });
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a country replaced the primary world map");
@@ -144,8 +145,10 @@ try {
   // Race two country requests: the older US response is deliberately slower.
   // The newer KR selection must remain authoritative without replacing the map.
   await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.raceIdentity = "preserve-map"; });
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
   await page.waitForFunction(() => {
     const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
     return detail && !detail.hasAttribute("aria-busy");
@@ -162,8 +165,10 @@ try {
 
   // The map must remain mounted while the selected country's data is loading.
   delayKRIntelligence = true;
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
   await page.waitForFunction(() => {
     const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
     return detail?.hasAttribute("aria-busy") && detail.querySelector(".ngi-detail-loading");
@@ -193,8 +198,10 @@ try {
 
   // A stale request failure must be ignored just like a stale success response.
   failDelayedUSIntelligence = true;
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
   await page.waitForFunction(() => {
     const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
     return detail && !detail.hasAttribute("aria-busy");
