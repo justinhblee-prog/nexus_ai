@@ -401,10 +401,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         # Source URL is part of article identity. Same-title articles from one
         # feed must not inherit each other's historical measurements.
         observation_url = normalize_source_url(observation.get("source_url")) or None
-        # The normalized article URL is the stable article identity.
-        # Provider display names can be absent or change between scans.
         key = (
             str(observation.get("region") or "").upper(),
+            str(observation.get("source_name") or "").strip().casefold(),
             " ".join(str(observation.get("topic") or "").casefold().split()),
             observation_url,
         )
@@ -416,6 +415,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     def earliest_observation_for_item(item):
         key = (
             str(item.get("region") or "").upper(),
+            str(item.get("source_name") or "").strip().casefold(),
             " ".join(str(item.get("topic") or "").casefold().split()),
             normalize_source_url(item.get("source_url")) or None,
         )
@@ -425,6 +425,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     def latest_observation_for_item(item):
         key = (
             str(item.get("region") or "").upper(),
+            str(item.get("source_name") or "").strip().casefold(),
             " ".join(str(item.get("topic") or "").casefold().split()),
             normalize_source_url(item.get("source_url")) or None,
         )

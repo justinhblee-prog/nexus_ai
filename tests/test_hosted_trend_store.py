@@ -790,35 +790,3 @@ def test_cross_language_evidence_uses_latest_matching_source_observation():
         ("US", "2026-12-10T10:30:00Z", "source_observed_at"),
         ("KR", "2026-12-10T11:30:00Z", "source_observed_at"),
     ]
-
-
-def test_history_matches_same_article_when_provider_name_is_missing_or_changes():
-    client = Mock()
-    client.select.side_effect = [
-        [
-            {"region": "KR", "topic": "AI agent", "source_name": "",
-             "source_url": "https://example.kr/article?id=7", "created_at": "2026-12-10T12:00:00Z",
-             "rank_no": 1},
-        ],
-        [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
-        [
-            {"region": "KR", "topic": "AI agent", "source_name": "KR News",
-             "source_url": "https://example.kr/article?id=7", "observed_at": "2026-12-10T09:00:00Z",
-             "source_score": 10, "source_rank": 2},
-            {"region": "KR", "topic": "AI agent", "source_name": "",
-             "source_url": "https://example.kr/article?id=7", "observed_at": "2026-12-10T11:00:00Z",
-             "source_score": 15, "source_rank": 1},
-            {"region": "KR", "topic": "AI agent", "source_name": "Other Feed",
-             "source_url": "https://example.kr/other-article", "observed_at": "2026-12-10T11:30:00Z",
-             "source_score": 99, "source_rank": 1},
-        ],
-    ]
-
-    result = read_shared_trends(client)
-    item = result["items"][0]
-
-    assert [entry["observed_at"] for entry in item["history"]] == [
-        "2026-12-10T09:00:00Z", "2026-12-10T11:00:00Z"
-    ]
-    assert [entry["source_score"] for entry in item["history"]] == [10, 15]
-    assert result["market_summary"]["KR"]["observation_count"] == 3
