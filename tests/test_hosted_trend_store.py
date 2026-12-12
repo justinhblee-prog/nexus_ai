@@ -799,6 +799,10 @@ def test_history_matches_same_article_when_provider_name_is_missing_or_changes()
             {"region": "KR", "topic": "AI agent", "source_name": "",
              "source_url": "https://example.kr/article?id=7", "created_at": "2026-12-10T12:00:00Z",
              "rank_no": 1},
+            # A renamed provider label must not duplicate the same article URL.
+            {"region": "KR", "topic": "AI agent", "source_name": "KR News",
+             "source_url": "https://example.kr/article?id=7", "created_at": "2026-12-10T12:00:00Z",
+             "rank_no": 1},
         ],
         [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
         [
@@ -817,6 +821,7 @@ def test_history_matches_same_article_when_provider_name_is_missing_or_changes()
     result = read_shared_trends(client)
     item = result["items"][0]
 
+    assert len(result["items"]) == 1
     assert [entry["observed_at"] for entry in item["history"]] == [
         "2026-12-10T09:00:00Z", "2026-12-10T11:00:00Z"
     ]
