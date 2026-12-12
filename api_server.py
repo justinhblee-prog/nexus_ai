@@ -6001,7 +6001,11 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
-            "observed_at": item.get("created_at"),
+            # A row's created_at is when NEXUS stored the signal, not when
+            # the provider observed it. Keep it out of normalize_trend's
+            # observed_at fallback so the API never invents source chronology.
+            "observed_at": item.get("observed_at"),
+            "created_at": None,
         } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
