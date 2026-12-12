@@ -380,7 +380,11 @@
 
  // Global diffusion map: keep dynamic evidence and playback copy localized in all supported locales.
  dictionaries.en["원문 ↗"]="Original ↗";
+ dictionaries.en["출처 ↗"]="Source ↗";
+ dictionaries.en["근거 ↗"]="Evidence ↗";
  dictionaries.ja["원문 ↗"]="原文 ↗";
+ dictionaries.ja["출처 ↗"]="出典 ↗";
+ dictionaries.ja["근거 ↗"]="根拠 ↗";
  dictionaries.en["· 최초 관측"]="· First observed";
  dictionaries.ja["· 최초 관측"]="· 初回観測";
  const mapCopy = {
