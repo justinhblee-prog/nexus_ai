@@ -1065,3 +1065,12 @@
 
 @keyframes ngi-word-breathe{0%,100%{opacity:.78;filter:brightness(.92)}50%{opacity:1;filter:brightness(1.2)}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-map-word{animation:none}}
+
+
+/* Compress the dashboard masthead so the world map enters the first viewport sooner. */
+#global-intelligence-root .ngi-shell{gap:12px}
+#global-intelligence-root .ngi-shell>.ngi-header{padding:8px 14px;min-height:0;gap:10px;border-radius:12px}
+#global-intelligence-root .ngi-header h2{font-size:clamp(18px,1.6vw,22px);line-height:1.1;margin:1px 0}
+#global-intelligence-root .ngi-header p{font-size:10px;margin:0}
+#global-intelligence-root .ngi-header .ngi-kicker{font-size:9px;letter-spacing:.12em}
+#global-intelligence-root .ngi-live{font-size:9px;padding:4px 8px}
