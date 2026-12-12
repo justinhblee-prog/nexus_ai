@@ -807,7 +807,7 @@
       }
     };
     document.addEventListener("nexus:localechange", () => {
-      root.querySelectorAll(".ngi-detail-loading[data-i18n], .ngi-loading-label[data-i18n]").forEach((status) => {
+      root.querySelectorAll(".ngi-detail-loading[data-i18n], .ngi-loading-label[data-i18n], [data-gdelt-evidence][data-i18n]").forEach((status) => {
         const sourceLabel = status.dataset.i18n || status.textContent;
         status.textContent = window.NEXUS_I18N?.translate?.(sourceLabel) || sourceLabel;
       });
