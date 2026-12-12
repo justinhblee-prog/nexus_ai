@@ -197,7 +197,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("data-cross-topic", self.js)
         self.assertIn("relatedTrend = trends.find", self.js)
         self.assertIn("if (relatedTrend) el.addEventListener", self.js)
-        self.assertIn("Global Command Center", self.js)
+        self.assertIn("글로벌 트렌드 인텔리전스", self.js)
         self.assertIn('url.searchParams.set("region", region)', self.js)
         self.assertIn('render(detached, data, selectTrend, pipeline, normalizedRegion, () => {}, fetchEvidence)', self.js)
         self.assertIn("onRegionSelect?.(countryFilter.value)", self.js)
