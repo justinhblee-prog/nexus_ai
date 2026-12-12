@@ -675,3 +675,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Vercel's latest READY Preview remains deployment `dpl_3Tiop5qSNbJXS7AKr6iyd8etbZ49`, source `af2e94da2e079cf173076ae8caa8d9c4776c4a78`; it does not include the new media-bin locale patch at `fadbc275c23ac2e6b7245b438a9ed392474d305f`. No new deployment was forced; keep Preview deployment for the final integrated change set rather than deploying each small commit.
 - Live Supabase remains unchanged. No production migration, worker activation, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment was performed.
 - Remaining acceptance gates: real signed-in user journey and private media lifecycle on the deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS device acceptance; approved rollout window and restorable backup for seven pending live migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+
+## Superseding dashboard update — 2026-12-12
+
+- The primary dashboard surface is now a large global word cloud over the world map; compact KPIs and secondary analytics sit below it.
+- Up to 24 global trend terms are positioned by observed market geography. Font size is based only on trend-record frequency; color denotes distinct observed market count. The right rail switches between global and selected-country word chips.
+- Country selection preserves the map DOM and updates only the right rail; word selection reveals associated trend records and observed markets. The map word labels do not block country clicks.
+- KO/EN/JA copy and accessibility labels are covered. Exact code HEAD `8f9ec977c89d81a17a5f48e6e7c9ebea942f2fbc` passed 1,201 Python tests, browser/responsive UI validation, MP4 render integration 6/6, Windows backup/restore, Graphify, and isolated Supabase migration/RLS/ACL validation (runs 48912299947, 48912299969, 48912299944, 48912300024).
+- PR #175 remains Draft/Open. Vercel Preview has not yet been updated: its deployment API returned HTTP 402 `api-deployments-free-per-day` with a 24-hour retry window. Existing Preview alias remains on source SHA `cf2e7b1609762e22cd995f9a4d6ace9e58ac291b`; the word-cloud code is not visible at that URL yet. No Production deployment or live DB change.
