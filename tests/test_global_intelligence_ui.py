@@ -308,6 +308,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('button.setAttribute("aria-busy", "true")', self.js)
         self.assertIn('button.removeAttribute("aria-busy")', self.js)
         self.assertIn('button.dataset.i18n = "다시 조회 · 최근 7일"', self.js)
+        self.assertIn('[data-gdelt-evidence][data-i18n]', self.js)
 
     def test_dashboard_replays_persisted_market_history_by_date(self):
         self.assertIn('data.market_timeseries', self.js)
