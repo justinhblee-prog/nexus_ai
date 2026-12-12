@@ -577,3 +577,15 @@ for _contract_name, _contract_test in tuple(globals().items()):
             _contract_name,
             _bind_global_intelligence_contract(_contract_test),
         )
+
+
+def test_global_intelligence_accessible_aria_labels_are_localized_in_japanese():
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    for phrase in (
+        "Selected trend propagation",
+        "Markets with the same observed topic",
+        "Chronological source observations",
+    ):
+        assert f'dictionaries.ja["{phrase}"]' in source
+        assert f'dictionaries.ja["{phrase}"]!="{phrase}"' not in source
