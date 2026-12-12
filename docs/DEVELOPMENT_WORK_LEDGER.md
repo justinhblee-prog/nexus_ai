@@ -1653,3 +1653,16 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Vercel's latest READY Preview remains deployment `dpl_3Tiop5qSNbJXS7AKr6iyd8etbZ49`, source `af2e94da2e079cf173076ae8caa8d9c4776c4a78`; it does not include the new media-bin locale patch at `fadbc275c23ac2e6b7245b438a9ed392474d305f`. No new deployment was forced; keep Preview deployment for the final integrated change set rather than deploying each small commit.
 - Live Supabase remains unchanged. No production migration, worker activation, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment was performed.
 - Remaining acceptance gates: real signed-in user journey and private media lifecycle on the deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS device acceptance; approved rollout window and restorable backup for seven pending live migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+
+## Superseding exact-HEAD verification — 2026-12-12, dynamic Global Intelligence action labels
+
+- Verified application/test HEAD: `95067fdfac65a4aae90d9a53b76719814b300e4d`. PR #175 remains OPEN / DRAFT / UNMERGED.
+- Added EN/JA dynamic formatters for the interpolated accessibility/action labels used by trend cards and evidence controls: first-stage approval request, open source observation, select shared observed trend, and select verified multilingual topic. Values such as source names and trend titles are preserved while the action phrase is localized.
+- Added Python contract assertions and real browser locale assertions for all four dynamic labels in both English and Japanese.
+- All four NEXUS-owned CI workflows completed SUCCESS on the exact application/test HEAD:
+  - NEXUS validation [48906761905](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48906761905): **1,200 Python tests**, frontend syntax passed.
+  - UI/runtime [48906761895](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48906761895): browser interaction and responsive viewport checks passed; production-image MP4 integration **6/6**; Windows encrypted backup and isolated restore passed.
+  - Graphify [48906762017](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48906762017): **3,617 nodes / 8,146 edges / 305 source files**, validation and privacy exclusions passed.
+  - Isolated Supabase [48906761919](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48906761919): fresh migration replay, PKCE concurrency, workspace RLS isolation, platform-variant isolation, Studio settings/trend history, scheduled upload claim/cancel/recovery, privileged ACL checks, and DB lint passed; **No schema errors found**.
+- The open browser preview alias `neural-network-git-fix-nexus-discussed-a9dfb5-justinhblee-9540.vercel.app` currently resolves to READY deployment `dpl_499PAMgw5bRJSGoupt3BdED9shi9`, source commit `b72ae130f5eccf4dd74ec8f45a2c456c95dd9b4e`; it predates this dynamic-label code/test HEAD. No manual deployment was forced; keep the integrated Vercel preview refresh for the final grouped change set.
+- No live database mutation/migration, worker activation, provider publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment was performed.
