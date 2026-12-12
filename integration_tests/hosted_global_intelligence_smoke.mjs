@@ -120,6 +120,15 @@ try {
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a word replaced the primary world map");
   }
+
+  await radar.locator('.ngi-map-point[data-map-country="KR"]').click();
+  await page.waitForFunction(() => !document.querySelector("#global-intelligence-root [data-map-detail]")?.hasAttribute("aria-busy"));
+  if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
+    throw new Error("Selecting a country replaced the primary world map");
+  }
+  if (!(await radar.locator(".ngi-market-words").innerText()).trim()) {
+    throw new Error("Selected-country word cloud did not refresh in the right-side detail");
+  }
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
     throw new Error("Source-local score and score label were not displayed");
   }
