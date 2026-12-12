@@ -132,6 +132,44 @@ try {
     throw new Error("Selecting a word replaced the primary world map");
   }
 
+  // Exercise a real pointer hit inside the USA country path. Bounding-box center
+  // clicks are unreliable for SVG paths because neighboring countries overlap
+  // their rectangular bounds, so find an actual interior point and transform it
+  // into viewport coordinates before asking Playwright to click.
+  const usaPath = radar.locator('.ngi-country-shape[data-map-country="US"]');
+  const pointerTarget = await usaPath.evaluate((path) => {
+    const bounds = path.getBBox();
+    const rect = path.getBoundingClientRect();
+    const matrix = path.getScreenCTM();
+    if (!matrix || typeof path.isPointInFill !== "function") {
+      throw new Error("SVG fill hit-testing is unavailable in this browser");
+    }
+    const point = path.ownerSVGElement.createSVGPoint();
+    for (let row = 1; row < 40; row += 1) {
+      for (let column = 1; column < 40; column += 1) {
+        point.x = bounds.x + (bounds.width * column) / 40;
+        point.y = bounds.y + (bounds.height * row) / 40;
+        if (!path.isPointInFill(point)) continue;
+        const screen = point.matrixTransform(matrix);
+        if (screen.x >= rect.left && screen.x <= rect.right && screen.y >= rect.top && screen.y <= rect.bottom) {
+          return { x: screen.x - rect.left, y: screen.y - rect.top };
+        }
+      }
+    }
+    throw new Error("Could not find an interior pointer target for the USA country path");
+  });
+  await usaPath.click({ position: pointerTarget });
+  await page.waitForFunction(() => {
+    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
+    return detail && !detail.hasAttribute("aria-busy");
+  }, null, { timeout: 10000 });
+  if (await radar.locator('.ngi-country-shape[data-map-country="US"].is-selected').count() !== 1) {
+    throw new Error("A real pointer click inside the USA country shape did not select that country");
+  }
+  if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
+    throw new Error("Pointer-based country selection replaced the mounted world map");
+  }
+
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
   await radar.locator(".ngi-market-words-head strong").filter({ hasText: "국가별 주요 단어" }).waitFor({ state: "visible" });
