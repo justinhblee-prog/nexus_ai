@@ -1,3 +1,16 @@
+## Authoritative status — 2026-12-13 — evidence-gated propagation routes
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; latest implementation change removes map arcs inferred from timestamp order.
+- Map selection retains the mounted world map; country requests update the right-side detail, use inline loading, and ignore stale responses. Existing Playwright coverage checks map identity, selected-country response races, delayed loading, and KO/EN/JA status changes.
+- Propagation map now draws a directional arc only for an explicit API relationship with supported market coordinates, kind `source_link` or `documented_association`, status `observed_relationship`, and at least one non-empty immutable evidence ID. Exact-title overlap, chronology, inferred links and hypotheses do not create observed arcs.
+- When the API has no qualifying relationships, the map deliberately draws no directional route; the source-observation timeline remains available and is labelled as chronology, not transmission.
+- KO/EN/JA translations and a regression contract were added. The API does not yet emit relationship records for ordinary exact-title overlap groups, so real source-backed cross-market arcs remain data-ingestion work, not a completed capability.
+- Implementation commits: `a96180ae237b81be5d4593731af1ea37e3879a77` (renderer), `dd8186f5e89e00be89d5da5c7e38f5a86c7149e1` (contract test), `55f5dd18da255a91a50a4597479798ae10be370e` (localization), `ee6b7aecd4edf1b75f21a9bc47a03df0b9c85068` (experience contract), `e2dcace72b61817312bbaa0f477c56debeae1747` (work ledger).
+- Exact-head CI for the final documentation tip must complete before verification is claimed. Vercel Preview may remain blocked by the Hobby/Free daily deployment limit; no paid upgrade or alternate host.
+- Safety: PR remains OPEN / DRAFT / UNMERGED. No live Supabase mutation/migration, worker activation, credential/Auth/ACL change, provider publication, Production deployment, merge, main write, force-push/history rewrite, or paid upgrade. Human approval remains mandatory before publishing.
+
+---
+
 ## Authoritative status — 2026-12-13 — exact PR #175 HEAD verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; current exact HEAD before this documentation update: `91a31456019c2c100a7d89cecb292018467a5db5`. PR remains **OPEN / DRAFT / UNMERGED**. The retired Shorts repository is not used.
