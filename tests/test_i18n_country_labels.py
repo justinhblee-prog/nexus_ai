@@ -21,7 +21,7 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
 
     def test_studio_media_and_review_copy_has_english_and_japanese_translations(self):
         source = (Path(__file__).resolve().parents[1] / "frontend" / "i18n.js").read_text(encoding="utf-8")
-        required = ["미디어 유형 또는 ID 검색","미디어 보관함 검색","프로젝트를 불러오면 업로드된 미디어가 표시됩니다.","미디어 트랙 · 클립 이동 / 트림 / 분할","트랙 / 클립","타임라인 시작(ms)","소스 시작(ms)","소스 종료(ms)","명령","미디어가 없습니다.","시작(ms)","종료(ms)","자막 내용","편집할 프로젝트가 없습니다.","선택한 연결 플랫폼별 파생본을 생성합니다. 사람의 최종 검수·승인 전에는 게시되지 않습니다.","최근 프로젝트","최종 검수 후 권한이 있는 소유자·관리자만 승인할 수 있습니다.","최종 승인 대기","요청자 본인 승인 금지","원본 미리보기","플랫폼별 파생본","최종 승인","반려","Studio 편집","작업 이력","영상 미리보기","인증 사용자","빠른 레이아웃 전환","주 메뉴"]
+        required = ["미디어 유형 또는 ID 검색","미디어 보관함 검색","미디어 보관함","프로젝트를 불러오면 업로드된 미디어가 표시됩니다.","미디어 트랙 · 클립 이동 / 트림 / 분할","트랙 / 클립","타임라인 시작(ms)","소스 시작(ms)","소스 종료(ms)","명령","미디어가 없습니다.","시작(ms)","종료(ms)","자막 내용","편집할 프로젝트가 없습니다.","선택한 연결 플랫폼별 파생본을 생성합니다. 사람의 최종 검수·승인 전에는 게시되지 않습니다.","최근 프로젝트","최종 검수 후 권한이 있는 소유자·관리자만 승인할 수 있습니다.","최종 승인 대기","요청자 본인 승인 금지","원본 미리보기","플랫폼별 파생본","최종 승인","반려","Studio 편집","작업 이력","영상 미리보기","인증 사용자","빠른 레이아웃 전환","주 메뉴"]
         for korean in required:
             with self.subTest(korean=korean):
                 self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]=', source)
