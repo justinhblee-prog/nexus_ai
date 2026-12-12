@@ -1,7 +1,7 @@
 """Tests for honest multi-market coverage aggregation."""
 from unittest.mock import Mock
 
-from hosted_trend_store import REGIONS, read_shared_trends
+from hosted_trend_store import REGIONS, merge_fallback_cross_market_topics, read_shared_trends
 from trend_identity import normalize_topic_identity
 from supabase_rest import SupabaseRestError
 
@@ -557,3 +557,44 @@ def test_falls_back_to_legacy_projection_for_postgres_undefined_column_sqlstate(
     assert result["cross_language_topics"] == []
     assert result["canonical_identity_metadata_available"] is False
     assert client.select.call_count == 5
+
+
+
+def test_fallback_market_signals_join_exact_title_overlap_without_claiming_source_observation_time():
+    existing = [{
+        "topic": "AI agents",
+        "match_method": "normalized_exact_title",
+        "regions": ["KR", "US"],
+        "market_count": 2,
+        "source_count": 2,
+        "market_evidence": [{
+            "region": "KR", "source_name": "KR Feed", "source_url": "https://kr.example/a",
+            "recorded_at": "2026-12-10T09:00:00Z", "timestamp_basis": "source_observed_at",
+        }],
+    }]
+    fallback = [
+        {"region": "JP", "topic": "AI agents", "source_name": "JP Feed",
+         "source_url": "https://jp.example/a", "created_at": "2026-12-10T10:00:00Z"},
+        {"region": "GLOBAL", "topic": "AI agents", "source_name": "Global Feed",
+         "created_at": "2026-12-10T10:01:00Z"},
+        {"region": "DE", "topic": "New exact title", "source_name": "DE Feed",
+         "source_url": "https://de.example/a", "created_at": "2026-12-10T10:02:00Z"},
+        {"region": "FR", "topic": " New   Exact Title ", "source_name": "FR Feed",
+         "source_url": "https://fr.example/a", "created_at": "2026-12-10T10:03:00Z"},
+    ]
+
+    merged = merge_fallback_cross_market_topics(existing, fallback)
+
+    ai_agents = next(item for item in merged if item["topic"] == "AI agents")
+    assert ai_agents["regions"] == ["JP", "KR", "US"]
+    assert ai_agents["market_count"] == 3
+    assert {item["region"] for item in ai_agents["market_evidence"]} == {"JP", "KR"}
+    jp_evidence = next(item for item in ai_agents["market_evidence"] if item["region"] == "JP")
+    assert jp_evidence["timestamp_basis"] == "signal_record_created_at"
+    assert jp_evidence["recorded_at"] == "2026-12-10T10:00:00Z"
+
+    normalized = next(item for item in merged if item["topic"] == "New exact title")
+    assert normalized["regions"] == ["DE", "FR"]
+    assert all(item["timestamp_basis"] == "signal_record_created_at" for item in normalized["market_evidence"])
+    assert all("GLOBAL" not in item["regions"] for item in merged)
+    assert existing[0]["regions"] == ["KR", "US"]
