@@ -181,9 +181,11 @@
 
  // Studio, review, and media-bin static workspace copy (KO -> EN/JA).
  dictionaries.en["미디어 유형 또는 ID 검색"]="Search media type or ID";
- dictionaries.ja["미디어 유형 또는 ID 검색"]="メディア種別またはIDを検索";
+ dictionaries.ja["미디어 유형 또는 ID 검색"]="メディアの種類またはIDを検索";
  dictionaries.en["미디어 보관함 검색"]="Search media library";
  dictionaries.ja["미디어 보관함 검색"]="メディアライブラリを検索";
+ dictionaries.en["미디어 보관함"]="Media library";
+ dictionaries.ja["미디어 보관함"]="メディアライブラリ";
  dictionaries.en["프로젝트를 불러오면 업로드된 미디어가 표시됩니다."]="Uploaded media appears when a project is loaded.";
  dictionaries.ja["프로젝트를 불러오면 업로드된 미디어가 표시됩니다."]="プロジェクトを読み込むとアップロード済みメディアが表示されます。";
  dictionaries.en["미디어 트랙 · 클립 이동 / 트림 / 분할"]="Media tracks · move / trim / split clips";
