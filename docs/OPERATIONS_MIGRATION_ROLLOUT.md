@@ -2,7 +2,7 @@
 
 **Status:** Prepared from the 2026-12-11 read-only reconciliation. NOT approved or executed.  
 **Project:** Supabase `ai_studio` (`lmdhgqfqvfyymfrovaty`)  
-**Candidate:** Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact PR HEAD `cd41eb4917775defea825df60b9e264d80177673`.
+**Candidate:** Draft PR [#175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact PR HEAD `fd3cdee8914236d0c0999a96b6a3e59a49b821fe`.
 
 ## 1. Latest recorded live state — read-only
 
