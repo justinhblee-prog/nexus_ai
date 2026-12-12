@@ -76,7 +76,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_status": _text(row.get("source_status"), 32),
         "stale": bool(row.get("stale", False)),
         "velocity_pct": velocity,
-        "observed_at": _text(row.get("observed_at") or row.get("created_at"), 40),
+        "observed_at": _text(row.get("observed_at"), 40),
     }
     # Import lazily to keep the URL normalizer usable by the identity module itself.
     from trend_identity import normalize_topic_identity
