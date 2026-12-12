@@ -340,6 +340,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("firstObservedByMarket", self.js)
         self.assertIn("시간상 가장 이른 기록", self.js)
         self.assertIn("이 시장의 첫 관측", self.js)
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for label in ("시간상 가장 이른 출처 관측", "이 시장의 첫 출처 관측", "추가 출처 관측", "저장 시각만 확인 · 출처 관측 순서 미확인"):
+            self.assertIn(f'"{label}"', locale)
         self.assertIn("기준 기록 이후", self.js)
         self.assertIn('is-market-first', self.js)
         self.assertIn('is-earliest-record', self.js)
