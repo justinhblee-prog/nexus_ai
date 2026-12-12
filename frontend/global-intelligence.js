@@ -395,7 +395,7 @@
     }).join("");
     root.innerHTML = `
       <section class="ngi-shell" aria-label="글로벌 트렌드 인텔리전스 대시보드">
-        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / 글로벌 트렌드 인텔리전스</span><h2>글로벌 트렌드 인텔리전스</h2><p>전 세계 핵심 단어와 국가별 확산 흐름</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
+        <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / 글로벌 트렌드 인텔리전스</span><h2>글로벌 트렌드 인텔리전스</h2><p>국가 간 트렌드 전파 경로와 시장별 관측 신호</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-map-intelligence">${mapMarkup}</div>
         ${wordAnalyticsMarkup}
         <div class="ngi-kpis"><div><small>발견 신호</small><strong>${number(total)}</strong></div><div><small>관측 시장</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong><small class="ngi-kpi-detail">최신 신호 ${number(freshMarkets)} · 과거 신호만 ${number(staleOnlyMarkets)}</small></div><div><small>관측 출처</small><strong>${number(sources)}</strong></div><div><small>시장 수집 범위</small><strong>${pct(coveragePct)}</strong></div></div>
