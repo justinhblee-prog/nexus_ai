@@ -33,6 +33,10 @@ try {
     const path = url.pathname;
     requests.push({ method: request.method(), path });
     const json = value => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+    if (path === "/api/__test-loading") {
+      await new Promise(resolve => setTimeout(resolve, Number(url.searchParams.get("delay")) || 400));
+      return json({ ok: true });
+    }
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
@@ -136,6 +140,24 @@ try {
   const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
+  await page.evaluate(() => {
+    window.__nexusLoadingProbe = Promise.all([
+      fetch("/api/__test-loading?delay=280"),
+      fetch("/api/__test-loading?delay=720")
+    ]);
+  });
+  const networkLoading = page.locator("#nexus-network-loading");
+  await networkLoading.waitFor({ state: "visible" });
+  if (!(await networkLoading.innerText()).includes("Loading data…") ||
+      (await networkLoading.getAttribute("aria-hidden")) !== "false") {
+    throw new Error("English shared network loading indicator did not show translated live status");
+  }
+  await page.waitForTimeout(360);
+  if (!(await networkLoading.isVisible())) {
+    throw new Error("Shared network loading indicator disappeared while a concurrent API request was still active");
+  }
+  await page.evaluate(() => window.__nexusLoadingProbe);
+  await networkLoading.waitFor({ state: "hidden" });
   if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("Generate multilingual AI dubbing track")) {
     throw new Error("English UI locale did not translate Studio controls");
   }
@@ -194,6 +216,17 @@ try {
   const japaneseLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("ja");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ja");
+  await page.evaluate(() => {
+    window.__nexusLoadingProbe = fetch("/api/__test-loading?delay=480");
+  });
+  const japaneseNetworkLoading = page.locator("#nexus-network-loading");
+  await japaneseNetworkLoading.waitFor({ state: "visible" });
+  if (!(await japaneseNetworkLoading.innerText()).includes("データを読み込み中…") ||
+      (await japaneseNetworkLoading.getAttribute("aria-hidden")) !== "false") {
+    throw new Error("Japanese shared network loading indicator did not show translated live status");
+  }
+  await page.evaluate(() => window.__nexusLoadingProbe);
+  await japaneseNetworkLoading.waitFor({ state: "hidden" });
   if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("多言語AI吹き替えトラックを生成")) {
     throw new Error("Japanese UI locale did not translate Studio controls");
   }
