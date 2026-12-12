@@ -1043,7 +1043,7 @@
 #global-intelligence-root .ngi-market-words-head strong{font-size:11px}
 #global-intelligence-root .ngi-market-words-head span{font-size:9px;color:var(--muted)}
 #global-intelligence-root .ngi-market-word-list{display:flex;flex-wrap:wrap;gap:6px}
-#global-intelligence-root .ngi-market-word{padding:5px 8px;border:1px solid #304660;border-radius:999px;background:#0d1b2c;color:#b9e9ff;font:700 10px/1.2 inherit;cursor:pointer}
+#global-intelligence-root .ngi-market-word{padding:5px 8px;border:1px solid #304660;border-radius:999px;background:#0d1b2c;color:#b9e9ff;font-family:inherit;font-size:10px;font-weight:700;line-height:1.2;cursor:pointer}
 #global-intelligence-root .ngi-market-word small{margin-left:4px;color:#8ea9c2;font-size:9px}
 #global-intelligence-root .ngi-market-words-empty{font-size:10px;color:var(--muted)}
 #global-intelligence-root .ngi-word-insight{display:grid;gap:4px;min-height:66px;padding:10px;border-left:2px solid #63d9ff;border-radius:0 8px 8px 0;background:#0a1422;color:var(--muted);font-size:10px;line-height:1.5}
