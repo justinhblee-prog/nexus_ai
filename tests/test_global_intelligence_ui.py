@@ -572,7 +572,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_global_intelligence_source_and_evidence_link_labels_are_localized(self):
         source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
         locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-        for korean_label in ("출처 ↗", "근거 ↗"):
+        for korean_label in ("출처 ↗", "관측 출처 ↗", "식별 근거 ↗"):
             self.assertIn(korean_label, source)
             self.assertIn(f'dictionaries.en["{korean_label}"]', locale)
             self.assertIn(f'dictionaries.ja["{korean_label}"]', locale)
