@@ -39,7 +39,7 @@
       });
     });
     return [...stats.values()].map((item) => ({ ...item, count: item.trendIndexes.size, marketCount: item.marketCounts.size, marketCodes: [...item.marketCounts.keys()] }))
-      .sort((a, b) => b.marketCount - a.marketCount || b.count - a.count || a.term.localeCompare(b.term));
+      .sort((a, b) => b.count - a.count || b.marketCount - a.marketCount || a.term.localeCompare(b.term));
   };
   const localizedCountryName = (country) => {
     if (!country) return "";
@@ -235,7 +235,7 @@
       return `<path class="ngi-country-shape is-${esc(status)}${selected ? " is-selected" : ""}" d="${country.d}" data-map-country="${esc(country.code)}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${esc(name)}"><title>${esc(name)}</title></path>`;
     }).join("");
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="Interactive world market map">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>글로벌 트렌드 확산 지도</h3><p class="ngi-disclaimer">국가를 선택하면 기존 수집 대상 시장의 트렌드와 수집 상태를 확인할 수 있습니다.</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}개 국가 경계 · ${number(mapPoints.length)}개 수집 대상 시장</span></div>
+      <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>글로벌 트렌드 확산 지도</h3><p class="ngi-disclaimer">단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 단어를 누르면 관련 시장과 트렌드를 확인할 수 있습니다.</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}개 국가 경계 · ${number(mapPoints.length)}개 수집 대상 시장</span></div>
       <div class="ngi-map-layout"><div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="세계 시장 지도">
         <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient><marker id="ngi-map-route-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#63d9ff"/></marker></defs>
         <rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
@@ -392,13 +392,14 @@
         <div class="ngi-grid">${cards || '<div class="ngi-empty">표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.</div>'}<div class="ngi-filter-empty" role="status" hidden>조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.</div></div>
         <footer class="ngi-foot">국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.</footer>
       </section>`;
-    const wordInsight = root.querySelector("[data-word-insight]");
     root.querySelectorAll("[data-map-word]").forEach((button) => {
       button.addEventListener("click", () => {
+        const dashboard = button.closest(".ngi-shell") || root;
         const term = String(button.dataset.mapWord || "");
         const related = trends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));
         const marketCodes = [...new Set(related.map((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase()).filter(Boolean))];
-        root.querySelectorAll("[data-map-word]").forEach((node) => node.classList.toggle("is-selected", node === button));
+        dashboard.querySelectorAll("[data-map-word]").forEach((node) => node.classList.toggle("is-selected", node === button));
+        const wordInsight = dashboard.querySelector("[data-word-insight]");
         if (wordInsight) {
           const marketNames = marketCodes.map((code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code);
           const titles = [...new Set(related.map((trend) => String(trend.topic || "").trim()).filter(Boolean))].slice(0, 3);
@@ -696,6 +697,9 @@
           point.classList.toggle("is-selected", selected);
           if (point.classList.contains("ngi-country-shape")) point.setAttribute("aria-pressed", String(selected));
         });
+        root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
+          word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(normalizedRegion));
+        });
       }
       try {
         const data = await fetchIntelligence(normalizedRegion);
@@ -722,6 +726,9 @@
                 currentRegion = code; currentData = null;
                 root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
                 root.querySelectorAll(".ngi-map-point").forEach((marker) => marker.classList.toggle("is-selected", marker.dataset.mapCountry === code));
+                root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
+                  word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(code));
+                });
                 const detail = root.querySelector("[data-map-detail]");
                 if (detail) {
                   const heading = detail.querySelector(".ngi-map-detail-head strong"); const summary = detail.querySelector("[data-map-summary]");
@@ -746,6 +753,9 @@
           const nextDetail = detached.querySelector("[data-map-detail]"); const liveDetail = root.querySelector("[data-map-detail]");
           if (nextDetail && liveDetail) { liveDetail.replaceWith(nextDetail); nextDetail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(nextDetail); }
           root.querySelectorAll("[data-map-country]").forEach((point) => { const selected = String(point.dataset.mapCountry || "").toUpperCase() === normalizedRegion; point.classList.toggle("is-selected", selected); if (point.classList.contains("ngi-country-shape")) point.setAttribute("aria-pressed", String(selected)); });
+          root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
+            word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(normalizedRegion));
+          });
         }
         return data;
       } catch (error) {
