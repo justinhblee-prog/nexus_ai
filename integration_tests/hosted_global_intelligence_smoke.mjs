@@ -7,6 +7,7 @@ const approvalRequests = [];
 const jobRequests = [];
 let intelligenceFetches = 0;
 let failDelayedUSIntelligence = false;
+let delayKRIntelligence = false;
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
   total: 2,
@@ -90,6 +91,7 @@ try {
         await new Promise(resolve => setTimeout(resolve, 300));
         if (failDelayedUSIntelligence) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "simulated stale request failure" }) });
       }
+      if (url.searchParams.get("region") === "KR" && delayKRIntelligence) await new Promise(resolve => setTimeout(resolve, 500);
       return json(intelligence);
     }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
@@ -157,6 +159,26 @@ try {
   if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("대한민국")) {
     throw new Error("Rapid country selection did not preserve the latest country detail");
   }
+
+  // The map must remain mounted while the selected country's data is loading.
+  delayKRIntelligence = true;
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').click();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  await page.waitForFunction(() => {
+    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
+    return detail?.hasAttribute("aria-busy") && detail.querySelector(".ngi-detail-loading");
+  }, null, { timeout: 5000 });
+  if (await radar.locator('.ngi-world-map[data-race-identity="preserve-map"]').count() !== 1) {
+    throw new Error("The world map disappeared while country data was loading");
+  }
+  if (!(await radar.locator(".ngi-detail-loading").isVisible())) {
+    throw new Error("Country data loading state was not visible in the detail panel");
+  }
+  await page.waitForFunction(() => {
+    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
+    return detail && !detail.hasAttribute("aria-busy");
+  }, null, { timeout: 10000 });
+  delayKRIntelligence = false;
 
   // A stale request failure must be ignored just like a stale success response.
   failDelayedUSIntelligence = true;
