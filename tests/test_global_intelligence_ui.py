@@ -38,7 +38,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
                        "전 세계 주요 단어", "단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다.",
                        "시장별 출처 근거 미제공", "원문 근거 미제공", "원문 링크 미제공",
                        "글로벌 트렌드 인텔리전스 대시보드"):
-            self.assertIn(json.dumps(source, ensure_ascii=False) + \":\", dictionary)
+            self.assertIn(json.dumps(source, ensure_ascii=False) + ":", dictionary)
         english = dictionary.split('"en":{', 1)[1].split('},"ja":', 1)[0]
         japanese = dictionary.split('"ja":{', 1)[1].split('},"ko":', 1)[0]
         for section in (english, japanese):
