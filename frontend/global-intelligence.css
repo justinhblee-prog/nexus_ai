@@ -1099,3 +1099,7 @@
  #global-intelligence-root .ngi-market-map .ngi-world-map{min-height:0}
  #global-intelligence-root .ngi-market-map .ngi-map-detail{max-height:none}
 }
+
+#global-intelligence-root .ngi-overlap-source{display:grid;gap:2px;min-width:0;max-width:100%}
+#global-intelligence-root .ngi-overlap-source small{font-size:9px;line-height:1.4;color:var(--ngi-muted,#94a3b8);letter-spacing:0}
+#global-intelligence-root .ngi-overlap-source a,#global-intelligence-root .ngi-overlap-source span{overflow-wrap:anywhere}
