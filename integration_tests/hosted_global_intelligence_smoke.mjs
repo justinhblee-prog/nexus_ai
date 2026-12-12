@@ -335,7 +335,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 1) throw new Error("Selecting a trend did not create exactly one first-stage approval request");
   if (approvalRequests[0].topic !== "NEXUS Global Radar Signal 인공지능" || approvalRequests[0].region !== "KR" ||
-      approvalRequests[0].source_name !== "Google Trends KR") throw new Error("Approval request lost trend provenance");
+      approvalRequests[0].source_name !== "Google Trends KR") throw new Error("Approval request lost trend provenance: " + JSON.stringify(approvalRequests[0]));
   if (jobRequests.length) throw new Error("Trend selection bypassed approval and created a production job");
   if (await page.locator("#topic").inputValue() !== "NEXUS Global Radar Signal 인공지능") throw new Error("Approved trend topic was not handed to Studio");
   const context = await page.locator("#studio-source-context").innerText();
