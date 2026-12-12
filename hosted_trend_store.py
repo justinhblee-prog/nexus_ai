@@ -252,10 +252,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         source_url = str(item.get("source_url") or "")
         item["source_url"] = normalize_source_url(source_url) or None
         # Keep distinct source articles even when a feed repeats the same title.
-        # Exact duplicates are collapsed only within the same market, source and URL.
+        # URL-only records must retain their URL in the key; otherwise unrelated
+        # providers with blank source_name collapse into one market signal.
         dedupe_key = (
-            (region, source_name, normalized, item["source_url"])
-            if source_name else (region, normalized)
+            region, source_name.casefold(), normalized, item["source_url"]
         )
         if not topic or dedupe_key in seen:
             continue
@@ -281,8 +281,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # A percentile is only meaningful inside the same market and source. It is
     # deliberately not a cross-platform/global popularity score.
     source_groups = {}
-    for item in all_items:
-        key = (item.get("region"), str(item.get("source_name") or ""))
+    for index, item in enumerate(all_items):
+        source_identity = _source_identity(item)
+        # Unattributed rows cannot share a meaningful source-local rank cohort.
+        key = (item.get("region"), source_identity or ("unattributed", index))
         source_groups.setdefault(key, []).append(item)
     for group in source_groups.values():
         ranked = sorted(
