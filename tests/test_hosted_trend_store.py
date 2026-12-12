@@ -755,3 +755,38 @@ def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_
     assert result["items"][0]["stale"] is False
     assert len(result["items"][0]["history"]) == 2
 
+
+
+def test_cross_language_evidence_uses_latest_matching_source_observation():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
+             "source_url": "https://example.kr/a", "created_at": "2026-12-10T12:00:00Z",
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "ko", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+            {"region": "US", "topic": "AI agent", "source_name": "",
+             "source_url": "https://example.com/a", "created_at": "2026-12-10T12:01:00Z",
+             "canonical_topic_id": "nexus:ai-agent", "canonical_topic_label": "AI agent",
+             "canonical_topic_language": "en", "canonical_topic_match_method": "curated_alias_registry",
+             "canonical_topic_evidence": "Curated multilingual alias record"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
+        [
+            {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-10T09:00:00Z"},
+            {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-10T11:30:00Z"},
+            {"region": "US", "topic": "AI agent", "source_name": "",
+             "source_url": "https://example.com/a", "observed_at": "2026-12-10T10:30:00Z"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    evidence = result["cross_language_topics"][0]["market_evidence"]
+
+    assert [(item["region"], item["recorded_at"], item["timestamp_basis"]) for item in evidence] == [
+        ("US", "2026-12-10T10:30:00Z", "source_observed_at"),
+        ("KR", "2026-12-10T11:30:00Z", "source_observed_at"),
+    ]

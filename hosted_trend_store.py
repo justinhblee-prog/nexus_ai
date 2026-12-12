@@ -422,6 +422,16 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         matches = history_by_key.get(key, [])
         return min(matches, key=lambda pair: pair[0])[1] if matches else None
 
+    def latest_observation_for_item(item):
+        key = (
+            str(item.get("region") or "").upper(),
+            str(item.get("source_name") or "").strip().casefold(),
+            " ".join(str(item.get("topic") or "").casefold().split()),
+            normalize_source_url(item.get("source_url")) or None,
+        )
+        matches = history_by_key.get(key, [])
+        return max(matches, key=lambda pair: pair[0])[1] if matches else None
+
     for item in all_items:
         source_name = str(item.get("source_name") or "").strip()
         source_status = source_summary.get(source_name, {}) if source_name else {}
