@@ -218,7 +218,7 @@
       placedWordBoxes.push({ ...position, width: boxWidth, height: boxHeight });
       const marketClass = word.marketCount >= 4 ? "is-global" : word.marketCount >= 2 ? "is-multi" : "is-local";
       const selectedClass = selectedRegion && word.marketCodes.includes(selectedRegion) ? " is-selected-market" : "";
-      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" style="left:${(position.x / 1000 * 100).toFixed(2)}%;top:${(position.y / 500 * 100).toFixed(2)}%;--word-size:${fontSize}px" title="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가" aria-label="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가">${esc(word.term)}</button>`;
+      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" style="left:${(position.x / 1000 * 100).toFixed(2)}%;top:${(position.y / 500 * 100).toFixed(2)}%;--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가" aria-label="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가" aria-pressed="false">${esc(word.term)}</button>`;
     }).join("");
     const marketWordSource = selectedRegion ? selectedMarketTrends : trends;
     const marketWordStats = collectTrendWords(marketWordSource).slice(0, 8);
@@ -398,7 +398,7 @@
         const term = String(button.dataset.mapWord || "");
         const related = trends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));
         const marketCodes = [...new Set(related.map((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase()).filter(Boolean))];
-        dashboard.querySelectorAll("[data-map-word]").forEach((node) => node.classList.toggle("is-selected", node === button));
+        dashboard.querySelectorAll("[data-map-word]").forEach((node) => { const selected = node === button; node.classList.toggle("is-selected", selected); node.setAttribute("aria-pressed", String(selected)); });
         const wordInsight = dashboard.querySelector("[data-word-insight]");
         if (wordInsight) {
           const marketNames = marketCodes.map((code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code);
