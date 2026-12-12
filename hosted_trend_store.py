@@ -423,8 +423,19 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         return min(matches, key=lambda pair: pair[0])[1] if matches else None
 
     for item in all_items:
-        source_name = str(item.get("source_name") or "")
-        source_status = source_summary.get(source_name, {})
+        source_name = str(item.get("source_name") or "").strip()
+        source_status = source_summary.get(source_name, {}) if source_name else {}
+        if not isinstance(source_status, dict) or not source_status.get("status"):
+            item_url = normalize_source_url(item.get("source_url"))
+            # URL-only feed records still have a verifiable scan identity.
+            # Match only an exact normalized provider URL; never infer status
+            # from a similar host, region, or display label.
+            source_status = next((
+                details for details in source_summary.values()
+                if isinstance(details, dict)
+                and item_url
+                and normalize_source_url(details.get("source_url")) == item_url
+            ), {})
         status = source_status.get("status") if isinstance(source_status, dict) else None
         item["source_status"] = status or "unknown"
         item["stale"] = status != "success"
