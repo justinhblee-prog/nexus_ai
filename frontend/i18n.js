@@ -12,6 +12,7 @@
    [/^(\d+)개 국가 경계 · (\d+)개 수집 대상 시장$/, (a,b)=>`${a} country outlines · ${b} configured markets`],
    [/^(\d+)개 작업$/, a=>`${a} jobs`],
    [/^(\d+)개 시장 · (\d+)개 출처$/, (a,b)=>`${a} markets · ${b} sources`],
+   [/^(.+)개 관측 · (.+)개 국가$/, (a,b)=>`${a} observations · ${b} markets`],
    [/^(\d+)개 표시 \/ 조회된 (\d+)개 · 전체 관측 (\d+)개$/, (a,b,c)=>`${a} shown / ${b} loaded · ${c} total observations`],
    [/^(.+) · 링크 미제공$/, label=>`${translateText(label)} · link unavailable`],
    [/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/, method=>`Verification: ${translateText(method)} · entity identity only; not propagation causality`],
@@ -31,6 +32,7 @@
    [/^(\d+)개 국가 경계 · (\d+)개 수집 대상 시장$/, (a,b)=>`${a}か国の国境 · 収集対象市場 ${b}件`],
    [/^(\d+)개 작업$/, a=>`${a}件のジョブ`],
    [/^(\d+)개 시장 · (\d+)개 출처$/, (a,b)=>`${a}市場 · ${b}情報源`],
+   [/^(.+)개 관측 · (.+)개 국가$/, (a,b)=>`${a}件の観測 · ${b}市場`],
    [/^(\d+)개 표시 \/ 조회된 (\d+)개 · 전체 관측 (\d+)개$/, (a,b,c)=>`${a}件表示 / ${b}件取得 · 観測合計 ${c}件`],
    [/^(.+) · 링크 미제공$/, label=>`${translateText(label)} · リンクなし`],
    [/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/, method=>`検証方法: ${translateText(method)} · エンティティの同一性のみを示し、伝播の因果関係ではありません`],
@@ -257,4 +259,20 @@
  dictionaries.ja["빠른 레이아웃 전환"]="レイアウトのクイック切替";
  dictionaries.en["주 메뉴"]="Main menu";
  dictionaries.ja["주 메뉴"]="メインメニュー";
+ dictionaries.en["글로벌 트렌드 인텔리전스"]="Global Trend Intelligence";
+ dictionaries.ja["글로벌 트렌드 인텔리전스"]="グローバルトレンドインテリジェンス";
+ dictionaries.en["전 세계 핵심 단어와 국가별 확산 흐름"]="Global keywords and country-level spread";
+ dictionaries.ja["전 세계 핵심 단어와 국가별 확산 흐름"]="世界の主要キーワードと国別の拡散";
+ dictionaries.en["전 세계 주요 단어"]="Global top words";
+ dictionaries.ja["전 세계 주요 단어"]="世界の主要ワード";
+ dictionaries.en["국가별 주요 단어"]="Top words in this market";
+ dictionaries.ja["국가별 주요 단어"]="この市場の主要ワード";
+ dictionaries.en["단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."]="Select a word to inspect related trends and markets."; 
+ dictionaries.ja["단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."]="単語を選ぶと関連トレンドと市場を確認できます。";
+ dictionaries.en["아직 수집된 트렌드 단어가 없습니다."]="No trend words have been collected yet."; 
+ dictionaries.ja["아직 수집된 트렌드 단어가 없습니다."]="トレンドワードはまだ収集されていません。";
+ dictionaries.en["국가 정보 미제공"]="Market information unavailable";
+ dictionaries.ja["국가 정보 미제공"]="市場情報がありません";
+ dictionaries.en["연관 트렌드 정보가 없습니다."]="No related trend details are available."; 
+ dictionaries.ja["연관 트렌드 정보가 없습니다."]="関連トレンド情報がありません。";
 })();
