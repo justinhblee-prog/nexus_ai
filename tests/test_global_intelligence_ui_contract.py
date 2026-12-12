@@ -373,35 +373,35 @@ class TestGlobalIntelligenceDynamicCopyTranslations(unittest.TestCase):
                 assert dictionaries[locale][phrase] != phrase
     
 def test_dynamic_global_intelligence_counts_and_evidence_copy_have_locale_formatters():
-        source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
 
-        for pattern in (
-            r"/^변화율 측정 (\\d+) \\/ (\\d+)$/",
-            r"/^(\\d+)개 국가 경계 · (\\d+)개 수집 대상 시장$/",
-            r"/^(\\d+)개 작업$/",
-            r"/^(\\d+)개 시장 · (\\d+)개 출처$/",
-            r"/^(\\d+)개 표시 \\/ 조회된 (\\d+)개 · 전체 관측 (\\d+)개$/",
-            r"/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/",
-            r"/^시장 간 매칭 기준: (.+) · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다\\.$/",
-            r"/^저장된 기록 (\\d+)건 · 전파 경로 아님$/",
-        ):
-            assert pattern in source
+    for pattern in (
+        r"/^변화율 측정 (\\d+) \\/ (\\d+)$/",
+        r"/^(\\d+)개 국가 경계 · (\\d+)개 수집 대상 시장$/",
+        r"/^(\\d+)개 작업$/",
+        r"/^(\\d+)개 시장 · (\\d+)개 출처$/",
+        r"/^(\\d+)개 표시 \\/ 조회된 (\\d+)개 · 전체 관측 (\\d+)개$/",
+        r"/^검증 방식: (.+) · 동일 엔티티 식별이며 전파 인과관계가 아닙니다$/",
+        r"/^시장 간 매칭 기준: (.+) · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다\\.$/",
+        r"/^저장된 기록 (\\d+)건 · 전파 경로 아님$/",
+    ):
+        assert pattern in source
 
-        assert "function translateText(core)" in source
-        assert "translate:translateText" in source
-        assert "Failed to load country data. " in source
-        assert "window.NEXUS_I18N?.translate?.(\"국가 데이터를 불러오지 못했습니다. \")" in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
-        assert "const translated=translateText(core);" in source
-        assert "Measured change" in source
-        assert "変化率の測定" in source
+    assert "function translateText(core)" in source
+    assert "translate:translateText" in source
+    assert "Failed to load country data. " in source
+    assert "window.NEXUS_I18N?.translate?.(\"국가 데이터를 불러오지 못했습니다. \")" in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert "const translated=translateText(core);" in source
+    assert "Measured change" in source
+    assert "変化率の測定" in source
 
 
-    def test_dynamic_copy_translation_is_shared_by_text_and_accessibility_attributes():
-        source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+def test_dynamic_copy_translation_is_shared_by_text_and_accessibility_attributes():
+    source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
 
-        assert "const translated=translateText(core);" in source
-        assert "const next=translateText(state.source);" in source
-        assert "const attributes=['title','placeholder','aria-label'];" in source
+    assert "const translated=translateText(core);" in source
+    assert "const next=translateText(state.source);" in source
+    assert "const attributes=['title','placeholder','aria-label'];" in source
 
 
 class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
