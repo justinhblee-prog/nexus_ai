@@ -593,8 +593,7 @@ class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
         '이 국가의 수집 데이터가 구성되어 있지 않습니다.',
         '트렌드 데이터를 불러오지 못했습니다.',
         '다시 시도',
-        '선택 단어'
-
+        '선택 단어',
             "시장 변화 분석",
             "상승 신호",
             "하락 신호",
