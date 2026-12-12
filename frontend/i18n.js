@@ -81,8 +81,7 @@
   dictionaries.ja[ko] = values[1];
  }
  dynamicPatterns.en.push(
-
-,  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`Fresh signals: ${fresh} · historical only: ${stale}`],
+  [/^최신 신호 (\d+) · 과거 신호만 (\d+)$/, (fresh, stale)=>`Fresh signals: ${fresh} · historical only: ${stale}`],
   [/^상위 (\d+)개 카테고리$/, count=>`Top ${count} categories`],
   [/^(\d+) \/ (\d+)$/, (current,total)=>`${current} / ${total}`],
   [/^관측 기록 (\d+)\/(\d+)\. 시간순 재생은 전파 경로를 뜻하지 않습니다\.$/, (current,total)=>`Observation ${current}/${total}. Chronological playback does not indicate a propagation path.`],
