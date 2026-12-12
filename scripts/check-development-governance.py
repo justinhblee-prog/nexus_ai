@@ -142,6 +142,8 @@ def main() -> None:
         "feat/nexus-demo-preview-safe-20261204",
         # Explicit stack base for the restored Vercel runtime and global trend pipeline.
         "feat/nexus-global-intelligence-command-center-20261208",
+        # Explicit integration base for the consolidated runtime + studio delivery stack.
+        "integration/nexus-combined-runtime-studio-20261210",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

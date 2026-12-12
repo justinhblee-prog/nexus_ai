@@ -348,6 +348,39 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(client.select.call_args.args[1]["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
 
 
+    def test_asset_list_returns_only_active_assets_scoped_to_workspace_job(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID)}],
+            [{
+                "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "asset_kind": "source_video", "media_type": "video/mp4",
+                "size_bytes": 4096, "created_at": "2026-12-11T10:00:00Z",
+            }],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                result = self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        self.assertEqual(len(result["assets"]), 1)
+        self.assertEqual(result["assets"][0]["asset_kind"], "source_video")
+        self.assertEqual(result["assets"][0]["size_bytes"], 4096)
+        query = client.select.call_args_list[1].args[1]
+        self.assertEqual(client.select.call_args_list[1].args[0], "shorts_assets")
+        self.assertEqual(query["workspace_id"], f"eq.{WORKSPACE_ID}")
+        self.assertEqual(query["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
+        self.assertEqual(query["deleted_at"], "is.null")
+        self.assertEqual(query["limit"], "32")
+
+    def test_asset_list_rejects_missing_job(self):
+        client = Mock()
+        client.select.return_value = []
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        self.assertEqual(raised.exception.status_code, 404)
+        client.select.assert_called_once()
+
     def test_signed_asset_url_rejects_assets_outside_the_requested_job(self):
         client = Mock()
         client.select.return_value = []

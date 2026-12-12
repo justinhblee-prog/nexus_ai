@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
@@ -40,7 +40,7 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
-from hosted_trend_store import read_shared_trends
+from hosted_trend_store import merge_fallback_cross_market_topics, read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
@@ -1210,6 +1210,42 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
             await upload.close()
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
+def hosted_studio_asset_list(workspace_id: str, job_id: UUID, request: Request):
+    """List only non-deleted private assets owned by this workspace job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        rows = client.select("shorts_assets", {
+            "select": "asset_id,asset_kind,media_type,size_bytes,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "order": "created_at.desc",
+            "limit": "32",
+        }) or []
+        return {"assets": [{
+            "asset_id": str(row.get("asset_id") or ""),
+            "asset_kind": str(row.get("asset_kind") or ""),
+            "media_type": str(row.get("media_type") or ""),
+            "size_bytes": max(0, int(row.get("size_bytes") or 0)),
+            "created_at": row.get("created_at"),
+        } for row in rows if row.get("asset_id")]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/signed-url")
 def hosted_studio_asset_signed_url(workspace_id: str, job_id: UUID, asset_id: UUID, request: Request):
     """Issue a short-lived private-media URL scoped to the exact workspace job."""
@@ -1828,17 +1864,12 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "100",
         }) or []
-        settings = client.select("shorts_job_studio_settings", {
-            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "100",
-        }) or []
+        settings_by_job = {}
         variants = client.select("shorts_job_platform_variants", {
             "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "500",
         }) or []
-        settings_by_job = {str(row["job_id"]): row.get("settings") or {} for row in settings}
         variants_by_job = {}
         for row in variants:
             variants_by_job.setdefault(str(row["job_id"]), []).append(row)
@@ -1847,6 +1878,30 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "select": "production_approval_mode", "workspace_id": f"eq.{workspace_id}", "limit": "1",
         }) or []
         mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        # Studio settings are service_role-only. Delegated production review needs
+        # only the minimal trend context, so retrieve it through a membership-
+        # checked RPC rather than opening direct table SELECT to authenticated.
+        delegated_scope_context_available = mode != "delegated" or role in ("owner", "admin")
+        if mode == "delegated" and role == "editor" and job_ids:
+            try:
+                context_rows = client.rpc("read_hosted_shorts_job_trend_context", {
+                    "p_workspace_id": workspace_id,
+                    "p_job_ids": job_ids,
+                }) or []
+                if not isinstance(context_rows, list):
+                    raise HTTPException(status_code=502, detail="위임 승인 범위 정보를 확인할 수 없습니다.")
+                settings_by_job = {
+                    str(row["job_id"]): {"trend_context": row.get("trend_context") or {}}
+                    for row in context_rows
+                    if isinstance(row, dict) and row.get("job_id")
+                }
+                delegated_scope_context_available = True
+            except SupabaseRestError as exc:
+                if exc.status_code != 404:
+                    raise
+                # The additive RPC migration is not deployed yet. Keep delegated
+                # approval fail-closed while preserving owner/admin queue access.
+                delegated_scope_context_available = False
         items = []
         for approval in approvals:
             job = jobs_by_id.get(str(approval["job_id"]))
@@ -1864,11 +1919,16 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
                 "category": str(context.get("category") or ""),
             }
             can_review = role in ("owner", "admin")
-            if not can_review and mode == "delegated":
+            if not can_review and mode == "delegated" and delegated_scope_context_available:
                 can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
             items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
                           and str(approval.get("requested_by")) != str(user_id)})
-        return {"items": items, "count": len(items), "approval_mode": mode}
+        return {
+            "items": items,
+            "count": len(items),
+            "approval_mode": mode,
+            "delegated_review_context_available": delegated_scope_context_available,
+        }
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="제작 시작 승인 마이그레이션이 적용되지 않았습니다.") from exc
@@ -2272,6 +2332,9 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         stored_budget = max(0, 100 - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
+        result["cross_market_topics"] = merge_fallback_cross_market_topics(
+            result.get("cross_market_topics"), fallback_items
+        )
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         _hosted_refresh_display_summary(result)
         return result
@@ -5885,6 +5948,28 @@ def hosted_workspace_gdelt_news_evidence(
         _hosted_rest_error(exc)
 
 
+_HOSTED_TREND_SNAPSHOT_CACHE = {}
+_HOSTED_TREND_SNAPSHOT_CACHE_LOCK = threading.Lock()
+_HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20
+
+
+def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily") -> dict:
+    """Reuse shared public trend data briefly across country-panel requests.
+
+    The caller must verify the requesting user's workspace membership first.
+    Cached rows are shared public trend data, never tenant-specific workspace data.
+    """
+    now = time.monotonic()
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(period)
+        if cached and now - cached[0] < _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS:
+            return copy.deepcopy(cached[1])
+    result = hosted_workspace_trends(workspace_id, request, period=period)
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        _HOSTED_TREND_SNAPSHOT_CACHE[period] = (time.monotonic(), copy.deepcopy(result))
+    return result
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
@@ -5909,14 +5994,18 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = _cached_hosted_workspace_trends(workspace_id, request, period="daily")
         items = trend_data.get("items") or []
         rows = [{
             **item,
             "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
-            "observed_at": item.get("created_at"),
+            # A row's created_at is when NEXUS stored the signal, not when
+            # the provider observed it. Keep it out of normalize_trend's
+            # observed_at fallback so the API never invents source chronology.
+            "observed_at": item.get("observed_at"),
+            "created_at": None,
         } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None

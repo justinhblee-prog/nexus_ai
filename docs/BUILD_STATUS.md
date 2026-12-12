@@ -1,3 +1,65 @@
+## Authoritative status — 2026-12-13 — evidence-gated propagation routes
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; latest implementation change removes map arcs inferred from timestamp order.
+- Map selection retains the mounted world map; country requests update the right-side detail, use inline loading, and ignore stale responses. Existing Playwright coverage checks map identity, selected-country response races, delayed loading, and KO/EN/JA status changes.
+- Propagation map now draws a directional arc only for an explicit API relationship with supported market coordinates, kind `source_link` or `documented_association`, status `observed_relationship`, and at least one non-empty immutable evidence ID. Exact-title overlap, chronology, inferred links and hypotheses do not create observed arcs.
+- When the API has no qualifying relationships, the map deliberately draws no directional route; the source-observation timeline remains available and is labelled as chronology, not transmission.
+- KO/EN/JA translations and a regression contract were added. The API does not yet emit relationship records for ordinary exact-title overlap groups, so real source-backed cross-market arcs remain data-ingestion work, not a completed capability.
+- Implementation commits: `a96180ae237b81be5d4593731af1ea37e3879a77` (renderer), `dd8186f5e89e00be89d5da5c7e38f5a86c7149e1` (contract test), `55f5dd18da255a91a50a4597479798ae10be370e` (localization), `ee6b7aecd4edf1b75f21a9bc47a03df0b9c85068` (experience contract), `e2dcace72b61817312bbaa0f477c56debeae1747` (work ledger).
+- Exact-head CI for the final documentation tip must complete before verification is claimed. Vercel Preview may remain blocked by the Hobby/Free daily deployment limit; no paid upgrade or alternate host.
+- Safety: PR remains OPEN / DRAFT / UNMERGED. No live Supabase mutation/migration, worker activation, credential/Auth/ACL change, provider publication, Production deployment, merge, main write, force-push/history rewrite, or paid upgrade. Human approval remains mandatory before publishing.
+
+---
+
+## Authoritative status — 2026-12-13 — exact PR #175 HEAD verified
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; current exact HEAD before this documentation update: `91a31456019c2c100a7d89cecb292018467a5db5`. PR remains **OPEN / DRAFT / UNMERGED**. The retired Shorts repository is not used.
+- Latest Global Intelligence localization follow-up:
+  - `e5c1d1891fccb30d7761a6405b6b43875b712c57`: localize global map headings, accessibility labels, regional labels, metrics, word-cloud and legend copy through the active KO/EN/JA locale.
+  - `85a013d3bc2ac517df46b6f9a150478002cd48c0`: add English and Japanese translations for the map copy.
+  - `2dc72e031d89193dfd8c907b8dd096286155c852`: add a locale contract test.
+  - `91a31456019c2c100a7d89cecb292018467a5db5`: align the existing word-cloud contract assertion with the localized accessible label.
+- All four NEXUS-owned workflows completed **SUCCESS on exact HEAD `91a3145`**:
+  - NEXUS validation [48990863393](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863393): **1,255 Python tests passed**, frontend syntax passed.
+  - UI/runtime [48990863388](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863388): governance, module compilation, regression tests, browser interaction and responsive screenshots passed; production runtime image and real MP4 render/inspection passed; Windows encrypted backup/restore passed.
+  - Graphify [48990863420](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863420): code graph integrity/privacy checks passed.
+  - Isolated Supabase [48990863392](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48990863392): fresh empty-database migration replay, PKCE concurrency, two-user RLS, platform variant isolation, Studio settings/history, scheduled upload recovery, privileged ACL and DB lint passed.
+- These checks are isolated CI verification only. No live Supabase migration/write, worker activation, provider publication, Auth/ACL/credential mutation, merge, main write, force-push, Production deployment, paid upgrade, or Cloudflare deployment was performed.
+- Vercel Preview for this exact HEAD remains uncreated because the Hobby/Free daily deployment limit rejected recent deployments. Existing Preview URLs must not be represented as containing this HEAD. No upgrade or alternate hosting path was used.
+- Remaining acceptance gates: real signed-in trend-to-Studio-to-review journey; physical Windows GPU/Ollama/WhisperX/Qwen3-TTS quality and latency; owner-approved restorable-backup/change window for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E. Human approval remains mandatory before publishing.
+
+---
+
+## Authoritative status — 2026-12-12 — exact PR #175 HEAD verified
+
+- Canonical project: `justinhblee-prog/nexus_ai`; current candidate is [PR #175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, exact HEAD `c1748043d6013659318c526c85d496d98bde79b4`. PR remains **OPEN / DRAFT / UNMERGED**. The retired Shorts repository is not used.
+- All four NEXUS-owned workflows completed **SUCCESS on this exact HEAD**:
+  - NEXUS validation [48986775376](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775376): **1,254 Python tests passed**, frontend JavaScript syntax passed.
+  - UI/runtime [48986775396](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775396): browser interaction and responsive validation passed; production runtime image build and real MP4 render/inspection passed; Windows encrypted backup and isolated restore passed. Desktop/mobile workspace screenshots were captured as artifact [16622196978](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775396/artifacts/16622196978).
+  - Graphify [48986775323](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775323): graph integrity/privacy checks passed (**3,673 nodes / 8,237 edges / 305 source files**).
+  - Isolated Supabase [48986775334](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48986775334): fresh migration replay, tenant/RLS and privileged ACL integration checks passed; `supabase db lint --fail-on error` reported **No schema errors found**.
+- Latest Global Intelligence changes preserve the mounted world map while updating only the selected-country detail panel, guard against stale country responses, display measured source/market evidence and timestamp provenance, and avoid inventing causal propagation routes. Studio project/workspace async responses are isolated; real audio waveform, clip keyframes/render interpolation, private media-bin workflows and revision-safe history are covered by contract, browser and render integration tests.
+- Visual evidence: the UI/runtime workflow produced desktop and mobile screenshots. These are CI preview captures, not a signed-in production session or physical-device acceptance.
+- Vercel: GitHub reports the Free daily deployment rate limit for this exact HEAD (`build-rate-limit`). No paid upgrade was made. Do not present an older Preview as containing this HEAD. No Production deployment or alias promotion.
+- Remaining owner/device acceptance: real signed-in trend → project → private media → edit/render/review journey; physical Windows GPU/Ollama/WhisperX/Qwen3-TTS quality and latency; explicit approval/change window and restorable backup before the seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+- Live Supabase was not changed by these CI checks. Trend workers remain disabled. Human approval remains mandatory before publishing.
+- Safety: no live DB migration/write, Auth/ACL/credential change, worker activation, provider publication, merge, main-branch write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment.
+
+---
+
+## Authoritative status — 2026-12-11 — PR #175 current application/test snapshot
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; never use the retired Shorts repository. Current integration candidate: [PR #175](https://github.com/justinhblee-prog/nexus_ai/pull/175), branch `fix/nexus-discussed-map-first-dashboard-20261211`, latest application/test snapshot `85881e6edacd07717d209b458b0d3f0a232430e7`, based on `integration/nexus-combined-runtime-studio-20261210` at `3b77131c1333a0b50e3ef2f614f0bfac46faa7f0`. PR remains OPEN / DRAFT / UNMERGED. Later branch commits in this status-reconciliation batch are documentation-only; application/runtime code is unchanged.
+- **Vercel Preview READY:** https://neural-network-cntf5f5mz-justinhblee-9540.vercel.app — deployment `dpl_FqBgJNiMeyADKLUYzMFAXAUC33nV`, source SHA exactly `85881e6edacd07717d209b458b0d3f0a232430e7`. This is the current application/test snapshot. No Production deployment. Recent retained runtime error/fatal query returned no matching records; authenticated session acceptance is not implied.
+- **All four workflows passed on application/test snapshot `85881e6`:** NEXUS validation [48791542547](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542547), UI/runtime [48791542883](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542883), Graphify [48791542557](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542557), isolated Supabase [48791542718](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48791542718). Python/frontend syntax, browser interactions, desktop/mobile, real MP4 render/inspection, Windows encrypted backup/isolated restore, Graphify integrity/privacy, fresh isolated migration replay, RLS/ACL and DB lint all passed. A subsequent docs-only reconciliation commit set also passed all four workflows on its then-current branch tip; no application code changed.
+- Integrated product scope includes the map-first Global Intelligence dashboard and measured selected-market analysis, plus Vercel-hosted Studio project/timeline APIs, private job-scoped media lifecycle and retry journal, subtitle/SRT/VTT workflow, optional local WhisperX and Qwen3-TTS adapters, multilingual KO/EN/JA voice paths, renderer and mandatory human-review flow. Studio remaining gaps are tracked in [issue #54](https://github.com/justinhblee-prog/nexus_ai/issues/54); delivery orchestration in [issue #24](https://github.com/justinhblee-prog/nexus_ai/issues/24).
+- Migration history read-only reconciliation: 62 repository migration files / 55 live ledger entries; all 55 applied entries match exact repository version/name and SQL source. Seven migrations remain pending: `nexus_naver_search_trend_budget`, `nexus_multilingual_topic_identity`, `nexus_studio_asset_job_isolation`, `nexus_studio_asset_atomic_delete`, `nexus_studio_asset_storage_cleanup_retry`, `nexus_studio_asset_registration_atomic`, `nexus_member_scoped_studio_trend_context`. Isolated fresh-DB replay and RLS/ACL checks pass; **no live migration applied**.
+- Live data snapshot: 1,100 trend signals, 10,000 observations, 46 markets. Last successful daily scan was 2026-12-10 (1,036 items; 94 successful sources; 0 failed); no 2026-12-11 scan is claimed. Trend worker remains disabled.
+- Supabase advisor: 14 authenticated-executable SECURITY DEFINER findings, 14 RLS-enabled/no-policy informational findings, leaked-password protection disabled. Two private TikTok tables with RLS disabled have no anon/authenticated table grants in the read-only privilege check; defense-in-depth review remains. No blanket revokes, RLS changes or Auth changes.
+- Remaining acceptance: authenticated Studio save/reopen/private asset lifecycle; authenticated Global Intelligence request; live migration rollout with verified restorable backup and owner-approved window; user-device Windows/Ollama/WhisperX/Qwen3-TTS; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E. Google OAuth is already complete.
+- Safety: no live DB writes/migrations, Auth/ACL/credential changes, worker activation, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade or Cloudflare deployment.
+
+
 ## Authoritative status — 2026-12-11 — PR #174 exact HEAD c067409
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; active integration PR [#174](https://github.com/justinhblee-prog/nexus_ai/pull/174), branch `integration/nexus-combined-runtime-studio-20261210`, exact HEAD `c067409667346a6d4ccd1411589a67d47b17adfa`. PR remains **Draft / Open / Unmerged**. No merge or main-branch write.
@@ -741,3 +803,102 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Runtime review: the previously observed `workspace_approval_policies` and `workspace_trend_approvals` unsupported-table failures belong to an older deployment; both tables are present in the current PostgREST allowlist and regression coverage passes. No matching current-preview authenticated request was available to reproduce the user's reported Global Intelligence HTTP 400. Do not claim live authenticated acceptance from CI or unauthenticated health checks.
 - Live Supabase was not modified. Remaining owner-controlled acceptance: authenticated hosted Studio save/reload and private-media lifecycle; authenticated Global Intelligence request reproduction; approval and safe rollout of pending live migrations; separately authorized trend-worker activation and real trend persistence; user-device Windows/Ollama/WhisperX/Qwen3-TTS acceptance; explicitly authorized private-only YouTube end-to-end test. Google OAuth is already complete. Human approval remains mandatory before publishing.
 - No merge, main write, force-push/history rewrite, Production deployment, live Supabase mutation, worker activation, credential/Auth/ACL change, provider upload/publication, paid upgrade, or Cloudflare deployment was performed. Cloudflare bot status is an external GitHub App check and is not a NEXUS deployment requirement.
+
+
+## Exact-tip Vercel Preview verification — 2026-12-12
+
+- Application-code commit deployed to Preview: `483bff361f16fc319826e3b791c95390600cf56b`; subsequent branch commits in this documentation section update handover/status records only.
+- Exact-tip Vercel Preview is READY: https://neural-network-bt52om913-justinhblee-9540.vercel.app (deployment `dpl_9qct8P9fXqWbTgxg3awX6oYiT6A1`). Source SHA verified exactly; Vercel Preview-only environment values were set for Supabase URL, publishable key, and hosted auth enablement. Production and other branches were not changed.
+- Live HTTP smoke: app root 200; `/api/hosted/auth-config` 200; unauthenticated `/api/hosted/me` and `/api/hosted/workspaces` return 401 with `Valid Supabase bearer token required`. This proves the hosted configuration endpoint and unauthenticated denial only; it does not prove a real signed-in user journey.
+- Exact-tip CI: 1,183 Python tests; frontend syntax; UI/runtime browser tests and real MP4 rendering; Windows encrypted backup/restore; Graphify 3,582 nodes / 8,101 edges / 305 source files; isolated Supabase migration replay and DB lint all passed.
+- PR #175 remains Draft/Open/Unmerged. Seven live migrations remain pending and were not applied. Live Auth/ACL settings, worker activation, YouTube private E2E, TikTok approval, Production deployment, and merge remain separately gated. No Cloudflare deployment.
+- Next acceptance work: signed-in Preview session through trend → project → private media → timeline/keyframes → subtitles/dubbing → render/download → policy/review; Windows local speech stack/device acceptance; final product-wide dynamic KO/EN/JA accessibility/copy audit. Do not label these complete from CI or anonymous HTTP checks.
+
+
+## Current follow-up — 2026-12-12
+
+- Application/test tip: `dd4ee0a1c4c23218a96b8142fa23a9838b082434` (the latest branch commits after this SHA, if any, are documentation-only).
+- Global Intelligence EN/JA dictionaries: 994 matching entries each. Added missing dynamic labels and interpolated count/evidence formatters; translation is applied to text nodes and accessibility attributes. Browser integration asserts dynamic counts in both EN and JA.
+- Exact application/test-tip CI: 1,186 Python tests; frontend syntax; Playwright browser interaction; production-image real MP4 render integration; Windows encrypted backup/restore; Graphify 3,591 nodes / 8,114 edges / 305 source files; isolated Supabase migration replay, tenant RLS/ACL checks and DB lint all passed. DB lint: No schema errors found.
+- The exact-tip Vercel Preview refresh was blocked by the Free daily deployment limit (HTTP 402, `api-deployments-free-per-day`, 24-hour retry). The latest READY Preview remains on application commit `483bff3` and does not contain the dynamic-localization follow-up. No paid upgrade or alternate host was attempted; Vercel remains the target.
+- The existing Preview smoke check returned root 200, auth-config 200, and anonymous hosted API 401 as expected. It is not authenticated-user acceptance.
+- Still gated: signed-in full creator journey; user-device WhisperX/Qwen3-TTS acceptance; live rollout of seven pending migrations; explicit private-only YouTube E2E authorization; TikTok app/creator approval. No live DB writes/migrations, worker activation, provider publication, Production deployment or merge.
+
+
+## Preview follow-up correction — 2026-12-12
+
+- Latest READY branch Preview: https://neural-network-bm4rg3kfi-justinhblee-9540.vercel.app, deployment `dpl_F2u7uhuD2ehCVD32apMSyX9ULLbF`, source commit `1c46151862179b3134c535d33c87c542eac4be93`. This Preview includes the base dynamic Global Intelligence count formatters but predates the later embedded-label translation refinement and EN/JA dynamic-count browser assertions in application/test tip `dd4ee0a1c4c23218a96b8142fa23a9838b082434`.
+- A manual deployment request for the newer tip was rejected by Vercel with HTTP 402 `api-deployments-free-per-day` and a 24-hour retry window. No paid upgrade or alternative host was attempted.
+- Latest READY Preview HTTP checks: root 200; `/api/hosted/auth-config` 200; unauthenticated `/api/hosted/me` and `/api/hosted/workspaces` 401 with `Valid Supabase bearer token required`. No authenticated-user journey was performed.
+
+
+## Superseding verification — 2026-12-12, latest exact code/test HEAD
+
+- Latest branch tip: `59221ac1332788b91689090a2e7d392dd515036c` (documentation-only commits after exact verified application/test HEAD `fa402beed8b4e694fb5ac4ab6d681683ef45f335`). PR #175 remains OPEN / DRAFT / UNMERGED.
+- Expanded real MP4 keyframe acceptance: in the production runtime image, six integration tests passed. In addition to the existing actual-frame position test, the new encoded-MP4 tests verify scale, opacity, vertical position and rotation geometry on rendered frames. The first threshold was too strict; CI exposed it, it was calibrated to the observed encoded-frame bounds, and the corrected exact HEAD passed.
+- Exact-HEAD NEXUS-owned checks all passed: **1,186 Python tests**, frontend syntax, browser interaction and responsive viewport validation, production-image MP4 render integration (**6/6**), Windows encrypted backup/isolated restore, Graphify (**3,593 nodes / 8,118 edges / 305 source files**), fresh isolated Supabase migration replay, PKCE concurrency, two-user RLS, Studio/schedule/ACL checks, and `supabase db lint --fail-on error` (**No schema errors found**).
+- The separately installed Cloudflare Workers build check remains failed; it is not a NEXUS release target. No Cloudflare deployment was made; Vercel remains the only deployment target.
+- Exact-HEAD Vercel Preview is READY: https://neural-network-b3ge0f3d2-justinhblee-9540.vercel.app (deployment `dpl_5ofGW3wAJB9agwc2Q1BreYWv1bxk`, source SHA exactly matches `fa402be`). Live checks: root 200; `/api/hosted/auth-config` 200; unauthenticated `/api/hosted/me` and `/api/hosted/workspaces` return 401 with `Valid Supabase bearer token required`. This does not constitute a signed-in user E2E session.
+- Remaining gates: real signed-in creator journey and private asset lifecycle; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance; explicit approval/change window for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval. No live DB changes/migrations, worker activation, public publishing, merge, Production deployment or paid upgrade.
+
+## Superseding verification — 2026-12-12, Studio media-bin localization and full CI
+
+- Latest application/test branch tip: `fadbc275c23ac2e6b7245b438a9ed392474d305f`; PR #175 remains OPEN / DRAFT / UNMERGED.
+- Added 29 English and Japanese translations for Studio media-bin search, empty states, timeline labels, recent projects, review actions, approval notices, and navigation/accessibility labels. Translation assignments remain inside the locale module scope. The browser regression now verifies the exact English and Japanese media-bin placeholder and heading strings.
+- All four NEXUS-owned workflows completed SUCCESS on this exact HEAD:
+  - NEXUS validation [48905611494](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48905611494): **1,200 Python tests**, frontend JavaScript syntax passed.
+  - UI/runtime [48905611487](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48905611487): browser workspace/hosted OAuth/Global Intelligence/Studio locale flows passed; responsive desktop/mobile checks and screenshot capture passed; production-image MP4 render integration passed; Windows encrypted backup and isolated restore passed.
+  - Graphify [48905611550](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48905611550): **3,617 nodes / 8,146 edges / 305 source files**, graph integrity and privacy exclusions passed.
+  - Isolated Supabase [48905611472](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48905611472): fresh migration replay, concurrent one-time PKCE consumption, two-user workspace RLS isolation, platform variant isolation, Studio settings/trend history, scheduled upload claim/cancel/recovery, privileged ACL checks, and DB lint all passed; **No schema errors found**.
+- Vercel's latest READY Preview remains deployment `dpl_3Tiop5qSNbJXS7AKr6iyd8etbZ49`, source `af2e94da2e079cf173076ae8caa8d9c4776c4a78`; it does not include the new media-bin locale patch at `fadbc275c23ac2e6b7245b438a9ed392474d305f`. No new deployment was forced; keep Preview deployment for the final integrated change set rather than deploying each small commit.
+- Live Supabase remains unchanged. No production migration, worker activation, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment was performed.
+- Remaining acceptance gates: real signed-in user journey and private media lifecycle on the deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS device acceptance; approved rollout window and restorable backup for seven pending live migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+
+## Superseding dashboard update — 2026-12-12
+
+- The primary dashboard surface is now a large global word cloud over the world map; compact KPIs and secondary analytics sit below it.
+- Up to 24 global trend terms are positioned by observed market geography. Font size is based only on trend-record frequency; color denotes distinct observed market count. The right rail switches between global and selected-country word chips.
+- Country selection preserves the map DOM and updates only the right rail; word selection reveals associated trend records and observed markets. The map word labels do not block country clicks.
+- KO/EN/JA copy and accessibility labels are covered. Exact code HEAD `8f9ec977c89d81a17a5f48e6e7c9ebea942f2fbc` passed 1,201 Python tests, browser/responsive UI validation, MP4 render integration 6/6, Windows backup/restore, Graphify, and isolated Supabase migration/RLS/ACL validation (runs 48912299947, 48912299969, 48912299944, 48912300024).
+- PR #175 remains Draft/Open. Vercel Preview has not yet been updated: its deployment API returned HTTP 402 `api-deployments-free-per-day` with a 24-hour retry window. Existing Preview alias remains on source SHA `cf2e7b1609762e22cd995f9a4d6ace9e58ac291b`; the word-cloud code is not visible at that URL yet. No Production deployment or live DB change.
+
+
+## Superseding exact-HEAD verification — 2026-12-12, private Studio media-bin browser coverage
+
+- Latest application/test HEAD: `36da42be3220b1bc45ab661e66947f60ebd0249d`; PR #175 remains OPEN / DRAFT / UNMERGED.
+- Extended the real Playwright workspace/Studio browser smoke test to cover the private media-bin lifecycle after creating a Studio project: project initialization and revision save, workspace/job-scoped asset listing, signed-URL image preview, and authenticated asset deletion. Existing API tests separately cover server-side private upload, editor/stage authorization, storage cleanup on failed registration, membership-scoped signed URLs, and rejection of cross-job asset access.
+- The same browser smoke run continues to cover Global Intelligence → first-stage trend approval → Studio brief with source provenance, live storyboard editing, KO/EN/JA voice-preview requests, and 13 responsive viewport widths.
+- All four NEXUS-owned workflows completed SUCCESS on this exact HEAD:
+  - NEXUS validation [48925444710](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925444710): **1,206 Python tests** and frontend syntax passed.
+  - UI/runtime [48925444719](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925444719): browser workspace, trend-to-Studio, private media-bin preview/delete, locale and responsive checks passed; production-image MP4 render integration **6/6**; Windows encrypted backup and isolated restore passed.
+  - Graphify [48925444701](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925444701): **3,627 nodes / 8,156 edges / 305 source files**, graph integrity and privacy exclusions passed.
+  - Isolated Supabase [48925444732](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925444732): fresh migration replay, concurrent PKCE consumption, two-user RLS, Studio asset isolation, scheduled upload claim/cancel/recovery, privileged ACL checks, and database lint passed; **No schema errors found**.
+- The browser run uses a mocked hosted session and fixture APIs. It is not a real signed-in account acceptance test. Remaining external/device gates: actual signed-in creator journey and private media upload on the deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance; approved rollout window and restorable backup for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+- PR remains Draft/Open/Unmerged. No Vercel deployment, live Supabase mutation/migration, worker activation, provider upload/publication, Production deployment, merge, or paid upgrade was performed.
+
+
+## Superseding exact-HEAD verification — 2026-12-12, Studio private-media upload-to-cleanup flow
+
+- Latest application/test HEAD: `1cafc815f59c55413f032c354c8637d19037c1c1`; PR #175 remains OPEN / DRAFT / UNMERGED.
+- Extended the Playwright workspace/Studio smoke test beyond media-bin listing and signed preview to exercise the complete private-media lifecycle: create revisioned Studio project → list a private asset → open its short-lived signed preview → delete an unused asset → upload an image through the Studio UI → register and attach it to the revisioned timeline → preview the uploaded asset → remove the last timeline clip → verify the private object is deleted and the media bin refreshes empty.
+- The same browser flow verifies trend selection and first-stage approval handoff into Studio with source provenance, storyboard edits, KO/EN/JA voice-preview API requests, and 13 responsive viewport widths. Browser smoke uses a mocked hosted session and fixture APIs; it is not a real signed-in account acceptance test.
+- All four NEXUS-owned workflows completed SUCCESS on this exact application/test HEAD:
+  - NEXUS validation [48925845755](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925845755): **1,206 Python tests** and frontend syntax passed.
+  - UI/runtime [48925845889](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925845889): `privateMediaLifecycle` and `privateMediaUpload` browser assertions passed; trend-to-Studio, storyboard, voice-preview locale, and responsive checks passed; production-image MP4 render integration **6/6**; Windows encrypted backup and isolated restore passed.
+  - Graphify [48925845738](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925845738): **3,627 nodes / 8,156 edges / 305 source files**, graph integrity and privacy exclusions passed.
+  - Isolated Supabase [48925845773](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925845773): fresh migration replay, PKCE concurrency, two-user RLS, Studio asset isolation, scheduled upload claim/cancel/recovery, privileged ACL checks, and DB lint passed; **No schema errors found**.
+- Remaining external/device gates: real signed-in creator journey and private media lifecycle on deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance; approved rollout window and restorable backup for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+- PR remains Draft/Open/Unmerged. No Vercel deployment, live Supabase mutation/migration, worker activation, provider upload/publication, Production deployment, merge, or paid upgrade was performed.
+
+## Superseding verification — 2026-12-12, latest PR #175 exact HEAD
+
+- Exact branch HEAD: `fd3cdee8914236d0c0999a96b6a3e59a49b821fe`. PR #175 remains OPEN / DRAFT / UNMERGED.
+- Global Intelligence contract tests are now all discoverable by the unittest CI runner. The dynamic locale contract is a TestCase method, and the 25 standalone UI contract functions are adapted into unittest methods; the EN/JA dictionaries are checked after runtime assignments as well as initial dictionary literals.
+- Added the missing EN translation for the Global Intelligence word-cloud explanation. Exact-HEAD Python suite: **1,236 tests passed**.
+- All four NEXUS-owned exact-HEAD workflows completed SUCCESS:
+  - NEXUS validation [48939541400](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541400): Python tests and frontend syntax passed.
+  - UI/runtime [48939541407](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541407): browser validation, production-image MP4 render integration, and Windows encrypted backup/isolated restore passed.
+  - Graphify [48939541437](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541437): graph validation passed.
+  - Isolated Supabase [48939541523](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541523): fresh local migration replay and DB lint passed.
+- These checks do not replace authenticated real-user acceptance or physical Windows GPU / WhisperX / Qwen3-TTS acceptance. Seven pending live Supabase migrations still require an explicit approved change window and verified restorable backup. Private-only YouTube E2E requires explicit authorization; TikTok app/creator approval remains outstanding.
+- No live migration, worker activation, provider publication, merge, Production deployment, paid upgrade, or Cloudflare deployment was performed.

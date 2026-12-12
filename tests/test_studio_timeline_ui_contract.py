@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import unittest
 
@@ -52,9 +53,215 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("const hasExplicitView=Boolean(requestedView&&validViews.has(requestedView))", self.workspace)
         self.assertIn("if(!hasExplicitView)go('studio')", self.workspace)
 
+    def test_timeline_undo_redo_restore_versioned_server_snapshots(self):
+        for marker in (
+            'id="studio-undo"',
+            'id="studio-redo"',
+            "studioUndoStack",
+            "studioRedoStack",
+            "async function restoreStudioHistory(direction)",
+            "expected_revision:current.revision",
+            "recordStudioCommit(previous,result.project)",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+    def test_switching_projects_clears_previous_undo_redo_history(self):
+        self.assertIn("activeStudioProject=null;resetStudioHistory(null);renderStudioCues()", self.workspace)
+
+    def test_deleted_assets_are_pruned_from_undo_and_redo_snapshots(self):
+        self.assertIn("function pruneStudioHistoryForDeletedAsset(assetId)", self.workspace)
+        self.assertIn("studioUndoStack=studioUndoStack.filter(snapshot=>!containsAsset(snapshot))", self.workspace)
+        self.assertIn("pruneStudioHistoryForDeletedAsset(assetId)", self.workspace)
+
+    def test_undo_warns_before_discarding_unsaved_subtitle_edits(self):
+        self.assertIn("function studioHasUnsavedCueEdits()", self.workspace)
+        self.assertIn("저장되지 않은 자막 수정은 취소됩니다.", self.workspace)
+
+    def test_timeline_history_controls_have_ko_en_ja_copy(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        for marker in (
+            '"실행 취소":"Undo"',
+            '"다시 실행":"Redo"',
+            '"실행 취소":"元に戻す"',
+            '"다시 실행":"やり直す"',
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, i18n)
+
+    def test_history_restore_ignores_stale_responses_after_project_switch(self):
+        self.assertIn("studioHistoryRequestId=0", self.workspace)
+        self.assertIn("studioHistoryRequestId++;studioHistoryBusy=false", self.workspace)
+        self.assertIn("activeStudioProjectJobId!==targetJobId", self.workspace)
+        self.assertIn("||studioHistoryBusy)return false", self.workspace)
+
+    def test_remaining_studio_and_governance_copy_has_ko_en_ja_entries(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        for marker in (
+            '"Studio에서 제작":"Create in Studio"',
+            '"주 메뉴":"Main menu"',
+            '"Studio에서 제작":"Studioで制作"',
+            '"주 메뉴":"メインメニュー"',
+            '"동의하고 Creator Inbox로 전달":"Agree and send to Creator Inbox"',
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, i18n)
+
+    def test_storyboard_and_script_placeholders_have_ko_en_ja_copy(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        self.assertIn('"장면 1 · 오프닝 / 화면 아이디어', i18n)
+        self.assertIn('"Hook\\nAn attention-grabbing line in the first 2 seconds', i18n)
+        self.assertIn('"Hook\\n最初の2秒で注意を引く一文', i18n)
+
+    def test_media_preview_alt_and_keyframe_accessibility_copy_has_ko_en_ja(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        for korean in (
+            "자동",
+            "비공개 미디어 미리보기",
+            "프로젝트 이미지 미리보기",
+            "키프레임 속성",
+            "클립 시작 기준 키프레임 시간(ms)",
+            "키프레임 값",
+        ):
+            with self.subTest(korean=korean):
+                self.assertIn(f'dictionaries.en["{korean}"]', i18n)
+                self.assertIn(f'dictionaries.ja["{korean}"]', i18n)
+        self.assertIn("const attributes=['title','placeholder','aria-label','alt']", i18n)
+
+    def test_audio_timeline_waveform_uses_real_private_asset_audio(self):
+        for marker in (
+            "async function loadStudioAudioWaveform(assetId,jobId,workspaceId)",
+            "decodeAudioData(bytes)",
+            "getChannelData(0)",
+            "async function hydrateStudioAudioWaveforms(root,jobId,workspaceId=active.workspace_id)",
+            "studio-audio-waveform",
+            "signed-url",
+            "activeStudioProjectJobId!==jobId",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
     def test_local_tts_and_asr_remain_loopback_only(self):
         self.assertIn("127.0.0.1:8766/synthesize", self.workspace)
         self.assertIn("127.0.0.1:8765/transcribe", self.workspace)
+
+
+    def test_media_bin_and_preview_ignore_stale_project_responses(self):
+        for marker in (
+            "studioMediaBinRequestId=0",
+            "studioMediaPreviewRequestId=0",
+            "requestId!==studioMediaBinRequestId",
+            "requestId!==studioMediaPreviewRequestId",
+            "activeStudioProjectJobId!==jobId",
+            "active.workspace_id!==workspaceId",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+    def test_media_upload_and_insert_remain_scoped_to_original_project(self):
+        for marker in (
+            "const sameProject=()=>activeStudioProjectJobId===jobId&&active.workspace_id===workspaceId&&activeStudioProject===project",
+            "encodeURIComponent(workspaceId)+'/jobs/'+encodeURIComponent(jobId)+'/studio-assets'",
+            "studioBinAssetDuration(assetId,kind,workspaceId,jobId)",
+            "if(!sameProject())return",
+            "await cleanupUploaded()",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+    def test_stale_project_save_response_cannot_replace_selected_project(self):
+        self.assertIn("const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject", self.workspace)
+        self.assertIn("if(activeStudioProjectJobId!==jobId||active.workspace_id!==workspaceId||activeStudioProject!==project)return null", self.workspace)
+
+
+
+    def test_stale_upload_save_result_does_not_delete_a_possibly_referenced_asset(self):
+        self.assertIn("return null;activeStudioProject=result.project", self.workspace)
+        self.assertIn("if(projectSaved===null){uploadedAssetId=null;return}", self.workspace)
+
+
+
+    def test_timeline_preview_and_waveform_requests_are_workspace_scoped(self):
+        self.assertIn("activeStudioProject!==project)return;const url=signed.url", self.workspace)
+        self.assertIn("async function loadStudioAudioWaveform(assetId,jobId,workspaceId)", self.workspace)
+        self.assertIn("workspaceId+':'+jobId+':'+assetId", self.workspace)
+        self.assertIn("active.workspace_id!==workspaceId)continue", self.workspace)
+
+
+
+    def test_timeline_commands_ignore_responses_from_previous_projects(self):
+        self.assertIn("const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject", self.workspace)
+        self.assertIn("activeStudioProject!==project)return false;activeStudioProject=result.project", self.workspace)
+
+    def test_dubbing_generation_is_scoped_to_original_project_and_assets(self):
+        for marker in (
+            "sameProject=()=>activeStudioProjectJobId===jobId&&active.workspace_id===workspaceId&&activeStudioProject===project",
+            "encodeURIComponent(workspaceId)+'/jobs/'+encodeURIComponent(jobId)+'/studio-assets'",
+            "if(!sameProject())throw new Error('작업이 변경되어 더빙 결과를 적용하지 않았습니다.')",
+            "if(projectSaved===null){assetIds.length=0;return}",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+
+
+    def test_project_load_and_subtitle_import_ignore_stale_responses(self):
+        for marker in (
+            "studioProjectLoadRequestId=0",
+            "const requestId=++studioProjectLoadRequestId,workspaceId=active.workspace_id",
+            "requestId!==studioProjectLoadRequestId||activeStudioProjectJobId!==id||active.workspace_id!==workspaceId",
+            "const targetJobId=activeStudioProjectJobId,targetWorkspaceId=active.workspace_id,targetProject=activeStudioProject",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+
+
+
+    def test_local_asr_result_and_error_are_scoped_to_originating_workspace(self):
+        self.assertIn("targetWorkspaceId=active.workspace_id,targetProject=activeStudioProject", self.workspace)
+        self.assertIn("active.workspace_id!==targetWorkspaceId||activeStudioProject!==targetProject", self.workspace)
+        self.assertIn("active.workspace_id===targetWorkspaceId&&activeStudioProject===targetProject)$('studio-project-status').textContent='로컬 ASR 오류:", self.workspace)
+
+
+
+    def test_primary_navigation_labels_have_ko_en_ja_translations(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        labels = {
+            "글로벌 인텔리전스": ("Global Intelligence", "グローバルインテリジェンス"),
+            "국가·트렌드 탐색": ("Country & Trend Discovery", "国・トレンド探索"),
+            "검토 및 승인 센터": ("Review & Approval Center", "レビュー・承認センター"),
+            "성과 및 수익 분석": ("Performance & Revenue Analytics", "パフォーマンス・収益分析"),
+        }
+        for korean, (english, japanese) in labels.items():
+            with self.subTest(label=korean):
+                self.assertTrue(f'"{korean}":"{english}"' in i18n or f'dictionaries.en["{korean}"]="{english}"' in i18n)
+                self.assertTrue(f'"{korean}":"{japanese}"' in i18n or f'dictionaries.ja["{korean}"]="{japanese}"' in i18n)
+                self.assertIn(korean, self.workspace)
+
+
+    def test_remaining_visible_workspace_status_copy_has_ko_en_ja_translations(self):
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        labels = {
+            "미디어가 없습니다.": ("No media available.", "メディアはありません。"),
+            "편집할 프로젝트가 없습니다.": ("No project is available to edit.", "編集できるプロジェクトがありません。"),
+            "성과 데이터 연결 대기": ("Waiting for analytics data connection", "分析データの接続待ち"),
+            "조회수 · 28일": ("Views · 28 days", "視聴回数 · 28日"),
+            "시청 시간 · 분": ("Watch time · minutes", "総再生時間 · 分"),
+            "참여율": ("Engagement rate", "エンゲージメント率"),
+            "먼저 채널을 연결하세요": ("Connect a channel first", "先にチャンネルを接続してください"),
+            "승인된 비공개 작업 선택": ("Select an approved private job", "承認済みの非公開ジョブを選択"),
+            "트렌드 승인 요청을 불러오는 중입니다.": ("Loading trend approval requests…", "トレンド承認リクエストを読み込み中です…"),
+            "제작 시작 승인 요청을 불러오는 중입니다.": ("Loading production-start approval requests…", "制作開始承認リクエストを読み込み中です…"),
+            "승인 이력을 불러오는 중입니다.": ("Loading approval history…", "承認履歴を読み込み中です…"),
+            "위임 내역을 불러오는 중입니다.": ("Loading delegation history…", "委任履歴を読み込み中です…"),
+            "로컬 NEXUS API(8503)에 연결할 수 없습니다. 로컬 서버와 Ollama 실행 상태를 확인하세요.": ("Cannot connect to the local NEXUS API (8503). Check that the local server and Ollama are running.", "ローカルNEXUS API（8503）に接続できません。ローカルサーバーとOllamaの起動状態を確認してください。"),
+            "선택한 트렌드와 국가·출처·원천 지표를 Studio 제작 브리프에 연결했습니다.": ("The selected trend, country, source, and original metrics are linked to the Studio production brief.", "選択したトレンド、国、ソース、元の指標をStudio制作ブリーフに紐付けました。"),
+        }
+        for korean, (english, japanese) in labels.items():
+            with self.subTest(label=korean):
+                self.assertTrue(f'"{korean}":{json.dumps(english, ensure_ascii=False)}' in i18n or f'dictionaries.en["{korean}"]={json.dumps(english, ensure_ascii=False)}' in i18n)
+                self.assertTrue(f'"{korean}":{json.dumps(japanese, ensure_ascii=False)}' in i18n or f'dictionaries.ja["{korean}"]={json.dumps(japanese, ensure_ascii=False)}' in i18n)
+                self.assertIn(korean, self.workspace)
 
 
 if __name__ == "__main__":

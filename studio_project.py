@@ -6,6 +6,7 @@ editors must translate their gestures into these normalized documents/commands.
 from __future__ import annotations
 
 from copy import deepcopy
+from math import isfinite
 from typing import Any
 
 
@@ -19,6 +20,8 @@ MAX_PROJECT_DURATION_MS = 600_000
 MAX_FRAME_WIDTH = 7680
 MAX_FRAME_HEIGHT = 4320
 MAX_FPS = 120
+MAX_KEYFRAMES_PER_CLIP = 1000
+KEYFRAME_PROPERTIES = frozenset({"opacity", "scale_x", "scale_y", "position_x", "position_y", "rotation"})
 
 
 class ProjectValidationError(ValueError):
@@ -146,6 +149,25 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             timeline_end = timeline_start + round((source_out - source_in) / rate)
             if timeline_end > MAX_PROJECT_DURATION_MS or (duration and timeline_end > duration):
                 raise ProjectValidationError("clip_exceeds_project_duration")
+            keyframes = clip.get("keyframes", [])
+            if not isinstance(keyframes, list) or len(keyframes) > MAX_KEYFRAMES_PER_CLIP:
+                raise ProjectValidationError("clip_keyframes_must_be_array_within_limit")
+            clip_duration = timeline_end - timeline_start
+            for keyframe_index, keyframe in enumerate(keyframes):
+                if not isinstance(keyframe, dict):
+                    raise ProjectValidationError("clip_keyframe_must_be_object")
+                _unique_id(keyframe.get("id"), f"{prefix}_clip_{clip_index}_keyframe_{keyframe_index}_id", seen)
+                at_ms = _integer(keyframe.get("at_ms"), "keyframe_at_ms")
+                if at_ms > clip_duration:
+                    raise ProjectValidationError("keyframe_exceeds_clip_duration")
+                prop = keyframe.get("property")
+                if not isinstance(prop, str) or prop not in KEYFRAME_PROPERTIES:
+                    raise ProjectValidationError("unsupported_keyframe_property")
+                value = keyframe.get("value")
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+                    raise ProjectValidationError("keyframe_value_must_be_finite_number")
+                if abs(value) > 100000:
+                    raise ProjectValidationError("keyframe_value_out_of_range")
 
     variants = document.get("language_variants", ["ko"])
     if not isinstance(variants, list) or any(not _supported_language(item) for item in variants) or len(set(variants)) != len(variants):
@@ -193,6 +215,29 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         clip["source_in_ms"], clip["source_out_ms"] = source_in, source_out
     elif action == "delete":
         clips.pop(clip_index)
+    elif action in {"keyframe_upsert", "keyframe_delete"}:
+        keyframe_id = _identifier(command.get("keyframe_id"), "keyframe_id")
+        keyframes = clip.setdefault("keyframes", [])
+        if action == "keyframe_delete":
+            index = next((i for i, item in enumerate(keyframes) if item.get("id") == keyframe_id), None)
+            if index is None:
+                raise ProjectValidationError("keyframe_not_found")
+            keyframes.pop(index)
+        else:
+            at_ms = _integer(command.get("at_ms"), "keyframe_at_ms")
+            prop = command.get("property")
+            value = command.get("value")
+            if not isinstance(prop, str) or prop not in KEYFRAME_PROPERTIES:
+                raise ProjectValidationError("unsupported_keyframe_property")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or abs(value) > 100000:
+                raise ProjectValidationError("keyframe_value_out_of_range")
+            existing = next((item for item in keyframes if item.get("id") == keyframe_id), None)
+            record = {"id": keyframe_id, "at_ms": at_ms, "property": prop, "value": value}
+            if existing is None:
+                keyframes.append(record)
+            else:
+                existing.update(record)
+            keyframes.sort(key=lambda item: (item["at_ms"], item["property"], item["id"]))
     elif action == "split":
         split_at = _integer(command.get("source_at_ms"), "source_at_ms", minimum=1)
         if not clip["source_in_ms"] < split_at < clip["source_out_ms"]:
@@ -201,10 +246,19 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
         right["id"] = _identifier(command.get("new_clip_id"), "new_clip_id")
         if any(item["id"] == right["id"] for item in clips):
             raise ProjectValidationError("duplicate_project_element_id")
-        right["source_in_ms"] = split_at
-        right["timeline_start_ms"] = clip["timeline_start_ms"] + round(
+        split_offset_ms = round(
             (split_at - clip["source_in_ms"]) / clip.get("rate", 1.0)
         )
+        right["source_in_ms"] = split_at
+        right["timeline_start_ms"] = clip["timeline_start_ms"] + split_offset_ms
+        # Keyframe times are clip-local. Keep identities unique while moving
+        # right-side keyframes to the new clip's local zero point.
+        original_keyframes = clip.get("keyframes", [])
+        clip["keyframes"] = [item for item in original_keyframes if item["at_ms"] < split_offset_ms]
+        right["keyframes"] = [
+            {**item, "at_ms": item["at_ms"] - split_offset_ms}
+            for item in original_keyframes if item["at_ms"] >= split_offset_ms
+        ]
         clip["source_out_ms"] = split_at
         clips.insert(clip_index + 1, right)
     else:

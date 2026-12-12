@@ -6,7 +6,7 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.sql = pathlib.Path(
-            "supabase/migrations/20261203195000_nexus_versioned_studio_projects.sql"
+            "supabase/migrations/20261204142028_nexus_versioned_studio_projects.sql"
         ).read_text(encoding="utf-8")
         cls.job_scope_sql = pathlib.Path(
             "supabase/migrations/20261210100000_nexus_studio_asset_job_isolation.sql"

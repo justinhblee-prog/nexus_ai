@@ -15,6 +15,33 @@ from studio_timeline_renderer import render_studio_timeline
     'optional media rendering dependencies are installed in the production runtime image',
 )
 class StudioTimelineRendererTests(unittest.TestCase):
+    def test_visual_keyframes_interpolate_opacity_scale_position_and_rotation(self):
+        import numpy as np
+        from moviepy import ColorClip
+        from studio_timeline_renderer import _apply_visual_keyframes, _keyframe_value
+
+        keyframes = [
+            {"id": "o0", "at_ms": 0, "property": "opacity", "value": 0.0},
+            {"id": "o1", "at_ms": 1000, "property": "opacity", "value": 1.0},
+            {"id": "s0", "at_ms": 0, "property": "scale_x", "value": 1.0},
+            {"id": "s1", "at_ms": 1000, "property": "scale_x", "value": 2.0},
+            {"id": "p0", "at_ms": 0, "property": "position_x", "value": 0.0},
+            {"id": "p1", "at_ms": 1000, "property": "position_x", "value": 40.0},
+            {"id": "r0", "at_ms": 0, "property": "rotation", "value": 0.0},
+            {"id": "r1", "at_ms": 1000, "property": "rotation", "value": 90.0},
+        ]
+        self.assertAlmostEqual(_keyframe_value(keyframes, "opacity", 500, 1), 0.5)
+        source = ColorClip(size=(100, 100), color=(255, 255, 255), duration=1)
+        transformed = _apply_visual_keyframes(source, {"keyframes": keyframes}, 100, 100, 1)
+        try:
+            mask = transformed.mask.get_frame(0.5)
+            self.assertAlmostEqual(float(np.max(mask)), 0.5, delta=0.02)
+            self.assertEqual(transformed.get_frame(0.5).shape, (100, 100, 3))
+            self.assertGreater(float(np.sum(mask)), 1000)
+        finally:
+            transformed.close()
+            source.close()
+
     def test_renders_image_audio_and_timed_caption_into_mp4(self):
         with tempfile.TemporaryDirectory() as directory:
             image_path = Path(directory) / "source.png"
