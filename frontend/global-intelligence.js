@@ -417,7 +417,6 @@
           const panel = dashboard.querySelector("[data-propagation-panel]");
           if (panel) panel.innerHTML = '<div class="ngi-section-head"><div><span class="ngi-kicker">선택 단어</span><h3>' + esc(term) + '</h3></div></div><div class="ngi-propagation-empty">이 단어와 연결된 개별 관측 신호가 없습니다.</div>';
         }
-        }
       });
     });
     const countryFilter = root.querySelector('[data-filter="country"]');
