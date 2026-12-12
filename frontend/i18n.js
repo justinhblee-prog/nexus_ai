@@ -382,9 +382,13 @@
  dictionaries.en["원문 ↗"]="Original ↗";
  dictionaries.en["출처 ↗"]="Source ↗";
  dictionaries.en["근거 ↗"]="Evidence ↗";
+ dictionaries.en["관측 출처 ↗"]="Observed source ↗";
+ dictionaries.en["식별 근거 ↗"]="Identity evidence ↗";
  dictionaries.ja["원문 ↗"]="原文 ↗";
  dictionaries.ja["출처 ↗"]="出典 ↗";
  dictionaries.ja["근거 ↗"]="根拠 ↗";
+ dictionaries.ja["관측 출처 ↗"]="観測元 ↗";
+ dictionaries.ja["식별 근거 ↗"]="識別根拠 ↗";
  dictionaries.en["· 최초 관측"]="· First observed";
  dictionaries.ja["· 최초 관측"]="· 初回観測";
  const mapCopy = {
