@@ -350,6 +350,7 @@
  dictionaries.ja["대시보드"]="ダッシュボード";
  dictionaries.en["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 오른쪽 단어를 선택하면 관련 트렌드를 확인할 수 있습니다."]="Word size reflects observed records; color and emphasis show the number of markets. Select a word on the right to inspect related trends.";
  dictionaries.ja["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 오른쪽 단어를 선택하면 관련 트렌드를 확인할 수 있습니다."]="単語の大きさは観測件数、色と強調は観測市場数を示します。右側の単語を選ぶと関連トレンドを確認できます。";
+ dictionaries.en["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 단어를 누르면 관련 시장과 트렌드를 확인할 수 있습니다."]="Word size shows observed records; color and emphasis show markets. Select a word to inspect related markets and trends.";
  dictionaries.ja["단어 크기 = 관측 건수 · 색상과 강조 = 관측 국가 수 · 단어를 누르면 관련 시장과 트렌드를 확인할 수 있습니다."]="単語の大きさは観測件数、色と強調は観測市場数を示します。単語を選ぶと関連市場とトレンドを確認できます。";
  dictionaries.en["전 세계 트렌드 단어 구름"]="Global trend word cloud";
  dictionaries.en["국가별 트렌드 단어"]="Market trend words";
