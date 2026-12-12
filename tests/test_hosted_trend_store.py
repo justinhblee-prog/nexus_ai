@@ -641,3 +641,30 @@ def test_market_without_source_attribution_is_not_counted_as_evidence():
     topic = next(item for item in merged if item["topic"] == "Sparse provenance")
     assert topic["markets_without_source_evidence"] == ["KR", "US"]
     assert topic["market_count"] == 2
+
+def test_url_only_sources_are_counted_in_market_and_cross_market_summaries():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "",
+             "source_url": "https://kr.example/feed", "created_at": "2026-12-10T09:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": None,
+             "source_url": "https://us.example/feed", "created_at": "2026-12-10T09:01:00Z"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-10T09:02:00Z", "source_summary": {}}],
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "",
+             "source_url": "https://kr.example/feed", "observed_at": "2026-12-10T08:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": None,
+             "source_url": "https://us.example/feed", "observed_at": "2026-12-10T08:01:00Z"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert result["country_coverage"][0]["source_count"] == 1
+    assert result["country_coverage"][1]["source_count"] == 1
+    assert result["country_coverage"][0]["observation_source_count"] == 1
+    assert result["country_coverage"][1]["observation_source_count"] == 1
+    overlap = next(item for item in result["cross_market_topics"] if item["topic"] == "AI agents")
+    assert overlap["source_count"] == 2
