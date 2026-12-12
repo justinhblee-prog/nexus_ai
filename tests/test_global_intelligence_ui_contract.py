@@ -567,7 +567,38 @@ def test_locale_change_relabels_map_tooltips_and_refreshes_selected_market_metri
 class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
     """Run pytest-style module contracts under the repository's unittest CI."""
 
-    pass
+    def test_global_intelligence_empty_loading_and_evidence_copy_is_localized(self):
+        source = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        required = [
+        '이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다.',
+        '실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다.',
+        '연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요.',
+        '여러 국가에서 공통으로 관측된 트렌드가 아직 없습니다.',
+        '검증된 다국어 주제 연결 근거가 아직 없습니다.',
+        '다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다. 기존 국가별 관측은 계속 표시됩니다.',
+        '공통 고유명사 기반의 조사 후보입니다. 검토 전까지 canonical ID를 부여하지 않으며 전파 증거로 취급하지 않습니다.',
+        '실제 관측된 지역 데이터가 아직 없습니다.',
+        '확인된 소스 상태가 없습니다.',
+        '실제 수집된 트렌드 신호가 아직 없습니다.',
+        '콘텐츠 카테고리 분포',
+        '카테고리별 신호 분포',
+        '전체 국가',
+        '전체 카테고리',
+        '표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.',
+        '이 단어와 연결된 개별 관측 신호가 없습니다.',
+        '이 날짜에 저장된 시장별 관측이 없습니다.',
+        '관측 시장 지도에서 보기',
+        '관측 사실과 전파 가설을 분리해 표시합니다.',
+        '글로벌 트렌드 데이터를 불러오는 중…',
+        '이 국가의 수집 데이터가 구성되어 있지 않습니다.',
+        '트렌드 데이터를 불러오지 못했습니다.',
+        '다시 시도',
+        '선택 단어'
+]
+        for korean in required:
+            with self.subTest(korean=korean):
+                self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]=', source)
+                self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]=', source)
 
 
 def _bind_global_intelligence_contract(test):
