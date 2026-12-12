@@ -91,7 +91,7 @@ try {
         await new Promise(resolve => setTimeout(resolve, 300));
         if (failDelayedUSIntelligence) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "simulated stale request failure" }) });
       }
-      if (url.searchParams.get("region") === "KR" && delayKRIntelligence) await new Promise(resolve => setTimeout(resolve, 500);
+      if (url.searchParams.get("region") === "KR" && delayKRIntelligence) await new Promise(resolve => setTimeout(resolve, 500));
       return json(intelligence);
     }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
