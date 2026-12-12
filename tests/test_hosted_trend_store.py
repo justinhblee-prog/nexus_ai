@@ -668,6 +668,7 @@ def test_url_only_sources_are_counted_in_market_and_cross_market_summaries():
     assert result["country_coverage"][1]["observation_source_count"] == 1
     overlap = next(item for item in result["cross_market_topics"] if item["topic"] == "AI agents")
     assert overlap["source_count"] == 2
+    assert result["global_summary"]["observed_source_count"] == 2
 
 def test_cross_market_source_count_dedupes_case_variants_of_same_provider_name():
     existing = [{
