@@ -465,7 +465,7 @@ def test_global_word_cloud_is_the_primary_world_map_visual():
     assert "const collectTrendWords = (items) =>" in source
     assert 'new Intl.Segmenter(activeLocale(), { granularity: "word" })' in source
     assert "data-map-word-cloud" in source
-    assert 'data-map-word="${esc(word.term)}"' in source
+    assert 'data-map-visual-word="${esc(word.term)}"' in source
     assert "data-word-market-codes=" in source
     assert 'class="ngi-market-words"' in source
     assert 'class="ngi-word-insight" data-word-insight' in source
