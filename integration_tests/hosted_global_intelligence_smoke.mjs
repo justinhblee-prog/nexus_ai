@@ -174,6 +174,17 @@ try {
   if (!(await radar.locator(".ngi-detail-loading").isVisible())) {
     throw new Error("Country data loading state was not visible in the detail panel");
   }
+
+  // A locale switch during an in-flight request must translate the live status.
+  await page.evaluate(() => window.NEXUS_I18N.setLocale("en"));
+  if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("Loading data for the selected country…")) {
+    throw new Error("Country loading status did not switch to English");
+  }
+  await page.evaluate(() => window.NEXUS_I18N.setLocale("ja"));
+  if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("選択した国のデータを読み込み中")) {
+    throw new Error("Country loading status did not switch to Japanese");
+  }
+  await page.evaluate(() => window.NEXUS_I18N.setLocale("ko"));
   await page.waitForFunction(() => {
     const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
     return detail && !detail.hasAttribute("aria-busy");
