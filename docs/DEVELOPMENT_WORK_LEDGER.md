@@ -1666,3 +1666,17 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
   - Isolated Supabase [48906761919](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48906761919): fresh migration replay, PKCE concurrency, workspace RLS isolation, platform-variant isolation, Studio settings/trend history, scheduled upload claim/cancel/recovery, privileged ACL checks, and DB lint passed; **No schema errors found**.
 - The open browser preview alias `neural-network-git-fix-nexus-discussed-a9dfb5-justinhblee-9540.vercel.app` currently resolves to READY deployment `dpl_499PAMgw5bRJSGoupt3BdED9shi9`, source commit `b72ae130f5eccf4dd74ec8f45a2c456c95dd9b4e`; it predates this dynamic-label code/test HEAD. No manual deployment was forced; keep the integrated Vercel preview refresh for the final grouped change set.
 - No live database mutation/migration, worker activation, provider publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment was performed.
+
+## Superseding exact-HEAD verification — 2026-12-12, media accessibility and keyframe localization
+
+- Application/test HEAD: `1bbde7fad3d3ba09dcf1a9c435836e796c830da9`; PR #175 remains OPEN / DRAFT / UNMERGED.
+- Fixed an accessibility localization gap: the shared KO/EN/JA translation layer now translates image `alt` attributes as well as `title`, `placeholder`, and `aria-label`. This covers both private media preview and project image preview descriptions.
+- Added EN/JA translations for the production planner's automatic value and Studio keyframe property, clip-relative keyframe time, and keyframe value labels.
+- Added Python contract coverage and browser-level EN/JA assertions for the translated media alternative text and keyframe labels.
+- Exact-HEAD CI completed SUCCESS across all four NEXUS-owned workflows:
+  - NEXUS validation [48907996204](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48907996204): **1,201 Python tests** and frontend syntax passed.
+  - UI/runtime [48907996073](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48907996073): **1,201 regression tests** (8 skipped), real browser interaction/locale/responsive checks passed, production-image MP4 integration **6/6**, Windows encrypted backup and isolated restore passed.
+  - Graphify [48907996079](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48907996079): **3,618 nodes / 8,147 edges / 305 source files**, integrity and privacy-exclusion validation passed.
+  - Isolated Supabase [48907996083](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48907996083): fresh migration replay, PKCE concurrency, two-user RLS isolation, platform variant isolation, Studio settings/trend history, scheduled upload claim/cancel/recovery, privileged ACL checks and database lint passed; **No schema errors found**.
+- Vercel Preview alias `neural-network-git-fix-nexus-discussed-a9dfb5-justinhblee-9540.vercel.app` now resolves to READY deployment `dpl_39Qdbr9bPre27LdXo8HY6ZYzg958`, built from this exact application/test HEAD. This is Preview only; no Production deployment.
+- No live Supabase mutation/migration, worker activation, public provider upload/post, PR merge, main write, force-push/history rewrite, paid upgrade or Cloudflare deployment was performed.
