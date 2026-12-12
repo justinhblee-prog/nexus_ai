@@ -876,4 +876,29 @@
  dictionaries.en["다음"]="Next"; dictionaries.ja["다음"]="次へ";
  dictionaries.en["링크 미제공"]="Link unavailable"; dictionaries.ja["링크 미제공"]="リンクなし";
 
+
+ // Remaining Global Intelligence source, chronology, and empty-state labels.
+ dictionaries.en["지역 미확인"]="Region unavailable"; dictionaries.ja["지역 미확인"]="地域不明";
+ dictionaries.en["카테고리 미분류"]="Uncategorized"; dictionaries.ja["카테고리 미분류"]="未分類";
+ dictionaries.en["출처 상태 미확인"]="Source status unknown"; dictionaries.ja["출처 상태 미확인"]="情報源の状態不明";
+ dictionaries.en["출처 관측 시각"]="Source observation time"; dictionaries.ja["출처 관측 시각"]="情報源の観測時刻";
+ dictionaries.en["신호 저장 시각 · 출처 관측 시각 미제공"]="Signal storage time · source observation time unavailable"; dictionaries.ja["신호 저장 시각 · 출처 관측 시각 미제공"]="シグナル保存時刻・情報源の観測時刻は未提供";
+ dictionaries.en["관측 시각 없음 · 데이터 대기 중"]="No observation time · awaiting data"; dictionaries.ja["관측 시각 없음 · 데이터 대기 중"]="観測時刻なし・データ待機中";
+ dictionaries.en["이력 대기 중"]="History pending"; dictionaries.ja["이력 대기 중"]="履歴待機中";
+ dictionaries.en["저장 시각만 확인 · 출처 관측 순서 미확인"]="Storage time only · source observation order unknown"; dictionaries.ja["저장 시각만 확인 · 출처 관측 순서 미확인"]="保存時刻のみ確認・情報源の観測順序は不明";
+ dictionaries.en["시간상 가장 이른 출처 관측"]="Earliest source observation by timestamp"; dictionaries.ja["시간상 가장 이른 출처 관측"]="時刻上、最も早い情報源の観測";
+ dictionaries.en["이 시장의 첫 출처 관측"]="First source observation in this market"; dictionaries.ja["이 시장의 첫 출처 관측"]="この市場で最初の情報源観測";
+ dictionaries.en["추가 출처 관측"]="Additional source observation"; dictionaries.ja["추가 출처 관측"]="追加の情報源観測";
+ dictionaries.en["선택한 기간에 확인 가능한 뉴스 기사 근거가 없습니다."]="No verifiable news article evidence is available for the selected period."; dictionaries.ja["선택한 기간에 확인 가능한 뉴스 기사 근거가 없습니다."]="選択期間内に確認可能なニュース記事の根拠はありません。";
+ dictionaries.en["출처 국가 미제공"]="Source country unavailable"; dictionaries.ja["출처 국가 미제공"]="情報源の国は未提供";
+ dictionaries.en["언어 미제공"]="Language unavailable"; dictionaries.ja["언어 미제공"]="言語未提供";
+ dictionaries.en["관측 시각 미제공"]="Observation time unavailable"; dictionaries.ja["관측 시각 미제공"]="観測時刻未提供";
+ dictionaries.en["기사 언급 근거이며, 트렌드 발원·인기도·국가 간 전파 인과관계를 증명하지 않습니다. 결과는 저장되지 않았습니다."]="Article mentions are supporting evidence only; they do not prove trend origin, popularity, or causal spread between countries. Results were not saved."; dictionaries.ja["기사 언급 근거이며, 트렌드 발원·인기도·국가 간 전파 인과관계를 증명하지 않습니다. 결과는 저장되지 않았습니다."]="記事への言及は補助的な根拠にすぎず、トレンドの発生源・人気・国間の拡散の因果関係を証明しません。結果は保存されませんでした。";
+ dictionaries.en["뉴스 근거를 조회하지 못했습니다."]="Could not retrieve news evidence."; dictionaries.ja["뉴스 근거를 조회하지 못했습니다."]="ニュースの根拠を取得できませんでした。";
+ dictionaries.en["다시 조회 · 최근 7일"]="Retry · last 7 days"; dictionaries.ja["다시 조회 · 최근 7일"]="再取得・過去7日間";
+ dictionaries.en["현재 표시된 신호 목록에서 이 canonical ID의 개별 관측을 찾을 수 없습니다."]="No individual observation for this canonical ID was found in the currently displayed signal list."; dictionaries.ja["현재 표시된 신호 목록에서 이 canonical ID의 개별 관측을 찾을 수 없습니다."]="現在表示されているシグナル一覧に、このcanonical IDの個別観測はありません。";
+ dictionaries.en["승인 요청에 필요한 개별 출처 신호가 아직 없습니다."]="There are no individual source signals required to request approval yet."; dictionaries.ja["승인 요청에 필요한 개별 출처 신호가 아직 없습니다."]="承認リクエストに必要な個別の情報源シグナルがまだありません。";
+ dictionaries.en["날짜별 전체 시장 관측 건수"]="Total market observations by date"; dictionaries.ja["날짜별 전체 시장 관측 건수"]="日付別の全市場観測件数";
+ dictionaries.en["글로벌 트렌드 데이터를 불러오는 중…"]="Loading global trend data…"; dictionaries.ja["글로벌 트렌드 데이터를 불러오는 중…"]="グローバルトレンドデータを読み込み中…";
+
 })();
