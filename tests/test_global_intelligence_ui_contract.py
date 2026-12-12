@@ -475,6 +475,8 @@ def test_global_word_cloud_is_the_primary_world_map_visual():
     assert ".ngi-map-word.is-global" in styles
     assert ".ngi-map-word.is-selected-market" in styles
     assert "aspect-ratio:2 / 1" in styles
+    assert "#global-intelligence-root .ngi-shell>.ngi-header{padding:8px 14px" in styles
+    assert "#global-intelligence-root .ngi-shell{gap:12px}" in styles
 
 
 def test_country_selection_refreshes_only_the_detail_panel_and_keeps_map_mounted():
