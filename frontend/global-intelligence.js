@@ -471,7 +471,7 @@
     const showPropagation = (trend) => {
       if (!propagationPanel || !trend) return;
       const topic = String(trend.topic || "").trim();
-      const marketCandidate = String(trend.country_code || "").trim().toUpperCase();
+      const marketCandidate = String(trend.country_code || trend.region || "").trim().toUpperCase();
       // Only ISO-3166 alpha-2 codes may drive map selection; free-form region labels are not coordinates.
       const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";
       const shared = crossMarket.find((item) => normalizeTopic(item.topic) === normalizeTopic(topic));
