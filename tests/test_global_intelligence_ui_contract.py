@@ -594,7 +594,7 @@ class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
         '트렌드 데이터를 불러오지 못했습니다.',
         '다시 시도',
         '선택 단어'
-]
+
             "시장 변화 분석",
             "상승 신호",
             "하락 신호",
@@ -648,6 +648,7 @@ class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
             "관측 기록 순서 선택",
             "동일 제목(공백·대소문자 정규화)이 ",
             "개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.",
+        ]
         for korean in required:
             with self.subTest(korean=korean):
                 self.assertIn(f'dictionaries.en["{korean}"]=', source)
