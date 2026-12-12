@@ -294,8 +294,8 @@
       const statusClass = status === "observed" ? "is-observed" : status === "stale_only" ? "is-stale" : status === "source_failed" ? "is-failed" : "is-idle";
       return `<article class="ngi-market ${statusClass}">
         <div class="ngi-market-head"><strong>${esc(country.name || country.region)}</strong><span>${esc(country.region)}</span></div>
-        <b class="ngi-market-count">${number(signalCount(country.signal_count))} <small>signals</small></b>
-        <div class="ngi-market-meta"><span>${number(signalCount(country.fresh_signal_count))} fresh / ${number(signalCount(country.signal_count))} signals</span><span>${number(signalCount(country.stale_signal_count))} stale</span><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} sources</span></div>
+        <b class="ngi-market-count">${number(signalCount(country.signal_count))} <small>신호</small></b>
+        <div class="ngi-market-meta"><span>${number(signalCount(country.fresh_signal_count))} 신규 / ${number(signalCount(country.signal_count))} 신호</span><span>${number(signalCount(country.stale_signal_count))} 이전</span><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} 출처</span></div>
         <small class="ngi-market-status">${coverageLabel(status)}</small>
       </article>`;
     }).join("");
@@ -557,7 +557,7 @@
       }).join("");
       const nodes = marketNames.map((market) => {
         const coverageText = market.status ? coverageLabel(market.status) : "커버리지 미확인";
-        const signalText = market.signals === null ? "수치 미제공" : number(market.signals) + " signals";
+        const signalText = market.signals === null ? "수치 미제공" : number(market.signals) + " 신호";
         return `<article class="ngi-propagation-node"><span>${esc(market.code)}</span><strong>${esc(market.name)}</strong><small>${esc(coverageText)} · ${esc(signalText)}</small></article>`;
       }).join("");
       const originName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === marketCode)) || coverageByRegion.get(marketCode)?.name || marketCode || "시장 미확인";
