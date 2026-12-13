@@ -5,6 +5,7 @@ const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
 const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const approvalRequests = [];
 const jobRequests = [];
+const newsEvidenceRequests = [];
 let intelligenceFetches = 0;
 let failDelayedUSIntelligence = false;
 let delayKRIntelligence = false;
@@ -13,6 +14,7 @@ const intelligence = {
   total: 2,
   regions: [{ country_code: "KR", trend_count: 2 }],
   country_coverage: [{ country_code: "KR", trend_count: 2 }],
+  gdelt_evidence_enabled: true,
   cross_market_topics: [{
     topic: "NEXUS Global Radar Signal 인공지능",
     market_count: 2,
@@ -85,6 +87,10 @@ try {
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({ items: [] });
+    if (path.endsWith("/news-evidence")) {
+      newsEvidenceRequests.push({ url: request.url(), authorization: request.headers().authorization });
+      return json({ provider: "GDELT DOC 2.0", persisted: false, causal_propagation_claimed: false, items: [{ title: "AI agents expand across markets", source_country: "United States", language: "English", seen_at: "20261213T120000Z", source_url: "https://example.test/ai-agents-story" }] });
+    }
     if (path.endsWith("/intelligence")) {
       intelligenceFetches += 1;
       if (url.searchParams.get("region") === "US") {
@@ -130,6 +136,17 @@ try {
   }
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a word replaced the primary world map");
+  }
+  await radar.locator("[data-gdelt-evidence]").click();
+  await radar.locator(".ngi-gdelt-item").getByText("AI agents expand across markets").waitFor({ state: "visible", timeout: 10000 });
+  if (newsEvidenceRequests.length !== 1) throw new Error("Selected-trend news evidence did not make exactly one explicit lookup request");
+  const newsEvidenceRequest = new URL(newsEvidenceRequests[0].url);
+  if (!newsEvidenceRequest.pathname.endsWith("/intelligence/news-evidence") || newsEvidenceRequest.searchParams.get("query") !== "NEXUS Global Radar Signal 인공지능" || newsEvidenceRequest.searchParams.get("timespan") !== "7d") {
+    throw new Error("News evidence request lost selected trend or requested time window: " + newsEvidenceRequests[0].url);
+  }
+  if (newsEvidenceRequests[0].authorization !== "Bearer mock-token") throw new Error("News evidence request omitted workspace access token");
+  if (await radar.locator(".ngi-gdelt-evidence").innerText().then(text => !text.includes("결과는 저장되지 않았습니다"))) {
+    throw new Error("News evidence results were not labelled as non-persisted external article mentions");
   }
 
   // Exercise a real pointer hit inside the USA country path. Bounding-box center
@@ -435,6 +452,7 @@ try {
   console.log(JSON.stringify({
     result: "passed",
     sourceBackedSignal: "passed",
+    selectedTrendNewsEvidence: "passed",
     unknownMetricHandling: "passed",
     unsafeSourceUrlRejected: "passed",
     firstStageApproval: "passed",
