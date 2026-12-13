@@ -755,3 +755,30 @@ def test_keyword_analytics_copy_is_localized_for_all_supported_locales():
     for phrase in required:
         assert 'dictionaries.en["' + phrase + '"]' in source
         assert 'dictionaries.ja["' + phrase + '"]' in source
+
+
+def test_market_observation_replay_controls_and_accessibility_are_localized():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locales = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    for key in (
+        "시장 관측 이력 재생",
+        "날짜별 관측 기록 재생",
+        "저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다.",
+        "시장 관측 날짜 선택",
+        "시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다.",
+        "이 날짜에 저장된 시장별 관측이 없습니다.",
+        "날짜별 전체 시장 관측 건수",
+        "세계 시장 지도",
+    ):
+        assert f'tr("{key}")' in source or f'tr(\'{key}\')' in source
+
+    for key in (
+        "날짜별 관측 기록 재생",
+        "저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다.",
+        "시장 관측 날짜 선택",
+        "시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다.",
+        "이 날짜에 저장된 시장별 관측이 없습니다.",
+    ):
+        assert f'dictionaries.en["{key}"]' in locales
+        assert f'dictionaries.ja["{key}"]' in locales
