@@ -1032,6 +1032,8 @@
   dictionaries.en["비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."]="No actually observed trends are available to compare."; dictionaries.ja["비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."]="比較できる実測トレンドがありません。";
   dictionaries.en["NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다."]="NAVER relative indices are normalized to a peak of 100 within each keyword group and cannot be directly compared with other platform metrics. Results are not stored."; dictionaries.ja["NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다."]="NAVERの相対指数はキーワードグループごとに最大値を100として正規化され、他プラットフォームの指標と直接比較できません。結果は保存されません。";
   dictionaries.en["시장별 소스 상태"]="Market source status"; dictionaries.ja["시장별 소스 상태"]="市場別ソース状況";
+  dictionaries.en["최근 수집 확인"]="Last collection check"; dictionaries.ja["최근 수집 확인"]="最終収集確認";
+  dictionaries.en["수집 확인 시각 미제공"]="Collection check time unavailable"; dictionaries.ja["수집 확인 시각 미제공"]="収集確認時刻は未提供";
   dictionaries.en["이번 API 응답에 포함된 실행 기록만 표시합니다."]="Only run records included in this API response are shown."; dictionaries.ja["이번 API 응답에 포함된 실행 기록만 표시합니다."]="このAPI応答に含まれる実行記録のみ表示します。";
   dictionaries.en["선택 시장의 이번 실행별 소스 상태 기록이 없습니다."]="No per-source run status was recorded for this market in this response."; dictionaries.ja["선택 시장의 이번 실행별 소스 상태 기록이 없습니다."]="この応答には選択市場のソース別実行状況の記録がありません。";
   dictionaries.en["실행 기록에서 상태 확인"]="Status found in run records"; dictionaries.ja["실행 기록에서 상태 확인"]="実行記録で状態を確認";
