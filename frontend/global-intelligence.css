@@ -1356,6 +1356,7 @@
 #global-intelligence-root .ngi-market-source-status{display:grid;gap:7px;margin:10px 0;padding:11px;border:1px solid #1d344b;border-radius:9px;background:#070e18}
 #global-intelligence-root .ngi-market-source-heading{display:grid;gap:3px}
 #global-intelligence-root .ngi-market-source-heading strong{font-size:11px;color:#dcecff}
+#global-intelligence-root .ngi-market-source-time{font-variant-numeric:tabular-nums;color:#7895b1;font-size:9px}
 #global-intelligence-root .ngi-market-source-heading small,#global-intelligence-root .ngi-market-source-status p,#global-intelligence-root .ngi-market-source-status .ngi-disclaimer{font-size:10px;line-height:1.5;color:#8fa8c0}
 #global-intelligence-root .ngi-market-source-row,#global-intelligence-root .ngi-market-provider-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #17283b;font-size:10px}
 #global-intelligence-root .ngi-market-source-row strong,#global-intelligence-root .ngi-market-provider-row strong{color:#cbd9e9;font-size:10px}
