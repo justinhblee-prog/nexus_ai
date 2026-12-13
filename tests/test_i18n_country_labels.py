@@ -111,5 +111,20 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
 
 
 
+
+    def test_global_map_relationship_evidence_copy_has_english_and_japanese_translations(self):
+        source = (Path(__file__).resolve().parents[1] / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        required = [
+            "출처 문서의 직접 연결",
+            "문서에 명시된 시장 연관성",
+            "관계 근거 문서 ↗",
+            "근거 링크 미제공",
+            "지도 연결선의 출처 근거",
+        ]
+        for korean in required:
+            with self.subTest(korean=korean):
+                self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]=', source)
+                self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]=', source)
+
 if __name__ == "__main__":
     unittest.main()
