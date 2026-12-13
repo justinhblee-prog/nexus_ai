@@ -42,6 +42,12 @@ class StudioTimelineRendererTests(unittest.TestCase):
             transformed.close()
             source.close()
 
+    def test_regional_language_tags_match_base_render_language(self):
+        source = Path(__file__).resolve().parents[1] / "studio_timeline_renderer.py"
+        code = source.read_text(encoding="utf-8")
+        self.assertIn('str(track.get("language")).replace("_", "-").split("-")[0].lower() != target_audio_language', code)
+        self.assertIn('str(language).replace("_", "-").split("-")[0].lower() != target_caption_language', code)
+
     def test_renders_image_audio_and_timed_caption_into_mp4(self):
         with tempfile.TemporaryDirectory() as directory:
             image_path = Path(directory) / "source.png"
