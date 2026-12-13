@@ -77,7 +77,7 @@ def validate_candidate(candidate: dict) -> dict:
 
 def validate_supabase_base_url(value: str) -> str:
     candidate = str(value or "").strip()
-    if not candidate or re.search(r"[\\s\\\\]", candidate):
+    if not candidate or re.search(r"[\s\\]", candidate):
         raise ValueError("NEXUS_SUPABASE_URL must be a valid HTTPS origin")
     try:
         parsed = urlsplit(candidate)
