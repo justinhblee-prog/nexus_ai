@@ -1,6 +1,6 @@
 ## NEXUS-EVIDENCE-GATED-MARKET-RELATIONSHIPS-20261213
 
-- **Status: IMPLEMENTED — awaiting exact-head CI.** PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- **Status: VERIFIED — exact PR #175 HEAD `23631657b554d35ee04128134b11d55315e59097`; all four NEXUS-owned workflows SUCCESS.**
 - Finding: the map connected consecutive markets from a timestamp-sorted observation ledger. Although the copy disclaimed causality, drawing directional arrows from chronological order still visually suggested a propagation path without relationship evidence.
 - Change: remove timestamp-derived route construction. Draw a directional arc only when an API relationship has distinct supported market coordinates, kind `source_link` or `documented_association`, status `observed_relationship`, and at least one non-empty immutable evidence ID. Inferred/hypothesis relationships, exact-title overlap and timestamps alone are rejected. Evidence count is exposed in the route title.
 - Empty state: when no qualifying relationships are present, draw no map route and explain that cross-market relationship evidence is unavailable; retain the separate chronological source-observation timeline.
