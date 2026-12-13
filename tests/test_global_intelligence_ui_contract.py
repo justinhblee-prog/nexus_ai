@@ -961,3 +961,8 @@ def test_market_keyword_empty_state_interpolates_localized_copy():
 
     assert ': `<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>`' in source
     assert ': \'<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>\'' not in source
+
+def test_naver_keyword_groups_respect_provider_keyword_length_limit():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'keyword_groups: sourceTopics.map((topic) => { const keyword = topic.slice(0, 100).trim(); return { groupName: keyword, keywords: [keyword] }; })' in source
