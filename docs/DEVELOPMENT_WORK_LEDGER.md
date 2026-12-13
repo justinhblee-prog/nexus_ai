@@ -1868,3 +1868,6 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 - Extended the replay lifecycle guard to countries that have a map boundary but are not configured collection markets. Selecting one now stops active dated-observation playback before the empty-state country detail is rendered.
 - Strengthened the UI contract test to cover both the normal market-load path and the unconfigured-country path. No observations or routes are fabricated.
+
+
+- Follow-up edge-case hardening: the selection event now fires for every configured-country click, including reselecting the currently active country, so playback cannot keep advancing while the country detail panel is being refreshed. The unconfigured-country branch emits the same event once before updating the selected region.
