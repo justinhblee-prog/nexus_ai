@@ -886,6 +886,7 @@
       } else {
         existingDetail.setAttribute("aria-busy", "true");
         existingDetail.querySelector(".ngi-detail-loading")?.remove();
+        existingDetail.querySelector(".ngi-detail-error")?.remove();
         const loading = document.createElement("div");
         loading.className = "ngi-detail-loading";
         loading.setAttribute("data-i18n", "선택 국가 데이터를 불러오는 중…");
@@ -973,9 +974,25 @@
           root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
           root.querySelector("[data-retry]")?.addEventListener("click", () => load(normalizedRegion, { initial: true }));
         } else {
-          const detail = root.querySelector("[data-map-detail]"); detail?.querySelector(".ngi-detail-loading")?.remove();
-          const summary = detail?.querySelector("[data-map-summary]"); if (summary) summary.textContent = (window.NEXUS_I18N?.translate?.("국가 데이터를 불러오지 못했습니다. ") || "국가 데이터를 불러오지 못했습니다. ") + error.message;
-          detail?.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail || root);
+          const detail = root.querySelector("[data-map-detail]");
+          detail?.querySelector(".ngi-detail-loading")?.remove();
+          if (detail) {
+            const errorBox = document.createElement("div");
+            errorBox.className = "ngi-detail-error";
+            errorBox.setAttribute("role", "alert");
+            const message = document.createElement("p");
+            message.textContent = (window.NEXUS_I18N?.translate?.("국가 데이터를 불러오지 못했습니다. ") || "국가 데이터를 불러오지 못했습니다. ") + error.message;
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "ngi-detail-retry";
+            retry.setAttribute("data-i18n", "다시 시도");
+            retry.textContent = window.NEXUS_I18N?.translate?.("다시 시도") || "다시 시도";
+            retry.addEventListener("click", () => load(normalizedRegion));
+            errorBox.append(message, retry);
+            detail.appendChild(errorBox);
+            detail.removeAttribute("aria-busy");
+            window.NEXUS_I18N?.apply(errorBox);
+          }
         }
         throw error;
       }
