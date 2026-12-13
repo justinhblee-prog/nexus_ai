@@ -1005,3 +1005,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
   - Isolated Supabase [48939541523](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48939541523): fresh local migration replay and DB lint passed.
 - These checks do not replace authenticated real-user acceptance or physical Windows GPU / WhisperX / Qwen3-TTS acceptance. Seven pending live Supabase migrations still require an explicit approved change window and verified restorable backup. Private-only YouTube E2E requires explicit authorization; TikTok app/creator approval remains outstanding.
 - No live migration, worker activation, provider publication, merge, Production deployment, paid upgrade, or Cloudflare deployment was performed.
+
+## Superseding exact-HEAD verification — 2026-12-14, PR #175
+
+- Application/test HEAD verified: `330259c270db1a33a8b23f2d916749db53fc9f8d`. PR #175 remains OPEN / DRAFT / UNMERGED.
+- Workspace member role-change API now requires the workspace owner (not admin), selects the target role, and refuses to alter an existing owner membership. Ownership changes remain on the dedicated `transfer_workspace_ownership` RPC path. Regression coverage added.
+- Exact-head GitHub Actions: NEXUS validation SUCCESS (87 tests passed, 77 subtests passed; frontend syntax passed); UI/runtime SUCCESS (browser validation, render-integration 6/6, Windows encrypted backup and isolated restore); Graphify SUCCESS; isolated Supabase migration replay/lint SUCCESS (no schema errors).
+- Vercel check remains FAILURE due to the Free/Hobby daily deployment build-rate limit. No retry, paid upgrade, alternate host, or production deployment.
+- This is CI evidence only; it does not represent a live signed-in owner acceptance or a live DB rollout. No live Supabase migration/write, worker activation, provider publication, Production deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
