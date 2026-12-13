@@ -919,3 +919,20 @@ def test_propagation_experience_docs_do_not_describe_timestamp_routes():
     assert "timestamps, first-observed order, exact-title overlap, and shared market presence never create map routes" in experience
     assert "Only an explicit API relationship" in experience
     assert "dashed animated paths represent chronological source-observation order" not in experience
+
+
+def test_selected_market_empty_trend_messages_interpolate_and_localize():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert '${esc(tr("선택 시장에서 반환된 트렌드 신호가 없습니다."))}' in source
+    assert '${esc(tr("국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다."))}' in source
+    assert "|| `<p>${esc(tr(\"선택 시장에서 반환된 트렌드 신호가 없습니다.\"))}</p>`" in source
+    assert ": `<p>${esc(tr(\"국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.\"))}</p>`" in source
+    assert "|| '<p>${esc(tr(" not in source
+
+
+def test_naver_lookup_busy_animation_respects_reduced_motion():
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+
+    assert '#global-intelligence-root .ngi-naver-query[aria-busy="true"]{animation:ngi-naver-pulse 1.15s ease-in-out infinite}' in styles
+    assert '@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-naver-query[aria-busy="true"]{animation:none}}' in styles
