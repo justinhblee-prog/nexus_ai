@@ -1820,3 +1820,12 @@ The current branch code is verified, but the existing Preview alias still resolv
   - Isolated Supabase [48925845773](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925845773): fresh migration replay, PKCE concurrency, two-user RLS, Studio asset isolation, scheduled upload claim/cancel/recovery, privileged ACL checks, and DB lint passed; **No schema errors found**.
 - Remaining external/device gates: real signed-in creator journey and private media lifecycle on deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance; approved rollout window and restorable backup for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
 - PR remains Draft/Open/Unmerged. No Vercel deployment, live Supabase mutation/migration, worker activation, provider upload/publication, Production deployment, merge, or paid upgrade was performed.
+
+
+## Global map dated-observation playback — 2026-12-13
+
+- Connected the existing persisted `market_timeseries` replay to a visible map overlay: selected date, recorded observation total, and number of observed markets are shown directly over the world map.
+- Added play/pause and 1x/2x/4x controls. Playback advances only across dates present in stored data; it does not interpolate missing dates or infer zero activity. Markets with observations on the active date are highlighted on the map, while the adjacent country panel remains independently selectable.
+- Added reduced-motion-safe active-market styling and KO/EN/JA labels. UI contract tests cover the replay controls, map overlay, active-market state, and locale dictionaries.
+- This is a dated observation playback, not a causal propagation animation. Directional routes remain limited to explicit source-backed relationships with evidence IDs.
+- Validation is pending on the exact new branch HEAD. No live DB changes, provider publishing, deploy, merge, or production action.
