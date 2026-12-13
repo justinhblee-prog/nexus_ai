@@ -905,6 +905,14 @@ def test_evidence_backed_map_routes_and_relationship_copy_are_localized():
     assert 'url.protocol !== "https:"' in source
     assert 'class="ngi-propagation-route is-evidence-backed"' in source
     assert 'relationship?.status === "observed_relationship"' in source
+    assert 'aria-label="${esc(tr("Markets with the same observed topic"))}"' in source
+    assert 'aria-label="${esc(tr("Chronological source observations"))}"' in source
+    assert '<strong>${esc(tr("관측 기록 타임라인"))}</strong>' in source
+    assert '<strong>${esc(tr("관측 순서 탐색"))}</strong>' in source
+    assert 'data-evidence-play ${rawEvidenceTimeline.length < 2 ? "disabled" : ""} aria-pressed="false">${esc(tr("재생"))}' in source
+    assert 'play.textContent = tr("일시정지")' in source
+    for phrase in ("Markets with the same observed topic", "Chronological source observations"):
+        assert phrase in locales
 
 
 def test_market_replay_controls_and_map_overlay_are_localized():
