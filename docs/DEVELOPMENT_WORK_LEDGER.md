@@ -1,6 +1,6 @@
 ## NEXUS-CROSS-MARKET-OBSERVATION-METRICS-20261213
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- **Status: VERIFIED — exact PR #175 tip `24e88d1`; all four NEXUS-owned workflows SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
 - Added per-market first/last timestamp and timestamped evidence count to normalized exact-title cross-market groups.
 - Added earliest-two-market first-observation gap, explicitly labeled `descriptive_only_not_causal`; invalid/missing timestamps are excluded.
 - Rendered market timing metrics on cross-market cards with a visible non-causality disclaimer and responsive styling.
@@ -12,7 +12,7 @@
 
 ## NEXUS-MARKET-OBSERVATION-VELOCITY-20261213
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- **Status: VERIFIED — exact PR #175 tip `24e88d1`; all four NEXUS-owned workflows SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
 - Change: per-market daily history now exposes measured `observations_per_day`, prior-calendar-day observation count, day-over-day percentage, and a comparison status.
 - Data integrity: percentages are emitted only for adjacent calendar days with an actual prior bucket and a positive baseline. Missing dates and zero baselines remain null; no interpolation or popularity-score claim is made.
 - Test: added a KR two-day fixture asserting 1 to 3 observations/day yields +200%, while the first day has no fabricated baseline.
@@ -25,7 +25,7 @@
 
 ## NEXUS-EVIDENCE-TIMELINE-PLAYBACK-20261213
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- **Status: VERIFIED — exact PR #175 tip `24e88d1`; all four NEXUS-owned workflows SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
 - Change: added explicit play/pause and 1x/2x/4x playback speed controls to the selected-trend evidence timeline. Playback advances through stored evidence records, highlights the active market on the map, pauses on manual scrub/previous/next, and stops at the final record.
 - Safety: the UI continues to label this as chronological observation replay, not a propagation path or causal claim. No synthetic observations or map arcs are generated.
 - Test: UI contract checks for play, pause, speed, interval cleanup, and accessible pressed state.
@@ -36,7 +36,7 @@
 
 ## NEXUS-MULTILINGUAL-EVIDENCE-IDS-20261213
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- **Status: VERIFIED — exact PR #175 tip `24e88d1`; all four NEXUS-owned workflows SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
 - Change: expose the immutable `observation_id` as optional `evidence_id` for cross-language canonical-identity evidence when the matching persisted observation exists; render it in both multilingual overview cards and the selected-trend evidence panel.
 - Test: the multilingual aggregation fixture now supplies three persisted KR/US/JP observations and asserts their exact IDs survive aggregation. The UI contract checks that both cross-market and multilingual evidence cards render IDs.
 - Semantics: canonical entity identity is not a propagation relationship. Evidence IDs provide provenance only; no directional arc is created by this change.
@@ -47,7 +47,7 @@
 
 ## NEXUS-IMMUTABLE-CROSS-MARKET-EVIDENCE-IDS-20261213
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- **Status: VERIFIED — exact PR #175 tip `24e88d1`; all four NEXUS-owned workflows SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
 - Finding: cross-market cards retained source links and timestamps but did not expose the immutable observation identifier behind a persisted evidence row. That made a source observation harder to trace back to its stored record during analyst review.
 - Change: attach the earliest matching persisted `observation_id` as `evidence_id` on each cross-market evidence entry when available; render it in the evidence card and document its semantics. Fallback signal-record timestamps intentionally have no fabricated observation ID.
 - Guardrail: evidence IDs are provenance only. They do not create a directional relationship or authorize a map propagation arc; the existing relationship evidence gate remains unchanged.
