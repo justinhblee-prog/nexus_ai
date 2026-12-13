@@ -956,3 +956,8 @@ def test_market_selection_listener_uses_latest_replay_controller_after_rerender(
     assert 'mapRoot.addEventListener("nexus:market-selection", () => mapRoot.__nexusStopMarketReplay?.())' in source
     assert 'mapRoot.addEventListener("nexus:market-selection", stopMarketReplay)' not in source
 
+def test_market_keyword_empty_state_interpolates_localized_copy():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert ': `<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>`' in source
+    assert ': \'<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>\'' not in source
