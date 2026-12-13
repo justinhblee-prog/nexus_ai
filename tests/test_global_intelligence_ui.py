@@ -711,6 +711,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(dynamic_copy, locale)
 
 
+    def test_evidence_timeline_replay_controls_use_active_locale(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        for label in ("재생", "일시정지", "이전", "다음", "관측 순서 탐색", "관측 시장 지도에서 보기"):
+            self.assertIn(f'tr("{label}")', source)
+        self.assertNotIn('play.textContent = "재생"', source)
+        self.assertNotIn('play.textContent = "일시정지"', source)
+        self.assertIn('aria-label="${esc(tr("Markets with the same observed topic"))}"', source)
+        self.assertIn('aria-label="${esc(tr("Chronological source observations"))}"', source)
+
     def test_global_intelligence_source_and_evidence_link_labels_are_localized(self):
         source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
         locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
