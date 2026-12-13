@@ -1,3 +1,14 @@
+## NEXUS-EVIDENCE-TIMELINE-PLAYBACK-20261213
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Change: added explicit play/pause and 1x/2x/4x playback speed controls to the selected-trend evidence timeline. Playback advances through stored evidence records, highlights the active market on the map, pauses on manual scrub/previous/next, and stops at the final record.
+- Safety: the UI continues to label this as chronological observation replay, not a propagation path or causal claim. No synthetic observations or map arcs are generated.
+- Test: UI contract checks for play, pause, speed, interval cleanup, and accessible pressed state.
+- Commits: UI `1ce1246`, UI contract test `3738711`, experience spec `77b5a5b`.
+- Safety: branch-only code/docs/tests; no live DB mutation, migrations, worker activation, provider publishing, merge, main write, or deployment.
+
+---
+
 ## NEXUS-MULTILINGUAL-EVIDENCE-IDS-20261213
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
