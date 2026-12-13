@@ -33,8 +33,21 @@ def validate_candidate(candidate: dict) -> dict:
     if len(reviewer) < 3 or len(review_note) < 20:
         raise ValueError("reviewer and a review_note of at least 20 characters are required")
     source_url = str(candidate.get("evidence_url") or "").strip()
-    if not re.fullmatch(r"https://[^\s]+", source_url):
-        raise ValueError("evidence_url must be an HTTPS URL without whitespace")
+    if not source_url or re.search(r"[\\s\\\\]", source_url):
+        raise ValueError("evidence_url must be an HTTPS URL without whitespace or backslashes")
+    try:
+        parsed_source_url = urlsplit(source_url)
+        # Access .port as well: urllib validates malformed/out-of-range ports lazily.
+        _ = parsed_source_url.port
+    except ValueError as exc:
+        raise ValueError("evidence_url must be a valid HTTPS URL") from exc
+    if (
+        parsed_source_url.scheme.lower() != "https"
+        or not parsed_source_url.hostname
+        or parsed_source_url.username is not None
+        or parsed_source_url.password is not None
+    ):
+        raise ValueError("evidence_url must be a valid HTTPS URL without embedded credentials")
     from_region = str(candidate.get("from_region") or "").strip().upper()
     to_region = str(candidate.get("to_region") or "").strip().upper()
     if from_region not in ALLOWED_MARKETS or to_region not in ALLOWED_MARKETS or from_region == to_region:
