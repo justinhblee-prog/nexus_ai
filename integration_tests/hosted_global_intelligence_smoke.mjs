@@ -238,7 +238,7 @@ try {
   if (await radar.locator('.ngi-country-shape[data-map-country="RU"].is-selected').count() !== 1) {
     throw new Error("An older configured-market response overrode the unconfigured country selection");
   }
-  if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("Russia")) {
+  if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes(new Intl.DisplayNames(["ko"], { type: "region" }).of("RU"))) {
     throw new Error("The unconfigured country name was not shown in the persistent right-side panel");
   }
   if (!(await radar.locator("[data-map-summary]").innerText()).includes("현재 구성된 수집 대상 시장에 포함되지 않았습니다")) {
