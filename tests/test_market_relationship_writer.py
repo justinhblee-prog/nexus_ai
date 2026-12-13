@@ -65,6 +65,16 @@ class MarketRelationshipWriterTests(unittest.TestCase):
         candidate["evidence_url"] = "http://example.org/report"
         with self.assertRaises(ValueError):
             MODULE.validate_candidate(candidate)
+        for invalid_url in (
+            "https://",
+            "https://user:secret@example.org/report",
+            "https://example.org:99999/report",
+            "https://example.org\\\\private",
+        ):
+            candidate = self.candidate()
+            candidate["evidence_url"] = invalid_url
+            with self.subTest(evidence_url=invalid_url), self.assertRaises(ValueError):
+                MODULE.validate_candidate(candidate)
         candidate = self.candidate()
         candidate["relationship_kind"] = "exact_title_match"
         with self.assertRaises(ValueError):
