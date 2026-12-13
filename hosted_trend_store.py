@@ -37,7 +37,9 @@ def _cross_market_observation_metrics(market_evidence):
             "observation_count": 0,
             "timestamp_basis": evidence.get("timestamp_basis"),
         })
-        current["first_observed_at"] = min(current["first_observed_at"], parsed)
+        if parsed < current["first_observed_at"]:
+            current["first_observed_at"] = parsed
+            current["timestamp_basis"] = evidence.get("timestamp_basis")
         current["last_observed_at"] = max(current["last_observed_at"], parsed)
         current["observation_count"] += 1
 
@@ -57,17 +59,30 @@ def _cross_market_observation_metrics(market_evidence):
         key=lambda pair: (pair[0], pair[1]),
     )
     lead_lag = None
+    lead_lag_status = "insufficient_markets"
     if len(first_by_market) >= 2:
         first_time, first_region = first_by_market[0]
         second_time, second_region = first_by_market[1]
-        lead_lag = {
-            "earlier_market": first_region,
-            "later_market": second_region,
-            "elapsed_hours": round((second_time - first_time).total_seconds() / 3600, 2),
-            "basis": "first_recorded_observation",
-            "interpretation": "descriptive_only_not_causal",
-        }
-    return {"by_market": metrics, "first_observation_gap": lead_lag}
+        first_basis = by_region[first_region]["timestamp_basis"]
+        second_basis = by_region[second_region]["timestamp_basis"]
+        if first_basis and first_basis == second_basis:
+            lead_lag_status = "comparable_timestamp_basis"
+            lead_lag = {
+                "earlier_market": first_region,
+                "later_market": second_region,
+                "elapsed_hours": round((second_time - first_time).total_seconds() / 3600, 2),
+                "basis": first_basis,
+                "interpretation": "descriptive_only_not_causal",
+            }
+        else:
+            # Provider observation time and NEXUS record-creation time are
+            # different clocks; comparing them would fabricate a lead/lag.
+            lead_lag_status = "mixed_or_missing_timestamp_basis"
+    return {
+        "by_market": metrics,
+        "first_observation_gap": lead_lag,
+        "first_observation_gap_status": lead_lag_status,
+    }
 
 
 def _source_identity(item):
