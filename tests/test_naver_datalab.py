@@ -64,6 +64,26 @@ class NaverDataLabAdapterTests(unittest.TestCase):
                 admin.reserve_naver_search_trend_request.assert_called_once()
                 session.post.assert_called_once()
 
+    def test_rejects_future_and_overlong_ranges_before_budget_or_network(self):
+        cases = (
+            ("2026-12-01", "2099-01-01"),
+            ("2020-01-01", "2021-01-02"),
+        )
+        for start_date, end_date in cases:
+            with self.subTest(start_date=start_date, end_date=end_date):
+                session = Mock()
+                guard = Mock(return_value=True)
+                with self.assertRaisesRegex(ValueError, "at most 366 calendar days"):
+                    naver_datalab.fetch_naver_datalab_trends(
+                        self.groups,
+                        start_date=start_date,
+                        end_date=end_date,
+                        budget_guard=guard,
+                        session=session,
+                    )
+                guard.assert_not_called()
+                session.post.assert_not_called()
+
     def test_requires_durable_budget_guard_before_network_call(self):
         session = Mock()
         with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget guard"):
