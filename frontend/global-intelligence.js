@@ -537,9 +537,12 @@
     const replayOverlay = root.querySelector("[data-map-replay-overlay]");
     let replayTimer = null;
     const stopMarketReplay = () => { if (replayTimer !== null) window.clearInterval(replayTimer); replayTimer = null; if (replayToggle) { replayToggle.textContent = tr("재생"); replayToggle.setAttribute("aria-pressed", "false"); } };
+    // The map shell survives dashboard rerenders. Keep its one-time listener pointed
+    // at the newest replay controller instead of retaining a stale render closure.
+    mapRoot.__nexusStopMarketReplay = stopMarketReplay;
     if (!mapRoot.dataset.marketReplaySelectionBound) {
       mapRoot.dataset.marketReplaySelectionBound = "true";
-      mapRoot.addEventListener("nexus:market-selection", stopMarketReplay);
+      mapRoot.addEventListener("nexus:market-selection", () => mapRoot.__nexusStopMarketReplay?.());
     }
     const renderReplayDay = (index) => {
       if (!replayControl || !replayDate || !replaySummary) return;
