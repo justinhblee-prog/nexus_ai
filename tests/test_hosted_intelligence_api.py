@@ -530,7 +530,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 "evidence_url": "https://example.com/report",
             },
             {
-                "from_region": "KR", "to_region": "ZZ",
+                "from_region": "KR", "to_region": "JP",
                 "relationship_kind": "source_link",
                 "relationship_status": "observed_relationship",
                 "evidence_observation_ids": ["not-a-uuid", "123e4567-e89b-12d3-a456-426614174003"],
@@ -540,7 +540,7 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 "from_region": "KR", "to_region": "KR",
                 "relationship_kind": "source_link",
                 "relationship_status": "observed_relationship",
-                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174000-2"],
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174004", "123e4567-e89b-12d3-a456-426614174004"],
                 "evidence_url": "https://example.com/report",
             },
             {
