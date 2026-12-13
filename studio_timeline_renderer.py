@@ -221,7 +221,7 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
             track.get("kind") == "audio"
             and track.get("language")
             and target_audio_language
-            and str(track.get("language")).split("-")[0].lower() != target_audio_language
+            and str(track.get("language")).replace("_", "-").split("-")[0].lower() != target_audio_language
         )
     ]
     if not media_tracks:
@@ -297,7 +297,7 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
             if track.get("kind") != "caption":
                 continue
             language = track.get("language") or "ko"
-            if target_caption_language and language != target_caption_language:
+            if target_caption_language and str(language).replace("_", "-").split("-")[0].lower() != target_caption_language:
                 continue
             for cue in track.get("cues") or []:
                 start = int(cue.get("start_ms") or 0) / 1000
