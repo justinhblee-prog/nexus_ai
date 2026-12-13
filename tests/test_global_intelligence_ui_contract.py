@@ -841,8 +841,9 @@ def test_market_day_replay_animates_evidence_on_the_world_map():
 def test_market_selection_stops_active_map_day_replay():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     assert 'mapRoot.addEventListener("nexus:market-selection", stopMarketReplay)' in source
-    assert 'root.dispatchEvent(new CustomEvent("nexus:market-selection"' in source
+    assert source.count('root.dispatchEvent(new CustomEvent("nexus:market-selection"') == 2
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection"') < source.index("currentRegion = normalizedRegion;")
+    assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))') < source.index("currentRegion = code; currentData = null;")
 
 
 def test_market_replay_controls_and_map_overlay_are_localized():
