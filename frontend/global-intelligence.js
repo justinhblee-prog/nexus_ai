@@ -200,7 +200,7 @@
     const selectedProviderStatusMarkup = selectedRegion ? `<section class="ngi-market-source-status" aria-label="선택 시장별 수집 소스 상태">
       <div class="ngi-market-source-heading"><strong>${esc(tr("시장별 소스 상태"))}</strong><small>${esc(tr("이번 API 응답에 포함된 실행 기록만 표시합니다."))}</small></div>
       ${selectedSourceMarkup || `<p>${esc(tr("선택 시장의 이번 실행별 소스 상태 기록이 없습니다."))}</p>`}
-      <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(tr(selectedSourceEntries.some(([name]) => /google\\s*trends/i.test(name)) ? "실행 기록에서 상태 확인" : "이번 실행 기록 없음"))}</small></div>
+      <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(tr(selectedSourceEntries.some(([name]) => /google.*trends/i.test(name)) ? "실행 기록에서 상태 확인" : "이번 실행 기록 없음"))}</small></div>
       <div class="ngi-market-provider-row"><strong>NAVER DataLab</strong><small>${esc(tr(naverGateEnabled ? "기능 활성 · 요청 시 인증 및 월간 예산 확인" : "기능 비활성 · 관리자 설정 필요"))}</small></div>
       <p class="ngi-disclaimer">${esc(tr("기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."))}</p>
     </section>` : "";
