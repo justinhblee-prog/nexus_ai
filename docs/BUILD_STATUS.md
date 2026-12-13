@@ -1,3 +1,19 @@
+## Authoritative status — 2026-12-13 — latest PR #175 HEAD verified
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; verified documentation tip `24e88d1e385def6472e46c0fbc6cc9fdad45a2c6`. PR remains OPEN / DRAFT / UNMERGED. The retired Shorts repository is not used.
+- Exact-tip GitHub Actions for commit `24e88d1` all completed SUCCESS:
+  - NEXUS validation [49067952992](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49067952992).
+  - UI/runtime [49067952997](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49067952997).
+  - Graphify [49067953077](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49067953077).
+  - Isolated Supabase migration validation [49067953005](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49067953005).
+- The exact-tip validation covers the current PR tree, including cross-market observation metrics, measured daily observation velocity, evidence timeline playback, immutable observation evidence IDs, evidence-gated map relationships, and unconfigured-country detail localization. These metrics describe stored observations, not search demand, reach, popularity, or causal spread.
+- Map route safety remains strict: no directional arc is drawn unless an explicit API relationship has supported market coordinates, kind `source_link` or `documented_association`, status `observed_relationship`, and at least one immutable evidence ID. The ordinary ingestion API still does not emit these relationship records, so populated real source-backed arcs remain an ingestion integration gap.
+- Vercel Preview for this exact branch tip is not verified; the Hobby/Free daily deployment limit has blocked recent Preview builds. Older Preview URLs must not be represented as containing this tip.
+- Remaining acceptance gates: signed-in trend → Studio → private media → edit → subtitles/dubbing → render/review journey; physical Windows GPU/Ollama/WhisperX/Qwen3-TTS quality and latency; seven pending live Supabase migrations with verified restorable backup and owner-approved change window; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
+- Safety: no live DB mutation/migration, worker activation, credential/Auth/ACL change, provider publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or alternate hosting. Human approval remains mandatory before publishing.
+
+---
+
 ## Authoritative status — 2026-12-13 — evidence-gated propagation routes
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; latest implementation change removes map arcs inferred from timestamp order.
