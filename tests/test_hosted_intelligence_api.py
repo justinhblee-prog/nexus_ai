@@ -609,5 +609,22 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             )
         self.assertEqual(result["relationships"], [])
 
+
+    def test_endpoint_does_not_hide_relationship_storage_errors_other_than_missing_migration(self):
+        client = Mock()
+        client.select.side_effect = self.api.SupabaseRestError(
+            503, "relationship storage temporarily unavailable"
+        )
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            with self.assertRaises(self.api.HTTPException) as raised:
+                self.api.hosted_workspace_global_intelligence(
+                    WORKSPACE_ID, self.request(), limit=20
+                )
+        self.assertEqual(raised.exception.status_code, 503)
+
+
 if __name__ == "__main__":
     unittest.main()
