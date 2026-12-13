@@ -369,8 +369,16 @@
         return `<small class="ngi-market-observation-metric">${esc(region)} · ${esc(countLabel)} · 최초 ${esc(firstLabel)}</small>`;
       }).join("");
       const gap = marketMetrics.first_observation_gap;
-      const gapMarkup = gap && Number.isFinite(Number(gap.elapsed_hours))
-        ? `<small class="ngi-observation-gap">${esc(gap.earlier_market)} → ${esc(gap.later_market)} · 최초 관측 차이 ${number(gap.elapsed_hours)}시간 (기술적 순서, 인과관계 아님)</small>` : "";
+      const gapStatus = marketMetrics.first_observation_gap_status;
+      const comparableGap = gapStatus === "comparable_timestamp_basis"
+        && gap && ["source_observed_at", "signal_record_created_at"].includes(gap.basis)
+        && Number.isFinite(Number(gap.elapsed_hours));
+      const gapMarkup = comparableGap
+        ? `<small class="ngi-observation-gap">${esc(gap.earlier_market)} → ${esc(gap.later_market)} · 최초 관측 차이 ${number(gap.elapsed_hours)}시간 · ${esc(tr(gap.basis === "source_observed_at" ? "출처 관측 시각 기준" : "NEXUS 저장 시각 기준"))} (기술적 순서, 인과관계 아님)</small>`
+        : gapStatus === "mixed_or_missing_timestamp_basis"
+          ? `<small class="ngi-observation-gap is-unavailable">${esc(tr("시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다."))}</small>`
+          : gapStatus === "insufficient_markets"
+            ? `<small class="ngi-observation-gap is-unavailable">${esc(tr("비교 가능한 시장 관측 기록이 2개 미만입니다."))}</small>` : "";
       const metricPanel = metricMarkup || gapMarkup ? `<div class="ngi-market-metrics" aria-label="시장별 관측 시간 분석">${metricMarkup}${gapMarkup}</div>` : "";
       return `<article class="ngi-overlap"><button type="button" class="ngi-overlap-select" data-cross-topic="${esc(item.topic)}" aria-label="공통 관측 트렌드 선택: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small>${Array.isArray(item.markets_without_source_evidence) && item.markets_without_source_evidence.length ? `<small data-i18n="시장 목록 중 일부는 출처별 근거가 없습니다.">시장 목록 중 일부는 출처별 근거가 없습니다.</small>` : ""}</button>${metricPanel}<div class="ngi-overlap-evidence" aria-label="시장별 관측 출처">${evidenceLinks || '<span>시장별 출처 근거 미제공</span>'}</div></article>`;
     }).join("");
