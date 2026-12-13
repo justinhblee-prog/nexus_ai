@@ -68,6 +68,20 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence">', self.js)
 
 
+    def test_selected_market_displays_only_observed_source_status_and_naver_gate(self):
+        self.assertIn('class="ngi-market-source-status"', self.js)
+        self.assertIn('selectedScan.source_summary', self.js)
+        self.assertIn('String(item.region || "").trim().toUpperCase() === selectedRegion', self.js)
+        self.assertIn('data.naver_datalab_enabled === true', self.js)
+        self.assertIn('이번 실행 기록 없음', self.js)
+        self.assertIn('기능 활성은 실제 수집 성공을 뜻하지 않습니다.', self.js)
+        for label in ("시장별 소스 상태", "이번 API 응답에 포함된 실행 기록만 표시합니다.", "기능 비활성 · 관리자 설정 필요"):
+            self.assertIn(label, self.js)
+            self.assertIn(f'dictionaries.en["{label}"]', self.i18n)
+            self.assertIn(f'dictionaries.ja["{label}"]', self.i18n)
+        self.assertIn('.ngi-market-source-status', self.css)
+        self.assertIn('@media(max-width:680px)', self.css)
+
     def test_selected_market_exposes_on_demand_naver_search_interest_comparison(self):
         self.assertIn('class="ngi-naver-panel"', self.js)
         self.assertIn('data-naver-datalab', self.js)
