@@ -6120,6 +6120,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         snapshot["gdelt_evidence_enabled"] = os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        # Expose only the feature gate; credential and budget readiness are checked at request time.
+        snapshot["naver_datalab_enabled"] = os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return snapshot
     except HTTPException:
         raise
