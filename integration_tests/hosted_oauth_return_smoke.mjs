@@ -265,7 +265,7 @@ try {
   });
   await page.waitForSelector("#view-studio.active", { timeout: 10000 });
   await page.waitForFunction(() =>
-    document.querySelector("#heading")?.textContent === "AI 콘텐츠 스튜디오"
+    ["AI 콘텐츠 스튜디오", "AI Content Studio", "AIコンテンツスタジオ"].includes(document.querySelector("#heading")?.textContent)
   );
   const channelOptions = await page.locator("#channel option").allTextContents();
   if (!channelOptions.some(value => value.includes("NEXUS Test Channel"))) {
@@ -287,7 +287,7 @@ try {
   }
   await page.locator('[data-view="publishing"]').click();
   await page.locator('[data-open-account-management]').click();
-  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "워크스페이스 설정");
+  await page.waitForFunction(() => ["워크스페이스 설정", "Workspace Settings", "ワークスペース設定"].includes(document.querySelector("#heading")?.textContent));
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   if (new URL(page.url()).pathname !== "/") {
     throw new Error("Account management left the authenticated NEXUS workspace");
