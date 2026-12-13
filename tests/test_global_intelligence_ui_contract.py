@@ -143,6 +143,15 @@ def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
     assert "@media(max-width:620px)" in styles
 
 
+def test_market_replay_displays_only_comparable_daily_observation_change():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'row.comparison_status === "comparable_adjacent_day"' in source
+    assert 'tr("전일 대비")' in source
+    assert 'tr("비교 기준 없음")' in source
+    assert 'pct(row.day_over_day_change_pct)' in source
+
+
 def test_evidence_timeline_has_play_pause_and_speed_controls():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
