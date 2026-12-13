@@ -144,6 +144,23 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["identity_candidates"], trend_data["identity_candidates"])
         self.assertEqual(result["identity_candidate_count"], 1)
 
+    def test_intelligence_snapshot_exposes_naver_feature_gate_without_claiming_provider_readiness(self):
+        client = Mock()
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        for enabled, expected in (("false", False), ("true", True)):
+            with self.subTest(enabled=enabled), patch.dict(os.environ, {
+                "NEXUS_NAVER_DATALAB_ENABLED": enabled,
+                "NEXUS_GDELT_EVIDENCE_ENABLED": "false",
+            }), patch.object(
+                self.api, "_hosted_rest_client", return_value=client
+            ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+                self.api, "hosted_workspace_trends", return_value=trend_data
+            ):
+                result = self.api.hosted_workspace_global_intelligence(
+                    WORKSPACE_ID, self.request(), limit=20
+                )
+            self.assertIs(result["naver_datalab_enabled"], expected)
+
     def test_intelligence_snapshot_exposes_gdelt_feature_flag_as_disabled_by_default(self):
         client = Mock()
         trend_data = {"items": [], "scope": "shared_public_signals"}
