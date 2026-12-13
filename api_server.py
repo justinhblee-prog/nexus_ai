@@ -6004,6 +6004,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                 "order": "created_at.desc",
                 "limit": "100",
             }) or []
+            if not isinstance(relationship_rows, list):
+                relationship_rows = []
             for relationship in relationship_rows:
                 if not isinstance(relationship, dict):
                     continue
