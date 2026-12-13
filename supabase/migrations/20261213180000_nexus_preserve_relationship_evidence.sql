@@ -60,4 +60,10 @@ CREATE TRIGGER prevent_delete_of_referenced_trend_observation
   BEFORE DELETE ON public.public_trend_signal_observations
   FOR EACH ROW EXECUTE FUNCTION public.prevent_delete_of_referenced_trend_observation();
 
+DROP TRIGGER IF EXISTS prevent_update_of_referenced_trend_observation
+  ON public.public_trend_signal_observations;
+CREATE TRIGGER prevent_update_of_referenced_trend_observation
+  BEFORE UPDATE OF observation_id, region ON public.public_trend_signal_observations
+  FOR EACH ROW EXECUTE FUNCTION public.prevent_delete_of_referenced_trend_observation();
+
 REVOKE ALL ON FUNCTION public.prevent_delete_of_referenced_trend_observation() FROM PUBLIC, anon, authenticated;
