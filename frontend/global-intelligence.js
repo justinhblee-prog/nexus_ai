@@ -623,15 +623,26 @@
 
       // A timestamp sequence is not a relationship. Draw a directional arc only when
       // the API supplies an explicit, source-backed relationship with immutable evidence IDs.
+      const selectedEvidenceIds = new Set((Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])
+        .map((entry) => typeof entry?.evidence_id === "string" ? entry.evidence_id.trim() : "")
+        .filter(Boolean));
+      const selectedEvidenceMarkets = new Set((Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])
+        .map((entry) => String(entry?.region || "").trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)));
+      // Relationship rows are workspace-wide; only show one on this trend when its
+      // immutable evidence IDs overlap this trend's own market observations and both
+      // endpoints are represented in that same evidence set.
       const supportedRelationships = (Array.isArray(shared?.relationships) ? shared.relationships : [])
         .filter((relationship) => {
           const from = String(relationship?.from_market || "").trim().toUpperCase();
           const to = String(relationship?.to_market || "").trim().toUpperCase();
           const evidenceIds = Array.isArray(relationship?.evidence_ids)
             ? relationship.evidence_ids.filter((id) => typeof id === "string" && id.trim()) : [];
+          const evidenceMatchesSelectedTrend = evidenceIds.some((id) => selectedEvidenceIds.has(id));
           return from !== to && NEXUS_MARKET_COORDINATES[from] && NEXUS_MARKET_COORDINATES[to]
+            && selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)
+            && evidenceMatchesSelectedTrend
             && ["source_link", "documented_association"].includes(relationship?.kind)
-            && relationship?.status === "observed_relationship" && evidenceIds.length > 0;
+            && relationship?.status === "observed_relationship" && evidenceIds.length >= 2;
         });
       const routeMarkup = supportedRelationships.map((relationship) => {
         const fromCode = String(relationship.from_market).trim().toUpperCase();
