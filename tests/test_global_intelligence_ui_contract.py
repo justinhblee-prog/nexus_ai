@@ -928,7 +928,8 @@ def test_selected_market_empty_trend_messages_interpolate_and_localize():
     assert '${esc(tr("국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다."))}' in source
     assert "|| `<p>${esc(tr(\"선택 시장에서 반환된 트렌드 신호가 없습니다.\"))}</p>`" in source
     assert ": `<p>${esc(tr(\"국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.\"))}</p>`" in source
-    assert "|| '<p>${esc(tr(" not in source
+    assert "|| '<p>" not in source
+    assert ": '<p>" not in source
 
 
 def test_naver_lookup_busy_animation_respects_reduced_motion():
