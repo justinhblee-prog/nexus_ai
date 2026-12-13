@@ -69,6 +69,7 @@ _ALLOWED_TABLES = {
     "public_trend_signals",
     "public_trend_scans",
     "public_trend_signal_observations",
+    "public_trend_market_relationships",
 }
 
 
