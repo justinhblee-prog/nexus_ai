@@ -116,6 +116,37 @@ class StudioTimelineRendererTests(unittest.TestCase):
         self.assertIn('str(track.get("language")).replace("_", "-").split("-")[0].lower() != target_audio_language', code)
         self.assertIn('str(language).replace("_", "-").split("-")[0].lower() != target_caption_language', code)
 
+    def test_timeline_render_falls_back_to_only_saved_caption_language(self):
+        from unittest.mock import patch
+        from studio_timeline_renderer import _caption_overlay
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "source.png"
+            output_path = Path(directory) / "fallback.mp4"
+            Image.new("RGB", (360, 640), (30, 90, 150)).save(image_path)
+            project = {
+                "schema_version": 1, "project_id": "caption-fallback", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1000,
+                "tracks": [
+                    {"id": "image-track", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "english-captions", "kind": "caption", "language": "en",
+                     "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 900, "text": "English fallback"}]},
+                ],
+            }
+            with patch("studio_timeline_renderer._caption_overlay", wraps=_caption_overlay) as overlay_factory:
+                render_studio_timeline(
+                    project, {"image-asset": str(image_path)}, str(output_path),
+                    caption_language="ko-KR",
+                )
+            self.assertEqual(overlay_factory.call_count, 1)
+            self.assertEqual(overlay_factory.call_args.args[1], "en")
+            self.assertTrue(output_path.is_file())
+
     def test_renders_image_audio_and_timed_caption_into_mp4(self):
         with tempfile.TemporaryDirectory() as directory:
             image_path = Path(directory) / "source.png"
