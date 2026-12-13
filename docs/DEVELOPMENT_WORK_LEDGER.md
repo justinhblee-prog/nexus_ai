@@ -1829,3 +1829,12 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Added reduced-motion-safe active-market styling and KO/EN/JA labels. UI contract tests cover the replay controls, map overlay, active-market state, and locale dictionaries.
 - This is a dated observation playback, not a causal propagation animation. Directional routes remain limited to explicit source-backed relationships with evidence IDs.
 - Validation is pending on the exact new branch HEAD. No live DB changes, provider publishing, deploy, merge, or production action.
+
+
+## Global map replay overlay mounting fix — 2026-12-13
+
+- Fixed a missing DOM mount: the replay controller already updated `[data-map-replay-overlay]`, but the map frame did not render that element. The selected date and observation summary therefore had no visible target.
+- Added a persistent overlay inside the world-map frame with a localized idle state. On date selection or playback it displays the date, persisted observation total, and number of markets with observations; existing map markers continue to highlight the matching markets.
+- Strengthened the UI contract test to inspect the actual `mapMarkup` template and assert the overlay is mounted adjacent to the SVG, preventing a selector-only false positive.
+- Updated the API/dashboard documentation. Exact-HEAD CI is running; no local test run is claimed.
+- No deployment, live database mutation, worker activation, provider publication, merge, or production action.
