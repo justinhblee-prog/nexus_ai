@@ -949,3 +949,10 @@ def test_naver_lookup_busy_animation_respects_reduced_motion():
 
     assert '#global-intelligence-root .ngi-naver-query[aria-busy="true"]{animation:ngi-naver-pulse 1.15s ease-in-out infinite}' in styles
     assert '@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-naver-query[aria-busy="true"]{animation:none}}' in styles
+
+def test_market_selection_listener_uses_latest_replay_controller_after_rerender():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert "mapRoot.__nexusStopMarketReplay = stopMarketReplay;" in source
+    assert 'mapRoot.addEventListener("nexus:market-selection", () => mapRoot.__nexusStopMarketReplay?.())' in source
+    assert 'mapRoot.addEventListener("nexus:market-selection", stopMarketReplay)' not in source
+
