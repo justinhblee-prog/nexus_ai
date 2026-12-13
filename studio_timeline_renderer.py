@@ -4,7 +4,6 @@ from __future__ import annotations
 import glob
 import math
 import os
-import textwrap
 
 from video_encoding import write_video_with_fallback
 
@@ -37,6 +36,37 @@ def _cover(clip, width: int, height: int):
     )
 
 
+def _wrap_caption_lines(text: str, draw, font, max_width: int, max_lines: int = 5) -> list[str]:
+    """Wrap captions by rendered pixel width, including scripts without spaces."""
+    value = " ".join(str(text or "").split())
+    if not value:
+        return []
+
+    lines: list[str] = []
+    current = ""
+    overflow = False
+    for character in value:
+        candidate = current + character
+        bounds = draw.textbbox((0, 0), candidate, font=font, stroke_width=2)
+        if current and bounds[2] - bounds[0] > max_width:
+            lines.append(current.rstrip())
+            if len(lines) >= max_lines:
+                overflow = True
+                break
+            current = character.lstrip()
+        else:
+            current = candidate
+    if not overflow and current.strip() and len(lines) < max_lines:
+        lines.append(current.strip())
+    if overflow and lines:
+        ellipsis = "…"
+        last = lines[-1]
+        while last and draw.textbbox((0, 0), last + ellipsis, font=font, stroke_width=2)[2] > max_width:
+            last = last[:-1]
+        lines[-1] = last.rstrip() + ellipsis
+    return [line for line in lines if line]
+
+
 def _caption_overlay(text: str, language: str, width: int, height: int, duration: float, start: float):
     import numpy as np
     from PIL import Image, ImageDraw
@@ -44,7 +74,7 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image, "RGBA")
     font = _font(language, 58)
-    lines = textwrap.wrap(str(text or "").strip(), width=24, break_long_words=True)[:5]
+    lines = _wrap_caption_lines(text, draw, font, width - 160, max_lines=5)
     if not lines:
         return None
     line_height = 76
