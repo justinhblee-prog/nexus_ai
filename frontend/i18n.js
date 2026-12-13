@@ -1035,7 +1035,7 @@
   dictionaries.en["NAVER 검색 관심도를 조회하고 있습니다."]="Retrieving NAVER search interest."; dictionaries.ja["NAVER 검색 관심도를 조회하고 있습니다."]="NAVER検索関心度を取得しています。";
   dictionaries.en["NAVER DataLab 조회가 비활성화되어 있습니다."]="NAVER DataLab lookup is disabled."; dictionaries.ja["NAVER DataLab 조회가 비활성화되어 있습니다."]="NAVER DataLabの照会は無効です。";
   dictionaries.en["NAVER 조회 설정 또는 월간 사용 예산을 확인할 수 없습니다."]="NAVER configuration or monthly usage budget is unavailable."; dictionaries.ja["NAVER 조회 설정 또는 월간 사용 예산을 확인할 수 없습니다."]="NAVERの設定または月間利用予算を確認できません。";
-  dictionaries.en["검색어 또는 조회 기간이 NAVER 요청 기준에 맞지 않습니다."]="The keywords or date range do not meet NAVER request requirements."; dictionaries.ja["검색어 또는 조회 기간이 NAVER 요청 기준에 맞지 않습니다。"]="検索語または期間がNAVERのリクエスト要件を満たしていません。";
+  dictionaries.en["검색어 또는 조회 기간이 NAVER 요청 기준에 맞지 않습니다."]="The keywords or date range do not meet NAVER request requirements."; dictionaries.ja["검색어 또는 조회 기간이 NAVER 요청 기준에 맞지 않습니다."]="検索語または期間がNAVERのリクエスト要件を満たしていません。";
   dictionaries.en["NAVER 검색 관심도 조회에 실패했습니다. 잠시 후 다시 시도해 주세요."]="NAVER search-interest lookup failed. Please try again shortly."; dictionaries.ja["NAVER 검색 관심도 조회에 실패했습니다. 잠시 후 다시 시도해 주세요."]="NAVER検索関心度の取得に失敗しました。しばらくしてから再試行してください。";
   dictionaries.en["선택한 검색어의 NAVER 관측 결과가 없습니다."]="No NAVER observations were returned for the selected terms."; dictionaries.ja["선택한 검색어의 NAVER 관측 결과가 없습니다."]="選択した検索語のNAVER観測結果はありません。";
   dictionaries.en["검색어 그룹"]="Keyword group"; dictionaries.ja["검색어 그룹"]="キーワードグループ";
