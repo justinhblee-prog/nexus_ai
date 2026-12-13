@@ -1,3 +1,13 @@
+## Superseding handover — 2026-12-13 — relationship writer validation
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 remains OPEN / DRAFT / UNMERGED on `fix/nexus-discussed-map-first-dashboard-20261211`. Never use the retired Shorts repository.
+- Latest batch hardened `scripts/curate_market_relationship.py`: evidence observation UUIDs are lowercased before duplicate detection, matching PostgreSQL UUID equality. Regression tests cover mixed-case duplicates and normalized output.
+- Code commits: `608f2320ecc8d1f3274a91faa421d2753ff4758a`, `98714675bded05846b9273e6cdb86d1143267b3e`; latest documentation tip at this entry: `e072a8e7b2fa328a671e6f408305316e32ad9fd9`.
+- Exact-head CI for the code/test commit was running at handover. Recheck workflows for the latest branch tip; do not claim pass until verified.
+- No database call/write, live migration, worker activation, provider publication, deployment, merge, main-branch write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Superseding handover — 2026-12-13 — relationship migration repair
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; Draft PR #175; branch `fix/nexus-discussed-map-first-dashboard-20261211`; latest verified commit `cbd91beb4a0f5ea3fdf32a30f4a2458db7483a69`. Keep PR OPEN / DRAFT / UNMERGED. Do not use the retired Shorts repository.
