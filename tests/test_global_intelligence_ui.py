@@ -631,6 +631,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_country_panel_requests_reuse_workspace_scoped_snapshot_after_membership_check(self):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         self.assertIn("_HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20", api)
+        self.assertIn("_HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES = 256", api)
+        self.assertIn("_HOSTED_TREND_SNAPSHOT_CACHE.pop(cache_key, None)", api)
+        self.assertIn("while len(_HOSTED_TREND_SNAPSHOT_CACHE) > _HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES", api)
+        self.assertIn("next(iter(_HOSTED_TREND_SNAPSHOT_CACHE))", api)
         self.assertIn("def _cached_hosted_workspace_trends", api)
         self.assertIn("cache_key = (str(workspace_id), str(period))", api)
         self.assertIn("_HOSTED_TREND_SNAPSHOT_CACHE.get(cache_key)", api)
