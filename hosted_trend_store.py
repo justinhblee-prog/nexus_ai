@@ -572,6 +572,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "region": item["region"],
             "source_name": str(item.get("source_name") or "").strip() or None,
             "source_url": item.get("source_url"),
+            "evidence_id": str((first_observation or {}).get("observation_id") or "").strip() or None,
             "recorded_at": (first_observation or {}).get("observed_at") or item.get("created_at"),
             "timestamp_basis": "source_observed_at" if first_observation and first_observation.get("observed_at") else "signal_record_created_at",
         })
