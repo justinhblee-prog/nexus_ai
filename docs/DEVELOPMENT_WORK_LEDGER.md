@@ -1,12 +1,12 @@
 ## NEXUS-PR175-MARKET-EMPTY-STATE-RENDERING-AND-REDUCED-MOTION-20261213
 
-- **Status: IMPLEMENTED — exact-head CI not verified.** PR #175 branch only.
-- Corrected both selected-market trend rail fallback branches from single-quoted strings containing literal interpolation placeholders to template literals. Empty-market and no-market-selected messages now render escaped text through the active locale dictionary.
-- Added contract assertions for both fallback branches and prevention of the previous literal-interpolation regression.
-- NAVER DataLab lookup busy pulse now disables under prefers-reduced-motion: reduce.
-- No local test execution or exact-head GitHub workflow success is claimed. No provider request, live DB write/migration, worker activation, public publication, production deployment, paid upgrade, merge, main write, force-push, or history rewrite.
+- **Status: VERIFIED — exact-head GitHub Actions successful** for `7fb73399cc48c6a500438f2277ac451ed0c3ed5a`.
+- Corrected both selected-market trend rail fallback branches to use template literals; localized empty-market and no-market-selected messages no longer expose literal interpolation placeholders. Added regression assertions. NAVER DataLab busy pulse respects reduced-motion preferences.
+- Exact-head checks: NEXUS validation SUCCESS; Graphify SUCCESS; NEXUS UI/runtime SUCCESS (all three jobs); Supabase local migration replay/lint SUCCESS.
+- This is isolated CI verification only. No local execution or live deployment/DB operation is claimed. Vercel remains blocked by Free/Hobby daily deployment quota. No provider request, live DB write/migration, worker activation, public publication, production deployment, paid upgrade, merge, main write, force-push, or history rewrite.
 
 ---
+
 
 ## NEXUS-PR175-INITIAL-INTELLIGENCE-ERROR-LOCALIZATION-20261213
 
