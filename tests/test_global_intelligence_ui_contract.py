@@ -889,3 +889,10 @@ def test_market_replay_controls_and_map_overlay_are_localized():
     for key in ("관측 이력 재생 대기", "날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다.", "선택 날짜 관측", "재생", "일시정지", "속도", "재생 속도"):
         assert f'dictionaries.en["{key}"]' in locales
         assert f'dictionaries.ja["{key}"]' in locales
+
+
+def test_propagation_experience_docs_do_not_describe_timestamp_routes():
+    experience = (ROOT / "docs" / "global-trend-propagation-experience.md").read_text(encoding="utf-8")
+    assert "timestamps, first-observed order, exact-title overlap, and shared market presence never create map routes" in experience
+    assert "Only an explicit API relationship" in experience
+    assert "dashed animated paths represent chronological source-observation order" not in experience
