@@ -802,3 +802,14 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
   - Isolated Supabase [48925845773](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48925845773): fresh migration replay, PKCE concurrency, two-user RLS, Studio asset isolation, scheduled upload claim/cancel/recovery, privileged ACL checks, and DB lint passed; **No schema errors found**.
 - Remaining external/device gates: real signed-in creator journey and private media lifecycle on deployed Preview; user's Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance; approved rollout window and restorable backup for seven pending live Supabase migrations; explicitly authorized private-only YouTube E2E; TikTok app/creator approval and provider E2E.
 - PR remains Draft/Open/Unmerged. No Vercel deployment, live Supabase mutation/migration, worker activation, provider upload/publication, Production deployment, merge, or paid upgrade was performed.
+
+
+## Superseding handover — workspace role boundary and exact-head CI — 2026-12-14
+
+- Canonical repo `justinhblee-prog/nexus_ai`; PR #175 remains OPEN / DRAFT / UNMERGED on `fix/nexus-discussed-map-first-dashboard-20261211`. Do not use the retired Shorts repository.
+- Workspace member role updates are owner-only in the API; existing owner memberships cannot be changed through the ordinary role endpoint. Ownership transfer remains isolated to the dedicated locked/atomic `transfer_workspace_ownership` RPC. The membership RLS policy was reviewed and already restricts direct role updates to the owner and non-owner target rows with non-owner role values; no migration change was necessary.
+- Regression tests cover rejection of admin role changes and refusal to modify owner membership through the ordinary endpoint.
+- Application/test HEAD `330259c270db1a33a8b23f2d916749db53fc9f8d` had all four workflows successful: NEXUS validation (87 tests, 77 subtests; frontend syntax), UI/runtime (browser validation, render integration 6/6, Windows encrypted backup/isolated restore), Graphify, and isolated Supabase migration replay/lint (no schema errors).
+- Documentation-only verification commits: `9ba1e348e6da566676affcfa8f143e23fc3f89db` (BUILD_STATUS), `34f056161d333502a4ad54bfa9f64a263e9f942a` (development ledger). Exact-head checks for the ledger tip `34f0561` also completed successfully across all four workflows: NEXUS validation, UI/runtime (all three jobs), Graphify, and isolated Supabase migration replay/lint.
+- Vercel remains blocked by the Free/Hobby daily build-rate limit. No retry, paid upgrade, alternate host, or deployment. No live Supabase migration/write, worker activation, provider request/publication, Production deployment, merge, main write, force-push, or history rewrite.
+- CI and mocked browser coverage do not replace real signed-in account acceptance, physical Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance, approved live Supabase rollout, or separately authorized private-only YouTube E2E.
