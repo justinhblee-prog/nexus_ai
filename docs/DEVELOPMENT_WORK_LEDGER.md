@@ -1,3 +1,12 @@
+## NEXUS-PR175-EVIDENCE-OBSERVATION-RETENTION-20261213
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175 branch only.
+- Review found a durability gap in the evidence-backed relationship contract: the relationship stored observation UUIDs in an array and validated them at insert/update time, but the referenced observation rows could later be deleted or have their market identity changed. The array cannot use a conventional foreign key.
+- Added an additive migration that takes `FOR KEY SHARE` locks while validating relationship evidence, then blocks deletion or changes to the referenced observation UUID/market while any relationship cites it. The relationship must be removed first through the authorized database role.
+- Added static regression coverage for row locking, delete/update protection, and revocation from PUBLIC/anon/authenticated.
+- No live DB write/migration was executed. Isolated migration replay/lint is required before considering the change verified.
+
+
 ## NEXUS-PR175-RELATIONSHIP-MIGRATION-SYNTAX-REPAIR-20261213
 
 - **Status: VERIFIED — exact commit `cbd91beb4a0f5ea3fdf32a30f4a2458db7483a69`; all four NEXUS-owned GitHub Actions successful.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
