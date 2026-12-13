@@ -1,3 +1,13 @@
+## NEXUS-PR175-RELATIONSHIP-MIGRATION-SYNTAX-REPAIR-20261213
+
+- **Status: VERIFIED — exact commit `cbd91beb4a0f5ea3fdf32a30f4a2458db7483a69`; all four NEXUS-owned GitHub Actions successful.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Root cause: a duplicated SQL tail remained after the relationship table definition, leaving a stray closing fragment and repeated columns/constraints. Removed the duplicate tail; retained the simplified HTTPS evidence URL constraint and its matching test.
+- Exact-commit CI: Supabase isolated migration replay 49109386009 SUCCESS; NEXUS validation 49109386040 SUCCESS; NEXUS UI/runtime 49109386087 SUCCESS; Graphify 49109386081 SUCCESS.
+- Vercel combined status remains FAILURE due to Free/Hobby daily deployment rate limit. No deployment retry or paid upgrade. Current commit has no verified Preview.
+- Scope is isolated CI only. No live Supabase migration or records, worker activation, provider publication, production deploy, merge, main write, force-push, or history rewrite.
+
+---
+
 ## NEXUS-PR175-STATUS-RECONCILIATION-20261213
 
 - **Verified application/documentation baseline before this documentation-only correction:** `78a7ae1bf3109cf4274098fd8b500979d2c38df8` on `fix/nexus-discussed-map-first-dashboard-20261211`; PR #175 was OPEN / DRAFT / UNMERGED.
