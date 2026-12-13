@@ -1262,3 +1262,34 @@
 @media(prefers-reduced-motion:reduce){
   #global-intelligence-root .ngi-map-point .ngi-map-pulse{animation:none}
 }
+
+
+/* Evidence-backed market timing summary */
+#global-intelligence-root .ngi-market-metrics{
+  display:grid;
+  gap:5px;
+  margin:0 12px 10px;
+  padding:9px 11px;
+  border:1px solid #1b3857;
+  border-radius:9px;
+  background:linear-gradient(120deg,#081522,#0a1725);
+}
+#global-intelligence-root .ngi-market-observation-metric{
+  display:block;
+  color:#a9c5dc;
+  font-size:10px;
+  line-height:1.55;
+  font-variant-numeric:tabular-nums;
+}
+#global-intelligence-root .ngi-observation-gap{
+  display:block;
+  margin-top:3px;
+  padding-top:6px;
+  border-top:1px solid #1b3857;
+  color:#7ddff2;
+  font-size:10px;
+  line-height:1.5;
+}
+@media(max-width:760px){
+  #global-intelligence-root .ngi-market-metrics{margin:0 9px 9px}
+}
