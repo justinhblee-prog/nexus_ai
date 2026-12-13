@@ -438,5 +438,81 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         )
 
 
+    def test_endpoint_exposes_only_explicit_two_market_evidence_relationships(self):
+        client = Mock()
+        client.select.return_value = [
+            {
+                "from_region": "KR", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["obs-kr", "obs-us"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "KR", "to_region": "ZZ",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["obs-kr", "obs-zz"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "KR", "to_region": "KR",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["obs-kr", "obs-kr-2"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "normalized_exact_title",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["obs-jp", "obs-us"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "documented_association",
+                "relationship_status": "hypothesis",
+                "evidence_observation_ids": ["obs-jp", "obs-us"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "documented_association",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["obs-jp"],
+                "evidence_url": "https://example.com/report",
+            },
+        ]
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["relationships"], [{
+            "from_market": "KR",
+            "to_market": "US",
+            "kind": "source_link",
+            "status": "observed_relationship",
+            "evidence_ids": ["obs-kr", "obs-us"],
+            "evidence_url": "https://example.com/report",
+        }])
+
+    def test_endpoint_fails_closed_when_relationship_migration_is_not_installed(self):
+        client = Mock()
+        client.select.side_effect = self.api.SupabaseRestError(
+            404, "public_trend_market_relationships relation does not exist"
+        )
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["relationships"], [])
+
 if __name__ == "__main__":
     unittest.main()
