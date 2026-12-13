@@ -67,7 +67,8 @@ def _cross_market_observation_metrics(market_evidence):
         second_time, second_region = first_by_market[1]
         first_basis = by_region[first_region]["timestamp_basis"]
         second_basis = by_region[second_region]["timestamp_basis"]
-        if first_basis and first_basis == second_basis:
+        recognized_timestamp_bases = {"source_observed_at", "signal_record_created_at"}
+        if first_basis in recognized_timestamp_bases and first_basis == second_basis:
             lead_lag_status = "comparable_timestamp_basis"
             lead_lag = {
                 "earlier_market": first_region,
