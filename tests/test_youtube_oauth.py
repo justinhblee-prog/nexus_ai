@@ -171,6 +171,11 @@ class GoogleOAuthTests(unittest.TestCase):
             "https://user@www.googleapis.com/upload/youtube/v3/videos?upload_id=test",
             "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=test#fragment",
             "https://www.googleapis.com.evil.example/upload/youtube/v3/videos?upload_id=test",
+            "https://www.googleapis.com/upload/drive/v3/files?upload_id=test",
+            "https://www.googleapis.com/upload/youtube/v3/videos",
+            "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=",
+            "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=one&upload_id=two",
+            "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=test&redirect=https://attacker.example",
         )
         with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[
             {"channel_id": "UC123", "title": "NEXUS selected"},
