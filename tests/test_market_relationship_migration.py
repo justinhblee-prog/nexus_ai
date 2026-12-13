@@ -11,6 +11,7 @@ def test_market_relationships_require_explicit_two_market_observation_evidence()
     assert "relationship_kind IN ('source_link','documented_association')" in sql
     assert "relationship_status = 'observed_relationship'" in sql
     assert "cardinality(evidence_observation_ids) BETWEEN 2 AND 20" in sql
+    assert "^https://[^[:space:]]+$" in sql
     assert "public.validate_trend_market_relationship_evidence" in sql
     assert "count(*) FILTER (WHERE region = NEW.from_region)" in sql
     assert "count(*) FILTER (WHERE region = NEW.to_region)" in sql
