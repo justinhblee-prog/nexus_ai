@@ -995,4 +995,9 @@
   dictionaries.en["성과 데이터가 없습니다."]="No performance data is available.";
   dictionaries.ja["성과 데이터가 없습니다."]="成果データがありません。";
 
+  dictionaries.en["성과 분석"]="Performance Analytics";
+  dictionaries.ja["성과 분석"]="成果分析";
+  dictionaries.en["성과 분석 계정 연결 대기"]="Waiting for an analytics account connection";
+  dictionaries.ja["성과 분석 계정 연결 대기"]="分析アカウントの接続待ち";
+
 })();
