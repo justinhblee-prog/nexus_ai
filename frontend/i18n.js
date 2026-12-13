@@ -1031,6 +1031,17 @@
   dictionaries.en["조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다."]="Query to view relative search-interest indices for the last 30 days."; dictionaries.ja["조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다."]="照会すると過去30日間の検索関心度相対指数を表示します。";
   dictionaries.en["비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."]="No actually observed trends are available to compare."; dictionaries.ja["비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."]="比較できる実測トレンドがありません。";
   dictionaries.en["NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다."]="NAVER relative indices are normalized to a peak of 100 within each keyword group and cannot be directly compared with other platform metrics. Results are not stored."; dictionaries.ja["NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다."]="NAVERの相対指数はキーワードグループごとに最大値を100として正規化され、他プラットフォームの指標と直接比較できません。結果は保存されません。";
+  dictionaries.en["시장별 소스 상태"]="Market source status"; dictionaries.ja["시장별 소스 상태"]="市場別ソース状況";
+  dictionaries.en["이번 API 응답에 포함된 실행 기록만 표시합니다."]="Only run records included in this API response are shown."; dictionaries.ja["이번 API 응답에 포함된 실행 기록만 표시합니다."]="このAPI応答に含まれる実行記録のみ表示します。";
+  dictionaries.en["선택 시장의 이번 실행별 소스 상태 기록이 없습니다."]="No per-source run status was recorded for this market in this response."; dictionaries.ja["선택 시장의 이번 실행별 소스 상태 기록이 없습니다."]="この応答には選択市場のソース別実行状況の記録がありません。";
+  dictionaries.en["실행 기록에서 상태 확인"]="Status found in run records"; dictionaries.ja["실행 기록에서 상태 확인"]="実行記録で状態を確認";
+  dictionaries.en["이번 실행 기록 없음"]="No record in this run"; dictionaries.ja["이번 실행 기록 없음"]="今回の実行記録なし";
+  dictionaries.en["기능 활성 · 요청 시 인증 및 월간 예산 확인"]="Feature enabled · credentials and monthly budget checked on request"; dictionaries.ja["기능 활성 · 요청 시 인증 및 월간 예산 확인"]="機能有効・リクエスト時に認証と月間予算を確認";
+  dictionaries.en["기능 비활성 · 관리자 설정 필요"]="Feature disabled · administrator configuration required"; dictionaries.ja["기능 비활성 · 관리자 설정 필요"]="機能無効・管理者設定が必要";
+  dictionaries.en["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."]="An enabled feature does not mean collection succeeded. NAVER is queried only after an explicit user action."; dictionaries.ja["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."]="機能が有効でも収集成功を意味しません。NAVERへの照会はユーザーが明示的に実行した場合のみ行われます。";
+  dictionaries.en["수집 성공"]="Collection succeeded"; dictionaries.ja["수집 성공"]="収集成功";
+  dictionaries.en["수집 실패"]="Collection failed"; dictionaries.ja["수집 실패"]="収集失敗";
+  dictionaries.en["상태 미확인"]="Status unknown"; dictionaries.ja["상태 미확인"]="状態不明";
   dictionaries.en["NAVER 조회 중…"]="Querying NAVER…"; dictionaries.ja["NAVER 조회 중…"]="NAVER照会中…";
   dictionaries.en["NAVER 검색 관심도를 조회하고 있습니다."]="Retrieving NAVER search interest."; dictionaries.ja["NAVER 검색 관심도를 조회하고 있습니다."]="NAVER検索関心度を取得しています。";
   dictionaries.en["NAVER DataLab 조회가 비활성화되어 있습니다."]="NAVER DataLab lookup is disabled."; dictionaries.ja["NAVER DataLab 조회가 비활성화되어 있습니다."]="NAVER DataLabの照会は無効です。";
