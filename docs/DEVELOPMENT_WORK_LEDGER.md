@@ -1939,3 +1939,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Implementation commit: `608f2320ecc8d1f3274a91faa421d2753ff4758a`; regression test commit: `98714675bded05846b9273e6cdb86d1143267b3e`.
 - Exact-head GitHub Actions runs: NEXUS validation `49115303249`, UI/runtime `49115303231`, Graphify `49115303240`, isolated Supabase `49115303242`. These were in progress when recorded; do not claim verification until all complete successfully.
 - No Supabase request or write was made. No live migration, worker activation, provider publication, production deployment, merge, main-branch write, force-push, or paid upgrade.
+
+
+## NEXUS-PR175-WORKSPACE-ROLE-CHANGE-OWNER-BOUNDARY-20261214
+
+- **Status: VERIFIED — exact-head GitHub Actions successful.** PR #175 branch only; verified application/test HEAD `330259c270db1a33a8b23f2d916749db53fc9f8d`.
+- Tightened `hosted_update_workspace_member_role`: only the workspace owner may change a non-owner member's role; the target membership is read with its role and an existing owner membership is rejected. Ownership transfer remains isolated to the dedicated ownership-transfer RPC.
+- Added regression coverage proving admin callers are rejected, owner targets cannot be changed through the ordinary role endpoint, and the API retains the ownership-transfer boundary.
+- Reviewed the underlying membership RLS policy in `20261127110000_nexus_account_deletion_safety.sql`: authenticated direct role updates are owner-scoped, exclude the caller's own row, and constrain target roles to admin/editor/viewer. The dedicated SECURITY DEFINER transfer RPC locks the workspace and both memberships, updates workspace owner_id and the two roles atomically. No additional migration change was justified.
+- Exact-head checks: NEXUS validation SUCCESS (87 tests, 77 subtests); frontend syntax SUCCESS; UI/runtime SUCCESS (render integration 6/6; browser validation; Windows encrypted backup/isolated restore); Graphify SUCCESS; isolated Supabase migration replay and DB lint SUCCESS (no schema errors).
+- Vercel check remains blocked by the Free/Hobby daily build limit. No retry or paid upgrade. No live DB mutation/migration, worker activation, provider request/publication, production deploy, merge, main write, force-push, or history rewrite.
