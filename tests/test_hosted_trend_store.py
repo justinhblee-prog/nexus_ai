@@ -298,7 +298,14 @@ def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
              "source_url": "https://example.fr/a", "created_at": "2026-12-09T00:03:00Z", "rank_no": 1},
         ],
         [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
-        [],
+        [
+            {"observation_id": "obs-kr-entity-001", "region": "KR", "topic": "인공지능 에이전트",
+             "source_name": "", "source_url": "https://example.kr/a", "observed_at": "2026-12-09T00:00:00Z"},
+            {"observation_id": "obs-us-entity-001", "region": "US", "topic": "AI agent",
+             "source_name": "US Feed", "source_url": "https://example.com/a", "observed_at": "2026-12-09T00:01:00Z"},
+            {"observation_id": "obs-jp-entity-001", "region": "JP", "topic": "AIエージェント",
+             "source_name": "JP Feed", "source_url": "https://example.jp/a", "observed_at": "2026-12-09T00:02:00Z"},
+        ],
     ]
     result = read_shared_trends(client)
     groups = result["cross_language_topics"]
@@ -311,6 +318,9 @@ def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
     assert group["source_count"] == 3
     assert group["relationship_claim"] == "verified_entity_identity_only"
     assert [entry["region"] for entry in group["market_evidence"]] == ["KR", "US", "JP"]
+    assert [entry["evidence_id"] for entry in group["market_evidence"]] == [
+        "obs-kr-entity-001", "obs-us-entity-001", "obs-jp-entity-001",
+    ]
     assert result["items"][-1].get("canonical_topic_id") is None
 
 
