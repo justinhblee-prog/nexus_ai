@@ -1048,6 +1048,8 @@
   dictionaries.en["기능 활성 · 요청 시 인증 및 월간 예산 확인"]="Feature enabled · credentials and monthly budget checked on request"; dictionaries.ja["기능 활성 · 요청 시 인증 및 월간 예산 확인"]="機能有効・リクエスト時に認証と月間予算を確認";
   dictionaries.en["기능 비활성 · 관리자 설정 필요"]="Feature disabled · administrator configuration required"; dictionaries.ja["기능 비활성 · 관리자 설정 필요"]="機能無効・管理者設定が必要";
   dictionaries.en["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."]="An enabled feature does not mean collection succeeded. NAVER is queried only after an explicit user action."; dictionaries.ja["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."]="機能が有効でも収集成功を意味しません。NAVERへの照会はユーザーが明示的に実行した場合のみ行われます。";
+  dictionaries.en["상업 라이선스 미확인 · 자동 수집 제외"]="Commercial licence not verified · excluded from automated collection"; dictionaries.ja["상업 라이선스 미확인 · 자동 수집 제외"]="商用ライセンス未確認・自動収集対象外";
+  dictionaries.en["유료 데이터 제공 · 자동 수집 제외"]="Paid data service · excluded from automated collection"; dictionaries.ja["유료 데이터 제공 · 자동 수집 제외"]="有料データ提供・自動収集対象外";
   dictionaries.en["수집 성공"]="Collection succeeded"; dictionaries.ja["수집 성공"]="収集成功";
   dictionaries.en["수집 실패"]="Collection failed"; dictionaries.ja["수집 실패"]="収集失敗";
   dictionaries.en["상태 미확인"]="Status unknown"; dictionaries.ja["상태 미확인"]="状態不明";
