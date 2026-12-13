@@ -205,8 +205,12 @@
       ? tr("Google Trends 실행 결과").replace("{success}", String(googleSuccessCount)).replace("{failed}", String(googleFailedCount)).replace("{signals}", String(googleSignalCount))
       : tr("이번 실행 기록 없음");
     const naverGateEnabled = data.naver_datalab_enabled === true;
+    const selectedScanTimestamp = selectedScan.completed_at || selectedScan.updated_at || null;
+    const selectedScanTimeMarkup = selectedScanTimestamp
+      ? `<small class="ngi-market-source-time">${esc(tr("최근 수집 확인"))}: ${esc(recordedTimeLabel(selectedScanTimestamp))}</small>`
+      : `<small class="ngi-market-source-time">${esc(tr("수집 확인 시각 미제공"))}</small>`;
     const selectedProviderStatusMarkup = selectedRegion ? `<section class="ngi-market-source-status" aria-label="선택 시장별 수집 소스 상태">
-      <div class="ngi-market-source-heading"><strong>${esc(tr("시장별 소스 상태"))}</strong><small>${esc(tr("이번 API 응답에 포함된 실행 기록만 표시합니다."))}</small></div>
+      <div class="ngi-market-source-heading"><strong>${esc(tr("시장별 소스 상태"))}</strong><small>${esc(tr("이번 API 응답에 포함된 실행 기록만 표시합니다."))}</small>${selectedScanTimeMarkup}</div>
       ${selectedSourceMarkup || `<p>${esc(tr("선택 시장의 이번 실행별 소스 상태 기록이 없습니다."))}</p>`}
       <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(googleTrendStatus)}</small></div>
       <div class="ngi-market-provider-row"><strong>NAVER DataLab</strong><small data-naver-provider-status>${esc(tr(naverGateEnabled ? "기능 활성 · 요청 시 인증 및 월간 예산 확인" : "기능 비활성 · 관리자 설정 필요"))}</small></div>
