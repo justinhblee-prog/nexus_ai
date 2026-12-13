@@ -75,6 +75,27 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
                 self.assertLessEqual(bounds[2] - bounds[0], 80)
 
+    def test_caption_overlay_stays_inside_small_portrait_canvas(self):
+        import numpy as np
+        from studio_timeline_renderer import _caption_overlay
+
+        text = (
+            "이것은 작은 세로 화면에서도 아래쪽이 잘리지 않아야 하는 "
+            "다섯 줄 이상의 긴 자막 문장입니다. "
+            "일본어字幕も含む長いテキストです。"
+        )
+        overlay = _caption_overlay(text, "ko", 360, 640, 1.0, 0.0)
+        self.assertIsNotNone(overlay)
+        try:
+            frame = overlay.get_frame(0)
+            self.assertEqual(frame.shape, (640, 360, 4))
+            visible_rows = np.where(frame[:, :, 3].max(axis=1) > 0)[0]
+            self.assertGreater(len(visible_rows), 0)
+            safe_margin = max(12, round(640 * 0.035))
+            self.assertLessEqual(int(visible_rows.max()), 640 - safe_margin - 1)
+        finally:
+            overlay.close()
+
     def test_caption_wrapping_preserves_space_delimited_words(self):
         from PIL import Image, ImageDraw
         from studio_timeline_renderer import _font, _wrap_caption_lines
