@@ -178,7 +178,7 @@ class GoogleOAuthTests(unittest.TestCase):
                 config.upload_private_video("token", b"video", "title", "desc", "UC123")
         with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[{"channel_id": "UC123", "title": "One"}]):
             init = Mock(status_code=200)
-            init.headers = {"Location": "https://upload.youtube.example/session"}
+            init.headers = {"Location": "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=test"}
             upload = Mock(status_code=200)
             upload.json.return_value = {
                 "id": "video-123",
