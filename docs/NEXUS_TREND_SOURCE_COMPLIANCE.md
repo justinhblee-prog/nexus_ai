@@ -73,3 +73,7 @@ The selected-country detail rail displays per-source outcomes only from the curr
 - Google Trends now reports the actual selected-market source-run outcomes from the fallback scan summary: successful feed count, failed feed count, and observed item count. Individual feed rows retain their own status and item count. Missing scan entries remain explicitly "no record"; they are not treated as provider success.
 - NAVER DataLab continues to be queried only by the explicit user action. Its selected-market provider row transitions through request-in-progress, successful response (including returned group count), completed-with-no-observations, or failed. These are in-memory UI outcomes only; no NAVER result is persisted or represented as a historical collection run.
 - The display does not infer that Google Trends or NAVER is configured globally from a single scan, and does not merge their incompatible metrics.
+
+### Selected-market last-check timestamp
+
+The selected-market source panel shows the scan's `completed_at` (or `updated_at`) using the browser's active locale and time zone. This timestamp describes when NEXUS completed the scan represented by the current API response; it is not a provider observation timestamp and must not be used as source chronology. When the response has no scan timestamp, the UI explicitly says the time was not provided rather than inventing one. Korean, English, and Japanese labels are localized.
