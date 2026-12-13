@@ -893,6 +893,12 @@
  dictionaries.en["신호 저장 시각 · 출처 관측 시각 미제공"]="Signal storage time · source observation time unavailable"; dictionaries.ja["신호 저장 시각 · 출처 관측 시각 미제공"]="シグナル保存時刻・情報源の観測時刻は未提供";
  dictionaries.en["관측 시각 없음 · 데이터 대기 중"]="No observation time · awaiting data"; dictionaries.ja["관측 시각 없음 · 데이터 대기 중"]="観測時刻なし・データ待機中";
  dictionaries.en["이력 대기 중"]="History pending"; dictionaries.ja["이력 대기 중"]="履歴待機中";
+ dictionaries.en["출처 관측 시각 기준"]="Based on source-observed time"; dictionaries.ja["출처 관측 시각 기준"]="情報源の観測時刻基準";
+ dictionaries.en["NEXUS 저장 시각 기준"]="Based on NEXUS record time"; dictionaries.ja["NEXUS 저장 시각 기준"]="NEXUSの記録時刻基準";
+ dictionaries.en["시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다."]="Market timestamps use different or missing time bases, so no time gap is calculated.";
+ dictionaries.ja["시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다."]="市場間で時刻の基準が異なるか欠落しているため、時間差は計算しません。";
+ dictionaries.en["비교 가능한 시장 관측 기록이 2개 미만입니다."]="Fewer than two markets have comparable observation records.";
+ dictionaries.ja["비교 가능한 시장 관측 기록이 2개 미만입니다."]="比較可能な市場観測記録が2件未満です。";
  dictionaries.en["저장 시각만 확인 · 출처 관측 순서 미확인"]="Storage time only · source observation order unknown"; dictionaries.ja["저장 시각만 확인 · 출처 관측 순서 미확인"]="保存時刻のみ確認・情報源の観測順序は不明";
  dictionaries.en["시간상 가장 이른 출처 관측"]="Earliest source observation by timestamp"; dictionaries.ja["시간상 가장 이른 출처 관측"]="時刻上、最も早い情報源の観測";
  dictionaries.en["이 시장의 첫 출처 관측"]="First source observation in this market"; dictionaries.ja["이 시장의 첫 출처 관측"]="この市場で最初の情報源観測";
