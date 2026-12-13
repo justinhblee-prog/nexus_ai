@@ -68,6 +68,28 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence">', self.js)
 
 
+    def test_selected_market_exposes_on_demand_naver_search_interest_comparison(self):
+        self.assertIn('class="ngi-naver-panel"', self.js)
+        self.assertIn('data-naver-datalab', self.js)
+        self.assertIn('baseUrl + "/naver-datalab"', self.js)
+        self.assertIn('method: "POST"', self.js)
+        self.assertIn('time_unit: "date"', self.js)
+        self.assertIn('slice(0, 5)', self.js)
+        self.assertIn('normalization_scope', (ROOT / "naver_datalab.py").read_text(encoding="utf-8"))
+        self.assertIn('ephemeral_only_no_persistence_or_cache', (ROOT / "naver_datalab.py").read_text(encoding="utf-8"))
+        self.assertIn('.ngi-naver-point', self.css)
+        self.assertIn('@media(max-width:680px)', self.css)
+
+    def test_naver_comparison_copy_is_localized_in_english_and_japanese(self):
+        for source in ("NAVER 검색 트렌드 비교", "NAVER 데이터 조회",
+                       "선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.",
+                       "NAVER 조회 중…", "NAVER 검색 관심도를 조회하고 있습니다.",
+                       "NAVER DataLab 조회가 비활성화되어 있습니다.",
+                       "각 검색어 그룹의 최고 관심도를 100으로 표시한 상대지수입니다. 결과는 저장되지 않았습니다."):
+            key = json.dumps(source, ensure_ascii=False)
+            self.assertIn("dictionaries.en[" + key + "]", self.i18n)
+            self.assertIn("dictionaries.ja[" + key + "]", self.i18n)
+
     def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
         self.assertIn('...coverage.map(country => country.region)', self.js)
         self.assertIn('render(root, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);', self.js)
