@@ -1853,3 +1853,6 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Reconciled a stale regression assertion with the current evidence-card template: source links and the no-link fallback each render timestamp provenance and immutable evidence IDs in their own markup branch.
 - The prior exact-HEAD validation and UI regression jobs exposed this assertion mismatch (1,263 tests, one failure); production browser/render and Windows backup/restore jobs passed. Updated the assertion to cover both actual branches rather than the removed intermediate `sourceMarkup` variable.
 - The newly added replay lifecycle test and this assertion correction require fresh exact-HEAD CI. No local test run is claimed.
+
+
+- Extended the same stop behavior to countries without a configured collection market. Those map clicks update the side panel locally instead of calling the API, so they now emit the selection event before changing the selected region as well.
