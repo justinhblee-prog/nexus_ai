@@ -1,7 +1,7 @@
 """Tests for honest multi-market coverage aggregation."""
 from unittest.mock import Mock
 
-from hosted_trend_store import REGIONS, merge_fallback_cross_market_topics, read_shared_trends
+from hosted_trend_store import REGIONS, _cross_market_observation_metrics, merge_fallback_cross_market_topics, read_shared_trends
 from trend_identity import normalize_topic_identity
 from supabase_rest import SupabaseRestError
 
@@ -71,7 +71,7 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
         "earlier_market": "KR",
         "later_market": "US",
         "elapsed_hours": 0.0,
-        "basis": "first_recorded_observation",
+        "basis": "source_observed_at",
         "interpretation": "descriptive_only_not_causal",
     }
     assert result["category_summary"][0]["category"] == "Future Leak"
@@ -919,3 +919,53 @@ def test_same_provider_label_cannot_borrow_freshness_from_another_market():
     coverage = {item["region"]: item for item in result["country_coverage"]}
     assert coverage["KR"]["coverage_status"] == "stale_only"
     assert coverage["US"]["coverage_status"] == "observed"
+
+
+
+def test_market_lead_lag_is_withheld_when_timestamp_bases_are_mixed():
+    metrics = _cross_market_observation_metrics([
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T12:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T09:00:00Z",
+            "timestamp_basis": "signal_record_created_at",
+        },
+        {
+            "region": "US",
+            "recorded_at": "2026-12-10T10:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+    ])
+
+    assert metrics["by_market"]["KR"]["first_observed_at"] == "2026-12-10T09:00:00+00:00"
+    assert metrics["by_market"]["KR"]["timestamp_basis"] == "signal_record_created_at"
+    assert metrics["first_observation_gap"] is None
+    assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
+
+def test_market_lead_lag_uses_basis_of_earliest_observation():
+    metrics = _cross_market_observation_metrics([
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T12:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T09:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+        {
+            "region": "US",
+            "recorded_at": "2026-12-10T10:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+    ])
+
+    assert metrics["first_observation_gap"]["earlier_market"] == "KR"
+    assert metrics["first_observation_gap"]["basis"] == "source_observed_at"
+    assert metrics["first_observation_gap_status"] == "comparable_timestamp_basis"
