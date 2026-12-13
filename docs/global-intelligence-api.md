@@ -124,3 +124,6 @@ The timestamp provenance regression test now asserts the renderer's direct `time
 
 
 Country selection also pauses dated-observation playback when the clicked country is not yet configured as a collection market. The country boundary and empty-state detail update without fabricating market observations; the active playback timer is stopped consistently for both configured and unconfigured countries.
+
+
+For countries outside the configured collection markets, the right-side detail panel remains in place and explicitly reports that collection is not configured. Its summary, metric labels, and empty-state messages use the active KO/EN/JA locale; no market signals are fabricated for countries without configured sources.
