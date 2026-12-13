@@ -55,7 +55,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS prevent_delete_of_referenced_trend_observation
   ON public.public_trend_signal_observations;
