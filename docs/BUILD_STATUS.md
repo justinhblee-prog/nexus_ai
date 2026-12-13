@@ -1,3 +1,11 @@
+## Migration replay failure and correction — 2026-12-13
+
+- Exact-head isolated migration replay initially failed on `20261213180000_nexus_preserve_relationship_evidence.sql`: the PL/pgSQL trigger function terminator had one `$` instead of `$$`.
+- Corrected the delimiter in commit `7e63da6813ef93d901505ce7bf72ff9e7bdfd0a8`. The previous run is a real failed check and is not counted as validation success.
+- Fresh exact-head CI has been triggered; Supabase replay/lint and all other workflows must complete successfully before this migration is considered verified.
+
+---
+
 ## Latest database evidence-retention hardening — 2026-12-13
 
 - Added additive migration `20261213180000_nexus_preserve_relationship_evidence.sql` so a persisted market relationship cannot outlive or be detached from the source observations that justify it.
