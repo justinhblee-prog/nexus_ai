@@ -1,3 +1,14 @@
+## NEXUS-MULTILINGUAL-EVIDENCE-IDS-20261213
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Change: expose the immutable `observation_id` as optional `evidence_id` for cross-language canonical-identity evidence when the matching persisted observation exists; render it in both multilingual overview cards and the selected-trend evidence panel.
+- Test: the multilingual aggregation fixture now supplies three persisted KR/US/JP observations and asserts their exact IDs survive aggregation. The UI contract checks that both cross-market and multilingual evidence cards render IDs.
+- Semantics: canonical entity identity is not a propagation relationship. Evidence IDs provide provenance only; no directional arc is created by this change.
+- Commits: backend `9cee818`, aggregation test `2388929`, UI `f082aeb`, UI contract `a3e7c7d`, API docs `9bf3ace`.
+- Safety: branch-only code/docs/tests; no live DB writes, migrations, worker activation, provider publication, merge, main write, or production deployment.
+
+---
+
 ## NEXUS-IMMUTABLE-CROSS-MARKET-EVIDENCE-IDS-20261213
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
