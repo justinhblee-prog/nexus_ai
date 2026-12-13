@@ -1337,6 +1337,7 @@
 }
 #global-intelligence-root .ngi-naver-query:disabled{opacity:.42;cursor:not-allowed}
 #global-intelligence-root .ngi-naver-query[aria-busy="true"]{animation:ngi-naver-pulse 1.15s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-naver-query[aria-busy="true"]{animation:none}}
 #global-intelligence-root .ngi-naver-results{display:grid;gap:9px;min-height:28px;color:#91a8bd;font-size:11px}
 #global-intelligence-root .ngi-naver-result{display:grid;gap:5px;padding:8px;border-radius:7px;background:#050c16;border:1px solid #1b3046}
 #global-intelligence-root .ngi-naver-result>strong{font-size:11px;color:#e0edfb}
