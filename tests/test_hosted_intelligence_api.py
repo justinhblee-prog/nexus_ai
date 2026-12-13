@@ -58,6 +58,70 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             },
         })
 
+    def test_naver_datalab_endpoint_is_disabled_by_default(self):
+        from api_server import NaverDataLabTrendRequest
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "false"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_naver_datalab_trends(
+                    WORKSPACE_ID, self.request(),
+                    NaverDataLabTrendRequest(
+                        keyword_groups=[{"groupName": "AI", "keywords": ["인공지능", "AI"]}],
+                        start_date="2026-12-01", end_date="2026-12-07",
+                    ),
+                )
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def test_naver_datalab_endpoint_requires_workspace_membership_and_returns_ephemeral_ratios(self):
+        from api_server import NaverDataLabTrendRequest
+        client = Mock()
+        result_payload = {
+            "source": "NAVER DataLab Search Trend",
+            "results": [{"title": "AI", "data": [{"period": "2026-12-01", "ratio": 100.0}]}],
+            "storage_policy": "ephemeral_only_no_persistence_or_cache",
+        }
+        payload = NaverDataLabTrendRequest(
+            keyword_groups=[{"groupName": "AI", "keywords": ["인공지능", "AI"]}],
+            start_date="2026-12-01", end_date="2026-12-07", time_unit="date",
+        )
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer") as member_check, patch(
+            "naver_datalab.fetch_naver_datalab_trends_with_supabase_budget",
+            return_value=result_payload,
+        ) as fetch:
+            result = self.api.hosted_workspace_naver_datalab_trends(
+                WORKSPACE_ID, self.request(), payload
+            )
+        member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        fetch.assert_called_once_with(
+            payload.keyword_groups,
+            start_date="2026-12-01", end_date="2026-12-07", time_unit="date",
+        )
+        self.assertEqual(result, result_payload)
+        self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
+
+    def test_naver_datalab_budget_failure_is_closed_before_provider_access(self):
+        from api_server import NaverDataLabTrendRequest
+        payload = NaverDataLabTrendRequest(
+            keyword_groups=[{"groupName": "AI", "keywords": ["AI"]}],
+            start_date="2026-12-01", end_date="2026-12-07",
+        )
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch(
+            "naver_datalab.fetch_naver_datalab_trends_with_supabase_budget",
+            side_effect=RuntimeError("budget RPC unavailable"),
+        ) as fetch:
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_naver_datalab_trends(
+                    WORKSPACE_ID, self.request(), payload
+                )
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertEqual(raised.exception.detail, "NAVER monthly request budget is unavailable")
+        fetch.assert_called_once()
+
     def test_intelligence_snapshot_exposes_cross_language_identity_metadata(self):
         client = Mock()
         trend_data = {
