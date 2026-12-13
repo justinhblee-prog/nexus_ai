@@ -88,8 +88,9 @@ class StudioTimelineRendererTests(unittest.TestCase):
         self.assertIsNotNone(overlay)
         try:
             frame = overlay.get_frame(0)
-            self.assertEqual(frame.shape, (640, 360, 4))
-            visible_rows = np.where(frame[:, :, 3].max(axis=1) > 0)[0]
+            self.assertEqual(frame.shape, (640, 360, 3))
+            mask = overlay.mask.get_frame(0)
+            visible_rows = np.where(mask.max(axis=1) > 0)[0]
             self.assertGreater(len(visible_rows), 0)
             safe_margin = max(12, round(640 * 0.035))
             self.assertLessEqual(int(visible_rows.max()), 640 - safe_margin - 1)
