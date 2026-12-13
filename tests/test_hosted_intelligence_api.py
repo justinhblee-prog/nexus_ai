@@ -564,6 +564,20 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 "evidence_observation_ids": ["obs-jp"],
                 "evidence_url": "https://example.com/report",
             },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["obs-jp", "obs-us"],
+                "evidence_url": "https:///missing-host",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["obs-jp", "obs-us"],
+                "evidence_url": "https://user:pass@example.com/report",
+            },
         ]
         trend_data = {"items": [], "scope": "shared_public_signals"}
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
