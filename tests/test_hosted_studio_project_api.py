@@ -371,6 +371,21 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(query["deleted_at"], "is.null")
         self.assertEqual(query["limit"], "32")
 
+    def test_asset_list_normalizes_invalid_size_metadata_without_failing_entire_response(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID)}],
+            [
+                {"asset_id": "asset-valid", "size_bytes": "4096"},
+                {"asset_id": "asset-invalid", "size_bytes": "not-a-number"},
+                {"asset_id": "asset-negative", "size_bytes": -20},
+            ],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                result = self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        self.assertEqual([item["size_bytes"] for item in result["assets"]], [4096, 0, 0])
+
     def test_asset_list_rejects_missing_job(self):
         client = Mock()
         client.select.return_value = []
