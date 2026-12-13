@@ -602,6 +602,19 @@
       const routeSummary = supportedRelationships.length
         ? tr("지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다.")
         : tr("국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다.");
+      const relationshipEvidenceMarkup = supportedRelationships.map((relationship) => {
+        const fromCode = String(relationship.from_market).trim().toUpperCase();
+        const toCode = String(relationship.to_market).trim().toUpperCase();
+        const fromName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === fromCode)) || fromCode;
+        const toName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === toCode)) || toCode;
+        const evidenceUrl = safeUrl(relationship.evidence_url);
+        const evidenceIds = relationship.evidence_ids.map((id) => esc(id)).join(" · ");
+        const kindLabel = relationship.kind === "source_link" ? tr("출처 문서의 직접 연결") : tr("문서에 명시된 시장 연관성");
+        return `<article class="ngi-route-evidence"><div><strong>${esc(fromName)} (${esc(fromCode)}) → ${esc(toName)} (${esc(toCode)})</strong><small>${esc(kindLabel)} · ${number(relationship.evidence_ids.length)}개 관측 근거</small><small class="ngi-route-evidence-ids">${evidenceIds}</small></div>${evidenceUrl ? `<a href="${esc(evidenceUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr("관계 근거 문서 ↗"))}</a>` : `<span>${esc(tr("근거 링크 미제공"))}</span>`}</article>`;
+      }).join("");
+      const relationshipEvidencePanel = relationshipEvidenceMarkup
+        ? `<section class="ngi-route-evidence-list"><div class="ngi-evidence-heading"><strong>${esc(tr("지도 연결선의 출처 근거"))}</strong><span>${number(supportedRelationships.length)}개 관계</span></div>${relationshipEvidenceMarkup}</section>`
+        : "";
       const earliestEvidenceTime = rawEvidenceTimeline.find((entry) =>
         entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time))?._time ?? null;
       const firstObservedByMarket = new Set();
@@ -636,6 +649,7 @@
       propagationPanel.innerHTML = `<div class="ngi-section-head"><div><span class="ngi-kicker"><span>선택 트렌드</span><span> / ${esc(marketCode || "전체")}</span></span><h3>${esc(topic || "제목 미확인")}</h3></div><span class="ngi-propagation-state">${hasMultiMarketObservation ? "다중 시장 공통 관측" : "단일 시장 관측"}</span></div>
         <div class="ngi-propagation-origin"><span class="ngi-origin-pulse"></span><div><small>관측 신호 · 최초 발원 확정 아님</small><strong>${esc(originName)}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${esc(trend.observed_at || "관측 시각 미제공")} · ${esc(({success:"수집 성공",failed:"수집 실패",unknown:"상태 미확인"})[trend.source_status] || "상태 미확인")}</span></div></div>
         <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p><p class="ngi-disclaimer">${esc(routeSummary)}</p>
+        ${relationshipEvidencePanel}
         ${multilingualPanel}
         ${marketsWithoutEvidence.length ? `<p class="ngi-disclaimer"><strong data-i18n="개별 출처 근거 미확인 시장">개별 출처 근거 미확인 시장</strong>: ${esc(marketsWithoutEvidenceLabel)}</p>` : ""}
         ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div><div class="ngi-evidence-replay" data-evidence-replay><div class="ngi-evidence-replay-head"><strong>관측 순서 탐색</strong><span>저장된 기록 ${number(rawEvidenceTimeline.length)}건 · 전파 경로 아님</span></div><div class="ngi-evidence-replay-controls"><button type="button" data-evidence-play ${rawEvidenceTimeline.length < 2 ? "disabled" : ""} aria-pressed="false">재생</button><label>속도 <select data-evidence-speed aria-label="관측 타임라인 재생 속도"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label><button type="button" data-evidence-prev disabled>이전</button><input type="range" min="0" max="${Math.max(0, rawEvidenceTimeline.length - 1)}" step="1" value="0" data-evidence-scrubber aria-label="관측 기록 순서 선택"><button type="button" data-evidence-next ${rawEvidenceTimeline.length < 2 ? "disabled" : ""}>다음</button><output data-evidence-position>1 / ${number(rawEvidenceTimeline.length)}</output></div><p data-evidence-context aria-live="polite">첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.</p></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
