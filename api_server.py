@@ -62,6 +62,14 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
 
 
+class NaverDataLabTrendRequest(BaseModel):
+    """Bounded, on-demand NAVER Search Trend query; ratios remain ephemeral."""
+    keyword_groups: list[dict] = Field(min_length=1, max_length=5)
+    start_date: date
+    end_date: date
+    time_unit: str = "date"
+
+
 class OAuthCallbackLogFilter(logging.Filter):
     """Redact authorization code and state query strings from access logs."""
     def filter(self, record):
@@ -5942,6 +5950,47 @@ def hosted_workspace_gdelt_news_evidence(
             "persisted": False,
             "causal_propagation_claimed": False,
         }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/intelligence/naver-datalab")
+def hosted_workspace_naver_datalab_trends(
+    workspace_id: str, request: Request, payload: NaverDataLabTrendRequest
+):
+    """Run an explicitly enabled NAVER query for a verified workspace member.
+
+    Provider ratios are returned only to the caller and are never persisted or cached.
+    A durable service-role monthly budget reservation must succeed before any request.
+    """
+    _validate_workspace_id(workspace_id)
+    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(status_code=404, detail="NAVER DataLab lookup is disabled")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        from naver_datalab import NaverDataLabError, fetch_naver_datalab_trends_with_supabase_budget
+        try:
+            return fetch_naver_datalab_trends_with_supabase_budget(
+                payload.keyword_groups,
+                start_date=payload.start_date.isoformat(),
+                end_date=payload.end_date.isoformat(),
+                time_unit=payload.time_unit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except NaverDataLabError as exc:
+            message = str(exc)
+            if "disabled" in message.lower():
+                raise HTTPException(status_code=404, detail="NAVER DataLab lookup is disabled") from exc
+            if "credentials" in message.lower():
+                raise HTTPException(status_code=503, detail="NAVER API HUB credentials are not configured") from exc
+            raise HTTPException(status_code=503, detail="NAVER DataLab request could not be completed safely") from exc
+        except Exception as exc:
+            # In particular, a missing/unavailable durable budget RPC fails closed.
+            raise HTTPException(status_code=503, detail="NAVER monthly request budget is unavailable") from exc
     except HTTPException:
         raise
     except SupabaseRestError as exc:
