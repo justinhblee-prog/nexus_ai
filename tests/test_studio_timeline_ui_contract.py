@@ -23,10 +23,14 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
     def test_timeline_clips_support_keyboard_focus_and_positioning(self):
         self.assertIn('role="button" tabindex="', self.workspace)
+        self.assertIn('aria-disabled="\'+(activeStudioProjectEditable?\'false\':\'true\')+\'"', self.workspace)
+        self.assertIn('aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End"', self.workspace)
         self.assertIn('aria-label="', self.workspace)
         self.assertIn("addEventListener('keydown',e=>{const clip=e.target.closest('[data-timeline-clip]')", self.workspace)
         self.assertIn("['ArrowLeft','ArrowRight','Home','End'].includes(e.key)", self.workspace)
         self.assertIn("timeline_start_ms:Math.round(next)", self.workspace)
+        self.assertIn(".then(saved=>{if(!saved)return;const moved=$('studio-timeline-visual').querySelector", self.workspace)
+        self.assertIn("moved?.focus()", self.workspace)
         self.assertIn(".studio-track-clip:focus-visible{outline:3px solid #a5e7ff", self.workspace)
 
     def test_jobs_expose_studio_editor_entry(self):
