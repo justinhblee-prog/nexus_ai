@@ -66,3 +66,10 @@ No Naver API HUB credentials are assumed to exist. This change does not create c
 ## Selected-market provider status display
 
 The selected-country detail rail displays per-source outcomes only from the current API response's scan summary and only when the scan record names that market. An absent row is rendered as **no run record**, not as a successful connection or a failed provider. Google Trends is identified only when a matching source appears in that run summary. NAVER DataLab displays its server-side feature flag separately; an enabled flag is not presented as proof of credential validity, budget availability, or a successful provider request. Those checks occur when the user explicitly starts a NAVER lookup. No provider request is triggered by opening the dashboard or selecting a country. All new status copy is localized in Korean, English, and Japanese.
+
+
+### Provider-specific outcome details in the selected market panel
+
+- Google Trends now reports the actual selected-market source-run outcomes from the fallback scan summary: successful feed count, failed feed count, and observed item count. Individual feed rows retain their own status and item count. Missing scan entries remain explicitly "no record"; they are not treated as provider success.
+- NAVER DataLab continues to be queried only by the explicit user action. Its selected-market provider row transitions through request-in-progress, successful response (including returned group count), completed-with-no-observations, or failed. These are in-memory UI outcomes only; no NAVER result is persisted or represented as a historical collection run.
+- The display does not infer that Google Trends or NAVER is configured globally from a single scan, and does not merge their incompatible metrics.
