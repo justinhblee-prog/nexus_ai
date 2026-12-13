@@ -6070,6 +6070,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                 evidence_url = str(relationship.get("evidence_url") or "")
                 try:
                     parsed_evidence_url = urlparse(evidence_url)
+                    _ = parsed_evidence_url.port  # Reject malformed port numbers.
                     safe_evidence_url = (
                         evidence_url == evidence_url.strip()
                         and parsed_evidence_url.scheme.lower() == "https"
@@ -6077,15 +6078,6 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                         and parsed_evidence_url.username is None
                         and parsed_evidence_url.password is None
                         and not any(char.isspace() for char in evidence_url)
-                        and parsed_evidence_url.port is not None or (
-                            evidence_url == evidence_url.strip()
-                            and parsed_evidence_url.scheme.lower() == "https"
-                            and bool(parsed_evidence_url.hostname)
-                            and parsed_evidence_url.username is None
-                            and parsed_evidence_url.password is None
-                            and not any(char.isspace() for char in evidence_url)
-                            and parsed_evidence_url.port is None
-                        )
                     )
                 except ValueError:
                     safe_evidence_url = False
