@@ -971,8 +971,23 @@
       } catch (error) {
         if (requestId !== requestSequence) return null;
         if (initialLoad) {
-          root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
-          root.querySelector("[data-retry]")?.addEventListener("click", () => load(normalizedRegion, { initial: true }));
+          const errorBox = document.createElement("div");
+          errorBox.className = "ngi-error";
+          errorBox.setAttribute("role", "alert");
+          const heading = document.createElement("strong");
+          heading.setAttribute("data-i18n", "트렌드 데이터를 불러오지 못했습니다.");
+          heading.textContent = window.NEXUS_I18N?.translate?.("트렌드 데이터를 불러오지 못했습니다.") || "트렌드 데이터를 불러오지 못했습니다.";
+          const message = document.createElement("p");
+          message.textContent = error.message;
+          const retry = document.createElement("button");
+          retry.type = "button";
+          retry.setAttribute("data-retry", "");
+          retry.setAttribute("data-i18n", "다시 시도");
+          retry.textContent = window.NEXUS_I18N?.translate?.("다시 시도") || "다시 시도";
+          retry.addEventListener("click", () => load(normalizedRegion, { initial: true }));
+          errorBox.append(heading, message, retry);
+          root.replaceChildren(errorBox);
+          window.NEXUS_I18N?.apply(errorBox);
         } else {
           const detail = root.querySelector("[data-map-detail]");
           detail?.querySelector(".ngi-detail-loading")?.remove();
