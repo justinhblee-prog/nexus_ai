@@ -187,6 +187,23 @@
       </article>`;
     }).join("");
     const coverageByRegion = new Map(coverage.map((country) => [String(country.region || "").toUpperCase(), country]));
+    const selectedScan = data.fallback_scan || data.scan || {};
+    const selectedSourceEntries = Object.entries(selectedScan.source_summary && typeof selectedScan.source_summary === "object" ? selectedScan.source_summary : {})
+      .filter(([, item]) => item && typeof item === "object"
+        && String(item.region || "").trim().toUpperCase() === selectedRegion);
+    const selectedSourceMarkup = selectedSourceEntries.map(([name, item]) => {
+      const state = item.status === "success" ? "success" : item.status === "failed" ? "failed" : "unknown";
+      const label = state === "success" ? tr("수집 성공") : state === "failed" ? tr("수집 실패") : tr("상태 미확인");
+      return `<div class="ngi-market-source-row"><span class="ngi-source-state is-${state}"></span><strong>${esc(name)}</strong><small>${esc(label)}</small></div>`;
+    }).join("");
+    const naverGateEnabled = data.naver_datalab_enabled === true;
+    const selectedProviderStatusMarkup = selectedRegion ? `<section class="ngi-market-source-status" aria-label="선택 시장별 수집 소스 상태">
+      <div class="ngi-market-source-heading"><strong>${esc(tr("시장별 소스 상태"))}</strong><small>${esc(tr("이번 API 응답에 포함된 실행 기록만 표시합니다."))}</small></div>
+      ${selectedSourceMarkup || `<p>${esc(tr("선택 시장의 이번 실행별 소스 상태 기록이 없습니다."))}</p>`}
+      <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(tr(selectedSourceEntries.some(([name]) => /google\\s*trends/i.test(name)) ? "실행 기록에서 상태 확인" : "이번 실행 기록 없음"))}</small></div>
+      <div class="ngi-market-provider-row"><strong>NAVER DataLab</strong><small>${esc(tr(naverGateEnabled ? "기능 활성 · 요청 시 인증 및 월간 예산 확인" : "기능 비활성 · 관리자 설정 필요"))}</small></div>
+      <p class="ngi-disclaimer">${esc(tr("기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."))}</p>
+    </section>` : "";
 
     const mapPoints = Object.entries(NEXUS_MARKET_COORDINATES).map(([code, coordinates]) => {
       const country = coverageByRegion.get(code);
@@ -260,6 +277,7 @@
         <section class="ngi-market-words" aria-label="${esc(tr("국가별 트렌드 단어"))}"><div class="ngi-market-words-head"><strong>${esc(tr(selectedRegion ? "국가별 주요 단어" : "전 세계 주요 단어"))}</strong><span>${number(marketWordStats.length)}${esc(tr("개 단어"))}</span></div><div class="ngi-market-word-list">${marketWordMarkup}</div></section>
         <div class="ngi-word-insight" data-word-insight role="status" aria-live="polite">${esc(tr("단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."))}</div>
         ${selectedMarketAnalysisMarkup}
+        ${selectedProviderStatusMarkup}
         ${selectedRegion ? `<section class="ngi-naver-panel" aria-label="NAVER DataLab comparison">
           <div class="ngi-naver-panel-head"><div><strong data-i18n="NAVER 검색 트렌드 비교">NAVER 검색 트렌드 비교</strong><small data-i18n="선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.">선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.</small></div>
           <button type="button" class="ngi-naver-query" data-naver-datalab ${selectedMarketTrends.length ? "" : "disabled"} data-i18n="NAVER 데이터 조회">NAVER 데이터 조회</button></div>
