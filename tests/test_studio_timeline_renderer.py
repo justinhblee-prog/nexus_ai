@@ -15,6 +15,22 @@ from studio_timeline_renderer import render_studio_timeline
     'optional media rendering dependencies are installed in the production runtime image',
 )
 class StudioTimelineRendererTests(unittest.TestCase):
+    def test_keyframe_frame_compositing_clips_negative_and_outside_positions(self):
+        from PIL import Image
+        from studio_timeline_renderer import _composite_frame_on_canvas
+
+        canvas = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+        frame = Image.new("RGBA", (6, 6), (255, 0, 0, 255))
+        _composite_frame_on_canvas(canvas, frame, -3, -2)
+        self.assertEqual(canvas.getpixel((0, 0)), (255, 0, 0, 255))
+        self.assertEqual(canvas.getpixel((2, 3)), (255, 0, 0, 255))
+        self.assertEqual(canvas.getpixel((3, 3)), (0, 0, 0, 0))
+
+        _composite_frame_on_canvas(canvas, frame, 20, 20)
+        self.assertEqual(canvas.getpixel((9, 9)), (0, 0, 0, 0))
+        canvas.close()
+        frame.close()
+
     def test_visual_keyframes_interpolate_opacity_scale_position_and_rotation(self):
         import numpy as np
         from moviepy import ColorClip
