@@ -106,17 +106,21 @@ try {
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
       trendApprovalRequestBody = request.postDataJSON();
-      const approval = {
-        approval_id: "55555555-5555-4555-8555-555555555555",
-        status: "approved",
-        topic: trendApprovalRequestBody.topic,
-        region: trendApprovalRequestBody.region,
-        category: trendApprovalRequestBody.category,
-        source_name: trendApprovalRequestBody.source_name,
-        source_url: trendApprovalRequestBody.source_url
-      };
-      trendApprovalItems = [approval];
-      return json({ approval });
+      if (!trendApprovalItems.length) {
+        trendApprovalItems = [{
+          approval_id: "55555555-5555-4555-8555-555555555555",
+          status: "pending",
+          ...trendApprovalRequestBody
+        }];
+      }
+      return json({ created: trendApprovalItems[0].status === "pending", approval: trendApprovalItems[0] });
+    }
+    if (path.includes("/trend-approvals/") && path.endsWith("/review") && request.method() === "POST") {
+      const approval = trendApprovalItems.find(item => path.includes(item.approval_id));
+      if (!approval || approval.status !== "pending") return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "not reviewable" }) });
+      approval.status = request.postDataJSON().decision === "approve" ? "approved" : "rejected";
+      approval.reviewed_by = "11111111-1111-4111-8111-111111111111";
+      return json({ reviewed: true, approval });
     }
     if (path.endsWith("/trend-approvals")) return json({ items: trendApprovalItems });
     if (path.endsWith("/intelligence")) {
@@ -392,11 +396,31 @@ try {
     throw new Error("Country selection did not update the right-side market detail panel");
   }
   await radar.locator('[data-select="0"]').click();
-  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
   if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
       trendApprovalRequestBody.region !== "KR" || trendApprovalRequestBody.source_name !== "Google Trends KR") {
     throw new Error("First-stage trend approval request lost its source provenance");
   }
+  if (trendApprovalItems[0]?.status !== "pending" || createJobBody !== null) {
+    throw new Error("A pending first-stage trend approval must not enter Studio or create a production job");
+  }
+  await page.locator('[data-view="operations"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
+  const firstStageApprove = page.locator('[data-review-trend="55555555-5555-4555-8555-555555555555"][data-decision="approve"]');
+  await firstStageApprove.waitFor({ state: "visible" });
+  const reviewResponse = page.waitForResponse(response =>
+    response.url().includes("/trend-approvals/55555555-5555-4555-8555-555555555555/review") &&
+    response.request().method() === "POST"
+  );
+  await firstStageApprove.click();
+  const reviewed = await reviewResponse;
+  if (!reviewed.ok() || trendApprovalItems[0]?.status !== "approved") {
+    throw new Error("Operations did not complete the separate first-stage trend approval");
+  }
+  await page.locator('[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+  await radar.locator('[data-select="0"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||
       await page.locator("#studio-title").inputValue() !== "Korea AI Creator Trend") throw new Error("Approved trend was not transferred into the Studio brief");
   const sourceContext = await page.locator("#studio-source-context").innerText();
