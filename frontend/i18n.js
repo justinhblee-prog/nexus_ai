@@ -1023,4 +1023,22 @@
   dictionaries.ja["근거 링크 미제공"]="根拠リンクはありません";
   dictionaries.en["지도 연결선의 출처 근거"]="Source evidence for map connections";
   dictionaries.ja["지도 연결선의 출처 근거"]="地図上の接続を裏付ける出典";
+
+  // NAVER DataLab on-demand comparison in the selected market detail rail.
+  dictionaries.en["NAVER 검색 트렌드 비교"]="NAVER search trend comparison"; dictionaries.ja["NAVER 검색 트렌드 비교"]="NAVER検索トレンド比較";
+  dictionaries.en["선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다."]="Compare search interest for leading trends actually observed in the selected market."; dictionaries.ja["선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다."]="選択した市場で実際に観測された上位トレンドの検索関心度を比較します。";
+  dictionaries.en["NAVER 데이터 조회"]="Query NAVER data"; dictionaries.ja["NAVER 데이터 조회"]="NAVERデータを照会";
+  dictionaries.en["조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다."]="Query to view relative search-interest indices for the last 30 days."; dictionaries.ja["조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다."]="照会すると過去30日間の検索関心度相対指数を表示します。";
+  dictionaries.en["비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."]="No actually observed trends are available to compare."; dictionaries.ja["비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."]="比較できる実測トレンドがありません。";
+  dictionaries.en["NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다."]="NAVER relative indices are normalized to a peak of 100 within each keyword group and cannot be directly compared with other platform metrics. Results are not stored."; dictionaries.ja["NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다."]="NAVERの相対指数はキーワードグループごとに最大値を100として正規化され、他プラットフォームの指標と直接比較できません。結果は保存されません。";
+  dictionaries.en["NAVER 조회 중…"]="Querying NAVER…"; dictionaries.ja["NAVER 조회 중…"]="NAVER照会中…";
+  dictionaries.en["NAVER 검색 관심도를 조회하고 있습니다."]="Retrieving NAVER search interest."; dictionaries.ja["NAVER 검색 관심도를 조회하고 있습니다."]="NAVER検索関心度を取得しています。";
+  dictionaries.en["NAVER DataLab 조회가 비활성화되어 있습니다."]="NAVER DataLab lookup is disabled."; dictionaries.ja["NAVER DataLab 조회가 비활성화되어 있습니다."]="NAVER DataLabの照会は無効です。";
+  dictionaries.en["NAVER 조회 설정 또는 월간 사용 예산을 확인할 수 없습니다."]="NAVER configuration or monthly usage budget is unavailable."; dictionaries.ja["NAVER 조회 설정 또는 월간 사용 예산을 확인할 수 없습니다."]="NAVERの設定または月間利用予算を確認できません。";
+  dictionaries.en["검색어 또는 조회 기간이 NAVER 요청 기준에 맞지 않습니다."]="The keywords or date range do not meet NAVER request requirements."; dictionaries.ja["검색어 또는 조회 기간이 NAVER 요청 기준에 맞지 않습니다。"]="検索語または期間がNAVERのリクエスト要件を満たしていません。";
+  dictionaries.en["NAVER 검색 관심도 조회에 실패했습니다. 잠시 후 다시 시도해 주세요."]="NAVER search-interest lookup failed. Please try again shortly."; dictionaries.ja["NAVER 검색 관심도 조회에 실패했습니다. 잠시 후 다시 시도해 주세요."]="NAVER検索関心度の取得に失敗しました。しばらくしてから再試行してください。";
+  dictionaries.en["선택한 검색어의 NAVER 관측 결과가 없습니다."]="No NAVER observations were returned for the selected terms."; dictionaries.ja["선택한 검색어의 NAVER 관측 결과가 없습니다."]="選択した検索語のNAVER観測結果はありません。";
+  dictionaries.en["검색어 그룹"]="Keyword group"; dictionaries.ja["검색어 그룹"]="キーワードグループ";
+  dictionaries.en["표시할 일별 관측값이 없습니다."]="No daily observations to display."; dictionaries.ja["표시할 일별 관측값이 없습니다."]="表示できる日次観測値はありません。";
+  dictionaries.en["각 검색어 그룹의 최고 관심도를 100으로 표시한 상대지수입니다. 결과는 저장되지 않았습니다."]="Relative index with each keyword group's peak set to 100. Results are not stored."; dictionaries.ja["각 검색어 그룹의 최고 관심도를 100으로 표시한 상대지수입니다. 결과는 저장되지 않았습니다."]="各キーワードグループの最大関心度を100とした相対指数です。結果は保存されません。";
   })();
