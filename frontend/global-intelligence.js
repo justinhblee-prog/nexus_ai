@@ -146,7 +146,7 @@
     const replayMarkup = replayDays.length ? `<div class="ngi-replay" data-market-replay>
       <div class="ngi-replay-head"><div><span class="ngi-kicker">${esc(tr("시장 관측 이력 재생"))}</span><strong>${esc(tr("날짜별 관측 기록 재생"))}</strong><small>${esc(tr("저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다."))}</small></div>
         <output data-replay-date>${esc(replayDays[replayDays.length - 1])}</output></div>
-      <input type="range" min="0" max="${replayDays.length - 1}" value="${replayDays.length - 1}" step="1" data-replay-day aria-label="${esc(tr("시장 관측 날짜 선택"))}"/>
+      <div class="ngi-replay-controls"><button type="button" data-replay-toggle aria-pressed="false">${esc(tr("재생"))}</button><label>${esc(tr("속도"))} <select data-replay-speed aria-label="${esc(tr("재생 속도"))}"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label><input type="range" min="0" max="${replayDays.length - 1}" value="${replayDays.length - 1}" step="1" data-replay-day aria-label="${esc(tr("시장 관측 날짜 선택"))}"/></div>
       <div class="ngi-replay-scale"><span>${esc(replayDays[0])}</span><span>${esc(replayDays[replayDays.length - 1])}</span></div>
       <div class="ngi-replay-summary" data-replay-summary aria-live="polite"></div>
     </div>` : `<div class="ngi-replay-empty">${esc(tr("시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다."))}</div>`;
@@ -486,11 +486,18 @@
     const replayControl = root.querySelector("[data-replay-day]");
     const replayDate = root.querySelector("[data-replay-date]");
     const replaySummary = root.querySelector("[data-replay-summary]");
+    const replayToggle = root.querySelector("[data-replay-toggle]");
+    const replaySpeed = root.querySelector("[data-replay-speed]");
+    const replayOverlay = root.querySelector("[data-map-replay-overlay]");
+    let replayTimer = null;
+    const stopMarketReplay = () => { if (replayTimer !== null) window.clearInterval(replayTimer); replayTimer = null; if (replayToggle) { replayToggle.textContent = tr("재생"); replayToggle.setAttribute("aria-pressed", "false"); } };
     const renderReplayDay = (index) => {
       if (!replayControl || !replayDate || !replaySummary) return;
       const date = replayDays[Math.max(0, Math.min(replayDays.length - 1, Number(index) || 0))];
       const rows = replayByDate.get(date) || [];
       replayDate.textContent = date;
+      const replayTotal = rows.reduce((sum, row) => sum + Number(row.observation_count), 0);
+      if (replayOverlay) replayOverlay.innerHTML = `<span>${esc(tr("선택 날짜 관측"))}</span><strong>${esc(date)}</strong><small>${esc(tr(`${number(replayTotal)}개 관측 · ${number(rows.length)}개 시장`))}</small>`;
       replaySummary.innerHTML = rows.length
         ? `<span class="ngi-replay-total">${tr(`${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))}개 관측 · ${number(rows.length)}개 시장`)}</span><div>${rows.map((row) => {
             const code = String(row.region).toUpperCase();
@@ -504,7 +511,17 @@
       rows.forEach((row) => root.querySelector(`.ngi-map-point[data-map-country="${String(row.region).toUpperCase()}"]`)?.classList.add("is-replay-active"));
       replaySummary.querySelectorAll("[data-replay-region]").forEach((button) => button.addEventListener("click", () => onRegionSelect?.(button.dataset.replayRegion)));
     };
-    replayControl?.addEventListener("input", () => renderReplayDay(replayControl.value));
+    replayControl?.addEventListener("input", () => { stopMarketReplay(); renderReplayDay(replayControl.value); });
+    replayToggle?.addEventListener("click", () => {
+      if (replayTimer !== null) { stopMarketReplay(); return; }
+      if (!replayControl || replayDays.length < 2) return;
+      if (Number(replayControl.value) >= replayDays.length - 1) replayControl.value = "0";
+      renderReplayDay(replayControl.value);
+      replayToggle.textContent = tr("일시정지"); replayToggle.setAttribute("aria-pressed", "true");
+      const tick = () => { const next = Number(replayControl.value) + 1; if (next >= replayDays.length) { stopMarketReplay(); return; } replayControl.value = String(next); renderReplayDay(next); };
+      replayTimer = window.setInterval(tick, 1400 / Math.max(1, Number(replaySpeed?.value) || 1));
+    });
+    replaySpeed?.addEventListener("change", () => { if (replayTimer !== null) { stopMarketReplay(); replayToggle?.click(); } });
     if (replayControl) renderReplayDay(replayControl.value);
     const propagationPanel = root.querySelector("[data-propagation-panel]");
     const showPropagation = (trend) => {
