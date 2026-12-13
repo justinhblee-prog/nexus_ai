@@ -97,6 +97,7 @@ def validate_supabase_base_url(value: str) -> str:
     if (
         parsed.scheme.lower() != "https"
         or not is_supabase_project_host
+        or parsed.port not in (None, 443)
         or parsed.username is not None
         or parsed.password is not None
         or parsed.path not in ("", "/")
