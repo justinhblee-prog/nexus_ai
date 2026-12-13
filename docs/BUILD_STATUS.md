@@ -1,3 +1,19 @@
+## Authoritative verification — 2026-12-13 — SQL migration repair
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; current verified commit `cbd91beb4a0f5ea3fdf32a30f4a2458db7483a69`. PR remains OPEN / DRAFT / UNMERGED; no merge or base-branch write.
+- Fixed the malformed relationship migration by removing a duplicated SQL tail that remained after the URL CHECK constraint. The prior parser error was not caused by the current simplified URL expression alone; the duplicate fragment was the actual syntax defect.
+- Exact-commit GitHub Actions all completed SUCCESS:
+  - Supabase local migration validation: run 49109386009.
+  - NEXUS validation: run 49109386040 (frontend syntax and Python tests).
+  - NEXUS UI/runtime: run 49109386087 (render integration, browser regression, Windows backup/restore).
+  - Graphify: run 49109386081.
+- Combined commit status still reports Vercel failure because the Free/Hobby daily deployment limit rejected the deployment. No retry, paid upgrade, or alternate hosting was attempted. No authenticated Preview acceptance is claimed for this commit.
+- The migration was replayed only in isolated CI. It has NOT been applied to live Supabase; no relationship records exist merely because the schema passed.
+- Cross-market arcs remain evidence-gated; the map draws no route without explicitly reviewed persisted evidence from both markets.
+- No live DB mutation, worker activation, provider publication, production deployment, merge, main write, force-push, history rewrite, or paid upgrade was performed.
+
+---
+
 ## Superseding verification — 2026-12-13 — current PR #175 head and Preview
 
 This entry supersedes any older status below that names a different PR tip or says a current Preview is unavailable.
