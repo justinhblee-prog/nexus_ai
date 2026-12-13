@@ -95,6 +95,14 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertEqual(item["source_status"], "success")
         self.assertTrue(item["stale"])
 
+    def test_stale_flag_parses_explicit_false_values_without_truthiness_coercion(self):
+        for value in (False, None, 0, "false", "FALSE", "0", "no", ""):
+            with self.subTest(value=value):
+                self.assertFalse(normalize_trend({"topic": "Fresh", "stale": value})["stale"])
+        for value in (True, 1, "true", "TRUE", "yes", "unexpected"):
+            with self.subTest(value=value):
+                self.assertTrue(normalize_trend({"topic": "Possibly stale", "stale": value})["stale"])
+
     def test_empty_snapshot_does_not_claim_a_fresh_observation_time(self):
         result = build_intelligence_snapshot([])
         self.assertEqual(result["total"], 0)
