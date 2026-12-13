@@ -1846,3 +1846,10 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Added a map-root selection event that stops the active replay before the selected-market request begins. The map and current replay date remain mounted; only the playback timer is paused and the right-side market detail refreshes independently.
 - Added a UI contract regression test for the event binding and ordering before the market state changes. No local test run is claimed; exact-HEAD CI is required.
 - No deployment, live database mutation, worker activation, provider publication, merge, or production action.
+
+
+## Cross-market evidence timestamp test alignment — 2026-12-13
+
+- Reconciled a stale regression assertion with the current evidence-card template: source links and the no-link fallback each render timestamp provenance and immutable evidence IDs in their own markup branch.
+- The prior exact-HEAD validation and UI regression jobs exposed this assertion mismatch (1,263 tests, one failure); production browser/render and Windows backup/restore jobs passed. Updated the assertion to cover both actual branches rather than the removed intermediate `sourceMarkup` variable.
+- The newly added replay lifecycle test and this assertion correction require fresh exact-HEAD CI. No local test run is claimed.
