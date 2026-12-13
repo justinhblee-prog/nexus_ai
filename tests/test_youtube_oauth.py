@@ -128,7 +128,7 @@ class GoogleOAuthTests(unittest.TestCase):
             {"channel_id": "UC123", "title": "NEXUS selected"},
         ]):
             init = Mock(status_code=200)
-            init.headers = {"Location": "https://upload.youtube.example/session"}
+            init.headers = {"Location": "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=test"}
             upload = Mock(status_code=200)
             upload.json.return_value = {
                 "id": "video-123",
@@ -147,6 +147,21 @@ class GoogleOAuthTests(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["json"]["status"]["privacyStatus"], "private")
         self.assertEqual(put.call_args.kwargs["data"], b"video-bytes")
 
+    def test_private_upload_rejects_untrusted_resumable_upload_host_before_sending_token(self):
+        config = GoogleOAuthConfig.from_env(ENV)
+        with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[
+            {"channel_id": "UC123", "title": "NEXUS selected"},
+        ]):
+            init = Mock(status_code=200)
+            init.headers = {"Location": "https://attacker.example/collect"}
+            post = Mock(return_value=init)
+            put = Mock()
+            with self.assertRaises(GoogleOAuthError):
+                config.upload_private_video(
+                    "fresh-access", b"video-bytes", "NEXUS title", "script", "UC123",
+                    http_post=post, http_put=put,
+                )
+        put.assert_not_called()
     def test_private_upload_fails_closed_for_ambiguous_channel_or_public_response(self):
         config = GoogleOAuthConfig.from_env(ENV)
         with patch.object(GoogleOAuthConfig, "fetch_channels", return_value=[
