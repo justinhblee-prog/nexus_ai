@@ -1071,4 +1071,8 @@
   dictionaries.en["검색어 그룹"]="Keyword group"; dictionaries.ja["검색어 그룹"]="キーワードグループ";
   dictionaries.en["표시할 일별 관측값이 없습니다."]="No daily observations to display."; dictionaries.ja["표시할 일별 관측값이 없습니다."]="表示できる日次観測値はありません。";
   dictionaries.en["각 검색어 그룹의 최고 관심도를 100으로 표시한 상대지수입니다. 결과는 저장되지 않았습니다."]="Relative index with each keyword group's peak set to 100. Results are not stored."; dictionaries.ja["각 검색어 그룹의 최고 관심도를 100으로 표시한 상대지수입니다. 결과는 저장되지 않았습니다."]="各キーワードグループの最大関心度を100とした相対指数です。結果は保存されません。";
+  dictionaries.en["관측 기록"]="observation";
+  dictionaries.ja["관측 기록"]="観測記録";
+  dictionaries.en["시간순 재생은 전파 경로를 뜻하지 않습니다."]="Chronological playback does not represent a propagation path.";
+  dictionaries.ja["시간순 재생은 전파 경로를 뜻하지 않습니다."]="時系列再生は伝播経路を意味しません。";
   })();
