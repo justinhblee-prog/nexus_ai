@@ -31,6 +31,7 @@ class MarketRelationshipWriterTests(unittest.TestCase):
         self.assertEqual(row["relationship_status"], "observed_relationship")
         self.assertEqual(row["reviewed_by"], "curator@example")
         self.assertEqual(row["review_note"], "The cited report explicitly documents the KR to US relationship.")
+        self.assertEqual(row["evidence_observation_ids"], [KR_ID, US_ID])
 
     def test_requires_human_explicit_relationship_attestation(self):
         candidate = self.candidate()
@@ -50,6 +51,9 @@ class MarketRelationshipWriterTests(unittest.TestCase):
     def test_rejects_duplicate_or_non_uuid_observations(self):
         candidate = self.candidate()
         candidate["evidence_observation_ids"] = [KR_ID, KR_ID]
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+        candidate["evidence_observation_ids"] = [KR_ID.upper(), KR_ID]
         with self.assertRaises(ValueError):
             MODULE.validate_candidate(candidate)
         candidate["evidence_observation_ids"] = [KR_ID, "not-a-uuid"]
