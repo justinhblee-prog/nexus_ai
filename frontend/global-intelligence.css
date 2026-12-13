@@ -1309,3 +1309,13 @@
 @keyframes ngi-replay-market-pulse{0%{r:7;opacity:.9}100%{r:23;opacity:0}}
 @media(max-width:620px){#global-intelligence-root .ngi-replay-controls{grid-template-columns:auto auto minmax(80px,1fr);gap:6px}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-map-point.is-replay-active .ngi-map-pulse{animation:none}}
+
+/* Evidence provenance for directional map relationships */
+.ngi-route-evidence-list{display:grid;gap:10px;margin:14px 0;padding:14px;border:1px solid rgba(99,217,255,.2);border-radius:12px;background:rgba(7,18,31,.72)}
+.ngi-route-evidence-list>.ngi-evidence-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.ngi-route-evidence{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(150,190,220,.12)}
+.ngi-route-evidence>div{display:grid;gap:4px;min-width:0}
+.ngi-route-evidence strong{color:#d9f5ff;font-size:.88rem}
+.ngi-route-evidence small{color:#9eb4c9;font-size:.75rem;overflow-wrap:anywhere}
+.ngi-route-evidence a{flex:none;color:#72ddff;font-size:.78rem;text-decoration:underline}
+@media(max-width:640px){.ngi-route-evidence{align-items:flex-start;flex-direction:column}.ngi-route-evidence-list{padding:10px}}
