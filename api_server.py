@@ -5995,6 +5995,48 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
         trend_data = _cached_hosted_workspace_trends(workspace_id, request, period="daily")
+        # Directional map routes are read only from the dedicated evidence table.
+        # Exact-title overlap and observation chronology never create relationships.
+        relationships = []
+        try:
+            relationship_rows = client.select("public_trend_market_relationships", {
+                "select": "from_region,to_region,relationship_kind,relationship_status,evidence_observation_ids,evidence_url",
+                "order": "created_at.desc",
+                "limit": "100",
+            }) or []
+            for relationship in relationship_rows:
+                if not isinstance(relationship, dict):
+                    continue
+                from_market = str(relationship.get("from_region") or "").strip().upper()
+                to_market = str(relationship.get("to_region") or "").strip().upper()
+                kind = str(relationship.get("relationship_kind") or "").strip()
+                status = str(relationship.get("relationship_status") or "").strip()
+                evidence_ids = relationship.get("evidence_observation_ids")
+                evidence_ids = list(dict.fromkeys(
+                    value.strip() for value in evidence_ids
+                    if isinstance(value, str) and value.strip()
+                )) if isinstance(evidence_ids, list) else []
+                evidence_url = str(relationship.get("evidence_url") or "").strip()
+                if (from_market in configured_regions and to_market in configured_regions
+                        and from_market != to_market
+                        and kind in ("source_link", "documented_association")
+                        and status == "observed_relationship"
+                        and len(evidence_ids) >= 2
+                        and evidence_url.startswith(("https://", "http://"))
+                        and not any(char.isspace() for char in evidence_url)):
+                    relationships.append({
+                        "from_market": from_market,
+                        "to_market": to_market,
+                        "kind": kind,
+                        "status": status,
+                        "evidence_ids": evidence_ids,
+                        "evidence_url": evidence_url,
+                    })
+        except SupabaseRestError as exc:
+            # The additive migration may not yet be installed in hosted Supabase.
+            # Keep the dashboard available, but fail closed with no directional arcs.
+            if exc.status_code != 404:
+                raise
         items = trend_data.get("items") or []
         rows = [{
             **item,
@@ -6016,6 +6058,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["global_summary"] = trend_data.get("global_summary") or {}
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["relationships"] = relationships
         snapshot["cross_language_topics"] = trend_data.get("cross_language_topics") or []
         snapshot["identity_candidates"] = trend_data.get("identity_candidates") or []
         snapshot["identity_candidate_count"] = int(trend_data.get("identity_candidate_count") or 0)
