@@ -144,12 +144,12 @@
       .filter((point) => point.date === date)
       .sort((a, b) => Number(b.observation_count) - Number(a.observation_count) || String(a.region).localeCompare(String(b.region)))]));
     const replayMarkup = replayDays.length ? `<div class="ngi-replay" data-market-replay>
-      <div class="ngi-replay-head"><div><span class="ngi-kicker">시장 관측 이력 재생</span><strong>날짜별 관측 기록 재생</strong><small>저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다.</small></div>
+      <div class="ngi-replay-head"><div><span class="ngi-kicker">${esc(tr("시장 관측 이력 재생"))}</span><strong>${esc(tr("날짜별 관측 기록 재생"))}</strong><small>${esc(tr("저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다."))}</small></div>
         <output data-replay-date>${esc(replayDays[replayDays.length - 1])}</output></div>
-      <input type="range" min="0" max="${replayDays.length - 1}" value="${replayDays.length - 1}" step="1" data-replay-day aria-label="시장 관측 날짜 선택"/>
+      <input type="range" min="0" max="${replayDays.length - 1}" value="${replayDays.length - 1}" step="1" data-replay-day aria-label="${esc(tr("시장 관측 날짜 선택"))}"/>
       <div class="ngi-replay-scale"><span>${esc(replayDays[0])}</span><span>${esc(replayDays[replayDays.length - 1])}</span></div>
       <div class="ngi-replay-summary" data-replay-summary aria-live="polite"></div>
-    </div>` : '<div class="ngi-replay-empty">시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다.</div>';
+    </div>` : `<div class="ngi-replay-empty">${esc(tr("시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다."))}</div>`;
     const timelineChart = timeline.length ? (() => {
       const width = 720, top = 18, bottom = 142, height = bottom - top;
       const maxValue = Math.max(1, ...timeline.map((point) => Number(point.observation_count)));
@@ -157,14 +157,14 @@
       const y = (point) => bottom - Number(point.observation_count) / maxValue * height;
       const coordinates = timeline.map((point, index) => ({ x: x(index), y: y(point), point }));
       const line = coordinates.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(" ");
-      return `<svg class="ngi-timeline-svg" viewBox="0 0 720 190" role="img" aria-label="날짜별 전체 시장 관측 건수">
+      return `<svg class="ngi-timeline-svg" viewBox="0 0 720 190" role="img" aria-label="${esc(tr("날짜별 전체 시장 관측 건수"))}">
         <line x1="0" y1="18" x2="720" y2="18" class="ngi-chart-grid"/><line x1="0" y1="80" x2="720" y2="80" class="ngi-chart-grid"/><line x1="0" y1="142" x2="720" y2="142" class="ngi-chart-grid"/>
         <polygon points="${coordinates.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ")} 720,142 0,142" class="ngi-timeline-area"/>
         <path d="${line}" class="ngi-timeline-line"/>
         ${coordinates.map(({x:cx,y:cy,point}) => `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" class="ngi-timeline-dot"><title>${esc(point.date)} · ${tr(`${number(point.observation_count)}개 관측`)}</title></circle>`).join("")}
         ${[0, Math.floor((timeline.length - 1) / 2), timeline.length - 1].filter((index, position, values) => values.indexOf(index) === position).map((index) => `<text x="${x(index).toFixed(1)}" y="174" text-anchor="${index === 0 ? "start" : index === timeline.length - 1 ? "end" : "middle"}" class="ngi-chart-label">${esc(timeline[index].date.slice(5))}</text>`).join("")}
       </svg>`;
-    })() : '<div class="ngi-empty">실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다.</div>';
+    })() : `<div class="ngi-empty">${esc(tr("실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다."))}</div>`;
     const global = data.global_summary || {};
     const visibleTrendCount = trends.length;
     const total = Number(global.display_signal_count ?? global.observed_signal_count ?? visibleTrendCount);
@@ -241,7 +241,7 @@
     }).join("");
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="${esc(tr("세계 시장 지도"))}">
       <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>${esc(tr("글로벌 트렌드 확산 지도"))}</h3><p class="ngi-disclaimer">${esc(tr("국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."))}</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}${esc(tr("개 국가 경계"))} · ${number(mapPoints.length)}${esc(tr("개 수집 대상 시장"))}</span></div>
-      <div class="ngi-map-layout"><div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="세계 시장 지도">
+      <div class="ngi-map-layout"><div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="${esc(tr("세계 시장 지도"))}">
         <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient><marker id="ngi-map-route-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#63d9ff"/></marker></defs>
         <rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
         <g class="ngi-graticule"><path d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/></g>
@@ -481,7 +481,7 @@
             const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code;
             return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${tr(`${number(row.observation_count)}건 관측`)}</span></button>`;
           }).join("")}</div>`
-        : '<span class="ngi-replay-total">이 날짜에 저장된 시장별 관측이 없습니다.</span>';
+        : `<span class="ngi-replay-total">${esc(tr("이 날짜에 저장된 시장별 관측이 없습니다."))}</span>`;
       root.querySelectorAll(".ngi-map-point.is-replay-active").forEach((point) => point.classList.remove("is-replay-active"));
       rows.forEach((row) => root.querySelector(`.ngi-map-point[data-map-country="${String(row.region).toUpperCase()}"]`)?.classList.add("is-replay-active"));
       replaySummary.querySelectorAll("[data-replay-region]").forEach((button) => button.addEventListener("click", () => onRegionSelect?.(button.dataset.replayRegion)));
