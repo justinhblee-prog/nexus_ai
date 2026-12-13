@@ -722,6 +722,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('${esc(tr("시간순 정렬 · 전파 경로 아님"))}', source)
         self.assertIn('aria-label="${esc(tr("속도"))}"', source)
         self.assertIn('${esc(tr("첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다."))}', source)
+        self.assertIn('${tr("시간순 재생은 전파 경로를 뜻하지 않습니다.")}', source)
+        locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for label in ("관측 기록", "시간순 재생은 전파 경로를 뜻하지 않습니다."):
+            self.assertIn(f'dictionaries.en["{label}"]', locale)
+            self.assertIn(f'dictionaries.ja["{label}"]', locale)
 
     def test_global_intelligence_source_and_evidence_link_labels_are_localized(self):
         source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
