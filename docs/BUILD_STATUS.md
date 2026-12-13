@@ -1,12 +1,12 @@
 ## Latest market empty-state and motion-accessibility fix — 2026-12-13
 
-- PR #175 only. Fixed a real rendering defect in the selected-market trend rail: when a market had no trend rows (or no market was selected), the fallback paragraph markup was a single-quoted JavaScript string, so interpolation expressions appeared literally instead of showing localized copy. Both empty states now use template literals and render the KO/EN/JA translation safely.
-- Added regression assertions for both fallback branches and the absence of the broken single-quoted interpolation.
-- Also disabled the NAVER lookup button's busy pulse under prefers-reduced-motion: reduce; the rest of the lookup loading/status behavior is unchanged.
-- Code/test changes are on fix/nexus-discussed-map-first-dashboard-20261211. Exact-head CI has not yet been verified; no local execution is claimed.
-- PR remains OPEN / DRAFT / UNMERGED. No live DB writes/migrations, worker activation, provider requests, public publishing, production deployment, paid upgrade, merge, main write, force-push, or history rewrite.
+- PR #175 only. Fixed selected-market empty-state interpolation for empty trends and no selected market; both now render localized KO/EN/JA text. Added regression assertions. NAVER lookup busy pulse respects `prefers-reduced-motion: reduce`.
+- Exact-head GitHub Actions for `7fb73399cc48c6a500438f2277ac451ed0c3ed5a`: **NEXUS validation SUCCESS; Graphify SUCCESS; NEXUS UI/runtime SUCCESS (render-integration, Windows encrypted backup/restore, validate jobs); Supabase local migration replay/lint SUCCESS**. This verifies the isolated CI suite only, not a live deployment or live database.
+- Vercel deployment remains blocked by the Free/Hobby daily deployment quota. No retry or paid upgrade.
+- PR remains OPEN / DRAFT / UNMERGED. No live DB writes/migrations, worker activation, provider requests/public publishing, production deployment, merge, main write, force-push, or history rewrite.
 
 ---
+
 
 ## Latest global intelligence error-state hardening — 2026-12-13
 
