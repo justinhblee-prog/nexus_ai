@@ -932,6 +932,18 @@ def test_selected_market_empty_trend_messages_interpolate_and_localize():
     assert ": '<p>" not in source
 
 
+def test_global_market_map_has_high_contrast_keyboard_focus_indicators():
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert ".ngi-country-shape:focus-visible{filter:drop-shadow(0 0 5px #8bdcff)" in styles
+    assert ".ngi-country-shape:focus-visible{filter:drop-shadow(0 0 5px #8bdcff);stroke-width:2.8;stroke-opacity:1}" in styles
+    assert ".ngi-map-point:focus-visible .ngi-map-pulse" in styles
+    assert ".ngi-map-point:focus-visible .ngi-map-dot" in styles
+    assert 'point.addEventListener("keydown"' in source
+    assert 'event.key === "Enter" || event.key === " "' in source
+
+
 def test_naver_lookup_busy_animation_respects_reduced_motion():
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
 
