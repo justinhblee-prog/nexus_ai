@@ -21,6 +21,55 @@ def _parse_timestamp(value):
         return None
 
 
+def _cross_market_observation_metrics(market_evidence):
+    """Summarize observed market timing without inferring causal propagation."""
+    by_region = {}
+    for evidence in market_evidence:
+        region = evidence.get("region")
+        if region not in REGIONS:
+            continue
+        parsed = _parse_timestamp(evidence.get("recorded_at"))
+        if parsed is None:
+            continue
+        current = by_region.setdefault(region, {
+            "first_observed_at": parsed,
+            "last_observed_at": parsed,
+            "observation_count": 0,
+            "timestamp_basis": evidence.get("timestamp_basis"),
+        })
+        current["first_observed_at"] = min(current["first_observed_at"], parsed)
+        current["last_observed_at"] = max(current["last_observed_at"], parsed)
+        current["observation_count"] += 1
+
+    metrics = {}
+    for region, values in by_region.items():
+        first = values["first_observed_at"]
+        last = values["last_observed_at"]
+        metrics[region] = {
+            "first_observed_at": first.isoformat(),
+            "last_observed_at": last.isoformat(),
+            "observation_count": values["observation_count"],
+            "timestamp_basis": values["timestamp_basis"],
+        }
+
+    first_by_market = sorted(
+        ((values["first_observed_at"], region) for region, values in by_region.items()),
+        key=lambda pair: (pair[0], pair[1]),
+    )
+    lead_lag = None
+    if len(first_by_market) >= 2:
+        first_time, first_region = first_by_market[0]
+        second_time, second_region = first_by_market[1]
+        lead_lag = {
+            "earlier_market": first_region,
+            "later_market": second_region,
+            "elapsed_hours": round((second_time - first_time).total_seconds() / 3600, 2),
+            "basis": "first_recorded_observation",
+            "interpretation": "descriptive_only_not_causal",
+        }
+    return {"by_market": metrics, "first_observation_gap": lead_lag}
+
+
 def _source_identity(item):
     """Count a named provider once, or fall back to its normalized URL."""
     name = str(item.get("source_name") or "").strip()
@@ -617,6 +666,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "market_count": len(bucket["regions"]),
             "source_count": len(bucket["sources"]),
             "market_evidence": market_evidence,
+            "market_metrics": _cross_market_observation_metrics(market_evidence),
         })
     cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
     # Cross-language groups require explicit canonical IDs and provenance.
