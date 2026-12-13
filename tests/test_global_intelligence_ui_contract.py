@@ -578,6 +578,11 @@ def test_country_selection_refreshes_only_the_detail_panel_and_keeps_map_mounted
     assert 'if (requestId !== requestSequence) return data' in source
     assert 'errorBox.className = "ngi-detail-error"' in source
     assert 'errorBox.setAttribute("role", "alert")' in source
+    assert 'heading.setAttribute("data-i18n", "트렌드 데이터를 불러오지 못했습니다.")' in source
+    assert 'retry.setAttribute("data-i18n", "다시 시도")' in source
+    assert 'errorBox.append(heading, message, retry)' in source
+    assert 'root.replaceChildren(errorBox)' in source
+    assert 'root.innerHTML = \'<div class="ngi-error"' not in source
     assert 'retry.addEventListener("click", () => load(normalizedRegion))' in source
     assert 'summary.textContent = (window.NEXUS_I18N' not in source
 
