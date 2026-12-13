@@ -1949,3 +1949,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Reviewed the underlying membership RLS policy in `20261127110000_nexus_account_deletion_safety.sql`: authenticated direct role updates are owner-scoped, exclude the caller's own row, and constrain target roles to admin/editor/viewer. The dedicated SECURITY DEFINER transfer RPC locks the workspace and both memberships, updates workspace owner_id and the two roles atomically. No additional migration change was justified.
 - Exact-head checks: NEXUS validation SUCCESS (87 tests, 77 subtests); frontend syntax SUCCESS; UI/runtime SUCCESS (render integration 6/6; browser validation; Windows encrypted backup/isolated restore); Graphify SUCCESS; isolated Supabase migration replay and DB lint SUCCESS (no schema errors).
 - Vercel check remains blocked by the Free/Hobby daily build limit. No retry or paid upgrade. No live DB mutation/migration, worker activation, provider request/publication, production deploy, merge, main write, force-push, or history rewrite.
+
+
+## 2026-12-14 — B/C implementation and exact-head verification
+
+- Verified application/test commit `56f3292f4762c71a806c04b4b6c3969d365c1585` before recording this documentation-only follow-up.
+- C: changed the hosted trend snapshot cache key from period-only to `(workspace_id, period)`; expired entries are pruned on access and cached results remain deep-copied. The endpoint's workspace membership check precedes cache access. Added regression coverage for cross-workspace isolation and expiry.
+- B: localized the evidence timeline's replay/pause, previous/next, map-focus, speed, accessible labels, status/count, heading, and chronological-order disclaimer for KO/EN/JA. The UI explicitly distinguishes chronological playback from propagation.
+- Exact application/test HEAD passed all four GitHub Actions workflows: Python/frontend validation, UI/runtime and browser/responsive checks plus MP4 render integration and Windows encrypted backup/restore, Graphify, and isolated Supabase migration/RLS/ACL/lint.
+- YouTube resumable-upload authority validation was reviewed in this batch; no new YouTube code was changed. No live provider request, live DB mutation, worker activation, public publishing, production deploy, merge, or paid upgrade.
+- This entry is documentation-only; do not attribute its commit as a new application/test change.
