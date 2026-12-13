@@ -52,12 +52,12 @@ class StudioTimelineRendererTests(unittest.TestCase):
             "이것은공백이없는한국어자막문장입니다그리고계속이어집니다이것은공백이없는한국어자막문장입니다그리고계속이어집니다",
             "これは空白のない日本語字幕の文章ですさらに続きますこれは空白のない日本語字幕の文章ですさらに続きます",
         ):
-            lines = _wrap_caption_lines(language_text, draw, font, 420, max_lines=5)
+            lines = _wrap_caption_lines(language_text, draw, font, 80, max_lines=5)
             self.assertGreater(len(lines), 1)
             self.assertLessEqual(len(lines), 5)
             for line in lines:
                 bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
-                self.assertLessEqual(bounds[2] - bounds[0], 420)
+                self.assertLessEqual(bounds[2] - bounds[0], 80)
 
     def test_regional_language_tags_match_base_render_language(self):
         source = Path(__file__).resolve().parents[1] / "studio_timeline_renderer.py"
