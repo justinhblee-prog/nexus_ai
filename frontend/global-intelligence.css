@@ -1150,3 +1150,115 @@
 @media(max-width:900px){#global-intelligence-root .ngi-word-analytics-layout{grid-template-columns:minmax(0,1fr)}#global-intelligence-root .ngi-word-ranking{grid-template-columns:1fr 1fr}#global-intelligence-root .ngi-word-ranking>strong{grid-column:1/-1}}
 @media(max-width:620px){#global-intelligence-root .ngi-word-analytics .ngi-map-word-cloud{min-height:210px;padding:12px;gap:6px}#global-intelligence-root .ngi-word-analytics .ngi-map-word{padding:7px 9px}#global-intelligence-root .ngi-word-ranking{grid-template-columns:1fr}#global-intelligence-root .ngi-word-ranking>strong{grid-column:auto}#global-intelligence-root .ngi-word-rank{grid-template-columns:20px minmax(60px,.8fr) minmax(40px,1fr) auto}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-word-analytics .ngi-map-word{animation:none;transition:none}}
+
+
+/* NEXUS Global Intelligence — reference composition: map-first command centre.
+   Keep the evidence model and existing mounted SVG intact; this layer changes
+   presentation only. Country selection continues to update the adjacent rail. */
+#global-intelligence-root .ngi-shell{
+  gap:12px;
+  padding:0;
+  background:
+    radial-gradient(ellipse at 42% 18%,rgba(22,105,190,.10),transparent 42%),
+    radial-gradient(ellipse at 88% 55%,rgba(18,185,196,.055),transparent 34%);
+}
+#global-intelligence-root .ngi-header{
+  min-height:0;
+  padding:13px 17px;
+  border-radius:12px;
+  background:linear-gradient(100deg,#081426 0%,#0b1729 60%,#0a1c2a 100%);
+}
+#global-intelligence-root .ngi-header h2{font-size:clamp(18px,2vw,25px);margin:2px 0}
+#global-intelligence-root .ngi-header p{margin:0;font-size:11px}
+#global-intelligence-root .ngi-header:after{width:180px;height:180px;right:-48px;top:-88px}
+#global-intelligence-root .ngi-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#global-intelligence-root .ngi-kpis>div{padding:10px 13px;border-radius:10px}
+#global-intelligence-root .ngi-kpis strong{font-size:22px;margin-top:3px}
+#global-intelligence-root .ngi-market-map{
+  padding:12px;
+  gap:9px;
+  border-color:#203d60;
+  background:linear-gradient(145deg,#071426,#080f1c 72%);
+  box-shadow:0 16px 42px #0005,inset 0 1px 0 #ffffff08;
+}
+#global-intelligence-root .ngi-market-map>.ngi-section-head{align-items:center}
+#global-intelligence-root .ngi-market-map>.ngi-section-head h3{font-size:17px;margin:2px 0}
+#global-intelligence-root .ngi-market-map>.ngi-section-head .ngi-disclaimer{margin:2px 0 0;font-size:10px}
+#global-intelligence-root .ngi-map-layout{
+  grid-template-columns:minmax(0,1fr) minmax(270px,30%);
+  gap:10px;
+  align-items:stretch;
+}
+#global-intelligence-root .ngi-market-map .ngi-map-frame{
+  min-height:0;
+  height:clamp(390px,39vw,540px);
+  aspect-ratio:auto;
+  overflow:hidden;
+  border:1px solid #163b60;
+  border-radius:11px;
+  background:
+    radial-gradient(ellipse at 50% 45%,#0b3d6655,transparent 58%),
+    radial-gradient(ellipse at 50% 100%,#071d35,transparent 70%),
+    #040b16;
+  box-shadow:inset 0 0 55px #020812;
+}
+#global-intelligence-root .ngi-market-map .ngi-world-map{
+  width:100%;height:100%;min-height:0;display:block;
+}
+#global-intelligence-root .ngi-map-gridline{stroke:#3d6c9a;stroke-opacity:.15}
+#global-intelligence-root .ngi-graticule path{stroke:#4d80ad;stroke-opacity:.18;stroke-width:1;fill:none}
+#global-intelligence-root .ngi-country-shape{stroke:#27496c;stroke-width:.7;fill:#12304d;fill-opacity:.86;transition:fill .2s ease,filter .2s ease}
+#global-intelligence-root .ngi-country-shape.is-observed{fill:#174d75}
+#global-intelligence-root .ngi-country-shape.is-stale_only{fill:#5a4729}
+#global-intelligence-root .ngi-country-shape.is-scanned_no_signals{fill:#15263a}
+#global-intelligence-root .ngi-country-shape.is-selected{fill:#176b91;stroke:#72e6ff;stroke-width:1.8;filter:drop-shadow(0 0 5px #25caff)}
+#global-intelligence-root .ngi-map-point .ngi-map-dot{fill:#55dfff;stroke:#d9faff;stroke-width:1.5;filter:drop-shadow(0 0 7px #22caff)}
+#global-intelligence-root .ngi-map-point .ngi-map-pulse{fill:#22caff;fill-opacity:.12;stroke:#41d7ff;stroke-opacity:.55;animation:ngi-reference-pulse 2.8s ease-out infinite}
+#global-intelligence-root .ngi-map-point text{fill:#d7efff;font-size:10px;font-weight:800;paint-order:stroke;stroke:#06111f;stroke-width:3px;stroke-linejoin:round}
+#global-intelligence-root .ngi-map-label{fill:#8ba9c8;opacity:.42;font-size:12px;letter-spacing:2px}
+#global-intelligence-root .ngi-map-propagation-routes path,
+#global-intelligence-root .ngi-map-propagation-routes line{filter:drop-shadow(0 0 5px #20caff)}
+#global-intelligence-root .ngi-market-map .ngi-map-detail{
+  max-height:clamp(390px,39vw,540px);
+  overflow:auto;
+  padding:13px;
+  gap:10px;
+  border-color:#1c3b5d;
+  border-radius:11px;
+  background:linear-gradient(155deg,#0d1b2d,#070e19 78%);
+  scrollbar-width:thin;
+}
+#global-intelligence-root .ngi-map-detail-head strong{font-size:17px}
+#global-intelligence-root .ngi-map-detail-summary{font-size:11px}
+#global-intelligence-root .ngi-map-detail-metrics{gap:6px}
+#global-intelligence-root .ngi-map-detail-metrics>div{padding:8px 7px;background:#081321;border-color:#1c3552}
+#global-intelligence-root .ngi-map-detail-metrics strong{font-size:18px}
+#global-intelligence-root .ngi-market-words{padding:10px;border:1px solid #1b3857;border-radius:9px;background:#081321}
+#global-intelligence-root .ngi-market-words-head{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
+#global-intelligence-root .ngi-market-words-head strong{font-size:11px}
+#global-intelligence-root .ngi-market-words-head span{font-size:9px;color:var(--muted)}
+#global-intelligence-root .ngi-market-word-list{display:flex;flex-wrap:wrap;gap:6px}
+#global-intelligence-root .ngi-market-word-list button{border:1px solid #245274;border-radius:99px;background:#0b2940;color:#9ceaff;padding:5px 8px;font-size:10px}
+#global-intelligence-root .ngi-market-word-list button:hover,
+#global-intelligence-root .ngi-market-word-list button.is-selected{border-color:#5de0ff;background:#104363;box-shadow:0 0 14px #22caff33}
+#global-intelligence-root .ngi-word-insight{font-size:10px;line-height:1.5;color:#a8bed6}
+#global-intelligence-root .ngi-timeline{border-color:#1e3b5b;background:linear-gradient(145deg,#0b1728,#070e19)}
+#global-intelligence-root .ngi-timeline .ngi-section-head h3{font-size:14px}
+#global-intelligence-root .ngi-word-analytics{border-color:#1e3b5b;background:linear-gradient(145deg,#0b1728,#070e19)}
+#global-intelligence-root .ngi-word-analytics .ngi-map-word-cloud{min-height:180px}
+#global-intelligence-root .ngi-foot{font-size:10px}
+@keyframes ngi-reference-pulse{0%{r:7;opacity:.9}100%{r:20;opacity:0}}
+@media(max-width:980px){
+  #global-intelligence-root .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(245px,34%)}
+  #global-intelligence-root .ngi-market-map .ngi-map-frame,
+  #global-intelligence-root .ngi-market-map .ngi-map-detail{height:410px;max-height:410px}
+}
+@media(max-width:760px){
+  #global-intelligence-root .ngi-map-layout{grid-template-columns:minmax(0,1fr)}
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{height:auto;min-height:0;aspect-ratio:1.35/1}
+  #global-intelligence-root .ngi-market-map .ngi-map-detail{height:auto;max-height:unset;overflow:visible}
+  #global-intelligence-root .ngi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  #global-intelligence-root .ngi-map-point .ngi-map-pulse{animation:none}
+}
