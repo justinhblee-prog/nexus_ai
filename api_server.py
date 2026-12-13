@@ -6067,14 +6067,34 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                     value.strip() for value in evidence_ids
                     if isinstance(value, str) and value.strip()
                 )) if isinstance(evidence_ids, list) else []
-                evidence_url = str(relationship.get("evidence_url") or "").strip()
+                evidence_url = str(relationship.get("evidence_url") or "")
+                try:
+                    parsed_evidence_url = urlparse(evidence_url)
+                    safe_evidence_url = (
+                        evidence_url == evidence_url.strip()
+                        and parsed_evidence_url.scheme.lower() == "https"
+                        and bool(parsed_evidence_url.hostname)
+                        and parsed_evidence_url.username is None
+                        and parsed_evidence_url.password is None
+                        and not any(char.isspace() for char in evidence_url)
+                        and parsed_evidence_url.port is not None or (
+                            evidence_url == evidence_url.strip()
+                            and parsed_evidence_url.scheme.lower() == "https"
+                            and bool(parsed_evidence_url.hostname)
+                            and parsed_evidence_url.username is None
+                            and parsed_evidence_url.password is None
+                            and not any(char.isspace() for char in evidence_url)
+                            and parsed_evidence_url.port is None
+                        )
+                    )
+                except ValueError:
+                    safe_evidence_url = False
                 if (from_market in configured_regions and to_market in configured_regions
                         and from_market != to_market
                         and kind in ("source_link", "documented_association")
                         and status == "observed_relationship"
                         and len(evidence_ids) >= 2
-                        and evidence_url.startswith("https://")
-                        and not any(char.isspace() for char in evidence_url)):
+                        and safe_evidence_url):
                     relationships.append({
                         "from_market": from_market,
                         "to_market": to_market,
