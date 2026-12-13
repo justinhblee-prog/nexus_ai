@@ -803,7 +803,7 @@
     };
     const load = async (region = "", options = {}) => {
       const normalizedRegion = String(region || "").trim().toUpperCase();
-      if (normalizedRegion !== currentRegion) root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: normalizedRegion } }));
+      root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: normalizedRegion } }));
       currentRegion = normalizedRegion;
       currentData = null;
       const requestId = ++requestSequence;
