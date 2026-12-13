@@ -1,3 +1,15 @@
+## Latest handover — global intelligence error-state localization — 2026-12-13
+
+- Canonical repository `justinhblee-prog/nexus_ai`; PR #175 remains OPEN / DRAFT / UNMERGED on `fix/nexus-discussed-map-first-dashboard-20261211`. Do not use the retired Shorts repository.
+- Initial global-intelligence request failure now renders a localized KO/EN/JA heading and retry button using DOM nodes, then reapplies the active locale. Contract coverage verifies the localized labels and safe DOM replacement.
+- Selected-country request failures preserve the mounted world map and prior detail content; the right rail shows an accessible retry action.
+- Implementation commits: `0f06ff7e38c37d43a27cba2d0ef55bb80d8c69dd`, `d3ce0cd5bc79aa929e31c33a214b00554360b8c1`.
+- Exact-head workflow status: **not verified**. The GitHub workflow-run lookup returned no runs for the latest code commits; earlier successful workflow results belong to earlier SHAs. Do not claim this batch passed CI.
+- Vercel Preview remains blocked by the Free/Hobby daily build limit. No paid upgrade or alternate host.
+- No live DB mutation/migration, worker activation, provider publication, production deployment, merge, main-branch write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## CI correction — evidence-retention migration — 2026-12-13
 
 - The first isolated Supabase replay caught a malformed PL/pgSQL dollar-quote terminator in the new evidence-retention migration. Corrected to the required `$$` delimiter in commit `7e63da6813ef93d901505ce7bf72ff9e7bdfd0a8`.
