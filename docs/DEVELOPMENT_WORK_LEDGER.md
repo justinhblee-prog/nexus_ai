@@ -1862,3 +1862,9 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 - Updated the legacy global-intelligence UI test to assert the current timestamp provenance conditional (`source_observed_at` versus recorded-time fallback) rather than a removed intermediate variable.
 - Runtime behavior is unchanged; the test now protects the current renderer contract. Earlier exact-HEAD CI had one stale assertion failure; new exact-HEAD CI is required to confirm the fix.
+
+
+## Unconfigured country selection replay guard — 2026-12-13
+
+- Extended the replay lifecycle guard to countries that have a map boundary but are not configured collection markets. Selecting one now stops active dated-observation playback before the empty-state country detail is rendered.
+- Strengthened the UI contract test to cover both the normal market-load path and the unconfigured-country path. No observations or routes are fabricated.
