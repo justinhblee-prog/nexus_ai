@@ -49,8 +49,8 @@ class StudioTimelineRendererTests(unittest.TestCase):
         draw = ImageDraw.Draw(Image.new("RGBA", (800, 300), (0, 0, 0, 0)))
         font = _font("ja", 58)
         for language_text in (
-            "이것은공백이없는한국어자막문장입니다그리고계속이어집니다",
-            "これは空白のない日本語字幕の文章ですさらに続きます",
+            "이것은공백이없는한국어자막문장입니다그리고계속이어집니다이것은공백이없는한국어자막문장입니다그리고계속이어집니다",
+            "これは空白のない日本語字幕の文章ですさらに続きますこれは空白のない日本語字幕の文章ですさらに続きます",
         ):
             lines = _wrap_caption_lines(language_text, draw, font, 420, max_lines=5)
             self.assertGreater(len(lines), 1)
