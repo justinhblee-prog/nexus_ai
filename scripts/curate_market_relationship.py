@@ -58,7 +58,9 @@ def validate_candidate(candidate: dict) -> dict:
     evidence_ids = candidate.get("evidence_observation_ids")
     if not isinstance(evidence_ids, list) or not 2 <= len(evidence_ids) <= 20:
         raise ValueError("2–20 persisted evidence observation UUIDs are required")
-    normalized_ids = [str(value).strip() for value in evidence_ids]
+    normalized_ids = [str(value).strip().lower() for value in evidence_ids]
+    # PostgreSQL uuid values are case-insensitive; canonicalize before the
+    # duplicate check so mixed-case spellings cannot pass dry-run validation.
     if any(not UUID_RE.fullmatch(value) for value in normalized_ids) or len(set(normalized_ids)) != len(normalized_ids):
         raise ValueError("evidence observation IDs must be distinct UUIDs")
     return {
