@@ -619,7 +619,8 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert "@keyframes ngi-route-flow" in styles
     assert "@keyframes ngi-route-reveal" in styles
     assert 'pathLength="1"' in source
-    assert "stroke-dasharray:1;stroke-dashoffset:1" in styles
+    assert "stroke-dasharray:.08 .04;stroke-dashoffset:1" in styles
+    assert "@keyframes ngi-route-flow{to{stroke-dashoffset:-.06}}" in styles
     assert 'data-route-order="${routeIndex + 1}"' in source
     assert 'style="--ngi-route-delay:${revealDelay}ms"' in source
     assert "Math.min(routeIndex * 180, 1800)" in source
