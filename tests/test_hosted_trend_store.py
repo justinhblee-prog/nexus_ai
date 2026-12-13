@@ -75,6 +75,38 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
 
 
 
+def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
+        [
+            {"observation_id": "obs-1", "region": "KR", "topic": "AI agent",
+             "source_name": "KR Feed", "observed_at": "2026-12-08T10:00:00Z"},
+            {"observation_id": "obs-2", "region": "KR", "topic": "AI agent",
+             "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z"},
+            {"observation_id": "obs-3", "region": "KR", "topic": "robotics",
+             "source_name": "KR Feed", "observed_at": "2026-12-09T11:00:00Z"},
+            {"observation_id": "obs-4", "region": "KR", "topic": "robotics",
+             "source_name": "KR Feed", "observed_at": "2026-12-09T12:00:00Z"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    points = [point for point in result["market_timeseries"] if point["region"] == "KR"]
+
+    assert points[0]["date"] == "2026-12-08"
+    assert points[0]["observations_per_day"] == 1
+    assert points[0]["previous_day_observation_count"] is None
+    assert points[0]["day_over_day_change_pct"] is None
+    assert points[0]["comparison_status"] == "no_adjacent_day_baseline"
+    assert points[1]["date"] == "2026-12-09"
+    assert points[1]["observations_per_day"] == 3
+    assert points[1]["previous_day_observation_count"] == 1
+    assert points[1]["day_over_day_change_pct"] == 200.0
+    assert points[1]["comparison_status"] == "comparable_adjacent_day"
+
+
 def test_reads_more_than_two_thousand_observations_for_complete_bounded_history():
     client = Mock()
     observations = [
