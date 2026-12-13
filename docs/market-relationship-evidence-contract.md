@@ -10,7 +10,7 @@ The Global Intelligence map may draw a directional country-to-country arc only w
 
 Migration: `20261213160000_nexus_public_trend_market_relationships.sql`
 
-Each row records distinct configured markets, a supported relationship kind, 2–20 distinct observation UUIDs, and an HTTP(S) source document. A database trigger verifies that the referenced append-only observations include both endpoint markets. Browser roles cannot write.
+Each row records distinct configured markets, a supported relationship kind, 2–20 distinct observation UUIDs, and an HTTPS source document. A database trigger verifies that the referenced append-only observations include both endpoint markets. Browser roles cannot write.
 
 ## Manual curation writer
 
@@ -22,7 +22,7 @@ A candidate must include:
 - distinct configured `from_region` and `to_region`;
 - `source_link` or `documented_association`;
 - 2–20 distinct persisted observation UUIDs, including at least one observation from each market (the database trigger is authoritative);
-- an HTTP(S) evidence URL.
+- an HTTPS evidence URL.
 
 Only an operator who has explicitly authorized the live write may pass `--apply`, with `NEXUS_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set in the environment. The writer does not activate a worker, schedule collection, infer relationships, or expose the service key to browser code. It intentionally does not fetch or judge the source document automatically; human review is required.
 
