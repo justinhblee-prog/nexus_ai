@@ -97,15 +97,15 @@
     const selectedMarketFalling = selectedMarketMomentum.filter((trend) => trend._velocity < 0).length;
     const selectedMarketSources = new Set(selectedMarketTrends.map((trend) => String(trend.source || "").trim()).filter(Boolean)).size;
     const selectedMarketCategories = new Map();
-    selectedMarketTrends.forEach((trend) => { const category = String(trend.category || "").trim() || "카테고리 미분류"; selectedMarketCategories.set(category, (selectedMarketCategories.get(category) || 0) + 1); });
-    const selectedMarketLeadingCategory = [...selectedMarketCategories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || "카테고리 미분류";
+    selectedMarketTrends.forEach((trend) => { const category = String(trend.category || "").trim() || tr("카테고리 미분류"); selectedMarketCategories.set(category, (selectedMarketCategories.get(category) || 0) + 1); });
+    const selectedMarketLeadingCategory = [...selectedMarketCategories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || tr("카테고리 미분류");
     const selectedMarketLeaders = selectedMarketMomentum.slice().sort((a, b) => Math.abs(b._velocity) - Math.abs(a._velocity)).slice(0, 3);
     const selectedMarketLeaderMax = Math.max(1, ...selectedMarketLeaders.map((trend) => Math.abs(trend._velocity)));
-    const selectedMarketAnalysisMarkup = selectedRegion ? `<section class="ngi-market-analysis" aria-label="Selected market analysis">
-      <div class="ngi-market-analysis-head"><strong>시장 변화 분석</strong><span>변화율 측정 ${number(selectedMarketMomentum.length)} / ${number(selectedMarketTrends.length)}</span></div>
-      <div class="ngi-market-analysis-grid"><div><small>상승 신호</small><strong>${number(selectedMarketRising)}</strong></div><div><small>하락 신호</small><strong>${number(selectedMarketFalling)}</strong></div><div><small>주요 카테고리</small><strong>${esc(selectedMarketLeadingCategory)}</strong></div><div><small>관측 출처 수</small><strong>${number(selectedMarketSources)}</strong></div></div>
-      <p>변화율이 실제 제공된 신호만 집계합니다.</p>
-      <div class="ngi-market-leaders"><strong>시장 내 주요 변화 신호</strong>${selectedMarketLeaders.length ? selectedMarketLeaders.map((trend) => { const width = Math.max(3, Math.min(100, Math.abs(trend._velocity) / selectedMarketLeaderMax * 100)); const direction = trend._velocity > 0 ? "is-rising" : trend._velocity < 0 ? "is-falling" : "is-flat"; const label = trend._velocity > 0 ? "상승" : trend._velocity < 0 ? "하락" : "유지"; return `<article class="${direction}"><div><strong>${esc(trend.topic || "제목 미확인")}</strong><span>${label} · ${pct(trend._velocity)}</span></div><i><em style="width:${width.toFixed(1)}%"></em></i></article>`; }).join("") : '<span class="ngi-market-analysis-empty">변화율 자료 미제공</span>'}</div>
+    const selectedMarketAnalysisMarkup = selectedRegion ? `<section class="ngi-market-analysis" aria-label="${esc(tr("시장 변화 분석"))}">
+      <div class="ngi-market-analysis-head"><strong>${esc(tr("시장 변화 분석"))}</strong><span>${esc(tr("변화율 측정"))} ${number(selectedMarketMomentum.length)} / ${number(selectedMarketTrends.length)}</span></div>
+      <div class="ngi-market-analysis-grid"><div><small>${esc(tr("상승 신호"))}</small><strong>${number(selectedMarketRising)}</strong></div><div><small>${esc(tr("하락 신호"))}</small><strong>${number(selectedMarketFalling)}</strong></div><div><small>${esc(tr("주요 카테고리"))}</small><strong>${esc(selectedMarketLeadingCategory)}</strong></div><div><small>${esc(tr("관측 출처 수"))}</small><strong>${number(selectedMarketSources)}</strong></div></div>
+      <p>${esc(tr("변화율이 실제 제공된 신호만 집계합니다."))}</p>
+      <div class="ngi-market-leaders"><strong>${esc(tr("시장 내 주요 변화 신호"))}</strong>${selectedMarketLeaders.length ? selectedMarketLeaders.map((trend) => { const width = Math.max(3, Math.min(100, Math.abs(trend._velocity) / selectedMarketLeaderMax * 100)); const direction = trend._velocity > 0 ? "is-rising" : trend._velocity < 0 ? "is-falling" : "is-flat"; const label = trend._velocity > 0 ? tr("상승") : trend._velocity < 0 ? tr("하락") : tr("유지"); return `<article class="${direction}"><div><strong>${esc(trend.topic || tr("제목 미확인"))}</strong><span>${esc(label)} · ${pct(trend._velocity)}</span></div><i><em style="width:${width.toFixed(1)}%"></em></i></article>`; }).join("") : `<span class="ngi-market-analysis-empty">${esc(tr("변화율 자료 미제공"))}</span>`}</div>
     </section>` : "";
     const coverage = Array.isArray(data.country_coverage) ? data.country_coverage : [];
     const crossMarket = Array.isArray(data.cross_market_topics) ? data.cross_market_topics : [];
