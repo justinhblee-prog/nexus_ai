@@ -6088,11 +6088,19 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                 to_market = str(relationship.get("to_region") or "").strip().upper()
                 kind = str(relationship.get("relationship_kind") or "").strip()
                 status = str(relationship.get("relationship_status") or "").strip()
-                evidence_ids = relationship.get("evidence_observation_ids")
-                evidence_ids = list(dict.fromkeys(
-                    value.strip() for value in evidence_ids
-                    if isinstance(value, str) and value.strip()
-                )) if isinstance(evidence_ids, list) else []
+                raw_evidence_ids = relationship.get("evidence_observation_ids")
+                evidence_ids = []
+                if isinstance(raw_evidence_ids, list) and 2 <= len(raw_evidence_ids) <= 20:
+                    try:
+                        # PostgREST should return canonical UUID strings for the
+                        # uuid[] column. Reject malformed, duplicate, or oversized
+                        # evidence lists rather than forwarding unverifiable IDs.
+                        evidence_ids = [str(UUID(value)) for value in raw_evidence_ids]
+                        if (len(set(evidence_ids)) != len(evidence_ids)
+                                or any(str(UUID(value)) != value.lower() for value in raw_evidence_ids)):
+                            evidence_ids = []
+                    except (TypeError, ValueError, AttributeError):
+                        evidence_ids = []
                 evidence_url = str(relationship.get("evidence_url") or "")
                 try:
                     parsed_evidence_url = urlparse(evidence_url)
