@@ -1959,3 +1959,12 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact application/test HEAD passed all four GitHub Actions workflows: Python/frontend validation, UI/runtime and browser/responsive checks plus MP4 render integration and Windows encrypted backup/restore, Graphify, and isolated Supabase migration/RLS/ACL/lint.
 - YouTube resumable-upload authority validation was reviewed in this batch; no new YouTube code was changed. No live provider request, live DB mutation, worker activation, public publishing, production deploy, merge, or paid upgrade.
 - This entry is documentation-only; do not attribute its commit as a new application/test change.
+
+## NEXUS-NAVER-BOUNDED-DATE-WINDOW-20261214
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #175 continuation branch only.
+- **Finding:** the authenticated NAVER DataLab adapter accepted future end dates and arbitrarily long historical windows. Such requests could consume the workspace's durable monthly request budget before the provider response was rejected by the response-point cap.
+- **Change:** reject future end dates and windows longer than 366 calendar days (date difference at most 365 days) before budget reservation or network access. Added regression coverage for both invalid cases, asserting that neither the budget guard nor HTTP client is called.
+- **Commits:** implementation `7b678064a96faa9006425663c9cead2acf84a349`; regression tests `94125fb11514229a85a9953bf2db61791c7ddd65`.
+- **Validation:** focused/exact-head CI not yet observed at ledger update time. Do not mark VERIFIED until the required exact-head workflows finish successfully.
+- **Safety:** no NAVER request, credential/configuration change, Supabase write, worker activation, deployment, merge, or publishing.
