@@ -1,3 +1,15 @@
+## Superseding handover — 2026-12-13 — relationship migration repair
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; Draft PR #175; branch `fix/nexus-discussed-map-first-dashboard-20261211`; latest verified commit `cbd91beb4a0f5ea3fdf32a30f4a2458db7483a69`. Keep PR OPEN / DRAFT / UNMERGED. Do not use the retired Shorts repository.
+- Fixed `supabase/migrations/20261213160000_nexus_public_trend_market_relationships.sql`: removed an accidentally duplicated SQL tail that caused PostgreSQL syntax failure.
+- Exact-commit CI is green: Supabase migration replay (49109386009), NEXUS validation (49109386040), UI/runtime (49109386087), and Graphify (49109386081).
+- Vercel is still failing at the Free/Hobby daily deployment rate limit. Do not retry until the limit resets; no paid upgrade or alternate hosting. The current commit has no verified Preview deployment or authenticated browser acceptance.
+- The relationship schema and manual dry-run curation path are code-level only. No live migration or relationship rows have been applied. Do not draw propagation arcs from matching titles, chronology, or co-occurrence.
+- Outstanding owner/device gates: live Supabase migration requires explicit approval, verified restorable backup and change window; source-backed relationship records require human review; signed-in Preview journey and physical Windows GPU/TTS acceptance remain unverified; private-only YouTube E2E still requires explicit authorization.
+- Safety: no live DB writes/migrations, worker activation, provider publication, production deployment, merge, main write, force-push/history rewrite, credential/ACL change, or paid upgrade.
+
+---
+
 ## Superseding handover — 2026-12-13 — exact-head Preview build
 
 - PR #175 remains OPEN / DRAFT / UNMERGED. Canonical repo `justinhblee-prog/nexus_ai`; branch `fix/nexus-discussed-map-first-dashboard-20261211`; base `integration/nexus-combined-runtime-studio-20261210`; current verified HEAD `dec6594f8a8da8bf95df2cf4ce7aa0c346f1cef2`.
