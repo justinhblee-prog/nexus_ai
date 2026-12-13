@@ -851,6 +851,7 @@
               const code = String(point.dataset.mapCountry || "").toUpperCase();
               if (!configuredMarkets.has(code)) {
                 const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
+                root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }));
                 requestSequence += 1;
                 currentRegion = code; currentData = null;
                 root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
