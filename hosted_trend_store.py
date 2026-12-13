@@ -16,7 +16,9 @@ def _parse_timestamp(value):
         return None
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+        # A naive timestamp has no declared timezone. Treat it as unavailable rather
+        # than silently assigning UTC and fabricating cross-market chronology.
+        return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
     except (TypeError, ValueError):
         return None
 
