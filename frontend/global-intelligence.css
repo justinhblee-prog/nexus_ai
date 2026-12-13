@@ -1293,3 +1293,19 @@
 @media(max-width:760px){
   #global-intelligence-root .ngi-market-metrics{margin:0 9px 9px}
 }
+
+
+/* Date replay is reflected directly on the map, not only in the timeline. */
+#global-intelligence-root .ngi-map-replay-overlay{position:absolute;z-index:4;left:14px;top:14px;display:grid;gap:3px;max-width:min(260px,70%);padding:9px 12px;border:1px solid #34708c;border-radius:9px;background:#061321eF;box-shadow:0 8px 24px #0008;pointer-events:none}
+#global-intelligence-root .ngi-map-replay-overlay span{font-size:9px;color:#83dff4}
+#global-intelligence-root .ngi-map-replay-overlay strong{font-size:15px;color:#f0f8ff;font-variant-numeric:tabular-nums}
+#global-intelligence-root .ngi-map-replay-overlay small{font-size:9px;color:#a9c4d8}
+#global-intelligence-root .ngi-map-point.is-replay-active .ngi-map-dot{fill:#ffd477;stroke:#fff4d5;filter:drop-shadow(0 0 9px #ffbd4b)}
+#global-intelligence-root .ngi-map-point.is-replay-active .ngi-map-pulse{stroke:#ffd477;stroke-opacity:.9;fill:#ffd477;animation:ngi-replay-market-pulse 1.4s ease-out infinite}
+#global-intelligence-root .ngi-replay-controls{display:grid;grid-template-columns:auto auto minmax(120px,1fr);align-items:center;gap:10px}
+#global-intelligence-root .ngi-replay-controls button{border:1px solid #34708c;border-radius:7px;padding:6px 11px;background:#0b2940;color:#c8f2ff;font:inherit;font-size:10px;cursor:pointer}
+#global-intelligence-root .ngi-replay-controls label{display:flex;align-items:center;gap:5px;color:#9bb5ca;font-size:10px}
+#global-intelligence-root .ngi-replay-controls select{border:1px solid #29445e;border-radius:6px;background:#091625;color:#d8eaf7;padding:5px}
+@keyframes ngi-replay-market-pulse{0%{r:7;opacity:.9}100%{r:23;opacity:0}}
+@media(max-width:620px){#global-intelligence-root .ngi-replay-controls{grid-template-columns:auto auto minmax(80px,1fr);gap:6px}}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-map-point.is-replay-active .ngi-map-pulse{animation:none}}
