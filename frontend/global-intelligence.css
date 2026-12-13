@@ -662,7 +662,7 @@
 .ngi-country-shape.is-source_failed{fill:#693746;stroke:#fda4af;stroke-opacity:.85}
 .ngi-country-shape.is-not_observed{fill:#1a3048;stroke:#6684a3;stroke-opacity:.42}
 .ngi-country-shape.is-not_configured{fill:#101a2a;stroke:#40516a;stroke-opacity:.24;stroke-dasharray:2 2}
-.ngi-country-shape:hover,.ngi-country-shape:focus-visible{fill:#28618a;stroke:#b9e7ff;stroke-opacity:1;stroke-width:1.8;outline:none}
+.ngi-country-shape:hover,.ngi-country-shape:focus-visible{fill:#28618a;stroke:#b9e7ff;stroke-opacity:1;stroke-width:1.8;outline:none}.ngi-country-shape:focus-visible{filter:drop-shadow(0 0 5px #8bdcff);stroke-width:2.8;stroke-opacity:1}.ngi-map-point:focus-visible .ngi-map-pulse{stroke:#e0f2fe;stroke-opacity:1;stroke-width:2.5;fill-opacity:.28}.ngi-map-point:focus-visible .ngi-map-dot{stroke:#fff;stroke-width:2.8;filter:drop-shadow(0 0 8px #8bdcff)}
 .ngi-country-shape.is-selected{fill:#7052ad;stroke:#e0d2ff;stroke-opacity:1;stroke-width:2;filter:drop-shadow(0 0 4px #a78bfa88)}
 .ngi-map-label{fill:#9bb8d6;opacity:.55;font-size:13px;font-weight:800;letter-spacing:3px;pointer-events:none}
 .ngi-map-point{cursor:pointer;outline:none}
