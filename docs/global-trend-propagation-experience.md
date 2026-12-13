@@ -18,7 +18,7 @@ The primary surface is a large, dark, subtly dimensional world map. A selected t
 - **Market nodes:** encode observed intensity, acceleration, and evidence confidence separately. Node size must not silently combine unlike measures.
 - **Arrival pulse:** show the first observed time for each market and the delay from the earliest observation.
 - **Unknown markets:** remain neutral/unobserved. Never draw a completed path through them.
-- **Replay controls:** play/pause, scrubber, 1x/2x/4x speed, and a selected time window. Replay is a reconstruction of stored observations, not a live-stream claim.
+- **Replay controls:** play/pause, scrubber, previous/next, and 1x/2x/4x speed. Playback advances through stored evidence records and stops at the end; changing the scrubber or stepping manually pauses playback. Replay is a reconstruction of stored observations, not a live-stream claim.
 
 Use a restrained luminous palette: deep navy space, cyan/blue observed signals, warm amber for attention/uncertainty, muted gray for unobserved, and rose only for source failure or negative risk. Motion should be layered and deliberate: a soft origin pulse, a moving particle on each evidenced arc, and a brief arrival bloom. Respect reduced-motion settings; provide a static equivalent.
 
