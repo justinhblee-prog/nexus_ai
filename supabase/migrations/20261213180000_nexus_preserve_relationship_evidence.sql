@@ -50,9 +50,12 @@ BEGIN
     RAISE EXCEPTION 'observation is retained as evidence for a market relationship'
       USING ERRCODE = '23503';
   END IF;
-  RETURN OLD;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
 END;
-$$;
+$;
 
 DROP TRIGGER IF EXISTS prevent_delete_of_referenced_trend_observation
   ON public.public_trend_signal_observations;
