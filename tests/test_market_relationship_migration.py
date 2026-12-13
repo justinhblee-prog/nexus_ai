@@ -25,3 +25,9 @@ def test_market_relationship_table_is_readable_but_writable_only_by_service_role
     assert "GRANT SELECT ON TABLE public.public_trend_market_relationships TO authenticated" in sql
     assert "GRANT INSERT, UPDATE, DELETE ON TABLE public.public_trend_market_relationships TO service_role" in sql
     assert "USING (true)" in sql
+
+
+def test_relationship_rows_preserve_human_review_audit_fields():
+    sql = MIGRATION.read_text(encoding="utf-8")
+    assert "reviewed_by text NOT NULL CHECK (length(btrim(reviewed_by)) >= 3)" in sql
+    assert "review_note text NOT NULL CHECK (length(btrim(review_note)) >= 20)" in sql
