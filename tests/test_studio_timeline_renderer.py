@@ -59,6 +59,19 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
                 self.assertLessEqual(bounds[2] - bounds[0], 80)
 
+    def test_caption_wrapping_preserves_space_delimited_words(self):
+        from PIL import Image, ImageDraw
+        from studio_timeline_renderer import _font, _wrap_caption_lines
+
+        draw = ImageDraw.Draw(Image.new("RGBA", (800, 300), (0, 0, 0, 0)))
+        text = "NEXUS captions preserve complete English words across rendered lines"
+        lines = _wrap_caption_lines(text, draw, _font("en", 58), 420, max_lines=5)
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(" ".join(lines), text)
+        for line in lines:
+            bounds = draw.textbbox((0, 0), line, font=_font("en", 58), stroke_width=2)
+            self.assertLessEqual(bounds[2] - bounds[0], 420)
+
     def test_regional_language_tags_match_base_render_language(self):
         source = Path(__file__).resolve().parents[1] / "studio_timeline_renderer.py"
         code = source.read_text(encoding="utf-8")
