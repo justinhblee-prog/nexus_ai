@@ -31,6 +31,9 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("timeline_start_ms:Math.round(next)", self.workspace)
         self.assertIn(".then(saved=>{if(!saved)return;const moved=$('studio-timeline-visual').querySelector", self.workspace)
         self.assertIn("moved?.focus()", self.workspace)
+        self.assertIn("data-clip-duration-ms=\"'+Math.max(0,item.end-item.start)+'\"", self.workspace)
+        self.assertIn("clipDuration=Math.max(0,Number(clip.dataset.clipDurationMs)||0)", self.workspace)
+        self.assertIn("maxStart=Math.max(0,duration-clipDuration),start=Math.min(maxStart,Math.round(ratio*duration))", self.workspace)
         self.assertIn(".studio-track-clip:focus-visible{outline:3px solid #a5e7ff", self.workspace)
 
     def test_jobs_expose_studio_editor_entry(self):
