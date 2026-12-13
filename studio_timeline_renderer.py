@@ -37,31 +37,58 @@ def _cover(clip, width: int, height: int):
 
 
 def _wrap_caption_lines(text: str, draw, font, max_width: int, max_lines: int = 5) -> list[str]:
-    """Wrap captions by rendered pixel width, including scripts without spaces."""
+    """Wrap captions by rendered pixel width without splitting ordinary words."""
     value = " ".join(str(text or "").split())
     if not value:
         return []
 
+    def fits(candidate: str) -> bool:
+        bounds = draw.textbbox((0, 0), candidate, font=font, stroke_width=2)
+        return bounds[2] - bounds[0] <= max_width
+
     lines: list[str] = []
     current = ""
     overflow = False
-    for character in value:
-        candidate = current + character
-        bounds = draw.textbbox((0, 0), candidate, font=font, stroke_width=2)
-        if current and bounds[2] - bounds[0] > max_width:
-            lines.append(current.rstrip())
+    for word in value.split(" "):
+        candidate = f"{current} {word}".strip()
+        if fits(candidate):
+            current = candidate
+            continue
+
+        if current:
+            lines.append(current)
             if len(lines) >= max_lines:
                 overflow = True
                 break
-            current = character.lstrip()
-        else:
-            current = candidate
-    if not overflow and current.strip() and len(lines) < max_lines:
-        lines.append(current.strip())
+            current = ""
+
+        if fits(word):
+            current = word
+            continue
+
+        # A single long token (common in CJK text without spaces) must be
+        # split by glyph width; normal space-delimited words stay intact.
+        chunk = ""
+        for character in word:
+            candidate = chunk + character
+            if chunk and not fits(candidate):
+                lines.append(chunk)
+                if len(lines) >= max_lines:
+                    overflow = True
+                    break
+                chunk = character
+            else:
+                chunk = candidate
+        if overflow:
+            break
+        current = chunk
+
+    if not overflow and current and len(lines) < max_lines:
+        lines.append(current)
     if overflow and lines:
-        ellipsis = "…"
         last = lines[-1]
-        while last and draw.textbbox((0, 0), last + ellipsis, font=font, stroke_width=2)[2] > max_width:
+        ellipsis = "…"
+        while last and not fits(last + ellipsis):
             last = last[:-1]
         lines[-1] = last.rstrip() + ellipsis
     return [line for line in lines if line]
