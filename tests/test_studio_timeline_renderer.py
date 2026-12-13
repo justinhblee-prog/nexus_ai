@@ -42,6 +42,23 @@ class StudioTimelineRendererTests(unittest.TestCase):
             transformed.close()
             source.close()
 
+    def test_caption_wrapping_respects_pixel_width_for_korean_and_japanese_without_spaces(self):
+        from PIL import Image, ImageDraw
+        from studio_timeline_renderer import _font, _wrap_caption_lines
+
+        draw = ImageDraw.Draw(Image.new("RGBA", (800, 300), (0, 0, 0, 0)))
+        font = _font("ja", 58)
+        for language_text in (
+            "이것은공백이없는한국어자막문장입니다그리고계속이어집니다",
+            "これは空白のない日本語字幕の文章ですさらに続きます",
+        ):
+            lines = _wrap_caption_lines(language_text, draw, font, 420, max_lines=5)
+            self.assertGreater(len(lines), 1)
+            self.assertLessEqual(len(lines), 5)
+            for line in lines:
+                bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
+                self.assertLessEqual(bounds[2] - bounds[0], 420)
+
     def test_regional_language_tags_match_base_render_language(self):
         source = Path(__file__).resolve().parents[1] / "studio_timeline_renderer.py"
         code = source.read_text(encoding="utf-8")
