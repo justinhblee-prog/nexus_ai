@@ -623,7 +623,8 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 self.api.hosted_workspace_global_intelligence(
                     WORKSPACE_ID, self.request(), limit=20
                 )
-        self.assertEqual(raised.exception.status_code, 503)
+        # Supabase 5xx failures are deliberately normalized to a gateway error by _hosted_rest_error.
+        self.assertEqual(raised.exception.status_code, 502)
 
 
 if __name__ == "__main__":
