@@ -5,6 +5,7 @@
 - Data integrity: percentages are emitted only for adjacent calendar days with an actual prior bucket and a positive baseline. Missing dates and zero baselines remain null; no interpolation or popularity-score claim is made.
 - Test: added a KR two-day fixture asserting 1 to 3 observations/day yields +200%, while the first day has no fabricated baseline.
 - Documentation: API contract distinguishes observation volume from search demand, reach, or popularity.
+- UI: the daily market replay now shows day-over-day observation change only when an adjacent-day baseline exists; missing baselines are explicitly labeled. Added Korean-source labels in English and Japanese dictionaries.
 - Commits: backend `0dcc2ec` / import fix `c6a008e`, test `c54da05`, API docs `8592c7f`.
 - Safety: PR branch only; no database mutation, migration, worker activation, external publishing, merge, main write, or deployment.
 
