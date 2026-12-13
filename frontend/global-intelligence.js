@@ -340,7 +340,7 @@
         <div class="ngi-market-head"><strong>${esc(country.name || country.region)}</strong><span>${esc(country.region)}</span></div>
         <b class="ngi-market-count">${number(signalCount(country.signal_count))} <small>${esc(tr(" 신호"))}</small></b>
         <div class="ngi-market-meta"><span>${number(signalCount(country.fresh_signal_count))} 신규 신호 / ${number(signalCount(country.signal_count))} 전체 신호</span><span>${number(signalCount(country.stale_signal_count))} 이전 신호</span><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} 수집 출처</span></div>
-        <small class="ngi-market-status">${coverageLabel(status)}</small>
+        <small class="ngi-market-status">${coverageLabel(status)}</small><small class="ngi-market-observed-at">${country.latest_observed_at ? `${esc(tr("실제 신호 관측"))}: ${esc(recordedTimeLabel(country.latest_observed_at))}` : esc(tr("실제 신호 관측 시각 미제공"))}</small>
       </article>`;
     }).join("");
     const overlapCards = crossMarket.slice(0, 8).map((item) => {
