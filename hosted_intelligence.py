@@ -69,7 +69,11 @@ def _provider_timestamp(value: Any) -> str:
     if not isinstance(value, str) or not value or value != value.strip() or len(value) > 40:
         return ""
     try:
-        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        # Naive provider timestamps have no declared timezone and cannot be
+        # safely ordered against observations from other markets.
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return ""
     except ValueError:
         return ""
     return value
