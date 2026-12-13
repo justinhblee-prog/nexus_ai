@@ -606,7 +606,7 @@ def hosted_update_workspace_member_role(
     req: WorkspaceMemberRoleUpdateReq,
     request: Request,
 ):
-    """Allow only the current owner to promote or change a non-owner member role."""
+    """Allow only the workspace owner to change roles of non-owner members."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
@@ -614,16 +614,18 @@ def hosted_update_workspace_member_role(
         raise HTTPException(status_code=400, detail="The current owner role cannot be changed here")
     try:
         own_role = _require_workspace_member(client, workspace_id, user_id)
-        if own_role not in ("owner", "admin"):
-            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        if own_role != "owner":
+            raise HTTPException(status_code=403, detail="Workspace owner permission required")
         target = client.select("workspace_members", {
-            "select": "user_id",
+            "select": "user_id,role",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{member_id}",
             "limit": "1",
         }) or []
         if not target:
             raise HTTPException(status_code=404, detail="Workspace member not found")
+        if target[0].get("role") == "owner":
+            raise HTTPException(status_code=403, detail="Workspace ownership can only be changed through ownership transfer")
         updated = client.update("workspace_members", {
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{member_id}",
