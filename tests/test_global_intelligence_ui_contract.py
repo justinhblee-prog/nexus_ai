@@ -143,6 +143,14 @@ def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
     assert "@media(max-width:620px)" in styles
 
 
+def test_cross_market_evidence_cards_expose_immutable_observation_ids():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'typeof entry.evidence_id === "string"' in source
+    assert 'title="Immutable observation evidence identifier"' in source
+    assert 'ID: ${esc(evidenceId)}' in source
+
+
 def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
