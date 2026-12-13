@@ -217,6 +217,20 @@ def _keyframe_value(keyframes: list[dict], prop: str, time_ms: float, default: f
     return float(frames[-1].get("value", default))
 
 
+def _composite_frame_on_canvas(canvas, frame, x: int, y: int):
+    """Composite a transformed frame while safely clipping off-canvas motion."""
+    width, height = canvas.size
+    left, top = max(0, x), max(0, y)
+    right, bottom = min(width, x + frame.width), min(height, y + frame.height)
+    if right <= left or bottom <= top:
+        return
+    visible = frame.crop((left - x, top - y, right - x, bottom - y))
+    try:
+        canvas.alpha_composite(visible, (left, top))
+    finally:
+        visible.close()
+
+
 def _apply_visual_keyframes(clip, clip_doc: dict, width: int, height: int, duration: float):
     """Apply clip-local interpolated transform/opacity keyframes during rendering."""
     keyframes = clip_doc.get("keyframes") or []
@@ -250,7 +264,7 @@ def _apply_visual_keyframes(clip, clip_doc: dict, width: int, height: int, durat
         canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         x = round((width - frame.width) / 2 + offset_x)
         y = round((height - frame.height) / 2 + offset_y)
-        canvas.alpha_composite(frame, (x, y))
+        _composite_frame_on_canvas(canvas, frame, x, y)
         pixels = np.asarray(canvas)
         if want_mask:
             return pixels[:, :, 3].astype("float32") / 255.0
