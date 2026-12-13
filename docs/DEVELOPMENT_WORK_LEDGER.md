@@ -1871,3 +1871,10 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 
 - Follow-up edge-case hardening: the selection event now fires for every configured-country click, including reselecting the currently active country, so playback cannot keep advancing while the country detail panel is being refreshed. The unconfigured-country branch emits the same event once before updating the selected region.
+
+
+## Unconfigured-country detail localization — 2026-12-13
+
+- Localized the non-configured country branch in the map's right-side detail panel: summary, latest-signal/history/source metric labels, and empty trend/analysis states now use the active locale and carry `data-i18n` keys for locale changes.
+- Preserved the evidence boundary: countries outside configured collection markets still show no fabricated signal counts or sources.
+- Added a UI contract test requiring English and Japanese dictionary entries for each rendered label/message.
