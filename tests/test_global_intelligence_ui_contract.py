@@ -843,6 +843,7 @@ def test_market_selection_stops_active_map_day_replay():
     assert 'mapRoot.addEventListener("nexus:market-selection", stopMarketReplay)' in source
     assert source.count('root.dispatchEvent(new CustomEvent("nexus:market-selection"') == 2
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection"') < source.index("currentRegion = normalizedRegion;")
+    assert 'if (!configuredMarkets.has(code)) {\\n                root.dispatchEvent(new CustomEvent("nexus:market-selection"' in source
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))') < source.index("currentRegion = code; currentData = null;")
 
 
