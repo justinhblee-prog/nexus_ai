@@ -1014,9 +1014,9 @@
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-detail-loading:before{animation:none}}
 
 /* Selected-trend map routes use source-observed timestamps and remain explicitly non-causal. */
-#global-intelligence-root .ngi-propagation-route{fill:none;stroke:#63d9ff;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.95;filter:drop-shadow(0 0 5px #63d9ff99);animation:ngi-route-reveal 1.35s cubic-bezier(.2,.75,.25,1) var(--ngi-route-delay,0ms) forwards,ngi-route-flow 1.4s linear calc(var(--ngi-route-delay,0ms) + 1.35s) infinite}
+#global-intelligence-root .ngi-propagation-route{fill:none;stroke:#63d9ff;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:.08 .04;stroke-dashoffset:1;opacity:.95;filter:drop-shadow(0 0 5px #63d9ff99);animation:ngi-route-reveal 1.35s cubic-bezier(.2,.75,.25,1) var(--ngi-route-delay,0ms) forwards,ngi-route-flow 1.4s linear calc(var(--ngi-route-delay,0ms) + 1.35s) infinite}
 @keyframes ngi-route-reveal{to{stroke-dashoffset:0}}
-@keyframes ngi-route-flow{to{stroke-dashoffset:-28}}
+@keyframes ngi-route-flow{to{stroke-dashoffset:-.06}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-propagation-route{stroke-dasharray:7 7;stroke-dashoffset:0;animation:none}}
 
 
