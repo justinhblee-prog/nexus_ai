@@ -390,6 +390,24 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertNotIn("private HEAD provider detail", " ".join(captured.output))
         self.assertNotIn("sensitive count schema", " ".join(captured.output))
 
+    def test_atomic_studio_job_creation_rpc_is_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"job_id": "job-atomic", "idempotent_replay": False}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+
+        result = client.rpc("create_hosted_shorts_job_with_studio_settings", {
+            "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+            "p_studio_settings": {},
+        })
+
+        self.assertEqual(result["job_id"], "job-atomic")
+        self.assertEqual(http.call_args.args[0], "POST")
+        self.assertTrue(http.call_args.args[1].endswith(
+            "/rest/v1/rpc/create_hosted_shorts_job_with_studio_settings"
+        ))
+
     def test_postgrest_rpc_error_preserves_only_safe_diagnostic_metadata(self):
         http = Mock()
         response = Mock(status_code=400)
