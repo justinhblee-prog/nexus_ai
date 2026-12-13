@@ -64,6 +64,16 @@ def test_country_selection_renders_adjacent_market_intelligence_panel():
     assert '@media(max-width:760px){.ngi-market-map .ngi-map-layout' in styles
 
 
+def test_unconfigured_country_detail_copy_is_translated_in_all_locales():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    assert "summary.dataset.i18n = unconfiguredSummary; summary.textContent = tr(unconfiguredSummary);" in source
+    for label in ("최신 신호", "이력 관측", "수집 소스", "이 국가의 수집 데이터가 구성되어 있지 않습니다."):
+        assert label in source
+        assert f'dictionaries.en["{label}"]' in locale
+        assert f'dictionaries.ja["{label}"]' in locale
+
+
 def test_unconfigured_country_does_not_show_invented_market_signals():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
