@@ -111,3 +111,8 @@ The local collector exposes a review queue separate from the hosted workspace tr
 
 
 Candidate review is intentionally local-only: only `127.0.0.1` and `::1` callers may read or review this SQLite queue. Hosted workspace endpoints do not expose or approve local candidate rows.
+
+
+### Replay lifecycle on market selection
+
+Changing the selected country stops an in-progress dated-observation playback before the market detail request begins. The selected date remains visible, and the world map stays mounted; the replay does not continue advancing while the right-side country panel is changing. This is a UI lifecycle rule only and does not alter stored observations.
