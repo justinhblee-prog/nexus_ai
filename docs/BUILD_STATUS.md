@@ -1,3 +1,12 @@
+## Latest database evidence-retention hardening — 2026-12-13
+
+- Added additive migration `20261213180000_nexus_preserve_relationship_evidence.sql` so a persisted market relationship cannot outlive or be detached from the source observations that justify it.
+- Relationship writes now take `FOR KEY SHARE` locks on referenced observations while validating both endpoint markets, preventing a concurrent delete from racing evidence validation. A guard blocks deletion and changes to the referenced observation UUID or market until the relationship is removed by an authorized database role.
+- Added `tests/test_relationship_evidence_retention_migration.py` to assert the lock, mutation guards, and browser-role function revocation. This is static contract coverage; the migration must still pass isolated Supabase replay/lint CI.
+- No live Supabase migration or data mutation was performed. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+---
+
 ## CI follow-up — 2026-12-13 — UUID canonicalization batch
 
 - Rechecked workflow runs for the implementation/test batch. NEXUS validation run `49115407310`: **SUCCESS** (Python tests and frontend syntax). UI/runtime run `49115407315`: **SUCCESS** (render integration, runtime/browser validation, Windows encrypted backup/restore). Graphify run `49115407337`: **SUCCESS**.
