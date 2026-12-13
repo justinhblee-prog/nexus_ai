@@ -64,7 +64,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
         from studio_timeline_renderer import _font, _wrap_caption_lines
 
         draw = ImageDraw.Draw(Image.new("RGBA", (800, 300), (0, 0, 0, 0)))
-        text = "NEXUS captions preserve complete English words across rendered lines"
+        text = "NEXUS captions preserve complete English words"
         lines = _wrap_caption_lines(text, draw, _font("en", 58), 420, max_lines=5)
         self.assertGreater(len(lines), 1)
         self.assertEqual(" ".join(lines), text)
