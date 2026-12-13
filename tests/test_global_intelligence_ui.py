@@ -465,7 +465,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-propagation-origin', self.css)
         self.assertIn('const selectedEvidenceIds = new Set', self.js)
         self.assertIn('const selectedEvidenceMarkets = new Set', self.js)
-        self.assertIn('evidenceIds.some((id) => selectedEvidenceIds.has(id))', self.js)
+        self.assertIn('evidenceIds.length >= 2 && evidenceIds.every((id) => selectedEvidenceIds.has(id))', self.js)
         self.assertIn('selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)', self.js)
         self.assertIn('Relationship rows are workspace-wide; only show one on this trend', self.js)
 
