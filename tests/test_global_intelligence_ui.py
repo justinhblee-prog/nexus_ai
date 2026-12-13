@@ -91,6 +91,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.en["{label}"]', self.i18n)
             self.assertIn(f'dictionaries.ja["{label}"]', self.i18n)
         self.assertIn('기능 활성은 실제 수집 성공을 뜻하지 않습니다.', self.js)
+        self.assertIn("상업 라이선스 미확인 · 자동 수집 제외", self.js)
+        self.assertIn("유료 데이터 제공 · 자동 수집 제외", self.js)
+        self.assertIn("상업 라이선스 미확인 · 자동 수집 제외", self.i18n)
+        self.assertIn("유료 데이터 제공 · 자동 수집 제외", self.i18n)
         for label in ("시장별 소스 상태", "이번 API 응답에 포함된 실행 기록만 표시합니다.", "기능 비활성 · 관리자 설정 필요"):
             self.assertIn(label, self.js)
             self.assertIn(f'dictionaries.en["{label}"]', self.i18n)
