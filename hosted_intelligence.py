@@ -46,6 +46,24 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     return candidate[:limit]
 
 
+def _provider_stale(value: Any) -> bool:
+    """Parse provider stale flags without treating the string "false" as true."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().casefold()
+        if normalized in {"true", "1", "yes"}:
+            return True
+        if normalized in {"", "false", "0", "no"}:
+            return False
+    # Unknown flag encodings are treated conservatively as stale.
+    return True
+
+
 def _provider_timestamp(value: Any) -> str:
     """Keep only parseable provider timestamps; never synthesize observation time."""
     if not isinstance(value, str) or not value or value != value.strip() or len(value) > 40:
@@ -86,7 +104,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_rank": _number(row.get("source_rank") if row.get("source_rank") is not None else row.get("rank_no")),
         "rank_scope": _text(row.get("rank_scope"), 48),
         "source_status": _text(row.get("source_status"), 32),
-        "stale": bool(row.get("stale", False)),
+        "stale": _provider_stale(row.get("stale", False)),
         "velocity_pct": velocity,
         "observed_at": _provider_timestamp(row.get("observed_at")),
     }
