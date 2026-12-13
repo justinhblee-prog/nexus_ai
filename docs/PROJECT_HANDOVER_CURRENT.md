@@ -1,12 +1,12 @@
 ## Latest handover — market empty-state rendering and reduced-motion fix — 2026-12-13
 
-- Fixed selected-market empty-state rendering in frontend/global-intelligence.js: both the no-trends result and no-selected-market prompt now interpolate escaped, localized text instead of exposing literal interpolation placeholders.
-- Added regression coverage for both fallback branches. NAVER lookup busy animation now respects prefers-reduced-motion.
-- Changes are on PR #175 branch fix/nexus-discussed-map-first-dashboard-20261211; exact-head CI is not yet verified. No local test execution is claimed.
-- Canonical repository remains justinhblee-prog/nexus_ai; do not use the retired Shorts repository.
-- PR remains OPEN / DRAFT / UNMERGED. No live DB mutation/migration, worker activation, provider call/publication, production deployment, paid upgrade, merge, main write, force-push, or history rewrite.
+- Fixed selected-market empty-state rendering in `frontend/global-intelligence.js`: both no-trends and no-selected-market states now interpolate localized KO/EN/JA text. Added regression coverage; NAVER lookup busy animation respects reduced-motion preferences.
+- Exact-head GitHub Actions for `7fb73399cc48c6a500438f2277ac451ed0c3ed5a` all passed: NEXUS validation, Graphify, NEXUS UI/runtime (all jobs), and Supabase local migration replay/lint. This is isolated CI, not live deployment/database validation.
+- Vercel Preview remains blocked by Free/Hobby daily build quota; no paid upgrade.
+- Canonical repository: `justinhblee-prog/nexus_ai`. Do not use the retired Shorts repository. PR #175 remains OPEN / DRAFT / UNMERGED. No live DB mutation/migration, worker activation, provider call/publication, production deployment, merge, main write, force-push, or history rewrite.
 
 ---
+
 
 ## Latest handover — global intelligence error-state localization — 2026-12-13
 
