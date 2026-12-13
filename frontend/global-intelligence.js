@@ -322,7 +322,19 @@
           ? `<div class="ngi-overlap-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="관측 출처 열기: ${esc(label)}">${esc(label)} ↗</a>${timestampMarkup}</div>`
           : `<div class="ngi-overlap-source"><span>${esc(label)} · 링크 미제공</span>${timestampMarkup}</div>`;
       }).join("");
-      return `<article class="ngi-overlap"><button type="button" class="ngi-overlap-select" data-cross-topic="${esc(item.topic)}" aria-label="공통 관측 트렌드 선택: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small>${Array.isArray(item.markets_without_source_evidence) && item.markets_without_source_evidence.length ? `<small data-i18n="시장 목록 중 일부는 출처별 근거가 없습니다.">시장 목록 중 일부는 출처별 근거가 없습니다.</small>` : ""}</button><div class="ngi-overlap-evidence" aria-label="시장별 관측 출처">${evidenceLinks || '<span>시장별 출처 근거 미제공</span>'}</div></article>`;
+      const marketMetrics = item.market_metrics && typeof item.market_metrics === "object" ? item.market_metrics : {};
+      const byMarket = marketMetrics.by_market && typeof marketMetrics.by_market === "object" ? marketMetrics.by_market : {};
+      const metricMarkup = Object.entries(byMarket).map(([region, metric]) => {
+        const count = Number(metric?.observation_count);
+        const countLabel = Number.isFinite(count) ? `${number(count)}회 관측` : "관측 횟수 미제공";
+        const firstLabel = metric?.first_observed_at ? recordedTimeLabel(metric.first_observed_at) : "최초 시각 미확인";
+        return `<small class="ngi-market-observation-metric">${esc(region)} · ${esc(countLabel)} · 최초 ${esc(firstLabel)}</small>`;
+      }).join("");
+      const gap = marketMetrics.first_observation_gap;
+      const gapMarkup = gap && Number.isFinite(Number(gap.elapsed_hours))
+        ? `<small class="ngi-observation-gap">${esc(gap.earlier_market)} → ${esc(gap.later_market)} · 최초 관측 차이 ${number(gap.elapsed_hours)}시간 (기술적 순서, 인과관계 아님)</small>` : "";
+      const metricPanel = metricMarkup || gapMarkup ? `<div class="ngi-market-metrics" aria-label="시장별 관측 시간 분석">${metricMarkup}${gapMarkup}</div>` : "";
+      return `<article class="ngi-overlap"><button type="button" class="ngi-overlap-select" data-cross-topic="${esc(item.topic)}" aria-label="공통 관측 트렌드 선택: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small>${Array.isArray(item.markets_without_source_evidence) && item.markets_without_source_evidence.length ? `<small data-i18n="시장 목록 중 일부는 출처별 근거가 없습니다.">시장 목록 중 일부는 출처별 근거가 없습니다.</small>` : ""}</button>${metricPanel}<div class="ngi-overlap-evidence" aria-label="시장별 관측 출처">${evidenceLinks || '<span>시장별 출처 근거 미제공</span>'}</div></article>`;
     }).join("");
     const crossMarketMarkup = `<section class="ngi-section ngi-cross-market" aria-label="Cross market topics">
       <div class="ngi-section-head"><div><span class="ngi-kicker">글로벌 상승 신호</span><h3>국가 간 공통 관측 트렌드</h3><p class="ngi-disclaimer">동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다.</p></div></div>
