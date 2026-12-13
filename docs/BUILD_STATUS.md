@@ -1013,3 +1013,13 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Exact-head GitHub Actions: NEXUS validation SUCCESS (87 tests passed, 77 subtests passed; frontend syntax passed); UI/runtime SUCCESS (browser validation, render-integration 6/6, Windows encrypted backup and isolated restore); Graphify SUCCESS; isolated Supabase migration replay/lint SUCCESS (no schema errors).
 - Vercel check remains FAILURE due to the Free/Hobby daily deployment build-rate limit. No retry, paid upgrade, alternate host, or production deployment.
 - This is CI evidence only; it does not represent a live signed-in owner acceptance or a live DB rollout. No live Supabase migration/write, worker activation, provider publication, Production deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
+
+
+## Exact-head verification and latest B/C-track follow-up — 2026-12-14
+
+- Application/test HEAD: `56f3292f4762c71a806c04b4b6c3969d365c1585`. PR #175 remains OPEN / DRAFT / UNMERGED.
+- C-track: hosted workspace trend snapshot cache is keyed by both workspace ID and period, expired entries are pruned on access, and returned snapshots retain deep-copy isolation. Membership is checked before cache use.
+- B-track: evidence timeline controls, headings, accessibility labels, playback state, speed control, chronological-order disclaimer, and observation status/count are localized through KO/EN/JA dictionaries. Chronological playback is explicitly not represented as a propagation path.
+- Regression coverage was added for workspace cache isolation/expiry and evidence timeline locale behavior.
+- All four exact-head GitHub Actions workflows completed SUCCESS: NEXUS validation (Python tests and frontend syntax), NEXUS UI/runtime (governance/regression/browser-responsive checks, production-image MP4 render inspection, Windows encrypted backup and isolated restore), Graphify integrity/privacy, and isolated Supabase fresh migration replay/RLS/ACL/DB lint.
+- No live Supabase migration or data write, provider request, worker activation, public upload, Production deployment, paid upgrade, merge, main-branch write, force-push, or history rewrite was performed. PR remains unmerged; deployment and owner/device acceptance gates remain separate.
