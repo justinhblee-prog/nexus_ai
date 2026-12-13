@@ -1,3 +1,13 @@
+## NEXUS-PR175-MARKET-EMPTY-STATE-RENDERING-AND-REDUCED-MOTION-20261213
+
+- **Status: IMPLEMENTED — exact-head CI not verified.** PR #175 branch only.
+- Corrected both selected-market trend rail fallback branches from single-quoted strings containing literal interpolation placeholders to template literals. Empty-market and no-market-selected messages now render escaped text through the active locale dictionary.
+- Added contract assertions for both fallback branches and prevention of the previous literal-interpolation regression.
+- NAVER DataLab lookup busy pulse now disables under prefers-reduced-motion: reduce.
+- No local test execution or exact-head GitHub workflow success is claimed. No provider request, live DB write/migration, worker activation, public publication, production deployment, paid upgrade, merge, main write, force-push, or history rewrite.
+
+---
+
 ## NEXUS-PR175-INITIAL-INTELLIGENCE-ERROR-LOCALIZATION-20261213
 
 - **Status: IMPLEMENTED — exact-head CI not verified.** PR #175 branch only.
