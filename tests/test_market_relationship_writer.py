@@ -84,6 +84,24 @@ class MarketRelationshipWriterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.validate_candidate(candidate)
 
+    def test_supabase_base_url_must_be_a_clean_https_origin(self):
+        for value in (
+            "",
+            "http://project.supabase.co",
+            "https://user:secret@project.supabase.co",
+            "https://project.supabase.co/rest/v1",
+            "https://project.supabase.co?apikey=secret",
+            "https://project.supabase.co#fragment",
+            "https://project.supabase.co:99999",
+        ):
+            with self.subTest(base_url=value), self.assertRaises(ValueError):
+                MODULE.validate_supabase_base_url(value)
+
+        self.assertEqual(
+            MODULE.validate_supabase_base_url("https://project.supabase.co/"),
+            "https://project.supabase.co",
+        )
+
     def test_requires_review_note(self):
         candidate = self.candidate()
         candidate["review_note"] = "same topic"
