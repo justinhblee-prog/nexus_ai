@@ -52,6 +52,10 @@ jobs:
         run: python -m compileall -q api_server.py hosted_intelligence.py studio_project.py
       - name: Run unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Run Global Intelligence UI contract tests
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/test_global_intelligence_ui_contract.py
 
   frontend-syntax:
     runs-on: ubuntu-latest
