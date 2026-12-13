@@ -387,15 +387,32 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         bucket["topics"].add(topic)
         if source_identity:
             bucket["sources"].add(source_identity)
-    market_timeseries = [
-        {
-            "date": bucket["date"], "region": bucket["region"],
-            "observation_count": bucket["observation_count"],
+    market_timeseries = []
+    for (day, region), bucket in sorted(timeseries_buckets.items()):
+        current_date = datetime.fromisoformat(day).date()
+        previous_day = (current_date - timedelta(days=1)).isoformat()
+        previous_bucket = timeseries_buckets.get((previous_day, region))
+        previous_count = previous_bucket["observation_count"] if previous_bucket else None
+        current_count = bucket["observation_count"]
+        # Daily observation velocity is a measured count/day, not a popularity
+        # score. Compare only adjacent calendar days with an actual prior sample.
+        day_over_day_change_pct = (
+            round((current_count - previous_count) / previous_count * 100, 1)
+            if previous_count is not None and previous_count > 0 else None
+        )
+        market_timeseries.append({
+            "date": day, "region": region,
+            "observation_count": current_count,
             "unique_topic_count": len(bucket["topics"]),
             "source_count": len(bucket["sources"]),
-        }
-        for _, bucket in sorted(timeseries_buckets.items())
-    ]
+            "observations_per_day": current_count,
+            "previous_day_observation_count": previous_count,
+            "day_over_day_change_pct": day_over_day_change_pct,
+            "comparison_status": (
+                "comparable_adjacent_day" if previous_count is not None
+                else "no_adjacent_day_baseline"
+            ),
+        })
     global_timeseries_buckets = {}
     for point in market_timeseries:
         bucket = global_timeseries_buckets.setdefault(point["date"], {
