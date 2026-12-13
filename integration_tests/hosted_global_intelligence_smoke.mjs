@@ -8,6 +8,7 @@ const jobRequests = [];
 const newsEvidenceRequests = [];
 let intelligenceFetches = 0;
 let failDelayedUSIntelligence = false;
+let failNextKRIntelligence = false;
 let delayKRIntelligence = false;
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
@@ -96,6 +97,10 @@ try {
       if (url.searchParams.get("region") === "US") {
         await new Promise(resolve => setTimeout(resolve, 300));
         if (failDelayedUSIntelligence) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "simulated stale request failure" }) });
+      }
+      if (url.searchParams.get("region") === "KR" && failNextKRIntelligence) {
+        failNextKRIntelligence = false;
+        return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "simulated selected-country failure" }) });
       }
       if (url.searchParams.get("region") === "KR" && delayKRIntelligence) await new Promise(resolve => setTimeout(resolve, 500));
       return json(intelligence);
@@ -329,6 +334,38 @@ try {
   }
   if (await radar.locator(".ngi-detail-loading").count()) {
     throw new Error("A stale failed country request left the detail panel in a loading state");
+  }
+
+  // A current-country failure must preserve the last rendered analysis and expose
+  // an actionable retry instead of replacing the panel summary with an error.
+  const summaryBeforeCountryFailure = await radar.locator("[data-map-summary]").innerText();
+  const failedKRResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "KR" && response.status() === 503;
+  }, { timeout: 10000 });
+  failNextKRIntelligence = true;
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
+  await failedKRResponse;
+  await radar.locator(".ngi-detail-error").waitFor({ state: "visible", timeout: 10000 });
+  if (await radar.locator("[data-map-summary]").innerText() !== summaryBeforeCountryFailure) {
+    throw new Error("A selected-country failure erased the previously rendered market summary");
+  }
+  if (!(await radar.locator(".ngi-detail-error").innerText()).includes("simulated selected-country failure")) {
+    throw new Error("The selected-country error was not shown in an accessible alert");
+  }
+  const retryResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "KR" && response.status() === 200;
+  }, { timeout: 10000 });
+  await radar.locator(".ngi-detail-retry").click();
+  await retryResponse;
+  await page.waitForFunction(() => {
+    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
+    return detail && !detail.hasAttribute("aria-busy") && !detail.querySelector(".ngi-detail-error");
+  }, null, { timeout: 10000 });
+  if (await radar.locator(".ngi-world-map[data-race-identity='preserve-map']").count() !== 1) {
+    throw new Error("Retrying selected-country data replaced the mounted world map");
   }
 
   if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
