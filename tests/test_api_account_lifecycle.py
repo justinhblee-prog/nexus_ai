@@ -74,6 +74,16 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
         self.assertIn("admin.revoke_user_sessions(request.state.hosted_access_token)", self.api)
         self.assertIn("admin.mark_account_deletion_sessions_revoked(user_id)", self.api)
 
+    def test_workspace_role_changes_are_owner_only_and_cannot_mutate_owner_membership(self):
+        start = self.api.index('def hosted_update_workspace_member_role(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/transfer-ownership")', start)
+        route = self.api[start:end]
+        self.assertIn('if own_role != "owner":', route)
+        self.assertIn('"select": "user_id,role"', route)
+        self.assertIn('if target[0].get("role") == "owner":', route)
+        self.assertIn("Workspace ownership can only be changed through ownership transfer", route)
+        self.assertNotIn('own_role not in ("owner", "admin")', route)
+
     def test_youtube_disconnect_persists_revocation_checkpoint_before_provider_call(self):
         start = self.api.index('def hosted_youtube_disconnect(')
         end = self.api.index('@app.get("/api/hosted/jobs/{job_id}/preview")', start)
