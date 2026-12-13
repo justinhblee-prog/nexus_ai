@@ -674,8 +674,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 
     def test_cross_language_cards_show_timestamp_provenance_and_recorded_time(self):
-        self.assertIn('const isSourceObservation = entry.timestamp_basis === "source_observed_at";', self.js)
-        self.assertIn('const timestampBasisLabel = isSourceObservation', self.js)
+        self.assertIn('const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"', self.js)
+        self.assertIn('? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";', self.js)
         self.assertIn('recordedTimeLabel(entry.recorded_at)', self.js)
         self.assertIn('<div class="ngi-overlap-source"><a href="${esc(url)}"', self.js)
         self.assertIn('<div class="ngi-overlap-source"><span>${esc(label)} · 링크 미제공</span>${timestampMarkup}</div>', self.js)
