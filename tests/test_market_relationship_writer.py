@@ -1,0 +1,76 @@
+import importlib.util
+import unittest
+from pathlib import Path
+
+MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "curate_market_relationship.py"
+SPEC = importlib.util.spec_from_file_location("curate_market_relationship", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+KR_ID = "123e4567-e89b-12d3-a456-426614174000"
+US_ID = "123e4567-e89b-12d3-a456-426614174001"
+
+
+class MarketRelationshipWriterTests(unittest.TestCase):
+    def candidate(self):
+        return {
+            "explicit_relationship_confirmed": True,
+            "reviewer": "curator@example",
+            "review_note": "The cited report explicitly documents the KR to US relationship.",
+            "from_region": "kr",
+            "to_region": "us",
+            "relationship_kind": "documented_association",
+            "evidence_observation_ids": [KR_ID, US_ID],
+            "evidence_url": "https://example.org/report",
+        }
+
+    def test_normalizes_and_builds_only_database_columns(self):
+        row = MODULE.validate_candidate(self.candidate())
+        self.assertEqual(row["from_region"], "KR")
+        self.assertEqual(row["to_region"], "US")
+        self.assertEqual(row["relationship_status"], "observed_relationship")
+        self.assertNotIn("review_note", row)
+
+    def test_requires_human_explicit_relationship_attestation(self):
+        candidate = self.candidate()
+        candidate["explicit_relationship_confirmed"] = False
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+
+    def test_rejects_same_market_or_unconfigured_market(self):
+        candidate = self.candidate()
+        candidate["to_region"] = "KR"
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+        candidate["to_region"] = "ZZ"
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+
+    def test_rejects_duplicate_or_non_uuid_observations(self):
+        candidate = self.candidate()
+        candidate["evidence_observation_ids"] = [KR_ID, KR_ID]
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+        candidate["evidence_observation_ids"] = [KR_ID, "not-a-uuid"]
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+
+    def test_rejects_untrusted_url_and_unsupported_kind(self):
+        candidate = self.candidate()
+        candidate["evidence_url"] = "javascript:alert(1)"
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+        candidate = self.candidate()
+        candidate["relationship_kind"] = "exact_title_match"
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+
+    def test_requires_review_note(self):
+        candidate = self.candidate()
+        candidate["review_note"] = "same topic"
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+
+
+if __name__ == "__main__":
+    unittest.main()
