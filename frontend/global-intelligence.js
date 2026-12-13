@@ -1042,7 +1042,7 @@
           method: "POST", credentials: "include",
           headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
           body: JSON.stringify({
-            keyword_groups: sourceTopics.map((topic) => ({ groupName: topic.slice(0, 100), keywords: [topic] })),
+            keyword_groups: sourceTopics.map((topic) => { const keyword = topic.slice(0, 100).trim(); return { groupName: keyword, keywords: [keyword] }; }),
             start_date: startDate, end_date: endDate, time_unit: "date"
           })
         });
