@@ -1000,4 +1000,8 @@
   dictionaries.en["성과 분석 계정 연결 대기"]="Waiting for an analytics account connection";
   dictionaries.ja["성과 분석 계정 연결 대기"]="分析アカウントの接続待ち";
 
-})();
+  dictionaries.en["전일 대비"]="vs. previous day";
+  dictionaries.ja["전일 대비"]="前日比";
+  dictionaries.en["비교 기준 없음"]="No comparison baseline";
+  dictionaries.ja["비교 기준 없음"]="比較基準なし";
+  })();
