@@ -7,7 +7,10 @@ CREATE TABLE IF NOT EXISTS public.public_trend_market_relationships (
   relationship_kind text NOT NULL CHECK (relationship_kind IN ('source_link','documented_association')),
   relationship_status text NOT NULL DEFAULT 'observed_relationship' CHECK (relationship_status = 'observed_relationship'),
   evidence_observation_ids uuid[] NOT NULL CHECK (cardinality(evidence_observation_ids) BETWEEN 2 AND 20),
-  evidence_url text NOT NULL CHECK (evidence_url ~ '^https://[^[:space:]]+ timestamptz NOT NULL DEFAULT now(),
+  evidence_url text NOT NULL CHECK (evidence_url ~ '^https://[^[:space:]]+$'),
+  reviewed_by text NOT NULL CHECK (length(btrim(reviewed_by)) >= 3),
+  review_note text NOT NULL CHECK (length(btrim(review_note)) >= 20),
+  created_at timestamptz NOT NULL DEFAULT now(),
   CHECK (from_region <> to_region),
   UNIQUE (from_region, to_region, relationship_kind, evidence_url)
 );
