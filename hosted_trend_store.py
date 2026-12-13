@@ -42,6 +42,10 @@ def _cross_market_observation_metrics(market_evidence):
         if parsed < current["first_observed_at"]:
             current["first_observed_at"] = parsed
             current["timestamp_basis"] = evidence.get("timestamp_basis")
+        elif parsed == current["first_observed_at"] and evidence.get("timestamp_basis") != current["timestamp_basis"]:
+            # Equal earliest timestamps with different clock semantics are
+            # ambiguous; never let evidence input order choose the clock.
+            current["timestamp_basis"] = None
         current["last_observed_at"] = max(current["last_observed_at"], parsed)
         current["observation_count"] += 1
 
