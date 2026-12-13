@@ -1241,13 +1241,22 @@ def hosted_studio_asset_list(workspace_id: str, job_id: UUID, request: Request):
             "order": "created_at.desc",
             "limit": "32",
         }) or []
-        return {"assets": [{
-            "asset_id": str(row.get("asset_id") or ""),
-            "asset_kind": str(row.get("asset_kind") or ""),
-            "media_type": str(row.get("media_type") or ""),
-            "size_bytes": max(0, int(row.get("size_bytes") or 0)),
-            "created_at": row.get("created_at"),
-        } for row in rows if row.get("asset_id")]}
+        assets = []
+        for row in rows:
+            if not row.get("asset_id"):
+                continue
+            try:
+                size_bytes = max(0, int(row.get("size_bytes") or 0))
+            except (TypeError, ValueError, OverflowError):
+                size_bytes = 0
+            assets.append({
+                "asset_id": str(row.get("asset_id")),
+                "asset_kind": str(row.get("asset_kind") or ""),
+                "media_type": str(row.get("media_type") or ""),
+                "size_bytes": size_bytes,
+                "created_at": row.get("created_at"),
+            })
+        return {"assets": assets}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
