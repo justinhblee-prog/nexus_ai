@@ -1,3 +1,12 @@
+## CI follow-up — 2026-12-13 — UUID canonicalization batch
+
+- Rechecked workflow runs for the implementation/test batch. NEXUS validation run `49115407310`: **SUCCESS** (Python tests and frontend syntax). UI/runtime run `49115407315`: **SUCCESS** (render integration, runtime/browser validation, Windows encrypted backup/restore). Graphify run `49115407337`: **SUCCESS**.
+- Isolated Supabase migration validation run `49115407352` was still **IN PROGRESS** at this check; do not mark the batch fully verified until it completes.
+- Vercel status remains blocked by the Free/Hobby daily deployment limit; no deployment retry or paid upgrade.
+- The exact CI run head was the implementation/test batch ending `98714675bded05846b9273e6cdb86d1143267b3e`; documentation commits were subsequently added. Recheck latest branch HEAD before release readiness.
+
+---
+
 ## Latest implementation batch — 2026-12-13 — evidence UUID canonicalization
 
 - PR #175 branch: `fix/nexus-discussed-map-first-dashboard-20261211`; latest documentation commit `9363332869f3ccefdae2bad386dc7c74b0a3bab7`.
