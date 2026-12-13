@@ -1,3 +1,15 @@
+## NEXUS-MARKET-OBSERVATION-VELOCITY-20261213
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Change: per-market daily history now exposes measured `observations_per_day`, prior-calendar-day observation count, day-over-day percentage, and a comparison status.
+- Data integrity: percentages are emitted only for adjacent calendar days with an actual prior bucket and a positive baseline. Missing dates and zero baselines remain null; no interpolation or popularity-score claim is made.
+- Test: added a KR two-day fixture asserting 1 to 3 observations/day yields +200%, while the first day has no fabricated baseline.
+- Documentation: API contract distinguishes observation volume from search demand, reach, or popularity.
+- Commits: backend `0dcc2ec` / import fix `c6a008e`, test `c54da05`, API docs `8592c7f`.
+- Safety: PR branch only; no database mutation, migration, worker activation, external publishing, merge, main write, or deployment.
+
+---
+
 ## NEXUS-EVIDENCE-TIMELINE-PLAYBACK-20261213
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
