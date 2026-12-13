@@ -1,3 +1,15 @@
+## NEXUS-CROSS-MARKET-OBSERVATION-METRICS-20261213
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Added per-market first/last timestamp and timestamped evidence count to normalized exact-title cross-market groups.
+- Added earliest-two-market first-observation gap, explicitly labeled `descriptive_only_not_causal`; invalid/missing timestamps are excluded.
+- Rendered market timing metrics on cross-market cards with a visible non-causality disclaimer.
+- Tests cover KR/US timestamp ordering, counts, gap semantics, and UI rendering contract. API docs updated.
+- Commits: store `c588f35`, data tests `8a195d0`, UI `4237240`, docs `821c73f`, UI tests `1cd61bb`.
+- No synthetic growth score, causal propagation inference, DB mutation, migration, worker activation, provider publication, merge, main write, or deployment.
+
+---
+
 ## NEXUS-MARKET-OBSERVATION-VELOCITY-20261213
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
