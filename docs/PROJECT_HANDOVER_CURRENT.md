@@ -1,3 +1,13 @@
+## Latest verified batch — Supabase relationship reader and evidence retention — 2026-12-14
+
+- PR #175 exact application/test head: `9ac167163cad18c312204dc55c734403b3cf603d`; PR remains OPEN / DRAFT / UNMERGED.
+- Fixed the authenticated Supabase REST allowlist for `public_trend_market_relationships` and added a direct client regression test verifying the table read, user JWT authorization, publishable key, query limit, and absence of service-role credentials.
+- This head also includes the cross-market evidence-retention migration and regression coverage. Referenced observation rows are locked during relationship validation and cannot later be deleted or have their identity/market changed while referenced.
+- Exact-head GitHub Actions: NEXUS validation SUCCESS (frontend syntax + Python tests); NEXUS UI/runtime SUCCESS (render integration, validation, Windows encrypted backup/restore); Graphify SUCCESS; Supabase isolated migration replay/lint SUCCESS.
+- Verification is CI/isolated only. No live Supabase migration or records, worker activation, provider publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+---
+
 ## Latest handover — market empty-state rendering and reduced-motion fix — 2026-12-13
 
 - Fixed selected-market empty-state rendering in `frontend/global-intelligence.js`: both no-trends and no-selected-market states now interpolate localized KO/EN/JA text. Added regression coverage; NAVER lookup busy animation respects reduced-motion preferences.
