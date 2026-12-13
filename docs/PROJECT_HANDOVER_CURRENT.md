@@ -1,3 +1,14 @@
+## Latest verified global-map route animation batch — 2026-12-14
+
+- PR #175 exact application/test head: `f4440967ab83ad2a64e1d2f67a30d993063ce6f9`; PR remains OPEN / DRAFT / UNMERGED and mergeable.
+- The map's evidence-backed relationship routes now reveal in a staggered sequence (capped delay), then animate a normalized dashed flow. SVG paths use `pathLength="1"`; dash pattern and flow offset are normalized to that path length. Reduced-motion mode remains static.
+- Added UI contract assertions for route order/delay, normalized path length, dash pattern, and flow keyframe.
+- Exact-head GitHub Actions: NEXUS validation SUCCESS; NEXUS UI/runtime SUCCESS; Graphify SUCCESS; Supabase local migration validation SUCCESS.
+- This verifies CI/isolated checks only. It does not prove that a live account currently has reviewed relationship rows to display; routes remain hidden without source-backed evidence. Timeline playback is not proof of propagation.
+- No live Supabase migration/data write, worker activation, provider publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+---
+
 ## Latest verified batch — Supabase relationship reader and evidence retention — 2026-12-14
 
 - PR #175 exact application/test head: `9ac167163cad18c312204dc55c734403b3cf603d`; PR remains OPEN / DRAFT / UNMERGED.
