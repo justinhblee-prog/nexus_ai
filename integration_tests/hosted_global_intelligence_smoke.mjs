@@ -216,6 +216,41 @@ try {
     throw new Error("Selected-country word cloud did not refresh in the right-side detail: " + JSON.stringify(diagnostic));
   }
 
+  // Selecting a country outside the configured collector markets must keep the map
+  // mounted, avoid a fabricated API request, and invalidate any older in-flight request.
+  await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.unconfiguredIdentity = "preserve-map"; });
+  const requestsBeforeUnconfiguredSelection = intelligenceFetches;
+  const staleUSFailure = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "US" && response.status() === 503;
+  }, { timeout: 10000 });
+  failDelayedUSIntelligence = true;
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
+  await radar.locator('.ngi-country-shape[data-map-country="RU"]').focus();
+  await radar.locator('.ngi-country-shape[data-map-country="RU"]').press("Enter");
+  await staleUSFailure;
+  await page.waitForTimeout(350);
+  failDelayedUSIntelligence = false;
+  if (intelligenceFetches !== requestsBeforeUnconfiguredSelection + 1) {
+    throw new Error("An unconfigured market selection unexpectedly requested collector data");
+  }
+  if (await radar.locator('.ngi-country-shape[data-map-country="RU"].is-selected').count() !== 1) {
+    throw new Error("An older configured-market response overrode the unconfigured country selection");
+  }
+  if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("Russia")) {
+    throw new Error("The unconfigured country name was not shown in the persistent right-side panel");
+  }
+  if (!(await radar.locator("[data-map-summary]").innerText()).includes("현재 구성된 수집 대상 시장에 포함되지 않았습니다")) {
+    throw new Error("The unconfigured country was not explicitly labelled as outside collector coverage");
+  }
+  if (await radar.locator('.ngi-world-map[data-unconfigured-identity="preserve-map"]').count() !== 1) {
+    throw new Error("Selecting an unconfigured country replaced the mounted world map");
+  }
+  if (await radar.locator(".ngi-detail-loading").count()) {
+    throw new Error("A stale request left the unconfigured country detail in a loading state");
+  }
+
   // Race two country requests: the older US response is deliberately slower.
   // The newer KR selection must remain authoritative without replacing the map.
   await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.raceIdentity = "preserve-map"; });
