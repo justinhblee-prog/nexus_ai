@@ -93,6 +93,10 @@ class MarketRelationshipWriterTests(unittest.TestCase):
             "https://project.supabase.co?apikey=secret",
             "https://project.supabase.co#fragment",
             "https://project.supabase.co:99999",
+            "https://attacker.example",
+            "https://supabase.co.evil.example",
+            "https://project.supabase.com",
+            "https://project.other.supabase.co",
         ):
             with self.subTest(base_url=value), self.assertRaises(ValueError):
                 MODULE.validate_supabase_base_url(value)
