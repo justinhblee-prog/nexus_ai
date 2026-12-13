@@ -29,7 +29,8 @@ class MarketRelationshipWriterTests(unittest.TestCase):
         self.assertEqual(row["from_region"], "KR")
         self.assertEqual(row["to_region"], "US")
         self.assertEqual(row["relationship_status"], "observed_relationship")
-        self.assertNotIn("review_note", row)
+        self.assertEqual(row["reviewed_by"], "curator@example")
+        self.assertEqual(row["review_note"], "The cited report explicitly documents the KR to US relationship.")
 
     def test_requires_human_explicit_relationship_attestation(self):
         candidate = self.candidate()
