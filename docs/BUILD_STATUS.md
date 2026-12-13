@@ -1,3 +1,15 @@
+## Latest global intelligence error-state hardening — 2026-12-13
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; implementation commits: `0f06ff7e38c37d43a27cba2d0ef55bb80d8c69dd` and `d3ce0cd5bc79aa929e31c33a214b00554360b8c1`.
+- Fixed the initial global intelligence load-failure state: the error heading and retry action are now rendered as DOM nodes and localized through the active KO/EN/JA dictionary. This removes the previous hard-coded Korean retry text and ensures the initial error state receives the locale pass.
+- Added a UI contract assertion for localized title/retry, safe DOM construction, and replacement of the initial loading view.
+- The separate selected-country failure path continues to preserve the mounted map and existing market analysis while exposing an accessible retry action.
+- **Verification caveat:** GitHub returned no workflow runs for these two new commits at the time of this entry. The prior successful CI runs belong to earlier commits and must not be attributed to this batch. Exact-head CI is therefore NOT VERIFIED.
+- Vercel status remains blocked by the Free/Hobby daily deployment limit. No retry, paid upgrade, alternate host, or production deployment.
+- No live Supabase write/migration, worker activation, provider publication, merge, main-branch write, force-push/history rewrite, or credential/config change. PR remains OPEN / DRAFT / UNMERGED.
+
+---
+
 ## Migration replay failure and correction — 2026-12-13
 
 - Exact-head isolated migration replay initially failed on `20261213180000_nexus_preserve_relationship_evidence.sql`: the PL/pgSQL trigger function terminator had one `$` instead of `$$`.
