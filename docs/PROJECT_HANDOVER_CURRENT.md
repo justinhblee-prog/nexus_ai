@@ -813,3 +813,14 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Documentation-only verification commits: `9ba1e348e6da566676affcfa8f143e23fc3f89db` (BUILD_STATUS), `34f056161d333502a4ad54bfa9f64a263e9f942a` (development ledger). Exact-head checks for the ledger tip `34f0561` also completed successfully across all four workflows: NEXUS validation, UI/runtime (all three jobs), Graphify, and isolated Supabase migration replay/lint.
 - Vercel remains blocked by the Free/Hobby daily build-rate limit. No retry, paid upgrade, alternate host, or deployment. No live Supabase migration/write, worker activation, provider request/publication, Production deployment, merge, main write, force-push, or history rewrite.
 - CI and mocked browser coverage do not replace real signed-in account acceptance, physical Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance, approved live Supabase rollout, or separately authorized private-only YouTube E2E.
+
+
+## Handover update — 2026-12-14 — latest verified application/test HEAD
+
+- Canonical repo: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; PR remains OPEN / DRAFT / UNMERGED. Do not use the retired Shorts repository.
+- Latest verified application/test HEAD: `56f3292f4762c71a806c04b4b6c3969d365c1585`. Documentation-only commits subsequently update the branch tip; they do not change the application/test HEAD.
+- Exact application/test HEAD has all four NEXUS-owned workflows SUCCESS: Python/frontend validation; UI/runtime governance, browser/responsive checks, production-image MP4 render integration, Windows encrypted backup/isolated restore; Graphify; and isolated Supabase migration replay/RLS/ACL/database lint.
+- B-track update: evidence timeline controls and accessibility/status copy are localized in KO/EN/JA; chronological playback is explicitly not a propagation path.
+- C-track update: hosted trend cache is scoped by workspace and period, prunes expired entries, preserves deep-copy isolation, and is only accessed after membership validation.
+- YouTube resumable upload URL authority restrictions were reviewed; this batch did not change the YouTube implementation.
+- No live Supabase migration/write, worker activation, provider request/publication, production deployment, paid upgrade, merge, main write, force-push, or history rewrite. No claim of authenticated owner/device acceptance is made from CI.
