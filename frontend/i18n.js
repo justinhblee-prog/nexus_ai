@@ -1011,4 +1011,16 @@
   dictionaries.ja["전일 대비"]="前日比";
   dictionaries.en["비교 기준 없음"]="No comparison baseline";
   dictionaries.ja["비교 기준 없음"]="比較基準なし";
+
+  // Evidence-backed cross-market relationship labels used by the global map.
+  dictionaries.en["출처 문서의 직접 연결"]="Direct link in source document";
+  dictionaries.ja["출처 문서의 직접 연결"]="出典文書による直接的な関連";
+  dictionaries.en["문서에 명시된 시장 연관성"]="Market association documented in source";
+  dictionaries.ja["문서에 명시된 시장 연관성"]="出典文書に記載された市場間の関連性";
+  dictionaries.en["관계 근거 문서 ↗"]="Relationship evidence document ↗";
+  dictionaries.ja["관계 근거 문서 ↗"]="関係の根拠資料 ↗";
+  dictionaries.en["근거 링크 미제공"]="Evidence link unavailable";
+  dictionaries.ja["근거 링크 미제공"]="根拠リンクはありません";
+  dictionaries.en["지도 연결선의 출처 근거"]="Source evidence for map connections";
+  dictionaries.ja["지도 연결선의 출처 근거"]="地図上の接続を裏付ける出典";
   })();
