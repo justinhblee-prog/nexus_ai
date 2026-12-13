@@ -121,3 +121,6 @@ Changing the selected country stops an in-progress dated-observation playback be
 ### Cross-market timestamp test maintenance
 
 The timestamp provenance regression test now asserts the renderer's direct `timestamp_basis` conditional, matching the current source-observation versus recorded-time fallback. This removes a stale intermediate-variable expectation without changing runtime behavior.
+
+
+Country selection also pauses dated-observation playback when the clicked country is not yet configured as a collection market. The country boundary and empty-state detail update without fabricating market observations; the active playback timer is stopped consistently for both configured and unconfigured countries.
