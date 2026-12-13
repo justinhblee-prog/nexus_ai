@@ -6014,19 +6014,28 @@ _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20
 
 
 def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily") -> dict:
-    """Reuse shared public trend data briefly across country-panel requests.
+    """Reuse a workspace-scoped public trend snapshot across its country-panel requests.
 
     The caller must verify the requesting user's workspace membership first.
-    Cached rows are shared public trend data, never tenant-specific workspace data.
+    Even though the returned trend rows are public/shared, keep cache entries
+    workspace-scoped so a future workspace-specific fallback cannot cross tenants.
+    Expired entries are pruned on access to keep the process-local cache bounded.
     """
     now = time.monotonic()
+    cache_key = (str(workspace_id), str(period))
     with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
-        cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(period)
-        if cached and now - cached[0] < _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS:
+        expired = [
+            key for key, value in _HOSTED_TREND_SNAPSHOT_CACHE.items()
+            if now - value[0] >= _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS
+        ]
+        for key in expired:
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(key, None)
+        cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(cache_key)
+        if cached:
             return copy.deepcopy(cached[1])
     result = hosted_workspace_trends(workspace_id, request, period=period)
     with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
-        _HOSTED_TREND_SNAPSHOT_CACHE[period] = (time.monotonic(), copy.deepcopy(result))
+        _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(result))
     return result
 
 
