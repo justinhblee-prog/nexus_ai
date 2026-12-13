@@ -491,6 +491,10 @@
     const replayOverlay = root.querySelector("[data-map-replay-overlay]");
     let replayTimer = null;
     const stopMarketReplay = () => { if (replayTimer !== null) window.clearInterval(replayTimer); replayTimer = null; if (replayToggle) { replayToggle.textContent = tr("재생"); replayToggle.setAttribute("aria-pressed", "false"); } };
+    if (!mapRoot.dataset.marketReplaySelectionBound) {
+      mapRoot.dataset.marketReplaySelectionBound = "true";
+      mapRoot.addEventListener("nexus:market-selection", stopMarketReplay);
+    }
     const renderReplayDay = (index) => {
       if (!replayControl || !replayDate || !replaySummary) return;
       const date = replayDays[Math.max(0, Math.min(replayDays.length - 1, Number(index) || 0))];
@@ -799,6 +803,7 @@
     };
     const load = async (region = "", options = {}) => {
       const normalizedRegion = String(region || "").trim().toUpperCase();
+      if (normalizedRegion !== currentRegion) root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: normalizedRegion } }));
       currentRegion = normalizedRegion;
       currentData = null;
       const requestId = ++requestSequence;
