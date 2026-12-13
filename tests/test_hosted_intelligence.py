@@ -138,6 +138,12 @@ class HostedIntelligenceTests(unittest.TestCase):
                 item = normalize_trend({"topic": "Invalid provider time", "observed_at": timestamp})
                 self.assertEqual(item["observed_at"], "")
 
+    def test_naive_provider_observation_timestamps_are_rejected(self):
+        for timestamp in ("2026-12-03T09:30:00", "2026-12-03 09:30:00"):
+            with self.subTest(timestamp=timestamp):
+                item = normalize_trend({"topic": "Ambiguous local time", "observed_at": timestamp})
+                self.assertEqual(item["observed_at"], "")
+
     def test_snapshot_as_of_compares_timezone_offsets_as_instants(self):
         result = build_intelligence_snapshot([
             {"topic": "Later local clock", "observed_at": "2026-12-03T10:00:00+09:00"},
