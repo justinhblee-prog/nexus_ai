@@ -522,10 +522,22 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         # the scan record to name this exact market before assigning freshness;
         # otherwise a same-named feed from another market could mark this item
         # fresh (or stale) incorrectly.
+        summary_region = (
+            str(source_status.get("region") or "").strip().upper()
+            if isinstance(source_status, dict) else ""
+        )
+        same_name_regions = {
+            str(candidate.get("region") or "").strip().upper()
+            for candidate in all_items
+            if source_name
+            and str(candidate.get("source_name") or "").strip() == source_name
+            and str(candidate.get("region") or "").strip().upper()
+        }
+        unambiguous_legacy_name = not summary_region and same_name_regions == {item_region}
         if (
             not isinstance(source_status, dict)
             or not source_status.get("status")
-            or str(source_status.get("region") or "").strip().upper() != item_region
+            or (summary_region != item_region and not unambiguous_legacy_name)
         ):
             source_status = {}
         if not source_status:
