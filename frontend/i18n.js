@@ -953,4 +953,18 @@
   dictionaries.en["국가 간 트렌드 전파 경로와 시장별 관측 신호"]="Trend propagation routes between countries and observed market signals";
   dictionaries.ja["국가 간 트렌드 전파 경로와 시장별 관측 신호"]="国間のトレンド拡散経路と市場別の観測シグナル";
 
+
+  dictionaries.en["날짜별 관측 기록 재생"]="Replay daily observations";
+  dictionaries.ja["날짜별 관측 기록 재생"]="日別観測記録を再生";
+  dictionaries.en["저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다."]="Only stored daily observations are shown. Missing dates and markets are not interpolated as zero.";
+  dictionaries.ja["저장된 일별 관측만 표시합니다. 미수집 날짜·시장은 0으로 보간하지 않습니다."]="保存済みの日別観測のみを表示します。未収集の日付や市場をゼロとして補間しません。";
+  dictionaries.en["시장 관측 날짜 선택"]="Select market observation date";
+  dictionaries.ja["시장 관측 날짜 선택"]="市場観測日を選択";
+  dictionaries.en["시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다."]="No daily market observation history is available to replay.";
+  dictionaries.ja["시장별 날짜 관측 이력이 없어 재생할 데이터가 없습니다."]="再生できる市場別の日次観測履歴はありません。";
+  dictionaries.en["실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다."]="Global trends by date will appear as observations accumulate. There is not yet enough observed data to build the chart.";
+  dictionaries.ja["실제 관측 이력이 쌓이면 날짜별 글로벌 추이가 표시됩니다. 아직 그래프를 만들 관측 데이터가 없습니다."]="観測履歴が蓄積されると日付別のグローバルトレンドが表示されます。グラフを作成するための観測データはまだありません。";
+  dictionaries.en["이 날짜에 저장된 시장별 관측이 없습니다."]="No market observations were stored for this date.";
+  dictionaries.ja["이 날짜에 저장된 시장별 관측이 없습니다."]="この日に保存された市場別の観測はありません。";
+
 })();
