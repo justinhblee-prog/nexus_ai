@@ -100,25 +100,37 @@ def _caption_overlay(text: str, language: str, width: int, height: int, duration
     from moviepy import ImageClip
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image, "RGBA")
-    font = _font(language, 58)
-    lines = _wrap_caption_lines(text, draw, font, width - 160, max_lines=5)
+    # Keep captions legible and fully inside both portrait and landscape
+    # canvases. A fixed 58px font/300px safe area clipped subtitles on smaller
+    # render profiles (for example 360x640 preview exports).
+    font_size = max(20, min(58, round(height * 0.04)))
+    font = _font(language, font_size)
+    horizontal_margin = max(16, min(55, round(width * 0.05)))
+    max_text_width = max(1, width - (horizontal_margin * 2) - (font_size * 2))
+    lines = _wrap_caption_lines(text, draw, font, max_text_width, max_lines=5)
     if not lines:
         return None
-    line_height = 76
-    block_height = len(lines) * line_height + 48
-    top = max(300, min(height - block_height - 300, int(height * 0.70)))
-    draw.rounded_rectangle(
-        (55, top, width - 55, top + block_height),
-        radius=24, fill=(5, 8, 18, 205),
+    line_height = max(font_size + 4, round(font_size * 1.32))
+    vertical_padding = max(10, round(font_size * 0.45))
+    block_height = len(lines) * line_height + vertical_padding * 2
+    safe_margin = max(12, round(height * 0.035))
+    top = max(
+        safe_margin,
+        min(height - block_height - safe_margin, int(height * 0.70)),
     )
-    y = top + 24
+    draw.rounded_rectangle(
+        (horizontal_margin, top, width - horizontal_margin, top + block_height),
+        radius=max(8, round(font_size * 0.42)), fill=(5, 8, 18, 205),
+    )
+    y = top + vertical_padding
     for line in lines:
         bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
         text_width = bounds[2] - bounds[0]
-        x = max(70, (width - text_width) // 2)
+        x = max(horizontal_margin + 4, (width - text_width) // 2)
+        stroke_width = max(1, round(font_size * 0.05))
         draw.text(
             (x, y), line, font=font, fill=(255, 255, 255, 255),
-            stroke_width=3, stroke_fill=(0, 0, 0, 255),
+            stroke_width=stroke_width, stroke_fill=(0, 0, 0, 255),
         )
         y += line_height
     return ImageClip(np.asarray(image)).with_duration(duration).with_start(start)
