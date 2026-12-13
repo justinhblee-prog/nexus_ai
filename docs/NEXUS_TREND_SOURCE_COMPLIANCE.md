@@ -61,3 +61,8 @@ No Naver API HUB credentials are assumed to exist. This change does not create c
 - Sometrend pricing and free-plan limits: https://some.co.kr/pricing
 - Sometrend terms: https://m.some.co.kr/service/terms
 - retaildb product/transaction data request: https://www.retaildb.or.kr/data/subscribe
+
+
+## Selected-market provider status display
+
+The selected-country detail rail displays per-source outcomes only from the current API response's scan summary and only when the scan record names that market. An absent row is rendered as **no run record**, not as a successful connection or a failed provider. Google Trends is identified only when a matching source appears in that run summary. NAVER DataLab displays its server-side feature flag separately; an enabled flag is not presented as proof of credential validity, budget availability, or a successful provider request. Those checks occur when the user explicitly starts a NAVER lookup. No provider request is triggered by opening the dashboard or selecting a country. All new status copy is localized in Korean, English, and Japanese.
