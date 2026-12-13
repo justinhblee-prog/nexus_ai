@@ -864,10 +864,12 @@
                   const heading = detail.querySelector(".ngi-map-detail-head strong"); const summary = detail.querySelector("[data-map-summary]");
                   const metrics = detail.querySelector(".ngi-map-detail-metrics"); const trends = detail.querySelector(".ngi-map-detail-trends"); const analysis = detail.querySelector(".ngi-market-analysis");
                   if (heading) heading.textContent = localizedCountryName(country) || code;
-                  if (summary) summary.textContent = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
-                  if (metrics) metrics.innerHTML = '<div><small>최신 신호</small><strong>—</strong></div><div><small>이력 관측</small><strong>—</strong></div><div><small>수집 소스</small><strong>—</strong></div>';
-                  if (trends) trends.innerHTML = "<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>";
-                  if (analysis) analysis.innerHTML = "<p>이 국가의 수집 데이터가 구성되어 있지 않습니다.</p>";
+                  const unconfiguredSummary = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다."; 
+                  const noMarketData = "이 국가의 수집 데이터가 구성되어 있지 않습니다."; 
+                  if (summary) { summary.dataset.i18n = unconfiguredSummary; summary.textContent = tr(unconfiguredSummary); }
+                  if (metrics) metrics.innerHTML = `<div><small data-i18n="최신 신호">${esc(tr("최신 신호"))}</small><strong>—</strong></div><div><small data-i18n="이력 관측">${esc(tr("이력 관측"))}</small><strong>—</strong></div><div><small data-i18n="수집 소스">${esc(tr("수집 소스"))}</small><strong>—</strong></div>`;
+                  if (trends) trends.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
+                  if (analysis) analysis.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
                   detail.querySelector(".ngi-detail-loading")?.remove(); detail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail);
                 }
                 return;
