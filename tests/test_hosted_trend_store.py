@@ -947,6 +947,24 @@ def test_market_lead_lag_is_withheld_when_timestamp_bases_are_mixed():
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
 
 
+def test_market_lead_lag_rejects_unknown_but_matching_timestamp_basis():
+    metrics = _cross_market_observation_metrics([
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T09:00:00Z",
+            "timestamp_basis": "provider_local_clock",
+        },
+        {
+            "region": "US",
+            "recorded_at": "2026-12-10T10:00:00Z",
+            "timestamp_basis": "provider_local_clock",
+        },
+    ])
+
+    assert metrics["first_observation_gap"] is None
+    assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
+
 def test_market_lead_lag_uses_basis_of_earliest_observation():
     metrics = _cross_market_observation_metrics([
         {
