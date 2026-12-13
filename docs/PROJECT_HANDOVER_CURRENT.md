@@ -1,3 +1,15 @@
+## Superseding handover — 2026-12-13 — exact-head Preview build
+
+- PR #175 remains OPEN / DRAFT / UNMERGED. Canonical repo `justinhblee-prog/nexus_ai`; branch `fix/nexus-discussed-map-first-dashboard-20261211`; base `integration/nexus-combined-runtime-studio-20261210`; current verified HEAD `dec6594f8a8da8bf95df2cf4ce7aa0c346f1cef2`.
+- Exact-head GitHub Actions: NEXUS validation, UI/runtime, Graphify, and isolated Supabase migration validation all SUCCESS (runs 49100728728, 49100728682, 49100728709, 49100728681 respectively).
+- Exact-head Vercel Preview deployment `dpl_8LrYLkPFZ5YPy9AgnvsZDp9f8GhP` is READY and targets Preview only. URL: https://neural-network-d1xsf59l6-justinhblee-9540.vercel.app . Build logs confirm deployment completed.
+- The Preview is access-protected; unauthenticated retrieval returned login_required. Do not claim authenticated UI smoke tests or signed-in workflow acceptance.
+- Cross-market map arcs remain evidence-gated. No actual source-backed relationship records are established by these checks; never infer propagation from matching titles or timestamp order.
+- Remaining gates: authenticated Preview journey, relationship evidence ingestion, physical Windows GPU/Ollama/WhisperX/Qwen3-TTS acceptance, separately authorized live Supabase migrations, and private-only YouTube E2E approval.
+- No production promotion, live DB write, worker activation, provider publication, merge, main write, force-push/history rewrite, paid upgrade, or alternate hosting.
+
+---
+
 ## Current authoritative handover — 2026-12-13 — propagation evidence gate
 
 ### Repository and review state
