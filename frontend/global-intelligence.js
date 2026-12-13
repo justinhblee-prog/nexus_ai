@@ -656,7 +656,7 @@
         const bend = Math.max(-34, Math.min(34, (x2 - x1) * 0.08));
         const title = `${fromCode} → ${toCode} · ${relationship.evidence_ids.length}개 근거`;
         const revealDelay = Math.min(routeIndex * 180, 1800);
-        return `<path class="ngi-propagation-route is-evidence-backed" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" style="--ngi-route-delay:${revealDelay}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
+        return `<path class="ngi-propagation-route is-evidence-backed" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" pathLength="1" style="--ngi-route-delay:${revealDelay}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
       }).join("");
       const routeLayer = mapRoot.querySelector("[data-map-propagation-routes]");
       if (routeLayer) routeLayer.innerHTML = routeMarkup;
