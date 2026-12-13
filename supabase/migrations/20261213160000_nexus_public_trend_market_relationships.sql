@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS public.public_trend_market_relationships (
   relationship_kind text NOT NULL CHECK (relationship_kind IN ('source_link','documented_association')),
   relationship_status text NOT NULL DEFAULT 'observed_relationship' CHECK (relationship_status = 'observed_relationship'),
   evidence_observation_ids uuid[] NOT NULL CHECK (cardinality(evidence_observation_ids) BETWEEN 2 AND 20),
-  evidence_url text NOT NULL CHECK (evidence_url ~ '^https://([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?))*(?::[0-9]{1,5})?([/?#][^[:space:]]*)?$'),
+  evidence_url text NOT NULL CHECK (evidence_url ~ '^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][^[:space:]]*)?$'),
   CHECK (evidence_url !~ '^https://[^/]*@'),
   reviewed_by text NOT NULL CHECK (length(btrim(reviewed_by)) >= 3),
   review_note text NOT NULL CHECK (length(btrim(review_note)) >= 20),
