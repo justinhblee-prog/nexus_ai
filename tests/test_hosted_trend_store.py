@@ -969,3 +969,16 @@ def test_market_lead_lag_uses_basis_of_earliest_observation():
     assert metrics["first_observation_gap"]["earlier_market"] == "KR"
     assert metrics["first_observation_gap"]["basis"] == "source_observed_at"
     assert metrics["first_observation_gap_status"] == "comparable_timestamp_basis"
+
+def test_naive_market_evidence_timestamp_is_not_assumed_to_be_utc():
+    metrics = _cross_market_observation_metrics([
+        {"region": "KR", "recorded_at": "2026-12-10T10:00:00",
+         "timestamp_basis": "source_observed_at"},
+        {"region": "US", "recorded_at": "2026-12-10T11:00:00+00:00",
+         "timestamp_basis": "source_observed_at"},
+    ])
+
+    assert "KR" not in metrics["by_market"]
+    assert metrics["by_market"]["US"]["first_observed_at"] == "2026-12-10T11:00:00+00:00"
+    assert metrics["first_observation_gap"] is None
+    assert metrics["first_observation_gap_status"] == "insufficient_markets"
