@@ -735,6 +735,17 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.ja["{label}"]', locale)
 
 
+    def test_cross_market_lead_lag_requires_comparable_timestamp_basis(self):
+        self.assertIn('marketMetrics.first_observation_gap_status', self.js)
+        self.assertIn('gapStatus === "comparable_timestamp_basis"', self.js)
+        self.assertIn('["source_observed_at", "signal_record_created_at"].includes(gap.basis)', self.js)
+        self.assertIn('gapStatus === "mixed_or_missing_timestamp_basis"', self.js)
+        self.assertIn('gapStatus === "insufficient_markets"', self.js)
+        self.assertIn('시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다.', self.js)
+        self.assertIn('비교 가능한 시장 관측 기록이 2개 미만입니다.', self.js)
+        self.assertIn('출처 관측 시각 기준', self.i18n)
+        self.assertIn('NEXUS 저장 시각 기준', self.i18n)
+
     def test_cross_language_cards_show_timestamp_provenance_and_recorded_time(self):
         self.assertIn('const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"', self.js)
         self.assertIn('? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";', self.js)
