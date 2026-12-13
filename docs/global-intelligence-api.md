@@ -127,3 +127,10 @@ Country selection also pauses dated-observation playback when the clicked countr
 
 
 For countries outside the configured collection markets, the right-side detail panel remains in place and explicitly reports that collection is not configured. Its summary, metric labels, and empty-state messages use the active KO/EN/JA locale; no market signals are fabricated for countries without configured sources.
+
+
+## Evidence-backed directional market relationships
+
+The hosted intelligence response now includes `relationships`, read from the additive `public_trend_market_relationships` table. Each rendered candidate must have distinct configured endpoint markets, kind `source_link` or `documented_association`, status `observed_relationship`, at least two immutable observation IDs, and a traceable HTTP(S) evidence URL. The migration trigger verifies that the referenced observation IDs are distinct and include persisted observations from both endpoint markets. Browser roles are read-only; only `service_role` can write relationship rows.
+
+If the migration is not installed, the API returns an empty `relationships` array and keeps the dashboard available. Exact-title overlap, canonical identity, timestamp order, and hypotheses are never converted into directional routes. The schema and API reader are now present; a trusted collector/curation writer and live evidence records are still required before real arcs can appear. Applying the migration to live Supabase remains approval-gated.
