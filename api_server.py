@@ -6024,7 +6024,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                         and kind in ("source_link", "documented_association")
                         and status == "observed_relationship"
                         and len(evidence_ids) >= 2
-                        and evidence_url.startswith(("https://", "http://"))
+                        and evidence_url.startswith("https://")
                         and not any(char.isspace() for char in evidence_url)):
                     relationships.append({
                         "from_market": from_market,
