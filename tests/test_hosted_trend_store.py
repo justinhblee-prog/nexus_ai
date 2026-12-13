@@ -63,6 +63,17 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert {entry["evidence_id"] for entry in evidence} == {"obs-kr-ai-001", "obs-us-ai-001"}
     assert {entry["recorded_at"] for entry in evidence} == {"2026-12-02T10:00:00+00:00", "2026-12-02T10:05:00+00:00"}
     assert all("recorded_at" in entry for entry in evidence)
+    market_metrics = result["cross_market_topics"][0]["market_metrics"]
+    assert set(market_metrics["by_market"]) == {"KR", "US"}
+    assert market_metrics["by_market"]["KR"]["observation_count"] == 1
+    assert market_metrics["by_market"]["US"]["observation_count"] == 1
+    assert market_metrics["first_observation_gap"] == {
+        "earlier_market": "KR",
+        "later_market": "US",
+        "elapsed_hours": 0.0,
+        "basis": "first_recorded_observation",
+        "interpretation": "descriptive_only_not_causal",
+    }
     assert result["category_summary"][0]["category"] == "Future Leak"
     assert result["category_summary"][0]["signal_count"] == 2
     assert result["category_summary"][0]["market_count"] == 2
