@@ -850,6 +850,7 @@
             const selectCountry = () => {
               const code = String(point.dataset.mapCountry || "").toUpperCase();
               if (!configuredMarkets.has(code)) {
+                root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }));
                 const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
                 root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }));
                 requestSequence += 1;
