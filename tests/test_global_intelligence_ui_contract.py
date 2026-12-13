@@ -819,3 +819,15 @@ def test_market_observation_replay_controls_and_accessibility_are_localized():
     ):
         assert f'dictionaries.en["{key}"]' in locales
         assert f'dictionaries.ja["{key}"]' in locales
+
+
+def test_market_day_replay_animates_evidence_on_the_world_map():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    assert 'data-map-replay-overlay' in source
+    assert 'data-replay-toggle' in source
+    assert 'data-replay-speed' in source
+    assert 'window.setInterval(tick' in source
+    assert 'stopMarketReplay' in source
+    assert 'ngi-map-point.is-replay-active .ngi-map-dot' in styles
+    assert 'prefers-reduced-motion:reduce' in styles
