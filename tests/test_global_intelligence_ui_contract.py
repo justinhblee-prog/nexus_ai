@@ -143,6 +143,16 @@ def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
     assert "@media(max-width:620px)" in styles
 
 
+def test_evidence_timeline_has_play_pause_and_speed_controls():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'data-evidence-play' in source
+    assert 'data-evidence-speed' in source
+    assert 'window.setInterval' in source
+    assert 'window.clearInterval' in source
+    assert 'play.setAttribute("aria-pressed"' in source
+
+
 def test_cross_market_evidence_cards_expose_immutable_observation_ids():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
