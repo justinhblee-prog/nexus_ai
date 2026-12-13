@@ -1,3 +1,13 @@
+## Latest market empty-state and motion-accessibility fix — 2026-12-13
+
+- PR #175 only. Fixed a real rendering defect in the selected-market trend rail: when a market had no trend rows (or no market was selected), the fallback paragraph markup was a single-quoted JavaScript string, so interpolation expressions appeared literally instead of showing localized copy. Both empty states now use template literals and render the KO/EN/JA translation safely.
+- Added regression assertions for both fallback branches and the absence of the broken single-quoted interpolation.
+- Also disabled the NAVER lookup button's busy pulse under prefers-reduced-motion: reduce; the rest of the lookup loading/status behavior is unchanged.
+- Code/test changes are on fix/nexus-discussed-map-first-dashboard-20261211. Exact-head CI has not yet been verified; no local execution is claimed.
+- PR remains OPEN / DRAFT / UNMERGED. No live DB writes/migrations, worker activation, provider requests, public publishing, production deployment, paid upgrade, merge, main write, force-push, or history rewrite.
+
+---
+
 ## Latest global intelligence error-state hardening — 2026-12-13
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; implementation commits: `0f06ff7e38c37d43a27cba2d0ef55bb80d8c69dd` and `d3ce0cd5bc79aa929e31c33a214b00554360b8c1`.
