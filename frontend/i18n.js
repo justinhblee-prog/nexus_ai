@@ -1000,6 +1000,13 @@
   dictionaries.en["성과 분석 계정 연결 대기"]="Waiting for an analytics account connection";
   dictionaries.ja["성과 분석 계정 연결 대기"]="分析アカウントの接続待ち";
 
+  dictionaries.en["관측 이력 재생 대기"]="Waiting to replay observations"; dictionaries.ja["관측 이력 재생 대기"]="観測履歴の再生待ち";
+  dictionaries.en["날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."]="Choose a date to highlight the markets observed on that day."; dictionaries.ja["날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."]="日付を選択すると、その日に観測された市場が地図上で強調表示されます。";
+  dictionaries.en["선택 날짜 관측"]="Observations on selected date"; dictionaries.ja["선택 날짜 관측"]="選択日の観測";
+  dictionaries.en["재생"]="Play"; dictionaries.ja["재생"]="再生";
+  dictionaries.en["일시정지"]="Pause"; dictionaries.ja["일시정지"]="一時停止";
+  dictionaries.en["속도"]="Speed"; dictionaries.ja["속도"]="速度";
+  dictionaries.en["재생 속도"]="Playback speed"; dictionaries.ja["재생 속도"]="再生速度";
   dictionaries.en["전일 대비"]="vs. previous day";
   dictionaries.ja["전일 대비"]="前日比";
   dictionaries.en["비교 기준 없음"]="No comparison baseline";
