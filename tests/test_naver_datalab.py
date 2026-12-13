@@ -24,6 +24,46 @@ class NaverDataLabAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "disabled"):
                 naver_datalab.fetch_naver_datalab_trends(self.groups, start_date="2026-12-01", end_date="2026-12-08")
 
+    def test_enabled_flag_is_whitespace_and_case_insensitive(self):
+        for enabled_value in (" true ", " TRUE ", "1", " yes ", "ON"):
+            with self.subTest(enabled_value=enabled_value), patch.dict(
+                os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": enabled_value}
+            ):
+                session = Mock()
+                response = Mock(status_code=200)
+                response.json.return_value = {"results": []}
+                session.post.return_value = response
+                result = naver_datalab.fetch_naver_datalab_trends(
+                    self.groups,
+                    start_date="2026-12-01",
+                    end_date="2026-12-08",
+                    budget_guard=Mock(return_value=True),
+                    session=session,
+                )
+                self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
+                session.post.assert_called_once()
+
+    def test_supabase_budget_wrapper_uses_same_normalized_enabled_flag(self):
+        for enabled_value in (" true ", " TRUE ", "1", " yes ", "ON"):
+            with self.subTest(enabled_value=enabled_value), patch.dict(
+                os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": enabled_value}
+            ):
+                session = Mock()
+                response = Mock(status_code=200)
+                response.json.return_value = {"results": []}
+                session.post.return_value = response
+                admin = Mock()
+                admin.reserve_naver_search_trend_request.return_value = True
+                naver_datalab.fetch_naver_datalab_trends_with_supabase_budget(
+                    self.groups,
+                    start_date="2026-12-01",
+                    end_date="2026-12-08",
+                    session=session,
+                    admin_client=admin,
+                )
+                admin.reserve_naver_search_trend_request.assert_called_once()
+                session.post.assert_called_once()
+
     def test_requires_durable_budget_guard_before_network_call(self):
         session = Mock()
         with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget guard"):
