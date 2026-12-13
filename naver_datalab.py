@@ -77,8 +77,16 @@ def fetch_naver_datalab_trends(
         end = date.fromisoformat(end_date)
     except (TypeError, ValueError) as exc:
         raise ValueError("dates must use YYYY-MM-DD") from exc
-    if start.isoformat() != start_date or end.isoformat() != end_date or start < date(2016, 1, 1) or end < start:
-        raise ValueError("invalid NAVER Search Trend date range")
+    today = datetime.now(timezone.utc).date()
+    if (
+        start.isoformat() != start_date
+        or end.isoformat() != end_date
+        or start < date(2016, 1, 1)
+        or end < start
+        or end > today
+        or (end - start).days > 365
+    ):
+        raise ValueError("NAVER Search Trend date range must be valid, non-future, and at most 366 calendar days")
     if time_unit not in {"date", "week", "month"}:
         raise ValueError("time_unit must be date, week, or month")
 
