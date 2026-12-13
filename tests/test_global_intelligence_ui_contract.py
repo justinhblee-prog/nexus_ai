@@ -574,7 +574,12 @@ def test_country_selection_refreshes_only_the_detail_panel_and_keeps_map_mounted
     assert 'liveDetail.replaceWith(nextDetail)' in source
     assert 'return load("", { initial: true });' in source
     assert 'existingDetail.appendChild(loading)' in source
+    assert 'existingDetail.querySelector(".ngi-detail-error")?.remove()' in source
     assert 'if (requestId !== requestSequence) return data' in source
+    assert 'errorBox.className = "ngi-detail-error"' in source
+    assert 'errorBox.setAttribute("role", "alert")' in source
+    assert 'retry.addEventListener("click", () => load(normalizedRegion))' in source
+    assert 'summary.textContent = (window.NEXUS_I18N' not in source
 
 
 def test_country_detail_loading_is_inline_and_reduced_motion_safe():
