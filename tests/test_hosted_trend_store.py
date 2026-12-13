@@ -881,3 +881,41 @@ def test_history_matches_same_article_when_provider_name_is_missing_or_changes()
     ]
     assert [entry["source_score"] for entry in item["history"]] == [10, 15]
     assert result["market_summary"]["KR"]["observation_count"] == 3
+
+
+
+def test_same_provider_label_cannot_borrow_freshness_from_another_market():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "Shared Feed",
+             "source_url": "https://feed.example/kr", "created_at": "2026-12-09T01:00:00Z", "rank_no": 1},
+            {"region": "US", "topic": "AI agents", "source_name": "Shared Feed",
+             "source_url": "https://feed.example/us", "created_at": "2026-12-09T01:00:00Z", "rank_no": 1},
+        ],
+        [{
+            "status": "partial", "completed_at": "2026-12-09T02:00:00Z",
+            "source_summary": {
+                "Shared Feed": {
+                    "region": "US", "status": "success", "item_count": 1,
+                    "source_url": "https://feed.example/us",
+                },
+                "KR feed record": {
+                    "region": "KR", "status": "failed", "item_count": 0,
+                    "source_url": "https://feed.example/kr",
+                },
+            },
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+
+    by_region = {item["region"]: item for item in result["items"]}
+    assert by_region["KR"]["source_status"] == "failed"
+    assert by_region["KR"]["stale"] is True
+    assert by_region["US"]["source_status"] == "success"
+    assert by_region["US"]["stale"] is False
+    coverage = {item["region"]: item for item in result["country_coverage"]}
+    assert coverage["KR"]["coverage_status"] == "stale_only"
+    assert coverage["US"]["coverage_status"] == "observed"
