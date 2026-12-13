@@ -1036,6 +1036,11 @@
   dictionaries.en["선택 시장의 이번 실행별 소스 상태 기록이 없습니다."]="No per-source run status was recorded for this market in this response."; dictionaries.ja["선택 시장의 이번 실행별 소스 상태 기록이 없습니다."]="この応答には選択市場のソース別実行状況の記録がありません。";
   dictionaries.en["실행 기록에서 상태 확인"]="Status found in run records"; dictionaries.ja["실행 기록에서 상태 확인"]="実行記録で状態を確認";
   dictionaries.en["이번 실행 기록 없음"]="No record in this run"; dictionaries.ja["이번 실행 기록 없음"]="今回の実行記録なし";
+  dictionaries.en["Google Trends 실행 결과"]="Google Trends · {success} successful / {failed} failed · {signals} observed signals"; dictionaries.ja["Google Trends 실행 결과"]="Google Trends・成功 {success} / 失敗 {failed}・観測シグナル {signals}件";
+  dictionaries.en["NAVER 요청 진행 중"]="NAVER request in progress"; dictionaries.ja["NAVER 요청 진행 중"]="NAVERリクエスト実行中";
+  dictionaries.en["NAVER 조회 성공"]="NAVER lookup succeeded ({count} groups)"; dictionaries.ja["NAVER 조회 성공"]="NAVER照会成功（{count}グループ）";
+  dictionaries.en["NAVER 조회 완료 · 관측값 없음"]="NAVER lookup completed · no observations"; dictionaries.ja["NAVER 조회 완료 · 관측값 없음"]="NAVER照会完了・観測値なし";
+  dictionaries.en["NAVER 조회 실패"]="NAVER lookup failed"; dictionaries.ja["NAVER 조회 실패"]="NAVER照会失敗";
   dictionaries.en["기능 활성 · 요청 시 인증 및 월간 예산 확인"]="Feature enabled · credentials and monthly budget checked on request"; dictionaries.ja["기능 활성 · 요청 시 인증 및 월간 예산 확인"]="機能有効・リクエスト時に認証と月間予算を確認";
   dictionaries.en["기능 비활성 · 관리자 설정 필요"]="Feature disabled · administrator configuration required"; dictionaries.ja["기능 비활성 · 관리자 설정 필요"]="機能無効・管理者設定が必要";
   dictionaries.en["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."]="An enabled feature does not mean collection succeeded. NAVER is queried only after an explicit user action."; dictionaries.ja["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."]="機能が有効でも収集成功を意味しません。NAVERへの照会はユーザーが明示的に実行した場合のみ行われます。";
