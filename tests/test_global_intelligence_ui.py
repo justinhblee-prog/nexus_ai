@@ -468,6 +468,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('evidenceIds.length >= 2 && evidenceIds.every((id) => selectedEvidenceIds.has(id))', self.js)
         self.assertIn('selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)', self.js)
         self.assertIn('Relationship rows are workspace-wide; only show one on this trend', self.js)
+        self.assertIn("실제 확산이나 인과관계를 증명하지 않습니다", self.js)
+        self.assertIn('"이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."', self.i18n)
 
     def test_pipeline_stages_render_as_readable_status_cards(self):
         self.assertIn(".ngi-pipeline-flow{display:grid", self.css)
