@@ -1,3 +1,13 @@
+## Latest implementation batch — 2026-12-13 — evidence UUID canonicalization
+
+- PR #175 branch: `fix/nexus-discussed-map-first-dashboard-20261211`; latest documentation commit `9363332869f3ccefdae2bad386dc7c74b0a3bab7`.
+- Fixed a real validation mismatch in the manual cross-market relationship writer: UUIDs are canonicalized to lowercase before duplicate detection, matching PostgreSQL UUID semantics. Case-variant duplicate observation IDs are now rejected during dry-run validation rather than failing later at insertion.
+- Code commit `608f2320ecc8d1f3274a91faa421d2753ff4758a`; regression test commit `98714675bded05846b9273e6cdb86d1143267b3e`; ledger entry added.
+- Exact-head CI runs on the test commit: NEXUS validation `49115303249`, UI/runtime `49115303231`, Graphify `49115303240`, isolated Supabase `49115303242`. These were in progress at the time of the code commit; recheck the final branch tip before claiming verification.
+- Vercel remains blocked by the Free/Hobby daily build limit. No deployment retry, paid upgrade, live DB write/migration, worker activation, public provider posting, merge, main write, force-push, or history rewrite.
+
+---
+
 ## Authoritative verification — 2026-12-13 — SQL migration repair
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; current verified commit `cbd91beb4a0f5ea3fdf32a30f4a2458db7483a69`. PR remains OPEN / DRAFT / UNMERGED; no merge or base-branch write.
