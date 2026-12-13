@@ -838,6 +838,13 @@ def test_market_day_replay_animates_evidence_on_the_world_map():
     assert 'prefers-reduced-motion:reduce' in styles
 
 
+def test_market_selection_stops_active_map_day_replay():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'mapRoot.addEventListener("nexus:market-selection", stopMarketReplay)' in source
+    assert 'root.dispatchEvent(new CustomEvent("nexus:market-selection"' in source
+    assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection"') < source.index("currentRegion = normalizedRegion;")
+
+
 def test_market_replay_controls_and_map_overlay_are_localized():
     locales = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     for key in ("관측 이력 재생 대기", "날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다.", "선택 날짜 관측", "재생", "일시정지", "속도", "재생 속도"):
