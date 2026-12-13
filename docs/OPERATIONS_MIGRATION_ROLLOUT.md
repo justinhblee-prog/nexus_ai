@@ -1,3 +1,5 @@
+> **Superseding safety note — 2026-12-13:** The candidate PR has advanced to `ee6380a739db1ba332ba637a4ba52a12841fb7ef` (PR #175, still Draft). Since the read-only snapshot referenced below, the repository added `supabase/migrations/20261213160000_nexus_public_trend_market_relationships.sql`. The seven-file inventory below is therefore a historical snapshot, **not a complete current pending-migration list**. Do not execute this runbook or apply any subset based on that old count. A fresh live migration-ledger/schema preflight and exact-head review are mandatory after explicit owner approval. The new relationship migration has passed isolated CI replay only; it has not been applied to live Supabase.
+
 # NEXUS Live Supabase Migration Rollout Runbook
 
 **Status:** Prepared from the 2026-12-11 read-only reconciliation. NOT approved or executed.  
