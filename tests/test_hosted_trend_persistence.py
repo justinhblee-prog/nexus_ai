@@ -233,15 +233,24 @@ class SharedTrendStoreTests(unittest.TestCase):
 
 
 class SharedTrendPersistenceTests(unittest.TestCase):
-    def test_free_collector_workflow_is_scheduled_and_secret_guarded(self):
+    def test_free_collector_workflow_is_manual_opt_in_and_secret_guarded(self):
         workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
         self.assertIn('cron: "17 */6 * * *"', workflow)
         self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("NEXUS_TREND_COLLECTOR_ENABLED", workflow)
         self.assertIn("NEXUS_SUPABASE_URL", workflow)
         self.assertIn("NEXUS_SUPABASE_SECRET_KEY", workflow)
         self.assertIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", workflow)
         self.assertIn("from hosted_trend_worker import run_once", workflow)
         self.assertIn("No Supabase writes were made", workflow)
+
+    def test_scheduled_and_push_collector_events_are_fail_closed(self):
+        workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        manual_only_gate = 'elif [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then'
+        self.assertIn(manual_only_gate, workflow)
+        self.assertIn('elif [[ "${CONFIRM_LIVE_WRITE,,}" != "true" ]]; then', workflow)
+        self.assertLess(workflow.index(manual_only_gate), workflow.index("from hosted_trend_worker import run_once"))
+        self.assertIn("Live Supabase writes are permitted only for an explicitly confirmed manual workflow_dispatch run.", workflow)
 
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
         migration = Path("supabase/migrations/20261204142005_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
