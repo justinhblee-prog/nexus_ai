@@ -224,6 +224,19 @@ def test_selected_market_analysis_copy_is_localized_in_english_and_japanese():
     for phrase in ("시장 변화 분석", "변화율 측정", "상승 신호", "하락 신호", "주요 카테고리", "관측 출처 수", "시장 내 주요 변화 신호"):
         assert phrase in source
 
+def test_selected_market_analysis_renders_every_label_through_locale_translation():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    for phrase in (
+        "시장 변화 분석", "변화율 측정", "상승 신호", "하락 신호",
+        "주요 카테고리", "관측 출처 수",
+        "변화율이 실제 제공된 신호만 집계합니다.",
+        "시장 내 주요 변화 신호", "변화율 자료 미제공",
+        "제목 미확인", "상승", "하락", "유지",
+    ):
+        assert f'tr("{phrase}")' in source
+    assert 'aria-label="${esc(tr("시장 변화 분석"))}"' in source
+
 class TestGlobalIntelligenceDynamicCopyTranslations(unittest.TestCase):
     def test_remaining_global_intelligence_dynamic_copy_is_translated_in_english_and_japanese(self):
         import json
