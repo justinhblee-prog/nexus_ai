@@ -61,6 +61,10 @@ class MarketRelationshipWriterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MODULE.validate_candidate(candidate)
         candidate = self.candidate()
+        candidate["evidence_url"] = "http://example.org/report"
+        with self.assertRaises(ValueError):
+            MODULE.validate_candidate(candidate)
+        candidate = self.candidate()
         candidate["relationship_kind"] = "exact_title_match"
         with self.assertRaises(ValueError):
             MODULE.validate_candidate(candidate)
