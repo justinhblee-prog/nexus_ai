@@ -1,3 +1,14 @@
+## NEXUS-PR175-EXACT-HEAD-RECONCILIATION-20261213
+
+- **Current PR #175 HEAD:** `78a7ae1bf3109cf4274098fd8b500979d2c38df8` on `fix/nexus-discussed-map-first-dashboard-20261211`; PR remains OPEN / DRAFT / UNMERGED.
+- **Exact-head CI:** NEXUS validation run `49102373880`, Graphify `49102373883`, NEXUS UI/runtime `49102373868`, and isolated Supabase migration validation `49102373956` all completed SUCCESS.
+- Older ledger entries below preserve the implementation commit and verification snapshot recorded when each task was completed. Their historical HEAD labels are not claims about the current branch tip.
+- **Preview:** the last READY Preview contains application source SHA `dec6594f8a8da8bf95df2cf4ce7aa0c346f1cef2`; later commits are documentation-only. A new Preview request for the current documentation HEAD was rejected by Vercel HTTP 402 due to the Free daily deployment limit (retry window 24 hours). The current branch tip is not deployed.
+- **Current map semantics:** chronological observation replay never creates map routes. Only explicit `source_link` / `documented_association` relationships with `observed_relationship` status and immutable evidence IDs may render a route. The current API does not emit such relationships for ordinary exact-title overlap, so no route is drawn for those groups.
+- No live DB mutation, migration application, worker activation, provider publication, merge, main write, Production deployment, paid upgrade, or metered browser automation was performed.
+
+---
+
 ## NEXUS-CROSS-MARKET-OBSERVATION-METRICS-20261213
 
 - **Status: VERIFIED — exact PR #175 tip `24e88d1`; all four NEXUS-owned workflows SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
