@@ -1029,6 +1029,8 @@
   dictionaries.ja["근거 링크 미제공"]="根拠リンクはありません";
   dictionaries.en["지도 연결선의 출처 근거"]="Source evidence for map connections";
   dictionaries.ja["지도 연결선의 출처 근거"]="地図上の接続を裏付ける出典";
+  dictionaries.en["이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."]="This connection records a documented relationship between markets; it does not prove actual spread or causation.";
+  dictionaries.ja["이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."]="この接続は文書に記録された市場間の関係を示すもので、実際の拡散や因果関係を証明するものではありません。";
 
   // NAVER DataLab on-demand comparison in the selected market detail rail.
   dictionaries.en["NAVER 검색 트렌드 비교"]="NAVER search trend comparison"; dictionaries.ja["NAVER 검색 트렌드 비교"]="NAVER検索トレンド比較";
