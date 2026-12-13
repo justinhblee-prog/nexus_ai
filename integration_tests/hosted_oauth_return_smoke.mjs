@@ -209,7 +209,7 @@ try {
       }
       return json({
         status: "not_connected",
-        note: "Mocked Analytics is not connected.",
+        note: "YouTube 계정이 연결되지 않았습니다. 계정을 연결하면 실제 성과 지표를 확인할 수 있습니다.",
         channels: []
       });
     }
@@ -265,7 +265,7 @@ try {
   });
   await page.waitForSelector("#view-studio.active", { timeout: 10000 });
   await page.waitForFunction(() =>
-    document.querySelector("#heading")?.textContent === "AI Content Studio"
+    document.querySelector("#heading")?.textContent === "AI 콘텐츠 스튜디오"
   );
   const channelOptions = await page.locator("#channel option").allTextContents();
   if (!channelOptions.some(value => value.includes("NEXUS Test Channel"))) {
@@ -287,7 +287,7 @@ try {
   }
   await page.locator('[data-view="publishing"]').click();
   await page.locator('[data-open-account-management]').click();
-  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "Settings");
+  await page.waitForFunction(() => document.querySelector("#heading")?.textContent === "워크스페이스 설정");
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
   if (new URL(page.url()).pathname !== "/") {
     throw new Error("Account management left the authenticated NEXUS workspace");
@@ -676,7 +676,7 @@ try {
   failAnalytics = true;
   await page.locator("#refresh-analytics").click();
   await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("analytics unavailable"));
-  if (!(await page.locator("#analytics-status").innerText()).includes("Mocked Analytics is not connected.")) {
+  if (!(await page.locator("#analytics-status").innerText()).includes("YouTube 계정이 연결되지 않았습니다.")) {
     throw new Error("A failed Analytics refresh overwrote the last successful snapshot");
   }
   if (await page.locator("#refresh-analytics").isDisabled()) {
