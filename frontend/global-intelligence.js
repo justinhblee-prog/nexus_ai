@@ -194,14 +194,22 @@
     const selectedSourceMarkup = selectedSourceEntries.map(([name, item]) => {
       const state = item.status === "success" ? "success" : item.status === "failed" ? "failed" : "unknown";
       const label = state === "success" ? tr("수집 성공") : state === "failed" ? tr("수집 실패") : tr("상태 미확인");
-      return `<div class="ngi-market-source-row"><span class="ngi-source-state is-${state}"></span><strong>${esc(name)}</strong><small>${esc(label)}</small></div>`;
+      const count = Number.isFinite(Number(item.item_count)) ? Math.max(0, Number(item.item_count)) : null;
+      return `<div class="ngi-market-source-row"><span class="ngi-source-state is-${state}"></span><strong>${esc(name)}</strong><small>${esc(label)}${count === null ? "" : " · " + number(count) + "개 신호"}</small></div>`;
     }).join("");
+    const googleTrendEntries = selectedSourceEntries.filter(([name]) => /google.*trends/i.test(name));
+    const googleSuccessCount = googleTrendEntries.filter(([, item]) => item.status === "success").length;
+    const googleFailedCount = googleTrendEntries.filter(([, item]) => item.status === "failed").length;
+    const googleSignalCount = googleTrendEntries.reduce((sum, [, item]) => sum + Math.max(0, Number(item.item_count) || 0), 0);
+    const googleTrendStatus = googleTrendEntries.length
+      ? tr("Google Trends 실행 결과").replace("{success}", String(googleSuccessCount)).replace("{failed}", String(googleFailedCount)).replace("{signals}", String(googleSignalCount))
+      : tr("이번 실행 기록 없음");
     const naverGateEnabled = data.naver_datalab_enabled === true;
     const selectedProviderStatusMarkup = selectedRegion ? `<section class="ngi-market-source-status" aria-label="선택 시장별 수집 소스 상태">
       <div class="ngi-market-source-heading"><strong>${esc(tr("시장별 소스 상태"))}</strong><small>${esc(tr("이번 API 응답에 포함된 실행 기록만 표시합니다."))}</small></div>
       ${selectedSourceMarkup || `<p>${esc(tr("선택 시장의 이번 실행별 소스 상태 기록이 없습니다."))}</p>`}
-      <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(tr(selectedSourceEntries.some(([name]) => /google.*trends/i.test(name)) ? "실행 기록에서 상태 확인" : "이번 실행 기록 없음"))}</small></div>
-      <div class="ngi-market-provider-row"><strong>NAVER DataLab</strong><small>${esc(tr(naverGateEnabled ? "기능 활성 · 요청 시 인증 및 월간 예산 확인" : "기능 비활성 · 관리자 설정 필요"))}</small></div>
+      <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(googleTrendStatus)}</small></div>
+      <div class="ngi-market-provider-row"><strong>NAVER DataLab</strong><small data-naver-provider-status>${esc(tr(naverGateEnabled ? "기능 활성 · 요청 시 인증 및 월간 예산 확인" : "기능 비활성 · 관리자 설정 필요"))}</small></div>
       <p class="ngi-disclaimer">${esc(tr("기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."))}</p>
     </section>` : "";
 
@@ -967,6 +975,8 @@
       button.setAttribute("aria-busy", "true");
       button.textContent = translate("NAVER 조회 중…");
       results.textContent = translate("NAVER 검색 관심도를 조회하고 있습니다.");
+      const providerStatus = detail?.querySelector("[data-naver-provider-status]");
+      if (providerStatus) providerStatus.textContent = translate("NAVER 요청 진행 중");
       try {
         const response = await fetch(baseUrl + "/naver-datalab", {
           method: "POST", credentials: "include",
@@ -986,6 +996,7 @@
         const payload = await response.json();
         if (!results.isConnected || currentRegion !== region) return;
         const groups = Array.isArray(payload.results) ? payload.results : [];
+        if (providerStatus) providerStatus.textContent = translate(groups.length ? "NAVER 조회 성공" : "NAVER 조회 완료 · 관측값 없음").replace("{count}", String(groups.length));
         results.replaceChildren();
         if (!groups.length) {
           results.textContent = translate("선택한 검색어의 NAVER 관측 결과가 없습니다.");
@@ -1025,7 +1036,10 @@
         note.textContent = translate("각 검색어 그룹의 최고 관심도를 100으로 표시한 상대지수입니다. 결과는 저장되지 않았습니다.");
         results.appendChild(note);
       } catch (error) {
-        if (results.isConnected && currentRegion === region) results.textContent = translate(error?.message || "NAVER 검색 관심도 조회에 실패했습니다.");
+        if (results.isConnected && currentRegion === region) {
+          results.textContent = translate(error?.message || "NAVER 검색 관심도 조회에 실패했습니다.");
+          if (providerStatus) providerStatus.textContent = translate("NAVER 조회 실패");
+        }
       } finally {
         if (button.isConnected) {
           button.disabled = false;
