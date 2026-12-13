@@ -75,8 +75,31 @@ def validate_candidate(candidate: dict) -> dict:
     }
 
 
+def validate_supabase_base_url(value: str) -> str:
+    candidate = str(value or "").strip()
+    if not candidate or re.search(r"[\\s\\\\]", candidate):
+        raise ValueError("NEXUS_SUPABASE_URL must be a valid HTTPS origin")
+    try:
+        parsed = urlsplit(candidate)
+        _ = parsed.port
+    except ValueError as exc:
+        raise ValueError("NEXUS_SUPABASE_URL must be a valid HTTPS origin") from exc
+    if (
+        parsed.scheme.lower() != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("NEXUS_SUPABASE_URL must be an HTTPS origin without credentials, path, query, or fragment")
+    return f"https://{parsed.netloc}"
+
+
 def persist(row: dict, base_url: str, service_key: str) -> dict:
-    url = base_url.rstrip("/") + "/rest/v1/public_trend_market_relationships"
+    origin = validate_supabase_base_url(base_url)
+    url = origin + "/rest/v1/public_trend_market_relationships"
     request = Request(
         url,
         data=json.dumps(row).encode("utf-8"),
@@ -114,8 +137,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         base_url = os.getenv("NEXUS_SUPABASE_URL", "").strip()
         service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
-        if not base_url.startswith("https://") or not service_key:
-            raise ValueError("NEXUS_SUPABASE_URL (HTTPS) and SUPABASE_SERVICE_ROLE_KEY are required for --apply")
+        if not service_key:
+            raise ValueError("SUPABASE_SERVICE_ROLE_KEY is required for --apply")
         result = persist(row, base_url, service_key)
         print(json.dumps({"persisted": True, "result": result}, ensure_ascii=False, indent=2))
         return 0
