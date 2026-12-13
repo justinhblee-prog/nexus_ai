@@ -1,3 +1,12 @@
+## Superseding handover — evidence observation retention — 2026-12-13
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211` adds migration `20261213180000_nexus_preserve_relationship_evidence.sql`.
+- Relationship evidence UUIDs are now protected against concurrent deletion during relationship validation (`FOR KEY SHARE`) and against later deletion or mutation of the referenced observation UUID/market while a relationship cites it. Remove the reviewed relationship first through the authorized service-role path before deleting/changing its evidence.
+- Static regression test added at `tests/test_relationship_evidence_retention_migration.py`. Exact-head GitHub Actions validation is pending; do not call this migration verified until isolated Supabase replay/lint and all required checks finish.
+- No live Supabase request/write/migration, worker activation, provider publication, deploy, merge, main write, force-push, or history rewrite.
+
+---
+
 ## Superseding handover — 2026-12-13 — relationship writer validation
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 remains OPEN / DRAFT / UNMERGED on `fix/nexus-discussed-map-first-dashboard-20261211`. Never use the retired Shorts repository.
