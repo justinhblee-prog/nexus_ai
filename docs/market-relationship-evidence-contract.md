@@ -1,6 +1,6 @@
 # Cross-market relationship evidence contract
 
-Status: schema and database contract added on 2026-12-13; API reader, ingestion writer, and end-to-end map verification remain pending.
+Status: schema, authenticated API reader, map renderer, and dry-run/manual curation writer implemented on 2026-12-13. Live evidence records and live migration remain pending explicit approval.
 
 ## Purpose
 
@@ -10,25 +10,26 @@ The Global Intelligence map may draw a directional country-to-country arc only w
 
 Migration: `20261213160000_nexus_public_trend_market_relationships.sql`
 
-Each row records:
+Each row records distinct configured markets, a supported relationship kind, 2–20 distinct observation UUIDs, and an HTTP(S) source document. A database trigger verifies that the referenced append-only observations include both endpoint markets. Browser roles cannot write.
 
-- `from_region` and `to_region`: distinct configured market codes.
-- `relationship_kind`: `source_link` or `documented_association`.
-- `relationship_status`: `observed_relationship`.
-- `evidence_observation_ids`: 2–20 distinct IDs from the append-only observation store. A database trigger rejects rows unless at least one referenced observation belongs to each endpoint market.
-- `evidence_url`: an HTTP(S) source document that explicitly supports the association.
+## Manual curation writer
 
-The table is readable by authenticated users and writable only by `service_role`. The trigger function is not executable by browser roles.
+Run `python scripts/curate_market_relationship.py candidate.json` for validation and a dry-run preview. This makes no network request and performs no database write.
 
-## Writer acceptance rules
+A candidate must include:
+- `explicit_relationship_confirmed: true`, attesting that a human reviewer read the cited document and confirmed that it explicitly links the two markets;
+- reviewer identity and a substantive review note;
+- distinct configured `from_region` and `to_region`;
+- `source_link` or `documented_association`;
+- 2–20 distinct persisted observation UUIDs, including at least one observation from each market (the database trigger is authoritative);
+- an HTTP(S) evidence URL.
 
-A future collector or curator may write a relationship only when the cited source explicitly links the two markets or a documented association. It must not infer direction from first-seen timestamps, rank, title similarity, language similarity, or shared canonical identity. The writer must supply persisted observation IDs from both endpoint markets and a traceable source URL. If those conditions are not met, it must store no relationship.
+Only an operator who has explicitly authorized the live write may pass `--apply`, with `NEXUS_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set in the environment. The writer does not activate a worker, schedule collection, infer relationships, or expose the service key to browser code. It intentionally does not fetch or judge the source document automatically; human review is required.
 
-## Remaining integration
+## Map rendering
 
-- Add a service-side ingestion/curation writer that validates source documents and persists the relationship records.
-- Add a read path to the authenticated Global Intelligence API and expose normalized `relationships` records to the map renderer.
-- Add integration coverage proving a valid record draws one arc and missing, malformed, single-market, or unverified evidence draws none.
-- Apply the additive migration to live Supabase only after an explicitly approved backup and change window. CI migration replay is not a live deployment.
+The authenticated intelligence API exposes only validated persisted rows. The map draws an arc only for an explicit relationship with both endpoint markets, supported kind/status, and evidence IDs. The selected trend detail panel separately discloses observed market overlap and chronology; neither is represented as propagation causality. No rows means no arcs.
 
-Until the reader and writer are complete and live evidence exists, the map correctly renders no directional arcs. This migration alone does not make the feature operational.
+## Deployment boundary
+
+The migration has passed isolated local Supabase replay and lint. It has not been applied to live Supabase. No live records have been inserted. Apply the additive migration only after an explicitly approved backup and change window.
