@@ -74,6 +74,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('String(item.region || "").trim().toUpperCase() === selectedRegion', self.js)
         self.assertIn('data.naver_datalab_enabled === true', self.js)
         self.assertIn('이번 실행 기록 없음', self.js)
+        self.assertIn('googleTrendEntries = selectedSourceEntries.filter(([name]) => /google.*trends/i.test(name))', self.js)
+        self.assertIn('item_count', self.js)
+        self.assertIn('data-naver-provider-status', self.js)
+        self.assertIn('NAVER 조회 성공', self.js)
+        self.assertIn('NAVER 조회 실패', self.js)
+        for label in ("Google Trends 실행 결과", "NAVER 요청 진행 중", "NAVER 조회 성공", "NAVER 조회 실패"):
+            self.assertIn(f'dictionaries.en["{label}"]', self.i18n)
+            self.assertIn(f'dictionaries.ja["{label}"]', self.i18n)
         self.assertIn('기능 활성은 실제 수집 성공을 뜻하지 않습니다.', self.js)
         for label in ("시장별 소스 상태", "이번 API 응답에 포함된 실행 기록만 표시합니다.", "기능 비활성 · 관리자 설정 필요"):
             self.assertIn(label, self.js)
