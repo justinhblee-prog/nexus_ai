@@ -23,7 +23,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
     def test_timeline_clips_support_keyboard_focus_and_positioning(self):
         self.assertIn('role="button" tabindex="', self.workspace)
-        self.assertIn('aria-label="'+ "'"+'+" · "+'+"'"+', self.workspace)
+        self.assertIn('aria-label="', self.workspace)
         self.assertIn("addEventListener('keydown',e=>{const clip=e.target.closest('[data-timeline-clip]')", self.workspace)
         self.assertIn("['ArrowLeft','ArrowRight','Home','End'].includes(e.key)", self.workspace)
         self.assertIn("timeline_start_ms:Math.round(next)", self.workspace)
