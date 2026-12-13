@@ -308,7 +308,7 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
     height = int(profile.get("height") or 1920)
     fps = float(profile.get("fps_num") or 30) / float(profile.get("fps_den") or 1)
     tracks = sorted(project.get("tracks") or [], key=lambda item: int(item.get("order", 0)))
-    target_audio_language = str(caption_language or "").split("-")[0].lower()
+    target_audio_language = str(caption_language or "").replace("_", "-").split("-")[0].lower()
     media_tracks = [
         track for track in tracks
         if track.get("kind") in {"video", "image", "audio"}
