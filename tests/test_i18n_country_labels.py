@@ -47,7 +47,19 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
         '트렌드 승인 대기',
         '최종 검수 대기',
         '활성 채널',
-        'YouTube Analytics 연결 상태를 확인하고 있습니다.',
+        'YouTube 성과 데이터 연결 상태를 확인하고 있습니다.',
+        '글로벌 성과 분석',
+        '실제 성과 데이터 새로고침',
+        '운영 인텔리전스',
+        '트렌드 탐색',
+        'AI 콘텐츠 스튜디오',
+        '검토 및 승인',
+        '게시 및 계정',
+        '성과 및 수익 분석',
+        '운영 자동화',
+        '워크스페이스 설정',
+        '성과 데이터 상태',
+        '성과 데이터가 없습니다.',
         '위임 내역을 불러오는 중입니다.',
         '트렌드 승인 요청을 불러오는 중입니다.',
         '제작 시작 승인 요청을 불러오는 중입니다.',
@@ -61,6 +73,19 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
             with self.subTest(korean=korean):
                 self.assertIn(f'dictionaries.en[{json.dumps(korean, ensure_ascii=False)}]=', source)
                 self.assertIn(f'dictionaries.ja[{json.dumps(korean, ensure_ascii=False)}]=', source)
+
+
+    def test_workspace_view_headings_use_korean_source_copy(self):
+        html = (Path(__file__).resolve().parents[1] / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("analytics:'성과 및 수익 분석'", html)
+        self.assertIn("discovery:'트렌드 탐색'", html)
+        self.assertIn("studio:'AI 콘텐츠 스튜디오'", html)
+        self.assertIn("review:'검토 및 승인'", html)
+        self.assertIn("publishing:'게시 및 계정'", html)
+        self.assertIn("operations:'운영 자동화'", html)
+        self.assertIn("settings:'워크스페이스 설정'", html)
+        self.assertNotIn("analytics:'Analytics'", html)
+
 
 
     def test_header_workspace_modes_use_product_language_in_all_locales(self):
