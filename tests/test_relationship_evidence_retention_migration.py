@@ -23,6 +23,8 @@ class RelationshipEvidenceRetentionMigrationTests(unittest.TestCase):
         )
         self.assertIn("OLD.observation_id = ANY(relationship.evidence_observation_ids)", self.sql)
         self.assertIn("observation is retained as evidence for a market relationship", self.sql)
+        self.assertIn("IF TG_OP = 'DELETE' THEN", self.sql)
+        self.assertIn("RETURN NEW;", self.sql)
 
     def test_guard_function_is_not_executable_by_browser_roles(self):
         self.assertIn(
