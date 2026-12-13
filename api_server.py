@@ -6011,6 +6011,7 @@ def hosted_workspace_naver_datalab_trends(
 _HOSTED_TREND_SNAPSHOT_CACHE = {}
 _HOSTED_TREND_SNAPSHOT_CACHE_LOCK = threading.Lock()
 _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20
+_HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES = 256
 
 
 def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily") -> dict:
@@ -6032,10 +6033,15 @@ def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period:
             _HOSTED_TREND_SNAPSHOT_CACHE.pop(key, None)
         cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(cache_key)
         if cached:
+            # Dict insertion order provides a small process-local LRU policy.
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(cache_key, None)
+            _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = cached
             return copy.deepcopy(cached[1])
     result = hosted_workspace_trends(workspace_id, request, period=period)
     with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
         _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(result))
+        while len(_HOSTED_TREND_SNAPSHOT_CACHE) > _HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES:
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(next(iter(_HOSTED_TREND_SNAPSHOT_CACHE)), None)
     return result
 
 
