@@ -20,6 +20,22 @@ class OAuthPKCEVerifierCleanupMigrationTests(unittest.TestCase):
         self.assertIn("consumed_at is not null or expires_at <= now()", store_rpc)
         self.assertLess(store_rpc.index("set code_verifier = null"), store_rpc.index("insert into private.youtube_oauth_states"))
 
+    def test_store_rpc_rejects_null_required_pkce_state_fields(self):
+        store_rpc = self.sql.split("create or replace function public.store_youtube_oauth_state", 1)[1]
+        store_rpc = store_rpc.split("create or replace function public.consume_youtube_oauth_state", 1)[0]
+        for required_check in (
+            "p_state_hash is null",
+            "p_user_id is null",
+            "p_workspace_id is null",
+            "p_provider is distinct from 'youtube'",
+            "p_redirect_uri is null",
+            "p_return_uri is null",
+            "p_code_verifier is null",
+            "p_expires_at is null",
+        ):
+            with self.subTest(required_check=required_check):
+                self.assertIn(required_check, store_rpc)
+
     def test_consume_rpc_returns_verifier_once_and_clears_persisted_copy(self):
         self.assertIn("create or replace function public.consume_youtube_oauth_state", self.sql)
         self.assertIn("for update", self.sql)
