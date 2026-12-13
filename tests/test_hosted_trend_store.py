@@ -24,8 +24,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
             },
         }],
         [
-            {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
-            {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"observation_id": "obs-kr-ai-001", "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"observation_id": "obs-us-ai-001", "region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
         ],
     ]
 
@@ -60,6 +60,7 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert [entry["region"] for entry in evidence] == ["US", "KR"]
     assert {entry["source_name"] for entry in evidence} == {"Google Trends KR", "Google Trends US"}
     assert all(entry["source_url"].startswith("https://trends.google.com/") for entry in evidence)
+    assert {entry["evidence_id"] for entry in evidence} == {"obs-kr-ai-001", "obs-us-ai-001"}
     assert {entry["recorded_at"] for entry in evidence} == {"2026-12-02T10:00:00+00:00", "2026-12-02T10:05:00+00:00"}
     assert all("recorded_at" in entry for entry in evidence)
     assert result["category_summary"][0]["category"] == "Future Leak"
