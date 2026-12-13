@@ -585,7 +585,10 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert 'shared?.relationships' in source
     assert '["source_link", "documented_association"].includes(relationship?.kind)' in source
     assert 'relationship?.status === "observed_relationship"' in source
-    assert 'evidenceIds.length > 0' in source
+    assert 'const selectedEvidenceIds = new Set' in source
+    assert 'const selectedEvidenceMarkets = new Set' in source
+    assert 'evidenceIds.length >= 2 && evidenceIds.every((id) => selectedEvidenceIds.has(id))' in source
+    assert 'selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)' in source
     assert 'const routeCodes = []' not in source
     assert 'ngi-propagation-route is-evidence-backed' in source
     assert "국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다." in source
