@@ -33,7 +33,7 @@ def validate_candidate(candidate: dict) -> dict:
         raise ValueError("reviewer and a review_note of at least 20 characters are required")
     source_url = str(candidate.get("evidence_url") or "").strip()
     if not re.fullmatch(r"https?://[^\s]+", source_url):
-        raise ValueError("evidence_url must be an HTTP(S) URL without whitespace")
+        raise ValueError("evidence_url must be an HTTPS URL without whitespace")
     from_region = str(candidate.get("from_region") or "").strip().upper()
     to_region = str(candidate.get("to_region") or "").strip().upper()
     if from_region not in ALLOWED_MARKETS or to_region not in ALLOWED_MARKETS or from_region == to_region:
