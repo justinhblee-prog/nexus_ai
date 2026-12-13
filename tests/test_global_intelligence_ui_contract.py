@@ -858,6 +858,29 @@ def test_market_selection_stops_active_map_day_replay():
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))') < source.index("currentRegion = code; currentData = null;")
 
 
+
+def test_evidence_backed_map_routes_and_relationship_copy_are_localized():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locales = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    for phrase in (
+        "지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다.",
+        "국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다.",
+        "출처 문서의 직접 연결",
+        "문서에 명시된 시장 연관성",
+        "관계 근거 문서 ↗",
+        "근거 링크 미제공",
+        "지도 연결선의 출처 근거",
+    ):
+        assert f'tr("{phrase}")' in source
+        assert f'dictionaries.en["{phrase}"]' in locales
+        assert f'dictionaries.ja["{phrase}"]' in locales
+
+    assert 'url.protocol !== "https:"' in source
+    assert 'class="ngi-propagation-route is-evidence-backed"' in source
+    assert 'relationship?.status === "observed_relationship"' in source
+
+
 def test_market_replay_controls_and_map_overlay_are_localized():
     locales = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     for key in ("관측 이력 재생 대기", "날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다.", "선택 날짜 관측", "재생", "일시정지", "속도", "재생 속도"):
