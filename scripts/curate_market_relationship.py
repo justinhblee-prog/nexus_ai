@@ -54,6 +54,8 @@ def validate_candidate(candidate: dict) -> dict:
         "relationship_status": "observed_relationship",
         "evidence_observation_ids": normalized_ids,
         "evidence_url": source_url,
+        "reviewed_by": reviewer,
+        "review_note": review_note,
     }
 
 
