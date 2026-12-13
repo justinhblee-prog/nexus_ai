@@ -645,6 +645,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.en["{korean_label}"]', locale)
             self.assertIn(f'dictionaries.ja["{korean_label}"]', locale)
         self.assertNotIn("<small>signals</small>", source)
+        self.assertIn('<small>${esc(tr(" 신호"))}</small>', source)
         self.assertIn("이전 신호", source)
         self.assertIn("dictionaries.en[\"이전\"]=\"Previous\"", locale)
         self.assertIn("dictionaries.ja[\"이전\"]=\"前へ\"", locale)
