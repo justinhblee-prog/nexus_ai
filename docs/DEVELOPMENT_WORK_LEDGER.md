@@ -1,3 +1,15 @@
+## NEXUS-IMMUTABLE-CROSS-MARKET-EVIDENCE-IDS-20261213
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Finding: cross-market cards retained source links and timestamps but did not expose the immutable observation identifier behind a persisted evidence row. That made a source observation harder to trace back to its stored record during analyst review.
+- Change: attach the earliest matching persisted `observation_id` as `evidence_id` on each cross-market evidence entry when available; render it in the evidence card and document its semantics. Fallback signal-record timestamps intentionally have no fabricated observation ID.
+- Guardrail: evidence IDs are provenance only. They do not create a directional relationship or authorize a map propagation arc; the existing relationship evidence gate remains unchanged.
+- Tests: backend fixture asserts KR/US observation IDs survive aggregation; UI contract asserts the evidence ID is displayed.
+- Commits: backend `aedfb4f`, backend test `f9e0aa7`, UI `09247bd`, API docs `c5e5637`, UI contract test `f5e40b9`.
+- Safety: branch-only code/docs/tests. No live DB mutation/migration, provider request, worker activation, merge, main write, deployment, publication, or paid service.
+
+---
+
 ## NEXUS-EVIDENCE-GATED-MARKET-RELATIONSHIPS-20261213
 
 - **Status: VERIFIED — exact PR #175 HEAD `23631657b554d35ee04128134b11d55315e59097`; all four NEXUS-owned workflows SUCCESS.**
