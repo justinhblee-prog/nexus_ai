@@ -603,7 +603,7 @@
         <p class="ngi-propagation-match">시장 간 매칭 기준: ${esc(matchMethod)} · 의미 기반 주제 군집이나 전파 인과관계가 아닙니다.</p><p class="ngi-disclaimer">${esc(routeSummary)}</p>
         ${multilingualPanel}
         ${marketsWithoutEvidence.length ? `<p class="ngi-disclaimer"><strong data-i18n="개별 출처 근거 미확인 시장">개별 출처 근거 미확인 시장</strong>: ${esc(marketsWithoutEvidenceLabel)}</p>` : ""}
-        ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div><div class="ngi-evidence-replay" data-evidence-replay><div class="ngi-evidence-replay-head"><strong>관측 순서 탐색</strong><span>저장된 기록 ${number(rawEvidenceTimeline.length)}건 · 전파 경로 아님</span></div><div class="ngi-evidence-replay-controls"><button type="button" data-evidence-prev disabled>이전</button><input type="range" min="0" max="${Math.max(0, rawEvidenceTimeline.length - 1)}" step="1" value="0" data-evidence-scrubber aria-label="관측 기록 순서 선택"><button type="button" data-evidence-next ${rawEvidenceTimeline.length < 2 ? "disabled" : ""}>다음</button><output data-evidence-position>1 / ${number(rawEvidenceTimeline.length)}</output></div><p data-evidence-context aria-live="polite">첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.</p></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
+        ${hasMultiMarketObservation ? `<div class="ngi-propagation-network" aria-label="Markets with the same observed topic">${nodes}</div><p class="ngi-disclaimer">동일 제목(공백·대소문자 정규화)이 ${number(marketNames.length)}개 시장에서 관측되었습니다. 이는 어휘 기반 공통 관측 현황이며, 국가 간 전파 순서·인과관계 또는 의미상 동일 주제를 입증하지 않습니다.</p>${evidenceTimeline ? `<div class="ngi-evidence-timeline" aria-label="Chronological source observations"><div class="ngi-evidence-heading"><strong>관측 기록 타임라인</strong><span>시간순 정렬 · 전파 경로 아님</span></div><div class="ngi-evidence-replay" data-evidence-replay><div class="ngi-evidence-replay-head"><strong>관측 순서 탐색</strong><span>저장된 기록 ${number(rawEvidenceTimeline.length)}건 · 전파 경로 아님</span></div><div class="ngi-evidence-replay-controls"><button type="button" data-evidence-play ${rawEvidenceTimeline.length < 2 ? "disabled" : ""} aria-pressed="false">재생</button><label>속도 <select data-evidence-speed aria-label="관측 타임라인 재생 속도"><option value="1">1x</option><option value="2">2x</option><option value="4">4x</option></select></label><button type="button" data-evidence-prev disabled>이전</button><input type="range" min="0" max="${Math.max(0, rawEvidenceTimeline.length - 1)}" step="1" value="0" data-evidence-scrubber aria-label="관측 기록 순서 선택"><button type="button" data-evidence-next ${rawEvidenceTimeline.length < 2 ? "disabled" : ""}>다음</button><output data-evidence-position>1 / ${number(rawEvidenceTimeline.length)}</output></div><p data-evidence-context aria-live="polite">첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.</p></div>${evidenceTimeline}</div>` : ""}` : `<div class="ngi-propagation-empty">현재 자료에서는 이 주제의 다중 시장 관측 관계가 확인되지 않았습니다. 다른 시장의 데이터가 없다는 뜻은 아니며, 확인 가능한 근거가 부족합니다.</div>`}
         <div class="ngi-propagation-actions"><button type="button" data-propagation-focus="${esc(marketCode)}" ${marketCode ? "" : "disabled"}>관측 시장 지도에서 보기</button>${data.gdelt_evidence_enabled ? '<button type="button" data-gdelt-evidence>선택 트렌드 뉴스 근거 조회 · 최근 7일</button>' : ""}<span>관측 사실과 전파 가설을 분리해 표시합니다.</span></div>${data.gdelt_evidence_enabled ? '<div class="ngi-gdelt-evidence" data-gdelt-results aria-live="polite"></div>' : ""}`;
       let focusMarketCode = marketCode;
       const evidenceReplay = propagationPanel.querySelector("[data-evidence-replay]");
@@ -614,6 +614,14 @@
         const context = evidenceReplay.querySelector("[data-evidence-context]");
         const previous = evidenceReplay.querySelector("[data-evidence-prev]");
         const next = evidenceReplay.querySelector("[data-evidence-next]");
+        const play = evidenceReplay.querySelector("[data-evidence-play]");
+        const speed = evidenceReplay.querySelector("[data-evidence-speed]");
+        let replayTimer = null;
+        const stopReplay = () => {
+          if (replayTimer !== null) window.clearInterval(replayTimer);
+          replayTimer = null;
+          if (play) { play.textContent = "재생"; play.setAttribute("aria-pressed", "false"); }
+        };
         const renderEvidenceStep = (requestedIndex) => {
           const index = Math.max(0, Math.min(events.length - 1, Number(requestedIndex) || 0));
           const active = events[index];
@@ -639,9 +647,27 @@
           previous.disabled = index === 0;
           next.disabled = index === events.length - 1;
         };
-        scrubber?.addEventListener("input", () => renderEvidenceStep(scrubber.value));
-        previous?.addEventListener("click", () => renderEvidenceStep(Number(scrubber.value) - 1));
-        next?.addEventListener("click", () => renderEvidenceStep(Number(scrubber.value) + 1));
+        scrubber?.addEventListener("input", () => { stopReplay(); renderEvidenceStep(scrubber.value); });
+        previous?.addEventListener("click", () => { stopReplay(); renderEvidenceStep(Number(scrubber.value) - 1); });
+        next?.addEventListener("click", () => { stopReplay(); renderEvidenceStep(Number(scrubber.value) + 1); });
+        play?.addEventListener("click", () => {
+          if (replayTimer !== null) { stopReplay(); return; }
+          if (Number(scrubber.value) >= events.length - 1) renderEvidenceStep(0);
+          play.textContent = "일시정지";
+          play.setAttribute("aria-pressed", "true");
+          const intervalMs = () => 1000 / Math.max(1, Math.min(4, Number(speed?.value) || 1));
+          replayTimer = window.setInterval(() => {
+            const current = Number(scrubber.value) || 0;
+            if (current >= events.length - 1) { stopReplay(); return; }
+            renderEvidenceStep(current + 1);
+            if (Number(scrubber.value) >= events.length - 1) stopReplay();
+          }, intervalMs());
+        });
+        speed?.addEventListener("change", () => {
+          if (replayTimer === null) return;
+          stopReplay();
+          play?.click();
+        });
         renderEvidenceStep(0);
       }
       propagationPanel.querySelector("[data-propagation-focus]")?.addEventListener("click", () => {
