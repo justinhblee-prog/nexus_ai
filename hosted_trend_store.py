@@ -1,7 +1,7 @@
 """Read-only adapter for source-attributed public trend signals and history."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from hosted_intelligence import normalize_source_url
 from supabase_rest import SupabaseRestError
