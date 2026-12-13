@@ -49,6 +49,8 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
         '활성 채널',
         'YouTube 성과 데이터 연결 상태를 확인하고 있습니다.',
         '글로벌 성과 분석',
+        '성과 분석',
+        '성과 분석 계정 연결 대기',
         '실제 성과 데이터 새로고침',
         '운영 인텔리전스',
         '트렌드 탐색',
@@ -77,7 +79,7 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
 
     def test_workspace_view_headings_use_korean_source_copy(self):
         html = (Path(__file__).resolve().parents[1] / "workspace.html").read_text(encoding="utf-8")
-        self.assertIn("analytics:'성과 및 수익 분석'", html)
+        self.assertIn("analytics:'성과 분석'", html)
         self.assertIn("discovery:'트렌드 탐색'", html)
         self.assertIn("studio:'AI 콘텐츠 스튜디오'", html)
         self.assertIn("review:'검토 및 승인'", html)
