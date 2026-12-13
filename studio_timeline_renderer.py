@@ -389,9 +389,17 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
         background = ColorClip(size=(width, height), color=(5, 8, 18), duration=duration)
         layers = [background, *video_layers]
         target_caption_language = target_audio_language
-        for track in tracks:
-            if track.get("kind") != "caption":
-                continue
+        caption_tracks = [track for track in tracks if track.get("kind") == "caption" and track.get("cues")]
+        available_caption_languages = list(dict.fromkeys(
+            str(track.get("language") or "ko").replace("_", "-").split("-")[0].lower()
+            for track in caption_tracks
+        ))
+        if target_caption_language and target_caption_language not in available_caption_languages and available_caption_languages:
+            # Match overlay_studio_captions: if the requested locale has no
+            # saved cues, use the first available language instead of silently
+            # rendering a video with no subtitles.
+            target_caption_language = available_caption_languages[0]
+        for track in caption_tracks:
             language = track.get("language") or "ko"
             if target_caption_language and str(language).replace("_", "-").split("-")[0].lower() != target_caption_language:
                 continue
