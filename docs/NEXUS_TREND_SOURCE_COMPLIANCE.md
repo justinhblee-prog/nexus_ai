@@ -43,7 +43,7 @@ No Naver API HUB credentials are assumed to exist. This change does not create c
 
 - Push-triggered collector runs are validation-only and must never write to Supabase.
 - Manual collection requires the one-run `confirm_live_write=true` input in addition to the collector opt-in and configured credentials.
-- Scheduled collection requires both `NEXUS_TREND_COLLECTOR_ENABLED=true` and the separate persistent `NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED=true` variable. The latter is intentionally absent by default.
+- The current collector workflow includes a six-hour schedule only as a dormant safety-visible trigger: every non-`workflow_dispatch` event (including scheduled and push events) is rejected before the worker is invoked. There is no scheduled-write approval path in this workflow. Enabling scheduled Supabase writes requires a separately reviewed code change and explicit owner authorization; setting credentials or the collector opt-in alone cannot activate it.
 - Failed sources retain their last successful records but those records remain marked stale/failed.
 - Missing observations are unknown, not zero. Growth is only calculated from comparable observations from the same source and metric.
 - Provider licensing, pricing, and API quotas must be re-reviewed before enabling a new provider or changing its collection frequency.
