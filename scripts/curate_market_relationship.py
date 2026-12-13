@@ -84,16 +84,26 @@ def validate_supabase_base_url(value: str) -> str:
         _ = parsed.port
     except ValueError as exc:
         raise ValueError("NEXUS_SUPABASE_URL must be a valid HTTPS origin") from exc
+    hostname = (parsed.hostname or "").lower()
+    labels = hostname.split(".")
+    # This process sends a service-role credential. Restrict its destination
+    # to a canonical hosted Supabase project origin rather than any HTTPS host.
+    is_supabase_project_host = (
+        len(labels) == 3
+        and labels[0]
+        and re.fullmatch(r"[a-z0-9-]+", labels[0]) is not None
+        and labels[1:] == ["supabase", "co"]
+    )
     if (
         parsed.scheme.lower() != "https"
-        or not parsed.hostname
+        or not is_supabase_project_host
         or parsed.username is not None
         or parsed.password is not None
         or parsed.path not in ("", "/")
         or parsed.query
         or parsed.fragment
     ):
-        raise ValueError("NEXUS_SUPABASE_URL must be an HTTPS origin without credentials, path, query, or fragment")
+        raise ValueError("NEXUS_SUPABASE_URL must be a canonical HTTPS <project-ref>.supabase.co origin without credentials, path, query, or fragment")
     return f"https://{parsed.netloc}"
 
 
