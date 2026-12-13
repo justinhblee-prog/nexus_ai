@@ -116,3 +116,8 @@ Candidate review is intentionally local-only: only `127.0.0.1` and `::1` callers
 ### Replay lifecycle on market selection
 
 Changing the selected country stops an in-progress dated-observation playback before the market detail request begins. The selected date remains visible, and the world map stays mounted; the replay does not continue advancing while the right-side country panel is changing. This is a UI lifecycle rule only and does not alter stored observations.
+
+
+### Cross-market timestamp test maintenance
+
+The timestamp provenance regression test now asserts the renderer's direct `timestamp_basis` conditional, matching the current source-observation versus recorded-time fallback. This removes a stale intermediate-variable expectation without changing runtime behavior.
