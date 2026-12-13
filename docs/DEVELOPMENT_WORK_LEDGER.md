@@ -1856,3 +1856,9 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 
 - Extended the same stop behavior to countries without a configured collection market. Those map clicks update the side panel locally instead of calling the API, so they now emit the selection event before changing the selected region as well.
+
+
+## Cross-market timestamp test alignment — 2026-12-13
+
+- Updated the legacy global-intelligence UI test to assert the current timestamp provenance conditional (`source_observed_at` versus recorded-time fallback) rather than a removed intermediate variable.
+- Runtime behavior is unchanged; the test now protects the current renderer contract. Earlier exact-HEAD CI had one stale assertion failure; new exact-HEAD CI is required to confirm the fix.
