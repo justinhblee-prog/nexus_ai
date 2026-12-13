@@ -298,7 +298,7 @@
           <div class="ngi-naver-results" data-naver-results role="status" aria-live="polite"><span data-i18n="${selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."}">${esc(tr(selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."))}</span></div>
           <p class="ngi-disclaimer" data-i18n="NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다.">NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다.</p>
         </section>` : ""}
-        <div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>${esc(tr("선택 시장에서 반환된 트렌드 신호가 없습니다."))}</p>') : '<p>${esc(tr("국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다."))}</p>'}</div>
+        <div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || `<p>${esc(tr("선택 시장에서 반환된 트렌드 신호가 없습니다."))}</p>`) : `<p>${esc(tr("국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다."))}</p>`}</div>
       </aside></div>
       <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
     </section>`;
