@@ -825,6 +825,11 @@ def test_market_day_replay_animates_evidence_on_the_world_map():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
     assert 'data-map-replay-overlay' in source
+    map_start = source.index('const mapMarkup =')
+    map_end = source.index('const wordAnalyticsMarkup =', map_start)
+    map_markup = source[map_start:map_end]
+    assert 'class="ngi-map-replay-overlay" data-map-replay-overlay' in map_markup
+    assert '</svg><div class="ngi-map-replay-overlay"' in map_markup
     assert 'data-replay-toggle' in source
     assert 'data-replay-speed' in source
     assert 'window.setInterval(tick' in source
