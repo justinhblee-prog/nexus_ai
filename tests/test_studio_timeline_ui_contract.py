@@ -21,6 +21,13 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.workspace)
 
+    def test_timeline_clips_support_keyboard_focus_and_positioning(self):
+        self.assertIn('role="button" tabindex="'+(activeStudioProjectEditable?'0':'-1')+'" aria-label=', self.workspace)
+        self.assertIn("addEventListener('keydown',e=>{const clip=e.target.closest('[data-timeline-clip]')", self.workspace)
+        self.assertIn("['ArrowLeft','ArrowRight','Home','End'].includes(e.key)", self.workspace)
+        self.assertIn("timeline_start_ms:Math.round(next)", self.workspace)
+        self.assertIn(".studio-track-clip:focus-visible{outline:3px solid #a5e7ff", self.workspace)
+
     def test_jobs_expose_studio_editor_entry(self):
         self.assertIn("data-studio-project=", self.workspace)
         self.assertIn("data-studio-stage=", self.workspace)
