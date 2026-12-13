@@ -1838,3 +1838,11 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Strengthened the UI contract test to inspect the actual `mapMarkup` template and assert the overlay is mounted adjacent to the SVG, preventing a selector-only false positive.
 - Updated the API/dashboard documentation. Exact-HEAD CI is running; no local test run is claimed.
 - No deployment, live database mutation, worker activation, provider publication, merge, or production action.
+
+
+## Global map replay lifecycle on country selection — 2026-12-13
+
+- Fixed a playback lifecycle edge case: selecting a different country while dated-observation playback was active left the old timer running during the country detail refresh.
+- Added a map-root selection event that stops the active replay before the selected-market request begins. The map and current replay date remain mounted; only the playback timer is paused and the right-side market detail refreshes independently.
+- Added a UI contract regression test for the event binding and ordering before the market state changes. No local test run is claimed; exact-HEAD CI is required.
+- No deployment, live database mutation, worker activation, provider publication, merge, or production action.
