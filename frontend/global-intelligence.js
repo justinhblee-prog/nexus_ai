@@ -260,6 +260,12 @@
         <section class="ngi-market-words" aria-label="${esc(tr("국가별 트렌드 단어"))}"><div class="ngi-market-words-head"><strong>${esc(tr(selectedRegion ? "국가별 주요 단어" : "전 세계 주요 단어"))}</strong><span>${number(marketWordStats.length)}${esc(tr("개 단어"))}</span></div><div class="ngi-market-word-list">${marketWordMarkup}</div></section>
         <div class="ngi-word-insight" data-word-insight role="status" aria-live="polite">${esc(tr("단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."))}</div>
         ${selectedMarketAnalysisMarkup}
+        ${selectedRegion ? `<section class="ngi-naver-panel" aria-label="NAVER DataLab comparison">
+          <div class="ngi-naver-panel-head"><div><strong data-i18n="NAVER 검색 트렌드 비교">NAVER 검색 트렌드 비교</strong><small data-i18n="선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.">선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.</small></div>
+          <button type="button" class="ngi-naver-query" data-naver-datalab ${selectedMarketTrends.length ? "" : "disabled"} data-i18n="NAVER 데이터 조회">NAVER 데이터 조회</button></div>
+          <div class="ngi-naver-results" data-naver-results role="status" aria-live="polite"><span data-i18n="${selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."}">${esc(tr(selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."))}</span></div>
+          <p class="ngi-disclaimer" data-i18n="NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다.">NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다.</p>
+        </section>` : ""}
         <div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>${esc(tr("선택 시장에서 반환된 트렌드 신호가 없습니다."))}</p>') : '<p>${esc(tr("국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다."))}</p>'}</div>
       </aside></div>
       <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
@@ -923,6 +929,93 @@
         throw error;
       }
     };
+    root.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-naver-datalab]");
+      if (!button || button.disabled) return;
+      const region = currentRegion;
+      const detail = button.closest("[data-map-detail]");
+      const results = detail?.querySelector("[data-naver-results]");
+      if (!region || !results || !currentData) return;
+      const sourceTopics = [...new Set((Array.isArray(currentData.trends) ? currentData.trends : [])
+        .filter((item) => String(item.country_code || item.region || "").toUpperCase() === region)
+        .map((item) => String(item.topic || "").trim()).filter(Boolean))].slice(0, 5);
+      if (!sourceTopics.length) return;
+      const translate = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
+      const today = new Date();
+      const endDate = today.toISOString().slice(0, 10);
+      const start = new Date(today.getTime() - 29 * 86400000);
+      const startDate = start.toISOString().slice(0, 10);
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      button.textContent = translate("NAVER 조회 중…");
+      results.textContent = translate("NAVER 검색 관심도를 조회하고 있습니다.");
+      try {
+        const response = await fetch(baseUrl + "/naver-datalab", {
+          method: "POST", credentials: "include",
+          headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: "Bearer " + accessToken },
+          body: JSON.stringify({
+            keyword_groups: sourceTopics.map((topic) => ({ groupName: topic.slice(0, 100), keywords: [topic] })),
+            start_date: startDate, end_date: endDate, time_unit: "date"
+          })
+        });
+        if (!response.ok) {
+          const status = response.status;
+          throw new Error(status === 404 ? "NAVER DataLab 조회가 비활성화되어 있습니다." :
+            status === 503 ? "NAVER 조회 설정 또는 월간 사용 예산을 확인할 수 없습니다." :
+            status === 422 ? "검색어 또는 조회 기간이 NAVER 요청 기준에 맞지 않습니다." :
+            "NAVER 검색 관심도 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        const payload = await response.json();
+        if (!results.isConnected || currentRegion !== region) return;
+        const groups = Array.isArray(payload.results) ? payload.results : [];
+        results.replaceChildren();
+        if (!groups.length) {
+          results.textContent = translate("선택한 검색어의 NAVER 관측 결과가 없습니다.");
+        } else {
+          groups.forEach((group) => {
+            const card = document.createElement("article");
+            card.className = "ngi-naver-result";
+            const heading = document.createElement("strong");
+            heading.textContent = group.title || translate("검색어 그룹");
+            card.appendChild(heading);
+            const points = Array.isArray(group.data) ? group.data.slice(-8) : [];
+            if (!points.length) {
+              const empty = document.createElement("small");
+              empty.textContent = translate("표시할 일별 관측값이 없습니다.");
+              card.appendChild(empty);
+            }
+            points.forEach((point) => {
+              const row = document.createElement("div");
+              row.className = "ngi-naver-point";
+              const label = document.createElement("span");
+              label.textContent = String(point.period || "");
+              const track = document.createElement("i");
+              const bar = document.createElement("em");
+              const ratio = Math.max(0, Math.min(100, Number(point.ratio) || 0));
+              bar.style.width = ratio.toFixed(1) + "%";
+              track.appendChild(bar);
+              const value = document.createElement("b");
+              value.textContent = ratio.toFixed(1);
+              row.append(label, track, value);
+              card.appendChild(row);
+            });
+            results.appendChild(card);
+          });
+        }
+        const note = document.createElement("small");
+        note.className = "ngi-naver-normalization";
+        note.textContent = translate("각 검색어 그룹의 최고 관심도를 100으로 표시한 상대지수입니다. 결과는 저장되지 않았습니다.");
+        results.appendChild(note);
+      } catch (error) {
+        if (results.isConnected && currentRegion === region) results.textContent = translate(error?.message || "NAVER 검색 관심도 조회에 실패했습니다.");
+      } finally {
+        if (button.isConnected) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+          button.textContent = translate("NAVER 데이터 조회");
+        }
+      }
+    });
     document.addEventListener("nexus:localechange", () => {
       root.querySelectorAll(".ngi-detail-loading[data-i18n], .ngi-loading-label[data-i18n], [data-gdelt-evidence][data-i18n]").forEach((status) => {
         const sourceLabel = status.dataset.i18n || status.textContent;
