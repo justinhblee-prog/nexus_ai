@@ -967,4 +967,32 @@
   dictionaries.en["이 날짜에 저장된 시장별 관측이 없습니다."]="No market observations were stored for this date.";
   dictionaries.ja["이 날짜에 저장된 시장별 관측이 없습니다."]="この日に保存された市場別の観測はありません。";
 
+
+  dictionaries.en["글로벌 성과 분석"]="Global Performance Analytics";
+  dictionaries.ja["글로벌 성과 분석"]="グローバル成果分析";
+  dictionaries.en["실제 성과 데이터 새로고침"]="Refresh live performance data";
+  dictionaries.ja["실제 성과 데이터 새로고침"]="実際の成果データを更新";
+  dictionaries.en["YouTube 성과 데이터 연결 상태를 확인하고 있습니다."]="Checking the YouTube performance data connection.";
+  dictionaries.ja["YouTube 성과 데이터 연결 상태를 확인하고 있습니다."]="YouTubeの成果データ接続を確認しています。";
+  dictionaries.en["운영 인텔리전스"]="Operations Intelligence";
+  dictionaries.ja["운영 인텔리전스"]="運用インテリジェンス";
+  dictionaries.en["트렌드 탐색"]="Trend Discovery";
+  dictionaries.ja["트렌드 탐색"]="トレンド探索";
+  dictionaries.en["AI 콘텐츠 스튜디오"]="AI Content Studio";
+  dictionaries.ja["AI 콘텐츠 스튜디오"]="AIコンテンツスタジオ";
+  dictionaries.en["검토 및 승인"]="Review & Approval";
+  dictionaries.ja["검토 및 승인"]="レビューと承認";
+  dictionaries.en["게시 및 계정"]="Publishing & Accounts";
+  dictionaries.ja["게시 및 계정"]="公開とアカウント";
+  dictionaries.en["성과 및 수익 분석"]="Performance & Revenue Analytics";
+  dictionaries.ja["성과 및 수익 분석"]="成果と収益の分析";
+  dictionaries.en["운영 자동화"]="Operations Automation";
+  dictionaries.ja["운영 자동화"]="運用自動化";
+  dictionaries.en["워크스페이스 설정"]="Workspace Settings";
+  dictionaries.ja["워크스페이스 설정"]="ワークスペース設定";
+  dictionaries.en["성과 데이터 상태"]="Performance data status";
+  dictionaries.ja["성과 데이터 상태"]="成果データの状態";
+  dictionaries.en["성과 데이터가 없습니다."]="No performance data is available.";
+  dictionaries.ja["성과 데이터가 없습니다."]="成果データがありません。";
+
 })();
