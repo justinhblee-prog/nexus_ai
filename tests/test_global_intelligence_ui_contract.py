@@ -156,7 +156,7 @@ def test_cross_market_cards_render_descriptive_market_timing_metrics():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
     assert 'item.market_metrics' in source
-    assert 'metric.observation_count' in source
+    assert 'metric?.observation_count' in source
     assert 'first_observation_gap' in source
     assert '최초 관측 차이' in source
     assert '기술적 순서, 인과관계 아님' in source
