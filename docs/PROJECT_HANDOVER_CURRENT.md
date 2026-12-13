@@ -1,3 +1,10 @@
+## CI correction — evidence-retention migration — 2026-12-13
+
+- The first isolated Supabase replay caught a malformed PL/pgSQL dollar-quote terminator in the new evidence-retention migration. Corrected to the required `$$` delimiter in commit `7e63da6813ef93d901505ce7bf72ff9e7bdfd0a8`.
+- Earlier Supabase replay run failed and must remain visible as failed history. A fresh exact-head replay/lint run is pending; do not mark verified until it passes.
+
+---
+
 ## Superseding handover — evidence observation retention — 2026-12-13
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211` adds migration `20261213180000_nexus_preserve_relationship_evidence.sql`.
