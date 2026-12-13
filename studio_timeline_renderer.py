@@ -251,24 +251,37 @@ def _apply_visual_keyframes(clip, clip_doc: dict, width: int, height: int, durat
         rotation = _keyframe_value(keyframes, "rotation", local_ms, 0.0)
         frame_time = min(max(0.0, float(t)), max(0.0, duration - 0.000001))
         frame = Image.fromarray(np.asarray(clip.get_frame(frame_time)).astype("uint8")).convert("RGBA")
-        target_size = (
-            max(1, min(width * 20, round(frame.width * scale_x))),
-            max(1, min(height * 20, round(frame.height * scale_y))),
-        )
-        if frame.size != target_size:
-            frame = frame.resize(target_size, Image.Resampling.LANCZOS)
-        if abs(rotation) > 0.0001:
-            frame = frame.rotate(-rotation, resample=Image.Resampling.BICUBIC, expand=True)
-        alpha = frame.getchannel("A").point(lambda value: round(value * opacity))
-        frame.putalpha(alpha)
         canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        x = round((width - frame.width) / 2 + offset_x)
-        y = round((height - frame.height) / 2 + offset_y)
-        _composite_frame_on_canvas(canvas, frame, x, y)
-        pixels = np.asarray(canvas)
-        if want_mask:
-            return pixels[:, :, 3].astype("float32") / 255.0
-        return pixels[:, :, :3]
+        try:
+            target_size = (
+                max(1, min(width * 20, round(frame.width * scale_x))),
+                max(1, min(height * 20, round(frame.height * scale_y))),
+            )
+            if frame.size != target_size:
+                resized = frame.resize(target_size, Image.Resampling.LANCZOS)
+                frame.close()
+                frame = resized
+            if abs(rotation) > 0.0001:
+                rotated = frame.rotate(-rotation, resample=Image.Resampling.BICUBIC, expand=True)
+                frame.close()
+                frame = rotated
+            alpha = frame.getchannel("A").point(lambda value: round(value * opacity))
+            try:
+                frame.putalpha(alpha)
+            finally:
+                alpha.close()
+            x = round((width - frame.width) / 2 + offset_x)
+            y = round((height - frame.height) / 2 + offset_y)
+            _composite_frame_on_canvas(canvas, frame, x, y)
+            # Copy pixels before closing PIL buffers; render callbacks run once
+            # per frame and must not retain native image allocations.
+            pixels = np.array(canvas, copy=True)
+            if want_mask:
+                return pixels[:, :, 3].astype("float32") / 255.0
+            return pixels[:, :, :3]
+        finally:
+            frame.close()
+            canvas.close()
 
     video = VideoClip(frame_function=lambda t: compose_frame(t), duration=duration)
     mask = VideoClip(frame_function=lambda t: compose_frame(t, True), is_mask=True, duration=duration)
