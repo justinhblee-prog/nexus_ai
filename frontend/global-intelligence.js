@@ -483,7 +483,9 @@
         ? `<span class="ngi-replay-total">${tr(`${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))}개 관측 · ${number(rows.length)}개 시장`)}</span><div>${rows.map((row) => {
             const code = String(row.region).toUpperCase();
             const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code;
-            return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${tr(`${number(row.observation_count)}건 관측`)}</span></button>`;
+            const comparable = row.comparison_status === "comparable_adjacent_day" && Number.isFinite(Number(row.day_over_day_change_pct));
+            const changeMarkup = comparable ? `<em>${esc(tr("전일 대비"))} ${esc(pct(row.day_over_day_change_pct))}</em>` : `<em>${esc(tr("비교 기준 없음"))}</em>`;
+            return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${tr(`${number(row.observation_count)}건 관측`)}</span>${changeMarkup}</button>`;
           }).join("")}</div>`
         : `<span class="ngi-replay-total">${esc(tr("이 날짜에 저장된 시장별 관측이 없습니다."))}</span>`;
       root.querySelectorAll(".ngi-map-point.is-replay-active").forEach((point) => point.classList.remove("is-replay-active"));
