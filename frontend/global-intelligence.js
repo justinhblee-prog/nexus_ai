@@ -637,7 +637,7 @@
           const to = String(relationship?.to_market || "").trim().toUpperCase();
           const evidenceIds = Array.isArray(relationship?.evidence_ids)
             ? relationship.evidence_ids.filter((id) => typeof id === "string" && id.trim()) : [];
-          const evidenceMatchesSelectedTrend = evidenceIds.some((id) => selectedEvidenceIds.has(id));
+          const evidenceMatchesSelectedTrend = evidenceIds.length >= 2 && evidenceIds.every((id) => selectedEvidenceIds.has(id));
           return from !== to && NEXUS_MARKET_COORDINATES[from] && NEXUS_MARKET_COORDINATES[to]
             && selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)
             && evidenceMatchesSelectedTrend
