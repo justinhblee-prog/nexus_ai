@@ -351,8 +351,8 @@ try {
   if (await radar.locator("[data-map-summary]").innerText() !== summaryBeforeCountryFailure) {
     throw new Error("A selected-country failure erased the previously rendered market summary");
   }
-  if (!(await radar.locator(".ngi-detail-error").innerText()).includes("simulated selected-country failure")) {
-    throw new Error("The selected-country error was not shown in an accessible alert");
+  if (!(await radar.locator(".ngi-detail-error").innerText()).includes("Intelligence API returned 503")) {
+    throw new Error("The selected-country error was not shown with its safe HTTP status in an accessible alert");
   }
   const retryResponse = page.waitForResponse(response => {
     const url = new URL(response.url());
