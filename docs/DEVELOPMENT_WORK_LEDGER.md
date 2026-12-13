@@ -1,3 +1,14 @@
+## NEXUS-PR175-INITIAL-INTELLIGENCE-ERROR-LOCALIZATION-20261213
+
+- **Status: IMPLEMENTED — exact-head CI not verified.** PR #175 branch only.
+- Replaced the initial global-intelligence load failure's hard-coded HTML string with DOM-created heading, error message, and retry button. The heading and retry action use the active KO/EN/JA dictionary and the locale application pass.
+- Added contract assertions for localization, safe DOM construction, and replacing the initial loading view. The selected-country error path retains the map and existing analysis with a retry action.
+- Code/test commits: `0f06ff7e38c37d43a27cba2d0ef55bb80d8c69dd`, `d3ce0cd5bc79aa929e31c33a214b00554360b8c1`.
+- GitHub returned no workflow runs for those commits; earlier successful CI does not validate this batch. Vercel remains blocked by the Free/Hobby daily deployment limit.
+- No live DB mutation/migration, worker activation, provider publication, production deployment, merge, main-branch write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-PR175-EVIDENCE-OBSERVATION-RETENTION-20261213
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175 branch only.
