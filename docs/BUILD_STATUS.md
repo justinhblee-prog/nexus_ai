@@ -1,3 +1,16 @@
+## Superseding verification — 2026-12-13 — current PR #175 head and Preview
+
+This entry supersedes any older status below that names a different PR tip or says a current Preview is unavailable.
+
+- Live GitHub PR metadata rechecked: PR #175 is OPEN / DRAFT / UNMERGED; branch `fix/nexus-discussed-map-first-dashboard-20261211`; base `integration/nexus-combined-runtime-studio-20261210`; exact current head `dec6594f8a8da8bf95df2cf4ce7aa0c346f1cef2`.
+- Four GitHub Actions workflows for that exact head completed successfully: NEXUS validation (run 49100728728), NEXUS UI/runtime (49100728682), Graphify (49100728709), and isolated Supabase migration validation (49100728681). The workflow-run query returned these four runs; it does not establish the status of external Cloudflare checks.
+- Vercel Preview deployment `dpl_8LrYLkPFZ5YPy9AgnvsZDp9f8GhP` is READY, target=preview, source SHA exactly `dec6594f8a8da8bf95df2cf4ce7aa0c346f1cef2`. Build log confirms clone, Python 3.12 dependency installation, build completion, and deployment completion. Preview URL: https://neural-network-d1xsf59l6-justinhblee-9540.vercel.app ; alias: https://neural-network-git-fix-nexus-discussed-a9dfb5-justinhblee-9540.vercel.app .
+- This deployment is protected by Vercel access controls. Unauthenticated page retrieval returned login_required; therefore signed-in browser/UI smoke testing remains NOT VERIFIED. READY means deployment build succeeded, not that authenticated runtime acceptance passed.
+- No production deployment/promotion, live database mutation, worker activation, external publication, merge, main-branch write, force-push, history rewrite, paid upgrade, or alternate hosting was performed.
+- Remaining acceptance gates include authenticated Preview journey, real source-backed relationship record ingestion (the renderer correctly shows no unsupported propagation arcs), physical Windows GPU/TTS acceptance, owner-authorized live Supabase migration window, and explicitly approved private-only YouTube E2E.
+
+---
+
 ## Authoritative status — 2026-12-13 — latest PR #175 HEAD verified
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; verified documentation tip `24e88d1e385def6472e46c0fbc6cc9fdad45a2c6`. PR remains OPEN / DRAFT / UNMERGED. The retired Shorts repository is not used.
