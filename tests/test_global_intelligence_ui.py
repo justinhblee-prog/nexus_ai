@@ -463,6 +463,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.filter((code) => /^[A-Z]{2}$/.test(code))', self.js)
         self.assertIn('.ngi-propagation-network', self.css)
         self.assertIn('.ngi-propagation-origin', self.css)
+        self.assertIn('const selectedEvidenceIds = new Set', self.js)
+        self.assertIn('const selectedEvidenceMarkets = new Set', self.js)
+        self.assertIn('evidenceIds.some((id) => selectedEvidenceIds.has(id))', self.js)
+        self.assertIn('selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)', self.js)
+        self.assertIn('Relationship rows are workspace-wide; only show one on this trend', self.js)
 
     def test_pipeline_stages_render_as_readable_status_cards(self):
         self.assertIn(".ngi-pipeline-flow{display:grid", self.css)
