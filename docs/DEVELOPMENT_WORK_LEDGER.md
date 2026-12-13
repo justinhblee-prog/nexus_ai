@@ -1899,3 +1899,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Localized the non-configured country branch in the map's right-side detail panel: summary, latest-signal/history/source metric labels, and empty trend/analysis states now use the active locale and carry `data-i18n` keys for locale changes.
 - Preserved the evidence boundary: countries outside configured collection markets still show no fabricated signal counts or sources.
 - Added a UI contract test requiring English and Japanese dictionary entries for each rendered label/message.
+
+
+## NEXUS-PR175-EVIDENCE-UUID-CANONICALIZATION-20261213
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175 branch only; no merge or deployment.
+- Parallel review of the relationship curation writer and migration contract found a normalization mismatch: PostgreSQL UUID values are case-insensitive, but the dry-run writer compared raw UUID strings case-sensitively. A candidate containing the same observation UUID in uppercase and lowercase could therefore pass local duplicate validation and fail only at database insertion.
+- Fixed `scripts/curate_market_relationship.py` to lowercase UUIDs before duplicate detection and persistence. Added regression coverage in `tests/test_market_relationship_writer.py` for case-variant duplicates and canonical lowercase output.
+- Implementation commit: `608f2320ecc8d1f3274a91faa421d2753ff4758a`; regression test commit: `98714675bded05846b9273e6cdb86d1143267b3e`.
+- Exact-head GitHub Actions runs: NEXUS validation `49115303249`, UI/runtime `49115303231`, Graphify `49115303240`, isolated Supabase `49115303242`. These were in progress when recorded; do not claim verification until all complete successfully.
+- No Supabase request or write was made. No live migration, worker activation, provider publication, production deployment, merge, main-branch write, force-push, or paid upgrade.
