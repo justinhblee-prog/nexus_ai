@@ -647,7 +647,7 @@
             && ["source_link", "documented_association"].includes(relationship?.kind)
             && relationship?.status === "observed_relationship" && evidenceIds.length >= 2;
         });
-      const routeMarkup = supportedRelationships.map((relationship) => {
+      const routeMarkup = supportedRelationships.map((relationship, routeIndex) => {
         const fromCode = String(relationship.from_market).trim().toUpperCase();
         const toCode = String(relationship.to_market).trim().toUpperCase();
         const from = NEXUS_MARKET_COORDINATES[fromCode], to = NEXUS_MARKET_COORDINATES[toCode];
@@ -655,7 +655,8 @@
         const x2 = 20 + (to[0] + 180) / 360 * 960, y2 = 18 + (90 - to[1]) / 180 * 464;
         const bend = Math.max(-34, Math.min(34, (x2 - x1) * 0.08));
         const title = `${fromCode} → ${toCode} · ${relationship.evidence_ids.length}개 근거`;
-        return `<path class="ngi-propagation-route is-evidence-backed" data-evidence-count="${relationship.evidence_ids.length}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
+        const revealDelay = Math.min(routeIndex * 180, 1800);
+        return `<path class="ngi-propagation-route is-evidence-backed" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" style="--ngi-route-delay:${revealDelay}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
       }).join("");
       const routeLayer = mapRoot.querySelector("[data-map-propagation-routes]");
       if (routeLayer) routeLayer.innerHTML = routeMarkup;
