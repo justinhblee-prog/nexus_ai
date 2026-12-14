@@ -778,8 +778,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('NEXUS 저장 시각 기준', self.i18n)
 
     def test_cross_language_cards_show_timestamp_provenance_and_recorded_time(self):
-        self.assertIn('const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"', self.js)
-        self.assertIn('? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";', self.js)
+        self.assertIn('const timestampBasisLabel = isSourceObservation', self.js)
+        self.assertIn('entry.timestamp_basis === "signal_record_created_at"', self.js)
+        self.assertIn('"혼합 시간 기준 · 관측 시각 비교 불가"', self.js)
         self.assertIn('recordedTimeLabel(entry.recorded_at)', self.js)
         self.assertIn('<div class="ngi-overlap-source"><a href="${esc(url)}"', self.js)
         self.assertIn('<div class="ngi-overlap-source"><span>${esc(label)} · 링크 미제공</span>${timestampMarkup}</div>', self.js)
