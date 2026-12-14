@@ -1159,3 +1159,16 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Commit:** `428a2781ea334ae7e20d429ffc29db4ce23f6d40`.
 - **Validation:** local test suite not run; exact-HEAD CI status pending check.
 - **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-STUDIO-PROJECT-WRITE-AND-HISTORY-SAFETY-20261214
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #175 branch only.
+- **Finding 1:** while a revisioned project save or timeline command was pending, the Studio editor remained interactive. A second edit could be made against the same in-memory project before the server returned its committed revision; replacing the project from the response could silently discard those edits or produce avoidable stale-revision races.
+- **Change 1:** capture a detached project payload for the save request; make the Studio timeline panel inert and `aria-busy` for the duration of revisioned save, history restore, and timeline-command writes; reject overlapping write actions and release the lock in `finally`, including stale history responses after switching projects.
+- **Finding 2:** history restore's unsaved-change warning compared rendered subtitle rows only with the current in-memory caption model. Model-level unsaved edits such as adding/removing a cue or changing project tracks could therefore evade the warning.
+- **Change 2:** compare the complete current project with the last saved snapshot as well as rendered cue inputs; localize the confirmation text in KO/EN/JA.
+- **Regression coverage:** added UI contract tests for editor locking/payload snapshot/finally release and unsaved model-change detection. Also checked that stale history responses always release the write lock.
+- **Commits:** write lock `4b7bcbb21cb09bb49bb8f452d70f0618d48d0a0a`; stale-response unlock `a55f09b6024e9ca71cc94b406dab1e4a5fdeb44d`; unsaved-history guard `c70dd3dee949e31e8003ad2ac1f23036918c2437`; tests `5f862b4bd190211a476716e04f61d3aa34f239dc`, `2f9ee223774f88f74fd93d064bb51971e2261a5d`.
+- **Validation:** static source/contract marker checks only; local tests not executed; exact-HEAD CI pending.
+- **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
