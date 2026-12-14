@@ -244,7 +244,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
     def test_timeline_commands_ignore_responses_from_previous_projects(self):
         self.assertIn("const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject", self.workspace)
-        self.assertIn("activeStudioProject!==project)return false;activeStudioProject=result.project", self.workspace)
+        self.assertIn("if(activeStudioProjectJobId!==jobId||active.workspace_id!==workspaceId)return command?.type==='delete'?result.project:false;if(activeStudioProject!==project)return command?.type==='delete'?result.project:false;activeStudioProject=result.project", self.workspace)
 
     def test_dubbing_generation_is_scoped_to_original_project_and_assets(self):
         for marker in (
