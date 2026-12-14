@@ -622,6 +622,9 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert 'selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)' in source
     assert 'const routeCodes = []' not in source
     assert 'ngi-propagation-route is-evidence-backed' in source
+    assert 'const isDirectedSourceLink = relationship.kind === "source_link"' in source
+    assert 'data-relationship-kind="${esc(relationship.kind)}"' in source
+    assert 'marker-end="url(#ngi-map-route-arrow)"' in source
     assert 'tabindex="0" focusable="true" role="img" aria-label="${esc(title)}"' in source
     assert 'data-map-propagation-routes aria-hidden="true"' not in source
     assert "국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다." in source
