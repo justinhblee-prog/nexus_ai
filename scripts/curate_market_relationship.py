@@ -33,8 +33,13 @@ def validate_candidate(candidate: dict) -> dict:
     if len(reviewer) < 3 or len(review_note) < 20:
         raise ValueError("reviewer and a review_note of at least 20 characters are required")
     source_url = str(candidate.get("evidence_url") or "").strip()
-    if not source_url or re.search(r"[\s\\]", source_url):
-        raise ValueError("evidence_url must be an HTTPS URL without whitespace or backslashes")
+    if (
+        not source_url
+        or len(source_url) > 2048
+        or re.search(r"[\\s\\\\]", source_url)
+        or any(ord(char) < 0x20 or ord(char) == 0x7f for char in source_url)
+    ):
+        raise ValueError("evidence_url must be an HTTPS URL of at most 2,048 characters without whitespace, controls, or backslashes")
     try:
         parsed_source_url = urlsplit(source_url)
         # Access .port as well: urllib validates malformed/out-of-range ports lazily.
@@ -77,7 +82,12 @@ def validate_candidate(candidate: dict) -> dict:
 
 def validate_supabase_base_url(value: str) -> str:
     candidate = str(value or "").strip()
-    if not candidate or re.search(r"[\s\\]", candidate):
+    if (
+        not candidate
+        or len(candidate) > 512
+        or re.search(r"[\\s\\\\]", candidate)
+        or any(ord(char) < 0x20 or ord(char) == 0x7f for char in candidate)
+    ):
         raise ValueError("NEXUS_SUPABASE_URL must be a valid HTTPS origin")
     try:
         parsed = urlsplit(candidate)
