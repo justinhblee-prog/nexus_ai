@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy, json
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
@@ -1022,7 +1022,7 @@ def hosted_studio_project_save(
         project = validate_project_document(req.project)
     except ProjectValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if len(str(project).encode("utf-8")) > 2 * 1024 * 1024:
+    if len(json.dumps(project, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 2 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Studio project exceeds the 2 MiB limit")
     client = _hosted_rest_client(request)
     try:
