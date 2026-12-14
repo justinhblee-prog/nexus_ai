@@ -1,5 +1,6 @@
 import os
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
 import requests
@@ -83,6 +84,38 @@ class NaverDataLabAdapterTests(unittest.TestCase):
                     )
                 guard.assert_not_called()
                 session.post.assert_not_called()
+
+    def test_accepts_only_one_day_utc_rollover_for_local_calendar_end_date(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"results": []}
+        session.post.return_value = response
+        with patch.object(naver_datalab, "datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+            result = naver_datalab.fetch_naver_datalab_trends(
+                self.groups,
+                start_date="2026-12-01",
+                end_date="2026-12-15",
+                budget_guard=Mock(return_value=True),
+                session=session,
+            )
+        self.assertEqual(result["results"], [])
+        session.post.assert_called_once()
+
+        session.reset_mock()
+        guard = Mock(return_value=True)
+        with patch.object(naver_datalab, "datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+            with self.assertRaisesRegex(ValueError, "at most 366 calendar days"):
+                naver_datalab.fetch_naver_datalab_trends(
+                    self.groups,
+                    start_date="2026-12-01",
+                    end_date="2026-12-16",
+                    budget_guard=guard,
+                    session=session,
+                )
+        guard.assert_not_called()
+        session.post.assert_not_called()
 
     def test_requires_durable_budget_guard_before_network_call(self):
         session = Mock()
