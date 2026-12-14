@@ -469,6 +469,34 @@ def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
     assert read_shared_trends(client)["cross_language_topics"] == []
 
 
+def test_same_display_name_in_multiple_markets_does_not_share_freshness():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "Market signal", "source_name": "Shared Feed",
+             "source_url": "https://example.com/kr", "created_at": "2026-12-14T10:00:00Z"},
+            {"region": "US", "topic": "Market signal", "source_name": "Shared Feed",
+             "source_url": "https://example.com/us", "created_at": "2026-12-14T10:00:00Z"},
+        ],
+        [{
+            "status": "success",
+            "completed_at": "2026-12-14T10:05:00Z",
+            "source_summary": {
+                "Shared Feed": {"region": "KR", "status": "success", "item_count": 1},
+            },
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+    by_region = {item["region"]: item for item in result["items"]}
+
+    assert by_region["KR"]["source_status"] == "success"
+    assert by_region["KR"]["stale"] is False
+    assert by_region["US"]["source_status"] == "unknown"
+    assert by_region["US"]["stale"] is True
+
+
 def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     client = Mock()
     missing_column = lambda: SupabaseRestError(
