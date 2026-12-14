@@ -86,6 +86,39 @@ class GoogleOAuthTests(unittest.TestCase):
         ])
         self.assertEqual(http.call_args.kwargs["params"]["mine"], "true")
 
+    def test_malformed_google_identity_and_channel_payloads_fail_closed(self):
+        config = GoogleOAuthConfig.from_env(ENV)
+        for payload in (None, [], "invalid", {"sub": []}, {"sub": "account", "email": []}):
+            with self.subTest(account_payload=payload):
+                response = Mock(status_code=200)
+                response.json.return_value = payload
+                with self.assertRaises(GoogleOAuthError):
+                    config.fetch_account("token", http_get=Mock(return_value=response))
+
+        for payload in (None, [], "invalid", {"items": {}}, {"items": [None, "bad", {"id": "UC1", "snippet": []}]}):
+            with self.subTest(channel_payload=payload):
+                response = Mock(status_code=200)
+                response.json.return_value = payload
+                if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+                    # A malformed row is ignored, but an inventory with no valid
+                    # channel must never be presented as a selectable account.
+                    with self.assertRaises(GoogleOAuthError):
+                        config.fetch_channels("token", http_get=Mock(return_value=response))
+                else:
+                    with self.assertRaises(GoogleOAuthError):
+                        config.fetch_channels("token", http_get=Mock(return_value=response))
+
+    def test_malformed_token_provider_payloads_raise_domain_error(self):
+        config = GoogleOAuthConfig.from_env(ENV)
+        for payload in (None, [], "invalid", {"access_token": []}):
+            with self.subTest(payload=payload):
+                response = Mock(status_code=200)
+                response.json.return_value = payload
+                with self.assertRaises(GoogleOAuthError):
+                    config.exchange_code("code", "verifier", http_post=Mock(return_value=response))
+                with self.assertRaises(GoogleOAuthError):
+                    config.refresh_access_token("refresh", http_post=Mock(return_value=response))
+
     def test_revoke_requires_google_confirmation(self):
         config = GoogleOAuthConfig.from_env(ENV)
         http = Mock()
