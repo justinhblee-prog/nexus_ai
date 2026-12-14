@@ -57,6 +57,11 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert by_region["DE"]["coverage_status"] == "scanned_no_signals"
     assert by_region["DE"]["successful_source_count"] == 2
     assert by_region["DE"]["signal_count"] == 0
+    assert result["global_summary"]["source_health_market_counts"] == {
+        "healthy": 2, "degraded": 1, "unavailable": 0,
+        "incomplete": 0, "unknown": len(REGIONS) - 3,
+    }
+    assert result["global_summary"]["source_health_observed_market_count"] == 3
     assert "미관측 시장은 트렌드가 없다는 뜻이 아니며" in result["global_summary"]["coverage_note"]
     assert result["cross_market_topics"][0]["topic"] == "AI agents"
     assert result["cross_market_topics"][0]["market_count"] == 2
