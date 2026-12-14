@@ -208,10 +208,6 @@ try {
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   await radar.locator('[data-map-country="CA"] title').first().waitFor({ state: "attached" });
-  await radar.locator('[data-cross-topic="Korea AI Creator Trend"]').click();
-  await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').waitFor({ state: "attached" });
-  const routeEvidenceCount = await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').getAttribute("data-evidence-count");
-  if (routeEvidenceCount !== "2") throw new Error("Map did not render the explicit two-evidence KR → US relationship for the selected trend");
   const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
@@ -322,6 +318,10 @@ try {
   if (!japaneseIntelligenceText.includes("2市場 · 2情報源") || !japaneseIntelligenceText.includes("0件のジョブ")) {
     throw new Error("Japanese UI locale did not translate interpolated cross-market and workflow counts");
   }
+  await radar.locator('[data-cross-topic="Korea AI Creator Trend"]').click();
+  await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').waitFor({ state: "attached" });
+  const routeEvidenceCount = await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').getAttribute("data-evidence-count");
+  if (routeEvidenceCount !== "2") throw new Error("Map did not render the explicit two-evidence KR → US relationship for the selected trend");
   const japanesePreviewAlt = await page.evaluate(() => {
     const image = document.createElement("img");
     image.alt = "비공개 미디어 미리보기";
