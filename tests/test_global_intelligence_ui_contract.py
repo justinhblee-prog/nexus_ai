@@ -426,7 +426,7 @@ class TestGlobalIntelligenceDynamicCopyTranslations(unittest.TestCase):
             "이 시장의 첫 관측",
             "추가 관측",
             " · 기준 기록 이후 ",
-            "시간순 정렬 · 전파 경로 아님",
+            "시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님",
             "관측 기록 타임라인",
             "관측 순서 탐색",
             "저장된 기록 ",
@@ -661,7 +661,7 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert 'tabindex="0" focusable="true" role="img" aria-label="${esc(title)}"' in source
     assert 'data-map-propagation-routes aria-hidden="true"' not in source
     assert "국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다." in source
-    assert "시간순 정렬 · 전파 경로 아님" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    assert "시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     assert "@keyframes ngi-route-flow" in styles
     assert "@keyframes ngi-route-reveal" in styles
     assert 'pathLength="1"' in source
@@ -772,7 +772,7 @@ class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
             "조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.",
             "관측 순서 탐색",
             "관측 기록 타임라인",
-            "시간순 정렬 · 전파 경로 아님",
+            "시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님",
             "첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다.",
             "관측 기록 순서 선택",
             "동일 제목(공백·대소문자 정규화)이 ",
