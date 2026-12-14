@@ -123,7 +123,11 @@ def fetch_naver_datalab_trends(
             headers=headers,
             json=payload,
             timeout=NAVER_REQUEST_TIMEOUT,
+            allow_redirects=False,
         )
+        # The API key is carried in custom headers; never forward it to a redirect target.
+        if 300 <= response.status_code < 400:
+            raise NaverDataLabError("NAVER API HUB returned an unexpected redirect")
         if response.status_code == 429:
             raise NaverDataLabError("NAVER API HUB rate limit reached")
         response.raise_for_status()
