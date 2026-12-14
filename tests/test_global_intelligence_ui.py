@@ -153,7 +153,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("이번 요청에서 검사한 시장", self.js)
 
     def test_dashboard_renders_source_health_and_failed_feed_details(self):
-        self.assertIn('aria-label="Public feed health"', self.js)
+        self.assertIn('aria-label="${esc(tr("수집 소스 상태"))}"', self.js)
+        key = json.dumps("수집 소스 상태", ensure_ascii=False)
+        self.assertIn(f'dictionaries.en[{key}]', self.i18n)
+        self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
         self.assertIn('scan.source_summary', self.js)
         self.assertIn('failedSourceEntries', self.js)
         self.assertIn('수집 소스 상태', self.js)
