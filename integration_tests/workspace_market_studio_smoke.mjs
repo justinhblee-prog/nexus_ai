@@ -99,10 +99,11 @@ try {
     });
     if (path.includes("/studio-assets/") && request.method() === "DELETE") {
       const assetId = path.split("/").at(-1);
-      const stillReferenced = (studioProjectSaved?.tracks || []).some(track =>
-        (track.clips || []).some(clip => clip.asset_id === assetId)
+      const remainingReferences = (studioProjectSaved?.tracks || []).reduce((count, track) =>
+        count + (track.clips || []).filter(clip => clip.asset_id === assetId).length, 0
       );
-      if (stillReferenced) return json({ detail: "Studio media is referenced" }, 409);
+      requests.push({ method: "DELETE_CHECK", path, revision: studioProjectSaved?.revision, remainingReferences });
+      if (remainingReferences > 0) return json({ detail: "Studio media is referenced" }, 409);
       studioAssetDeleteCount += 1;
       studioAssets = studioAssets.filter(asset => asset.asset_id !== assetId);
       return json({ deleted: true });
@@ -584,7 +585,7 @@ try {
   if (!cleanupWait) {
     throw new Error("Final timeline reference was removed but private asset cleanup was not requested: " +
       JSON.stringify(requests.filter(item => item.path.includes("/studio-assets/"))) +
-      " | revision=" + studioProjectSaved?.revision);
+      " | revision=" + studioProjectSaved?.revision + " | deleteCount=" + studioAssetDeleteCount);
   }
   const clipCleanup = await clipCleanupResponse;
   if (!clipCleanup?.ok()) throw new Error("Deleting the last timeline reference did not complete its private media cleanup request");
