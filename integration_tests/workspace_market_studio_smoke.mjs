@@ -523,7 +523,7 @@ try {
   const uploadedClip = studioProjectSaved.tracks.flatMap(track => track.clips || [])
     .find(clip => clip.asset_id === uploadedStudioAssetId);
   if (!uploadedClip) throw new Error("Uploaded timeline clip was not available for shared-asset fixture");
-  studioProjectSaved.tracks.find(track => track.clips.includes(uploadedClip)).clips.push({
+  studioProjectSaved.tracks.find(track => (track.clips || []).includes(uploadedClip)).clips.push({
     ...structuredClone(uploadedClip), id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", timeline_start_ms: 1000
   });
   studioProjectSaved.revision += 1;
