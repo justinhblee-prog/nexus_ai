@@ -402,26 +402,28 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 rendered.close()
 
 
+
+def test_caption_overlay_normalizes_underscore_locale_for_language_selection(self):
+    from unittest.mock import patch
+    from moviepy import ColorClip
+    from studio_timeline_renderer import overlay_studio_captions, _caption_overlay
+
+    with tempfile.TemporaryDirectory() as directory:
+        output = Path(directory) / "generated.mp4"
+        base = ColorClip(size=(360, 640), color=(30, 90, 150), duration=1.0)
+        base.write_videofile(str(output), fps=12, codec="libx264", audio=False, logger=None)
+        base.close()
+        project = {"tracks": [
+            {"id": "ko", "kind": "caption", "language": "ko",
+             "cues": [{"id": "ko-1", "start_ms": 0, "end_ms": 800, "text": "한국어"}]},
+            {"id": "ja", "kind": "caption", "language": "ja_JP",
+             "cues": [{"id": "ja-1", "start_ms": 0, "end_ms": 800, "text": "日本語"}]},
+        ]}
+        with patch("studio_timeline_renderer._caption_overlay", wraps=_caption_overlay) as factory:
+            overlay_studio_captions(str(output), project, "ja_JP")
+        self.assertEqual(factory.call_count, 1)
+        self.assertEqual(factory.call_args.args[1], "ja")
+
+
 if __name__ == "__main__":
     unittest.main()
-
-    def test_caption_overlay_normalizes_underscore_locale_for_language_selection(self):
-        from unittest.mock import patch
-        from moviepy import ColorClip
-        from studio_timeline_renderer import overlay_studio_captions, _caption_overlay
-
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "generated.mp4"
-            base = ColorClip(size=(360, 640), color=(30, 90, 150), duration=1.0)
-            base.write_videofile(str(output), fps=12, codec="libx264", audio=False, logger=None)
-            base.close()
-            project = {"tracks": [
-                {"id": "ko", "kind": "caption", "language": "ko",
-                 "cues": [{"id": "ko-1", "start_ms": 0, "end_ms": 800, "text": "한국어"}]},
-                {"id": "ja", "kind": "caption", "language": "ja_JP",
-                 "cues": [{"id": "ja-1", "start_ms": 0, "end_ms": 800, "text": "日本語"}]},
-            ]}
-            with patch("studio_timeline_renderer._caption_overlay", wraps=_caption_overlay) as factory:
-                overlay_studio_captions(str(output), project, "ja_JP")
-            self.assertEqual(factory.call_count, 1)
-            self.assertEqual(factory.call_args.args[1], "ja")
