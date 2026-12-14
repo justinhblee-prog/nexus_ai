@@ -99,11 +99,10 @@ try {
     });
     if (path.includes("/studio-assets/") && request.method() === "DELETE") {
       const assetId = path.split("/").at(-1);
-      const remainingReferences = (studioProjectSaved?.tracks || []).reduce((count, track) =>
-        count + (track.clips || []).filter(clip => clip.asset_id === assetId).length, 0
+      const stillReferenced = (studioProjectSaved?.tracks || []).some(track =>
+        (track.clips || []).some(clip => clip.asset_id === assetId)
       );
-      requests.push({ method: "DELETE_CHECK", path, revision: studioProjectSaved?.revision, remainingReferences });
-      if (remainingReferences > 0) return json({ detail: "Studio media is referenced" }, 409);
+      if (stillReferenced) return json({ detail: "Studio media is referenced" }, 409);
       studioAssetDeleteCount += 1;
       studioAssets = studioAssets.filter(asset => asset.asset_id !== assetId);
       return json({ deleted: true });
@@ -581,8 +580,9 @@ try {
   if (remainingSharedReferences !== 0) {
     throw new Error("Last clip command left unexpected shared asset references: " + remainingSharedReferences);
   }
-  const cleanupWait = await page.waitForFunction(() => studioAssetDeleteCount === 2, null, { timeout: 8000 }).catch(() => null);
-  if (!cleanupWait) {
+  const cleanupDeadline = Date.now() + 8000;
+  while (studioAssetDeleteCount !== 2 && Date.now() < cleanupDeadline) await page.waitForTimeout(50);
+  if (studioAssetDeleteCount !== 2) {
     throw new Error("Final timeline reference was removed but private asset cleanup was not requested: " +
       JSON.stringify(requests.filter(item => item.path.includes("/studio-assets/"))) +
       " | revision=" + studioProjectSaved?.revision + " | deleteCount=" + studioAssetDeleteCount);
