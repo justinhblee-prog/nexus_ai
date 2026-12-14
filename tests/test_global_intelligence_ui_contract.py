@@ -1126,3 +1126,24 @@ def test_global_map_evidence_and_timeline_copy_has_english_and_japanese_translat
     for source in required:
         assert f'dictionaries.en[{source!r}]' in i18n
         assert f'dictionaries.ja[{source!r}]' in i18n
+
+
+def test_global_intelligence_section_accessible_names_follow_active_locale():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    translated_sections = {
+        "NAVER 검색 트렌드 비교",
+        "실제 관측 키워드 분석",
+        "전체 작업 진행 현황",
+        "국가 간 공통 관측 트렌드",
+        "다국어 동일 주제 분석",
+        "다국어 엔티티 검토 후보",
+        "선택 트렌드 글로벌 전파 분석",
+        "글로벌 인텔리전스 분석",
+    }
+    for label in translated_sections:
+        assert f'tr("{label}")' in source
+        assert f'dictionaries.en["{label}"]' in locale
+        assert f'dictionaries.ja["{label}"]' in locale
+    assert 'OBSERVED VOCABULARY / DATA LAYER' not in source
+    assert 'pending candidates' not in source
