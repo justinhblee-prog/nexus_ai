@@ -109,6 +109,14 @@ class HostedIntelligenceTests(unittest.TestCase):
                 item = normalize_trend({"topic": "Source status", "source_status": status})
                 self.assertTrue(item["stale"])
 
+    def test_null_stale_flag_falls_back_to_source_status(self):
+        for status in ("failed", "timeout", "unknown", "partial"):
+            with self.subTest(status=status):
+                item = normalize_trend({
+                    "topic": "Null stale flag", "source_status": status, "stale": None,
+                })
+                self.assertTrue(item["stale"])
+
     def test_explicit_stale_flag_overrides_source_status_default(self):
         self.assertFalse(normalize_trend({
             "topic": "Explicit fresh override", "source_status": "failed", "stale": False,
