@@ -651,6 +651,11 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             [(row["from_market"], row["to_market"]) for row in result["relationships"]],
             [("KR", "JP")],
         )
+        query = client.select.call_args.args[1]
+        self.assertEqual(
+            query["or"],
+            "(from_region.eq.JP,to_region.eq.JP)",
+        )
 
     def test_endpoint_fails_closed_when_relationship_migration_is_not_installed(self):
         client = Mock()
