@@ -55,7 +55,7 @@
     return country.name || code;
   };
   const recordedTimeLabel = (value) => {
-    if (!value) return "기록 시각 미제공";
+    if (!value) return tr("기록 시각 미제공");
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? String(value).slice(0, 40)
       : new Intl.DateTimeFormat(activeLocale(), { dateStyle: "short", timeStyle: "short" }).format(parsed);
