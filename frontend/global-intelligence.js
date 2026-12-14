@@ -660,7 +660,9 @@
           : `${fromCode} — ${toCode} · 문서화된 연관 관계 · ${relationship.evidence_ids.length}개 근거`;
         const revealDelay = Math.min(routeIndex * 180, 1800);
         const directionMarker = isDirectedSourceLink ? ' marker-end="url(#ngi-map-route-arrow)"' : "";
-        return `<path class="ngi-propagation-route is-evidence-backed" data-relationship-kind="${esc(relationship.kind)}" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" pathLength="1" tabindex="0" focusable="true" role="img" aria-label="${esc(title)}" style="--ngi-route-delay:${revealDelay}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"${directionMarker}><title>${esc(title)}</title></path>`;
+        const routeId = `ngi-evidence-route-${routeIndex + 1}`;
+        const routePath = `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+        return `<path id="${routeId}" class="ngi-propagation-route is-evidence-backed" data-relationship-kind="${esc(relationship.kind)}" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" pathLength="1" tabindex="0" focusable="true" role="img" aria-label="${esc(title)}" style="--ngi-route-delay:${revealDelay}ms" d="${routePath}"${directionMarker}><title>${esc(title)}</title></path><g class="ngi-propagation-particle" aria-hidden="true"><circle r="3.2"><animateMotion dur="4s" begin="${revealDelay}ms" repeatCount="indefinite" rotate="auto"><mpath href="#${routeId}"></mpath></animateMotion></circle></g>`;
       }).join("");
       const routeLayer = mapRoot.querySelector("[data-map-propagation-routes]");
       if (routeLayer) routeLayer.innerHTML = routeMarkup;
