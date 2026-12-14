@@ -152,7 +152,7 @@ class HostedStudioProjectApiTests(unittest.TestCase):
     def test_save_maps_render_lock_to_http_409(self):
         client = Mock()
         client.rpc.side_effect = SupabaseRestError(
-            400, "Studio project is locked after approval or render handoff"
+            400, "Supabase rejected the workspace operation", provider_code="55000"
         )
         req = self.api.HostedStudioProjectSaveReq(expected_revision=1, project=self.project())
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
