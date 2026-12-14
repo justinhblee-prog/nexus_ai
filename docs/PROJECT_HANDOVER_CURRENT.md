@@ -875,3 +875,14 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Global Intelligence map relationship filtering, evidence validation, replay lifecycle, KO/EN/JA copy, NAVER redirect protection, and Studio regressions remain included in the verified branch.
 - Vercel Preview remains constrained by the free daily deployment limit; no deployment retry or paid upgrade was performed. CI is not authenticated Preview acceptance or local Windows GPU/TTS acceptance.
 - No live database migration/write, worker activation, live provider request, provider publication, production deployment, merge, main write, force-push, or history rewrite.
+
+
+## 2026-12-14 — Current continuation: clock-basis-safe analytics
+
+- PR #175 remains OPEN / DRAFT / UNMERGED on `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Daily market time-series now keeps raw counts but suppresses day-over-day comparisons when the same day mixes timestamp bases or adjacent days use different bases. Each row exposes its clock basis; replay copy is localized.
+- Per-signal growth now compares only prior observations whose `timestamp_basis` matches the current hosted scan's `signal_record_created_at` clock. Provider-observed history remains visible but cannot be selected as a prior sample for a NEXUS record-time score. History API entries expose the basis.
+- Regression coverage includes mixed adjacent-day basis, mixed same-day basis, source-observed history excluded from growth, matching record-time growth retained, and localized replay labels.
+- Application/test tip: `bbad8beb365a9b3df1e045b697a432e8336a1346`; documentation tip/current PR head: `53fe9284822130eb56ef5754d9cfe5f78f78dc55`.
+- Prior application/test tip `00b1f799c21b0dc8af448a16e350943de7fc051c` passed all three CI jobs in run `49211628726`. Current exact-head run `49211966680` is in progress; do not claim its result until all three jobs complete.
+- No live migration/write, worker activation, provider request/publication, production deployment, merge, main write, force-push, history rewrite, or paid upgrade was intentionally performed. Vercel Preview is not claimed updated.
