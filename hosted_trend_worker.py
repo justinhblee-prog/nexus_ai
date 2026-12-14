@@ -114,6 +114,8 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "source_score_label": item["source_score_label"],
             "source_rank": item["rank_no"],
             "observed_at": observed_at or item.get("created_at"),
+            # This is the NEXUS scan/record time, not the provider's observation time.
+            "timestamp_basis": "signal_record_created_at",
             **{key: item[key] for key in (
                 "canonical_topic_id", "canonical_topic_label", "canonical_topic_language",
                 "canonical_topic_match_method", "canonical_topic_evidence", "canonical_topic_evidence_url",
