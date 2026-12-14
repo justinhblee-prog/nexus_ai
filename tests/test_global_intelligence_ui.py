@@ -32,6 +32,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-gdelt-item', self.css)
         self.assertIn('@media(max-width:680px)', self.css)
 
+    def test_market_analysis_and_evidence_replay_copy_is_localized(self):
+        for source in ("변화율 측정", "저장된 기록 ", "건 · 전파 경로 아님", "기록 시각 미제공"):
+            key = json.dumps(source, ensure_ascii=False)
+            self.assertIn("dictionaries.en[" + key + "]", self.i18n)
+            self.assertIn("dictionaries.ja[" + key + "]", self.i18n)
+
     def test_global_intelligence_map_copy_has_english_and_japanese_translations(self):
         dictionary = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
         for source in ("아메리카", "유럽·아프리카", "아시아·태평양", "선택 국가 트렌드 단어 구름",
