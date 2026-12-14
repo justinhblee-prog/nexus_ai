@@ -1048,3 +1048,10 @@ def test_market_replay_discloses_timestamp_basis_and_blocks_mixed_clock_comparis
     for phrase in ("시간 기준 불일치", "출처 관측 시각", "NEXUS 저장 시각", "혼합 시간 기준"):
         assert f'dictionaries.en["{phrase}"]' in locales
         assert f'dictionaries.ja["{phrase}"]' in locales
+
+def test_selected_market_word_insights_stay_scoped_to_selected_market():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'const wordSourceTrends = selectedRegion ? selectedMarketTrends : trends;' in source
+    assert 'const related = wordSourceTrends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));' in source
+\n
