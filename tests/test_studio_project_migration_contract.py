@@ -57,13 +57,17 @@ class StudioProjectMigrationContractTests(unittest.TestCase):
 
     def test_asset_cleanup_is_atomic_job_scoped_and_reference_safe(self):
         sql = self.asset_cleanup_sql
+        initial_lookup = sql.index("SELECT cleanup_id, storage_key, status")
         lock = sql.index("FOR UPDATE")
         second_lookup = sql.index("SELECT cleanup_id, storage_key, status", lock)
+        stage_guard = sql.index("IF v_stage <> 'queued' THEN")
         reference_guard = sql.index("WHERE c.clip_doc->>'asset_id' = p_asset_id::text")
+        self.assertLess(initial_lookup, lock)
+        self.assertLess(lock, second_lookup)
+        self.assertLess(second_lookup, stage_guard)
         detach = sql.index("DELETE FROM public.shorts_assets")
         journal = sql.index("INSERT INTO private.studio_asset_storage_cleanup")
-        self.assertLess(lock, second_lookup)
-        self.assertLess(second_lookup, reference_guard)
+        self.assertLess(stage_guard, reference_guard)
         self.assertLess(reference_guard, detach)
         self.assertLess(detach, journal)
         self.assertIn("Studio media is still referenced by the project", sql)
