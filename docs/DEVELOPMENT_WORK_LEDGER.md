@@ -2215,3 +2215,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** worker `0fab7ece6c03cd5bf23a53c1939da93313730681`; reader `003e9468bf6880924dc3b15c3d8286ccd9aeb541`; tests `c588035a954291d9ad5f56d15d4218c4d6ad7d0a`, `899f22d486c8f126777881d55734a9c11c5c2b37`, `d5bba6aec0b8dc97e81d58bd5c4d2d9390f9c37d`, `c92cad8fa09602fa53cf5c88ee0014ddd6e7c36c`, `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`; migration `b084570b6fd030204d86d7e2131e68e4f2adb002`.
 - **Validation:** exact application/test HEAD `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`, GitHub Actions run `49210680325`: validate SUCCESS, render-integration SUCCESS, Windows encrypted backup/isolated restore SUCCESS.
 - **Safety:** no live migration, DB mutation, collector activation, provider request, publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-TIMESERIES-TIMESTAMP-BASIS-GUARD-20261214
+
+- **Status: IMPLEMENTED; exact-head CI in progress.**
+- **Finding:** daily market time-series aggregated `source_observed_at` and `signal_record_created_at` observations into the same date/market bucket and calculated day-over-day change across those clocks. The newly explicit timestamp basis therefore needed to apply to trend velocity as well as cross-market lead/lag.
+- **Change:** each market/day bucket tracks its timestamp bases. Raw observation counts remain visible, but day-over-day percentage and previous-day count are only emitted when adjacent days each have one identical recognized basis. Mixed same-day clocks and differing adjacent-day clocks receive explicit unavailable statuses. API rows expose the basis and the map replay displays it in Korean/English/Japanese.
+- **Regression coverage:** existing velocity fixture now uses one consistent source-observation basis; added different-day and same-day mixed-clock tests; added localized UI contract coverage.
+- **Commits:** store `54f7be75c6454085a19d4185965e727fee857108`; backend tests `2bd2ffa7c72dbeb72b46d1d7cecff5f2b640fb25`; i18n `90c2229ecc52bf243053ab292f38852119b41054`; UI `0f4ecb63fad90c736fa2fb315b9cb2d831deeb2c`.
+- **Validation:** exact app/test head CI run `49211516635` is in progress; no local execution is claimed.
+- **Safety:** no live migration, database write, collector activation, provider request, publishing, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
