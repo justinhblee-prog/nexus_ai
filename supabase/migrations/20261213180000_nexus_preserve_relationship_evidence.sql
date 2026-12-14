@@ -11,6 +11,8 @@ DECLARE
   from_evidence_count integer;
   to_evidence_count integer;
   distinct_evidence_count integer;
+  earliest_from_observed_at timestamptz;
+  earliest_to_observed_at timestamptz;
 BEGIN
   -- KEY SHARE prevents a concurrent DELETE from removing evidence between
   -- validation and commit of the relationship row.
@@ -22,14 +24,23 @@ BEGIN
   SELECT
     count(*) FILTER (WHERE region = NEW.from_region),
     count(*) FILTER (WHERE region = NEW.to_region),
-    count(DISTINCT observation_id)
-  INTO from_evidence_count, to_evidence_count, distinct_evidence_count
+    count(DISTINCT observation_id),
+    min(observed_at) FILTER (WHERE region = NEW.from_region),
+    min(observed_at) FILTER (WHERE region = NEW.to_region)
+  INTO from_evidence_count, to_evidence_count, distinct_evidence_count,
+    earliest_from_observed_at, earliest_to_observed_at
   FROM public.public_trend_signal_observations
   WHERE observation_id = ANY(NEW.evidence_observation_ids);
 
   IF distinct_evidence_count <> cardinality(NEW.evidence_observation_ids)
      OR from_evidence_count = 0 OR to_evidence_count = 0 THEN
     RAISE EXCEPTION 'relationship evidence must contain distinct persisted observations from both markets'
+      USING ERRCODE = '23514';
+  END IF;
+  -- Directed source links must be chronologically defensible; associations remain undirected.
+  IF NEW.relationship_kind = 'source_link'
+     AND earliest_from_observed_at >= earliest_to_observed_at THEN
+    RAISE EXCEPTION 'directed source relationships require earlier source-market evidence'
       USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
@@ -66,7 +77,7 @@ CREATE TRIGGER prevent_delete_of_referenced_trend_observation
 DROP TRIGGER IF EXISTS prevent_update_of_referenced_trend_observation
   ON public.public_trend_signal_observations;
 CREATE TRIGGER prevent_update_of_referenced_trend_observation
-  BEFORE UPDATE OF observation_id, region ON public.public_trend_signal_observations
+  BEFORE UPDATE OF observation_id, region, observed_at ON public.public_trend_signal_observations
   FOR EACH ROW EXECUTE FUNCTION public.prevent_delete_of_referenced_trend_observation();
 
 REVOKE ALL ON FUNCTION public.prevent_delete_of_referenced_trend_observation() FROM PUBLIC, anon, authenticated;
