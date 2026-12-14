@@ -2103,3 +2103,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** implementation `8139b178d9344d5e9b41a0e079cf78ddd8d231a1`; test `45fae02198158fdb95bd9dc03d2cd3ee2f4414df`.
 - **Validation:** no local test run claimed. Await exact-HEAD GitHub Actions; do not mark verified until all required workflows pass.
 - **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-STUDIO-ASR-DETECTED-LANGUAGE-TRACK-20261214
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #175 continuation branch only.
+- **Finding:** the local WhisperX ASR handler captured the currently selected caption track, then changed that track's `language` to the detected result language. If recognition returned a different language, this could relabel the original track, create duplicate language tracks, or overwrite the wrong locale's cues.
+- **Change:** flush pending visible cue edits to the source track before ASR; retain the source language; route generated cues into the existing or newly created caption track matching `result.language`; ask before replacing existing cues in a different detected-language track; keep both source and result languages in project variants.
+- **Regression coverage:** UI contract test covers source cue flush, result-language track lookup/creation, overwrite confirmation, and cue routing.
+- **Commits:** implementation `3e80768a48e202e85a93686b1528303d5ea65d54`; test `99ee46e21b3e5ee3ad206005f482ae73eee71ea1`.
+- **Validation:** local tests not run. Exact-HEAD CI must pass before marking verified.
+- **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
