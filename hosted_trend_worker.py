@@ -70,11 +70,13 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     # non-object JSON as unavailable metadata rather than crashing persistence.
     if not isinstance(source_summary, dict):
         source_summary = {}
-    successful_sources = {
-        name for name, details in source_summary.items()
+    successful_source_markets = {
+        (str(details.get("region") or "").strip().upper(), name)
+        for name, details in source_summary.items()
         if isinstance(name, str)
         and scan_row and scan_row["status"] in ("success", "partial")
         and isinstance(details, dict) and details.get("status") == "success"
+        and str(details.get("region") or "").strip().upper() in OBSERVATION_REGIONS
     }
     observed_at = (scan_row["completed_at"] if scan_row else None)
 
@@ -127,7 +129,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             ) if item.get(key) is not None},
         }
         for item in payload
-        if item["source_name"] in successful_sources
+        if (item["region"], item["source_name"]) in successful_source_markets
         and item["region"] in OBSERVATION_REGIONS
         and (observed_at or item.get("created_at"))
     ]
@@ -148,8 +150,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             successful_source_markets = sorted({
                 (item["region"], item["source_name"])
                 for item in payload
-                if item["source_name"] in successful_sources
-                and item["region"] in OBSERVATION_REGIONS
+                if (item["region"], item["source_name"]) in successful_source_markets
             })
             for region, source_name in successful_source_markets:
                 admin.delete_stale_public_trend_signals(
