@@ -667,7 +667,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         ]
         successful_source_count = sum(details.get("status") == "success" for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
-        fresh_signal_count = sum(item.get("source_status") == "success" for item in market_items)
+        fresh_signal_count = sum(
+            item.get("source_status") == "success" and not bool(item.get("stale"))
+            for item in market_items
+        )
         stale_signal_count = sum(bool(item.get("stale")) for item in market_items)
         coverage_status = (
             "observed" if fresh_signal_count else
