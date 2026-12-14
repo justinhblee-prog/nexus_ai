@@ -63,7 +63,7 @@ def fetch_naver_datalab_trends(
     request budget. It must atomically reserve one request in durable shared
     storage and return False when the budget is exhausted.
     """
-    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").lower() != "true":
+    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").strip().lower() != "true":
         raise NaverDataLabError("NAVER DataLab adapter is disabled")
     client_id = os.getenv("NEXUS_NAVER_DATALAB_CLIENT_ID", "").strip()
     client_secret = os.getenv("NEXUS_NAVER_DATALAB_CLIENT_SECRET", "").strip()
@@ -192,7 +192,7 @@ def fetch_naver_datalab_trends_with_supabase_budget(
     admin_client=None,
 ) -> dict:
     """Use the server-only Supabase service client as the durable budget guard."""
-    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").lower() != "true":
+    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").strip().lower() != "true":
         raise NaverDataLabError("NAVER DataLab adapter is disabled")
     def reserve(month: str, budget: int) -> bool:
         nonlocal admin_client
