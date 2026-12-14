@@ -1258,3 +1258,12 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - UI exposes whether a row is based on source observation time or NEXUS record time, including localized unavailable states.
 - Regression tests added for different-day mixed clocks, same-day mixed clocks, and localized UI copy.
 - Exact-head GitHub Actions run `49211516635` is in progress. No local test result is claimed.
+
+
+## 2026-12-14 — Per-signal growth timestamp-basis guard
+
+- Growth calculations now use only prior observations whose timestamp basis matches the current hosted scan's NEXUS record-time clock. Source-observed history remains visible and explicitly labeled but is excluded from the mixed-clock calculation.
+- History API rows expose `timestamp_basis`.
+- Regression tests cover suppression for source-observed history and retained growth for matching record-time history.
+- Commits: `508744c3a0265eb881b3ff9b5c76cddb2375910a`, `bbad8beb365a9b3df1e045b697a432e8336a1346`.
+- Exact-head CI is pending; no local test pass is claimed.
