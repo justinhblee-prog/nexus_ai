@@ -565,7 +565,7 @@ try {
   const clipCleanupResponse = page.waitForResponse(response =>
     response.url().includes("/studio-assets/" + uploadedStudioAssetId) &&
     response.request().method() === "DELETE"
-  );
+  ).catch(() => null);
   await page.locator("#studio-media-track-rows tr[data-clip-id='" + sharedClipId + "'] [data-clip-delete]").click();
   const lastClipCommand = await lastClipCommandResponse;
   if (!lastClipCommand.ok()) throw new Error("Last shared timeline clip deletion command was rejected");
@@ -582,7 +582,7 @@ try {
       " | revision=" + studioProjectSaved?.revision);
   }
   const clipCleanup = await clipCleanupResponse;
-  if (!clipCleanup.ok()) throw new Error("Deleting the last timeline reference did not clean up its private media object");
+  if (!clipCleanup?.ok()) throw new Error("Deleting the last timeline reference did not complete its private media cleanup request");
   await page.locator("#studio-media-bin-refresh").click();
   await page.waitForFunction(() => document.querySelectorAll("#studio-media-bin-items [data-bin-asset]").length === 0);
   if (studioAssetDeleteCount !== 2 || studioAssets.length !== 0 ||
