@@ -17,7 +17,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         cls.workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
 
     def test_command_center_renders_source_backed_regional_source_and_signal_panels(self):
-        self.assertIn('aria-label="Global intelligence breakdown"', self.js)
+        self.assertIn('aria-label="${esc(tr("글로벌 인텔리전스 분석"))}"', self.js)
         self.assertIn('지역별 신호', self.js)
         self.assertIn('출처 네트워크', self.js)
         self.assertIn('발견된 주제', self.js)
