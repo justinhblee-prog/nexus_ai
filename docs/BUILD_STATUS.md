@@ -1,3 +1,14 @@
+## Latest Studio private-media quota boundary regression coverage — 2026-12-14
+
+- PR #175 branch fix/nexus-discussed-map-first-dashboard-20261211.
+- Added two focused tests for the hosted Studio media upload quota: reject an already-full 250 MiB job before multipart parsing, and reject an incoming file that would exceed the aggregate limit before storage upload.
+- The existing registration migration remains the authoritative concurrency boundary: it locks the job row and rechecks asset count and total bytes inside the same transaction as registration. The API precheck is not relied upon for concurrency safety.
+- Test commit: 6584054f3999d2c423620475fa1bc20193f5dbd4.
+- Exact-head CI: PENDING / NOT VERIFIED. No local test execution is claimed.
+- No live database operation, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Latest Studio project JSON byte-limit hardening — 2026-12-14
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
