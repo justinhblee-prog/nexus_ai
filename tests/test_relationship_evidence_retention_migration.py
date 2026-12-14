@@ -18,7 +18,7 @@ class RelationshipEvidenceRetentionMigrationTests(unittest.TestCase):
     def test_referenced_observations_cannot_be_deleted_or_reidentified(self):
         self.assertIn("BEFORE DELETE ON public.public_trend_signal_observations", self.sql)
         self.assertIn(
-            "BEFORE UPDATE OF observation_id, region ON public.public_trend_signal_observations",
+            "BEFORE UPDATE OF observation_id, region, observed_at ON public.public_trend_signal_observations",
             self.sql,
         )
         self.assertIn("OLD.observation_id = ANY(relationship.evidence_observation_ids)", self.sql)
