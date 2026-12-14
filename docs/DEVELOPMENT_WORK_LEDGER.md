@@ -1,3 +1,13 @@
+## NEXUS-INTELLIGENCE-NULL-STALE-FLAG-FALLBACK-20261214
+
+- **Status: IMPLEMENTED — exact-head CI running.**
+- JSON `stale: null` is not an explicit fresh signal. Normalization now falls back to the source status, preventing failed/timeout/unknown/partial rows from appearing fresh when a provider serializes an absent flag as null.
+- Explicit `false` remains authoritative; explicit `true` remains stale.
+- Added focused regression coverage for all non-success statuses with a null stale field.
+- No provider request, collector activation, data write, or deployment.
+
+---
+
 ## NEXUS-INTELLIGENCE-SOURCE-STATUS-STALE-DEFAULT-20261214
 
 - **Status: IMPLEMENTED — focused Python CI pending.**
