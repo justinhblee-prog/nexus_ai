@@ -1088,7 +1088,6 @@
   dictionaries.ja["관측 기록"]="観測記録";
   dictionaries.en["시간순 재생은 전파 경로를 뜻하지 않습니다."]="Chronological playback does not represent a propagation path.";
   dictionaries.ja["시간순 재생은 전파 경로를 뜻하지 않습니다."]="時系列再生は伝播経路を意味しません。";
+  dictionaries.en["시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님"] = "Grouped by clock basis · chronological within each group · not a propagation route";
+  dictionaries.ja["시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님"] = "時刻基準ごとに分類・各グループ内は時系列順・伝播経路ではありません";
   })();
-
-dictionaries.en["시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님"] = "Grouped by clock basis · chronological within each group · not a propagation route";
-dictionaries.ja["시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님"] = "時刻基準ごとに分類・各グループ内は時系列順・伝播経路ではありません";
