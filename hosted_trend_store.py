@@ -697,10 +697,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         source_identities = {identity for item in market_items if (identity := _source_identity(item))}
         region_health = [
             details for details in source_summary.values()
-            if isinstance(details, dict) and str(details.get("region") or "").upper() == region
+            if isinstance(details, dict)
+            and str(details.get("region") or "").strip().upper() == region
         ]
-        successful_source_count = sum(details.get("status") == "success" for details in region_health)
-        failed_source_count = sum(details.get("status") == "failed" for details in region_health)
+        normalized_source_statuses = [
+            str(details.get("status") or "").strip().lower()
+            for details in region_health
+        ]
+        successful_source_count = normalized_source_statuses.count("success")
+        failed_source_count = normalized_source_statuses.count("failed")
         unknown_source_count = len(region_health) - successful_source_count - failed_source_count
         source_health_status = (
             "unknown" if not region_health else
