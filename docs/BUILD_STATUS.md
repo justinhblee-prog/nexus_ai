@@ -1441,3 +1441,10 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Added a regression test with exactly one prior matching sample; expected growth is calculated from that sample.
 - Code commits: test `24c78e3dc5c0c6b4905aa71dfe45c73ffa962bb3`; implementation `baf8b6b70aece0e9e0490602f92871650a729438`.
 - Exact-head CI has not yet been verified for this increment. No live Supabase migration/write, collector activation, provider request/publication, Vercel deployment, merge, main-branch write, force-push, or history rewrite was performed.
+
+## 2026-12-14 — Three-market clock-basis regression coverage
+
+- Added a focused regression fixture where two markets share provider-observed time but a third included market uses NEXUS record time. The global lead/lag summary must remain unavailable because the complete market set is not on one comparable clock.
+- This protects the global map's country-to-country timing indicators from silently comparing only the first two markets while ignoring an incomparable third market.
+- Test commit: `7b0bb2ce5412415985ee370e44b0f60b4ea96d6e`.
+- Exact-head CI is not yet verified. No live database change, collector activation, provider request/publication, Vercel deployment, merge, or main-branch write.
