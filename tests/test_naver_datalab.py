@@ -153,6 +153,23 @@ class NaverDataLabAdapterTests(unittest.TestCase):
             )
         session.post.assert_not_called()
 
+    def test_rejects_more_provider_result_groups_than_requested(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "results": [
+                {"title": f"group-{index}", "keywords": ["AI"], "data": []}
+                for index in range(2)
+            ]
+        }
+        session.post.return_value = response
+        one_group = [{"groupName": "AI", "keywords": ["AI"]}]
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "valid trend results"):
+            naver_datalab.fetch_naver_datalab_trends(
+                one_group, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=Mock(return_value=True), session=session,
+            )
+
     def test_rejects_more_than_five_groups_or_twenty_keywords(self):
         too_many_groups = [{"groupName": str(i), "keywords": ["x"]} for i in range(6)]
         with self.assertRaises(ValueError):
