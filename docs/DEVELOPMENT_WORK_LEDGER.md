@@ -1,3 +1,13 @@
+## NEXUS-BROWSER-SMOKE-PREVIEW-READINESS-GUARD-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.**
+- The browser workflow now probes the static preview server before launching Playwright. It retries for up to 30 seconds and emits the server log if readiness fails.
+- This addresses a harness race observed as Chromium `ERR_CONNECTION_REFUSED`, not an application UI defect.
+- The Studio browser smoke also includes deterministic shared-asset clip IDs and asserts that the media object remains until the final timeline reference is deleted.
+- No production data, storage, deployment, or provider action.
+
+---
+
 ## Hosted trend worker persistent-volume path validation — 2026-12-14
 
 - Fixed storage preflight to accept a database directory nested beneath a mounted persistent-volume root, rather than requiring the database's immediate parent directory itself to be a mount point.
