@@ -44,6 +44,8 @@ const intelligence = {
       source_score: 81,
       source_score_label: "Google Trends index",
       source_rank: 1,
+      source_status: "success",
+      stale: false,
       velocity_pct: null,
       observed_at: "2026-12-03T00:00:00Z"
     },
