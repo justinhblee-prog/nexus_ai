@@ -28,13 +28,20 @@ def _cross_market_observation_metrics(market_evidence):
     by_region = {}
     recognized_timestamp_bases = {"source_observed_at", "signal_record_created_at"}
     for evidence in market_evidence:
+        # Persisted observation collections can contain legacy or malformed rows.
+        # Ignore non-object entries and normalize untrusted clock metadata before
+        # adding it to the per-market set; a list/dict basis must not crash the API.
+        if not isinstance(evidence, dict):
+            continue
         region = evidence.get("region")
-        if region not in REGIONS:
+        if not isinstance(region, str) or region not in REGIONS:
             continue
         parsed = _parse_timestamp(evidence.get("recorded_at"))
         if parsed is None:
             continue
         basis = evidence.get("timestamp_basis")
+        if not isinstance(basis, str):
+            basis = None
         current = by_region.setdefault(region, {
             "first_observed_at": parsed,
             "last_observed_at": parsed,
