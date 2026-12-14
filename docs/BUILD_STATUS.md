@@ -1226,7 +1226,7 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 
 ## 2026-12-14 — Selected-market map relationship filtering
 
-- Intelligence endpoint now filters evidence-backed market relationships to those incident to the selected market, preventing unrelated global routes from appearing in country-specific context. Global view still returns the full bounded relationship set.
-- Regression test covers one matching and one unrelated relationship.
-- API commit `c9276446f05e186a507659efa13c05ef96189e92`; test commit `6873278d3b0c8395c95fb372500084e34bb7f391`.
-- Earlier NAVER redirect/evidence replay exact-head run `49207209990` passed validate, Windows backup/restore, and MP4 render integration. Selected-market exact-head CI is pending.
+- Intelligence endpoint now applies a selected-market relationship filter in PostgREST before the newest-100 row cap, then retains local validation. This prevents unrelated recent markets from crowding out older evidence relevant to a country selection. Global view remains unchanged.
+- Regression test covers matching vs unrelated relationships and asserts the server-side filter expression.
+- API/test commits: `c9276446f05e186a507659efa13c05ef96189e92`, `6873278d3b0c8395c95fb372500084e34bb7f391`; cap-safe API/test: `bd3e8d93f746428f586fd1afe78ce940faa160d5`, `ec9efca22ffcfb4c6ca5111c70a56fd4a0697833`.
+- NAVER redirect/evidence replay exact-head run `49207209990` passed validate, Windows backup/restore, and MP4 render integration. Latest cap-safe filter run `49207692409` remains in progress.
