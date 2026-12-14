@@ -325,3 +325,25 @@ class NaverDataLabAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_rejects_non_string_or_control_character_group_names_and_keywords(self):
+        invalid_groups = (
+            [{"groupName": {"name": "AI"}, "keywords": ["AI"]}],
+            [{"groupName": "AI" * 51, "keywords": ["AI"]}],
+            [{"groupName": "AI\\x00hidden", "keywords": ["AI"]}],
+            [{"groupName": "AI", "keywords": ["AI\\x7fhidden"]}],
+        )
+        for groups in invalid_groups:
+            with self.subTest(groups=groups):
+                session = Mock()
+                guard = Mock(return_value=True)
+                with self.assertRaises(ValueError):
+                    naver_datalab.fetch_naver_datalab_trends(
+                        groups,
+                        start_date="2026-12-01",
+                        end_date="2026-12-08",
+                        budget_guard=guard,
+                        session=session,
+                    )
+                guard.assert_not_called()
+                session.post.assert_not_called()
