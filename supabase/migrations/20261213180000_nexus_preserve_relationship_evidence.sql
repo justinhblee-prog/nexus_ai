@@ -45,7 +45,14 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$;
+$;
+
+DROP TRIGGER IF EXISTS validate_trend_market_relationship_evidence
+  ON public.public_trend_market_relationships;
+CREATE TRIGGER validate_trend_market_relationship_evidence
+  BEFORE INSERT OR UPDATE OF from_region, to_region, relationship_kind, evidence_observation_ids
+  ON public.public_trend_market_relationships
+  FOR EACH ROW EXECUTE FUNCTION public.validate_trend_market_relationship_evidence();
 
 CREATE OR REPLACE FUNCTION public.prevent_delete_of_referenced_trend_observation()
 RETURNS trigger
