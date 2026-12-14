@@ -1017,6 +1017,14 @@
   dictionaries.ja["전일 대비"]="前日比";
   dictionaries.en["비교 기준 없음"]="No comparison baseline";
   dictionaries.ja["비교 기준 없음"]="比較基準なし";
+  dictionaries.en["시간 기준 불일치"]="Timestamp basis differs";
+  dictionaries.ja["시간 기준 불일치"]="時刻基準が一致しません";
+  dictionaries.en["출처 관측 시각"]="Source observation time";
+  dictionaries.ja["출처 관측 시각"]="出典の観測時刻";
+  dictionaries.en["NEXUS 저장 시각"]="NEXUS record time";
+  dictionaries.ja["NEXUS 저장 시각"]="NEXUSの記録時刻";
+  dictionaries.en["혼합 시간 기준"]="Mixed timestamp basis";
+  dictionaries.ja["혼합 시간 기준"]="混在した時刻基準";
 
   // Evidence-backed cross-market relationship labels used by the global map.
   dictionaries.en["출처 문서의 직접 연결"]="Direct link in source document";
