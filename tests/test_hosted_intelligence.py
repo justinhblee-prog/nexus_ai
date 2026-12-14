@@ -103,6 +103,20 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertEqual(item["source_status"], "success")
         self.assertTrue(item["stale"])
 
+    def test_failed_source_status_defaults_to_stale_when_flag_is_absent(self):
+        for status in ("failed", "timeout", "unknown", "partial"):
+            with self.subTest(status=status):
+                item = normalize_trend({"topic": "Source status", "source_status": status})
+                self.assertTrue(item["stale"])
+
+    def test_explicit_stale_flag_overrides_source_status_default(self):
+        self.assertFalse(normalize_trend({
+            "topic": "Explicit fresh override", "source_status": "failed", "stale": False,
+        })["stale"])
+        self.assertTrue(normalize_trend({
+            "topic": "Explicit stale override", "source_status": "success", "stale": True,
+        })["stale"])
+
     def test_stale_flag_parses_explicit_false_values_without_truthiness_coercion(self):
         for value in (False, None, 0, "false", "FALSE", "0", "no", ""):
             with self.subTest(value=value):

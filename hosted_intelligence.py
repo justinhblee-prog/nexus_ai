@@ -95,6 +95,12 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
             velocity = None
     except (OverflowError, TypeError, ValueError):
         velocity = None
+    source_status = _text(row.get("source_status"), 32)
+    stale = (
+        _provider_stale(row["stale"])
+        if "stale" in row
+        else bool(source_status and source_status.casefold() != "success")
+    )
     normalized = {
         "topic": topic,
         "country_code": _text(row.get("country_code") or row.get("region"), 8).upper(),
@@ -108,8 +114,8 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         # Zero is a valid provider rank; fall back only when the primary field is absent.
         "source_rank": _number(row.get("source_rank") if row.get("source_rank") is not None else row.get("rank_no")),
         "rank_scope": _text(row.get("rank_scope"), 48),
-        "source_status": _text(row.get("source_status"), 32),
-        "stale": _provider_stale(row.get("stale", False)),
+        "source_status": source_status,
+        "stale": stale,
         "velocity_pct": velocity,
         "observed_at": _provider_timestamp(row.get("observed_at")),
     }

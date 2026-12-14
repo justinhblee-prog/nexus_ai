@@ -1,3 +1,12 @@
+## Latest global intelligence source-status hardening — 2026-12-14
+
+- Trend normalization now defaults `stale=true` when a non-empty source status is not `success` and the provider omitted the explicit stale field. Explicit stale values remain authoritative.
+- Added regression cases for failed/timeout/unknown/partial states and explicit overrides.
+- Focused Python CI pending; no local test execution claimed.
+- No live provider requests, collector activation, DB writes, deployment, or merge.
+
+---
+
 ## Latest Creator Studio browser smoke follow-up — 2026-12-14
 
 - CI run `49285021466` reached the uploaded-clip deletion click but timed out waiting for the private-asset DELETE.

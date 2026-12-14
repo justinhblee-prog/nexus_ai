@@ -1,3 +1,13 @@
+## NEXUS-INTELLIGENCE-SOURCE-STATUS-STALE-DEFAULT-20261214
+
+- **Status: IMPLEMENTED — focused Python CI pending.**
+- Normalized trend rows now derive a conservative stale default from a non-success source status when the provider omits the explicit stale flag. An explicit provider stale boolean/value continues to take precedence.
+- Added regression coverage for failed, timeout, unknown, partial, and explicit override cases.
+- This prevents failed/partial provider observations from being displayed as fresh merely because a stale field was omitted.
+- No provider request, collector activation, data write, or deployment.
+
+---
+
 ## NEXUS-STUDIO-CLIP-CLEANUP-SMOKE-RESPONSE-RACE-FIX-20261214
 
 - **Status: IMPLEMENTED — focused browser CI rerun pending.**
