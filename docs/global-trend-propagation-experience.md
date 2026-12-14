@@ -256,3 +256,12 @@ This overview mode is distinct from the selected-trend propagation analysis belo
 ### Preview visibility limitation
 
 The current branch code is verified, but the existing Preview alias still resolves to deployment `dpl_GoZ9ioEZTpg6iMPknt6sj9U9iRn1` at source SHA `cf2e7b1609762e22cd995f9a4d6ace9e58ac291b`, not this word-cloud implementation. A new Preview deployment request was rejected by Vercel with HTTP 402, `api-deployments-free-per-day` (retry window 24 hours). No alias was reassigned and no Production deployment was attempted. The current Preview URL therefore does not yet show the new word-cloud layer.
+
+
+## 2026-12-14 — Observation timestamp provenance
+
+- Collector-created history rows use the collector/record timestamp, not a provider publication or observation timestamp. They are now explicitly tagged `signal_record_created_at`.
+- A provider timestamp may be tagged `source_observed_at` only when the source actually supplies that timestamp. Missing/legacy basis metadata defaults to NEXUS record time.
+- The additive migration `20261214190000_nexus_observation_timestamp_basis.sql` backfills existing observation rows as NEXUS record time. The dashboard labels the clock basis and only compares markets on a matching basis; this ordering remains descriptive, never causal.
+- Exact application/test HEAD `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`; CI run `49210680325` passed validation, browser/runtime checks, Windows backup/restore, and production-image MP4 render integration.
+- Migration is not applied to live Supabase; worker remains disabled and no live provider request or write was made.
