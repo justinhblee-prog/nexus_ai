@@ -77,7 +77,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('cross_market_topics', self.api)
 
     def test_category_distribution_is_empty_when_source_aggregate_is_absent(self):
-        self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence">', self.js)
+        self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}">', self.js)
+        self.assertIn('const categoryRows = categories.slice(0, 8).map', self.js)
 
 
     def test_selected_market_displays_only_observed_source_status_and_naver_gate(self):
@@ -161,7 +162,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_market_kpi_separates_fresh_observations_from_stale_history(self):
         self.assertIn("global.fresh_observed_market_count", self.js)
         self.assertIn("global.stale_only_market_count", self.js)
-        self.assertIn("최신 신호 ${number(freshMarkets)} · 과거 신호만 ${number(staleOnlyMarkets)}", self.js)
+        self.assertIn('${esc(tr("최신 신호"))} ${number(freshMarkets)} · ${esc(tr("과거 신호만"))} ${number(staleOnlyMarkets)}', self.js)
         self.assertIn("ngi-kpi-detail", self.css)
 
     def test_source_kpi_does_not_claim_observed_sources_are_active(self):
