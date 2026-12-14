@@ -408,11 +408,24 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             ),
         )
         denominator = len(ranked) - 1
-        for index, item in enumerate(ranked):
-            item["source_rank_percentile"] = (
-                round((1 - index / denominator) * 100, 1) if denominator > 0 else None
-            )
-            item["rank_scope"] = "same_region_and_source"
+        # Equal provider ranks are tied observations, not distinct positions.
+        # Assign the average occupied position so alphabetical tie-breaking
+        # cannot manufacture different percentiles for equally ranked topics.
+        position = 0
+        while position < len(ranked):
+            rank = int(ranked[position].get("source_rank") or ranked[position].get("rank_no") or 10**9)
+            end = position + 1
+            while end < len(ranked):
+                next_rank = int(ranked[end].get("source_rank") or ranked[end].get("rank_no") or 10**9)
+                if next_rank != rank:
+                    break
+                end += 1
+            average_position = (position + end - 1) / 2
+            percentile = round((1 - average_position / denominator) * 100, 1) if denominator > 0 else None
+            for item in ranked[position:end]:
+                item["source_rank_percentile"] = percentile
+                item["rank_scope"] = "same_region_and_source"
+            position = end
 
     source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
     current_scan_at = _parse_timestamp(scan.get("completed_at"))
