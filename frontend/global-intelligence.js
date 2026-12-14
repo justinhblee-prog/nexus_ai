@@ -63,7 +63,10 @@
   const pct = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value)) ? `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%` : "—";
   // External source anchors must not expose credentials or ambiguous URL parsing.
   const safeUrl = (value) => {
-    if (typeof value !== "string" || !value || value.trim() !== value || /[\s\\]/.test(value)) return "";
+    // Match the API's URL boundary before browser parsing or anchor rendering.
+    if (typeof value !== "string" || !value || value.length > 2048
+      || value.trim() !== value || /[\\s\\\\]/.test(value)
+      || /[\\u0000-\\u001f\\u007f]/.test(value)) return "";
     try {
       const url = new URL(value);
       if (url.protocol !== "https:" || !url.hostname
