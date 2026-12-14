@@ -83,7 +83,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
 
 
     def test_dashboard_is_map_first_and_word_cloud_follows_selected_market(self):
-        self.assertIn("const wordCloudItems = selectedRegion ? selectedMarketTrends : trends;", self.js)
+        self.assertIn("const wordCloudItems = selectedRegion ? selectedMarketFreshTrends : freshTrends;", self.js)
         self.assertIn('class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="', self.js)
         self.assertIn("const nextWordCloud = detached.querySelector", self.js)
         self.assertIn("if (related.length) showPropagation(related[0]);", self.js)
