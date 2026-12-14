@@ -1077,8 +1077,9 @@ def test_selected_market_word_insights_stay_scoped_to_selected_market():
 def test_stale_signals_never_contribute_to_live_map_or_market_momentum():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
-    assert "const freshTrends = trends.filter((trend) => trend?.stale !== true);" in source
-    assert "const selectedMarketFreshTrends = selectedMarketTrends.filter((trend) => trend?.stale !== true);" in source
+    assert "const isFreshSignal = (trend) => trend?.stale !== true && String(trend?.source_status || \"\").trim().toLowerCase() === \"success\";" in source
+    assert "const freshTrends = trends.filter(isFreshSignal);" in source
+    assert "const selectedMarketFreshTrends = selectedMarketTrends.filter(isFreshSignal);" in source
     assert "selectedMarketFreshTrends.map((trend) => ({ ...trend, _velocity: signalCount(trend.velocity_pct) }))" in source
     assert "const wordCloudItems = selectedRegion ? selectedMarketFreshTrends : freshTrends;" in source
     assert "signals: signalCount(country?.fresh_signal_count)" in source
