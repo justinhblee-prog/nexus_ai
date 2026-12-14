@@ -586,8 +586,9 @@ def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
     evidence = result["cross_market_topics"][0]["market_evidence"]
 
     assert {entry["timestamp_basis"] for entry in evidence} == {"signal_record_created_at"}
-    assert result["cross_market_topics"][0]["market_metrics"]["first_observation_gap"] is None
-    assert result["cross_market_topics"][0]["market_metrics"]["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+    gap = result["cross_market_topics"][0]["market_metrics"]["first_observation_gap"]
+    assert gap["basis"] == "signal_record_created_at"
+    assert result["cross_market_topics"][0]["market_metrics"]["first_observation_gap_status"] == "comparable_timestamp_basis"
 
 
 def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creation_time():
