@@ -2082,3 +2082,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Code commit: ff270a45f61427b275e2ba8895aba598940af0d7. Test commit: 7ae0d782e6a75def691ff8812aa0c8c295539627.
 - Tests have not been executed locally. Exact-head CI pending; do not infer a pass from static source inspection.
 - No live DB operation, deployment, merge, provider publication, worker activation, main write, force-push/history rewrite, or paid upgrade.
+
+
+## Studio 자막 가져오기 부분 누락 방지 — 2026-12-14
+
+- SRT/VTT 가져오기 파서가 타임코드 화살표(`-->`)가 없는 블록을 무조건 건너뛰어, 파일 일부가 손상된 경우에도 정상 자막만 조용히 가져오는 문제가 있었습니다.
+- 이제 WEBVTT 헤더와 NOTE/STYLE/REGION 메타데이터 블록만 허용된 비자막 블록으로 건너뛰고, 그 외 타임코드 없는 블록은 오류로 중단합니다. 잘못된 자막 블록을 정상 가져오기로 오인하지 않습니다.
+- 회귀 계약 테스트 추가: 잘못된 블록 거부와 유효한 WebVTT 메타데이터 예외를 확인합니다.
+- 코드 커밋 `f8ba4827423a4a83c4bd24213ff6503260ab654e`, 테스트 커밋 `2ab82ed2f50699122482857e3a1c24bde5de2afa`.
+- 로컬 테스트는 실행하지 않았습니다. 정확한 새 HEAD의 GitHub Actions 결과를 확인한 뒤 검증 상태를 갱신합니다.
+- 실 DB/스토리지 변경, 배포, 병합, 외부 게시 없음.
