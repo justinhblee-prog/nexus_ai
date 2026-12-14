@@ -129,7 +129,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
     def test_undo_warns_before_discarding_unsaved_subtitle_edits(self):
         self.assertIn("function studioHasUnsavedCueEdits()", self.workspace)
-        self.assertIn("저장되지 않은 자막 수정은 취소됩니다.", self.workspace)
+        self.assertIn("저장되지 않은 프로젝트 수정은 취소됩니다.", self.workspace)
 
     def test_timeline_history_controls_have_ko_en_ja_copy(self):
         i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
@@ -146,7 +146,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("studioHistoryRequestId=0", self.workspace)
         self.assertIn("studioHistoryRequestId++;studioHistoryBusy=false", self.workspace)
         self.assertIn("activeStudioProjectJobId!==targetJobId", self.workspace)
-        self.assertIn("||studioHistoryBusy)return false", self.workspace)
+        self.assertIn("||studioHistoryBusy||studioProjectWriteCount>0)return", self.workspace)
 
     def test_remaining_studio_and_governance_copy_has_ko_en_ja_entries(self):
         i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
