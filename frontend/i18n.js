@@ -1176,4 +1176,6 @@
   dictionaries.ja["단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."] = "単語を選択すると、関連するトレンドと国を確認できます。";
   dictionaries.ja["글로벌 트렌드 인텔리전스 대시보드"] = "グローバルトレンド・インテリジェンスダッシュボード";
   dictionaries.ja["과거 신호만"] = "過去のシグナルのみ";
+  dictionaries.en["과거 신호만"] = "Historical signals only";
+  dictionaries.ja["과거 신호만"] = "過去のシグナルのみ";
 })();
