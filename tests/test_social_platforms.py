@@ -21,6 +21,15 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         youtube = next(item for item in get_social_platform_catalog({}) if item["id"] == "youtube")
         self.assertEqual(youtube["status"], "setup_required")
         self.assertFalse(youtube["connectable"])
+        self.assertEqual(
+            youtube["setup_missing"],
+            [
+                "NEXUS_GOOGLE_OAUTH_CLIENT_ID",
+                "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET",
+                "NEXUS_GOOGLE_OAUTH_REDIRECT_URI",
+                "NEXUS_HOSTED_APP_URL",
+            ],
+        )
 
     def test_platform_catalog_distinguishes_configured_and_future_connectors(self):
         items = get_social_platform_catalog({})
