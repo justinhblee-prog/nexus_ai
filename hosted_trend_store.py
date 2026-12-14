@@ -459,10 +459,11 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         day = stamp.date().isoformat()
         bucket = timeseries_buckets.setdefault((day, region), {
             "date": day, "region": region, "observation_count": 0,
-            "topics": set(), "sources": set(),
+            "topics": set(), "sources": set(), "timestamp_bases": set(),
         })
         bucket["observation_count"] += 1
         bucket["topics"].add(topic)
+        bucket["timestamp_bases"].add(_observation_timestamp_basis(observation))
         if source_identity:
             bucket["sources"].add(source_identity)
     market_timeseries = []
@@ -470,10 +471,24 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         current_date = datetime.fromisoformat(day).date()
         previous_day = (current_date - timedelta(days=1)).isoformat()
         previous_bucket = timeseries_buckets.get((previous_day, region))
-        previous_count = previous_bucket["observation_count"] if previous_bucket else None
+        current_basis = next(iter(bucket["timestamp_bases"])) if len(bucket["timestamp_bases"]) == 1 else None
+        previous_basis = (
+            next(iter(previous_bucket["timestamp_bases"]))
+            if previous_bucket and len(previous_bucket["timestamp_bases"]) == 1 else None
+        )
         current_count = bucket["observation_count"]
-        # Daily observation velocity is a measured count/day, not a popularity
-        # score. Compare only adjacent calendar days with an actual prior sample.
+        previous_count = None
+        comparison_status = "no_adjacent_day_baseline"
+        if current_basis is None:
+            comparison_status = "mixed_or_missing_timestamp_basis"
+        elif previous_bucket:
+            if previous_basis is None or previous_basis != current_basis:
+                comparison_status = "incomparable_timestamp_basis"
+            else:
+                previous_count = previous_bucket["observation_count"]
+                comparison_status = "comparable_adjacent_day"
+        # Counts from different clocks must never be presented as a day-over-day
+        # change. Keep raw daily volume, but compare only matching single bases.
         day_over_day_change_pct = (
             round((current_count - previous_count) / previous_count * 100, 1)
             if previous_count is not None and previous_count > 0 else None
@@ -484,12 +499,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "unique_topic_count": len(bucket["topics"]),
             "source_count": len(bucket["sources"]),
             "observations_per_day": current_count,
+            "timestamp_basis": current_basis or "mixed_or_missing_timestamp_basis",
             "previous_day_observation_count": previous_count,
             "day_over_day_change_pct": day_over_day_change_pct,
-            "comparison_status": (
-                "comparable_adjacent_day" if previous_count is not None
-                else "no_adjacent_day_baseline"
-            ),
+            "comparison_status": comparison_status,
         })
     global_timeseries_buckets = {}
     for point in market_timeseries:
