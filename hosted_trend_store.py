@@ -612,10 +612,13 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         # Current hosted scan values are timestamped at NEXUS record time.
         # A provider-observed timestamp cannot be ordered against that clock
         # to select a previous score, even when the metric label matches.
-        record_time_history = [
-            pair for pair in all_history
-            if _observation_timestamp_basis(pair[1]) == "signal_record_created_at"
-        ]
+        record_time_history = sorted(
+            (
+                pair for pair in all_history
+                if _observation_timestamp_basis(pair[1]) == "signal_record_created_at"
+            ),
+            key=lambda pair: pair[0],
+        )
         item["growth_pct"] = None
         if not item["stale"] and current_scan_at and len(record_time_history) >= 2:
             previous = next((obs for stamp, obs in reversed(record_time_history) if stamp < current_scan_at), None)
