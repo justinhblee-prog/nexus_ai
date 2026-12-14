@@ -1,5 +1,6 @@
 import importlib
 import asyncio
+import json
 import os
 import sys
 import types
@@ -119,6 +120,30 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         with self.assertRaises(self.api.ProjectValidationError) as raised:
             self.api.validate_project_document(project)
         self.assertEqual(str(raised.exception), "project_frame_rate_exceeds_limit")
+
+    def test_save_enforces_limit_on_actual_compact_json_bytes(self):
+        client = Mock()
+        project = self.project()
+        cues = []
+        for index in range(600):
+            start = index * 100
+            cues.append({
+                "id": f"large-cue-{index}",
+                "start_ms": start,
+                "end_ms": start + 50,
+                "text": '"' * 2000,
+            })
+        project["tracks"][2]["cues"] = cues
+        serialized_size = len(json.dumps(project, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        python_repr_size = len(str(project).encode("utf-8"))
+        self.assertGreater(serialized_size, 2 * 1024 * 1024)
+        self.assertLess(python_repr_size, 2 * 1024 * 1024)
+        req = self.api.HostedStudioProjectSaveReq(expected_revision=1, project=project)
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_studio_project_save(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 413)
+        client.rpc.assert_not_called()
 
     def test_save_rejects_invalid_project_before_database_access(self):
         client = Mock()
