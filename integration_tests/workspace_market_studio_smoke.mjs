@@ -523,8 +523,9 @@ try {
   const uploadedClip = studioProjectSaved.tracks.flatMap(track => track.clips || [])
     .find(clip => clip.asset_id === uploadedStudioAssetId);
   if (!uploadedClip) throw new Error("Uploaded timeline clip was not available for shared-asset fixture");
+  const sharedClipId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
   studioProjectSaved.tracks.find(track => (track.clips || []).includes(uploadedClip)).clips.push({
-    ...structuredClone(uploadedClip), id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", timeline_start_ms: 1000
+    ...structuredClone(uploadedClip), id: sharedClipId, timeline_start_ms: 1000
   });
   studioProjectSaved.revision += 1;
 
@@ -539,17 +540,17 @@ try {
   }
   await uploadedAssetRow.locator("[data-bin-preview]").click();
   await page.locator("#studio-media-preview img").waitFor({ state: "visible", timeout: 10000 });
-  const uploadedClipRows = page.locator("#studio-media-track-rows tr[data-track-id]").filter({ hasText: uploadedStudioAssetId.slice(0, 8) });
+  const originalClipDelete = page.locator("#studio-media-track-rows tr[data-clip-id='" + uploadedClip.id + "'] [data-clip-delete]");
   const clipCommandResponse = page.waitForResponse(response =>
     response.url().endsWith("/studio-project/commands") &&
     response.request().method() === "POST"
   );
-  await uploadedClipRows.first().locator("[data-clip-delete]").click();
+  await originalClipDelete.click();
   const firstClipCommand = await clipCommandResponse;
   if (!firstClipCommand.ok()) throw new Error("First shared timeline clip deletion command was rejected");
   if (studioAssetDeleteCount !== 1 || studioAssets.length !== 1 ||
       studioProjectSaved?.revision !== 4 ||
-      !studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
+      studioProjectSaved.tracks.reduce((count, track) => count + (track.clips || []).filter(clip => clip.asset_id === uploadedStudioAssetId).length, 0) !== 1) {
     throw new Error("Deleting one of two timeline references incorrectly removed their shared private asset");
   }
 
@@ -561,7 +562,7 @@ try {
     response.url().includes("/studio-assets/" + uploadedStudioAssetId) &&
     response.request().method() === "DELETE"
   );
-  await page.locator("#studio-media-track-rows tr[data-track-id]").filter({ hasText: uploadedStudioAssetId.slice(0, 8) }).locator("[data-clip-delete]").click();
+  await page.locator("#studio-media-track-rows tr[data-clip-id='" + sharedClipId + "'] [data-clip-delete]").click();
   const lastClipCommand = await lastClipCommandResponse;
   if (!lastClipCommand.ok()) throw new Error("Last shared timeline clip deletion command was rejected");
   const clipCleanup = await clipCleanupResponse;
