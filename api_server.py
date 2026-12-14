@@ -42,6 +42,8 @@ from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import merge_fallback_cross_market_topics, read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
+
+SUPPORTED_STUDIO_CAPTION_LANGUAGES = frozenset({"ko-KR", "en-US", "ja-JP"})
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
@@ -2837,8 +2839,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if caption_style not in {"nexus", "minimal", "high_contrast"}:
                 raise HTTPException(status_code=422, detail="Unsupported caption style")
             caption_language = studio_settings.get("caption_language", "ko-KR")
-            if caption_language != "ko-KR":
-                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            if not isinstance(caption_language, str) or caption_language not in SUPPORTED_STUDIO_CAPTION_LANGUAGES:
+                raise HTTPException(status_code=422, detail="Caption language must be ko-KR, en-US, or ja-JP")
             scene_plan = studio_settings.get("scene_plan", [])
             if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
                 not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
