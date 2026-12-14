@@ -225,6 +225,25 @@ class NaverDataLabAdapterTests(unittest.TestCase):
         self.assertEqual(session.post.call_args.kwargs["allow_redirects"], False)
         session.get.assert_not_called()
         session.request.assert_not_called()
+    def test_rejects_more_provider_result_groups_than_requested(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "results": [
+                {"title": "AI", "keywords": ["AI"], "data": []},
+                {"title": "unexpected", "keywords": ["unexpected"], "data": []},
+            ]
+        }
+        session.post.return_value = response
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "valid trend results"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups,
+                start_date="2026-12-01",
+                end_date="2026-12-08",
+                budget_guard=Mock(return_value=True),
+                session=session,
+            )
+
     def test_budget_exhaustion_prevents_provider_call(self):
         session = Mock()
         with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
