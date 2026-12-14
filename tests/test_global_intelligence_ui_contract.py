@@ -1147,3 +1147,7 @@ def test_global_intelligence_section_accessible_names_follow_active_locale():
         assert f'dictionaries.ja["{label}"]' in locale
     assert 'OBSERVED VOCABULARY / DATA LAYER' not in source
     assert 'pending candidates' not in source
+    for label in ("발견 신호", "관측 시장", "최신 신호", "과거 신호만", "관측 출처", "시장 수집 범위", "카테고리별 신호 분포"):
+        assert f'tr("{label}")' in source
+        assert f'dictionaries.en["{label}"]' in locale
+        assert f'dictionaries.ja["{label}"]' in locale
