@@ -580,6 +580,35 @@ def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
     assert result["global_summary"]["fresh_observed_market_count"] == 0
     assert result["global_summary"]["stale_only_market_count"] == 1
 
+def test_explicitly_stale_signal_is_not_fresh_even_when_source_status_is_success():
+    client = Mock()
+    client.select.side_effect = [
+        [{
+            "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR",
+            "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR",
+            "created_at": "2026-12-09T01:00:00Z", "rank_no": 1,
+            "source_status": "success", "stale": True,
+        }],
+        [{
+            "status": "success", "completed_at": "2026-12-09T02:00:00Z",
+            "source_summary": {
+                "Google Trends KR": {"region": "KR", "status": "success", "item_count": 1},
+            },
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client, limit=30)
+
+    kr = next(item for item in result["country_coverage"] if item["region"] == "KR")
+    assert kr["coverage_status"] == "stale_only"
+    assert kr["signal_count"] == 1
+    assert kr["fresh_signal_count"] == 0
+    assert kr["stale_signal_count"] == 1
+    assert result["global_summary"]["fresh_observed_market_count"] == 0
+    assert result["global_summary"]["stale_only_market_count"] == 1
+
+
 def test_same_title_from_same_source_keeps_distinct_article_urls_and_dedupes_exact_repeats():
     client = Mock()
     rows = [
