@@ -1371,3 +1371,4 @@
 #global-intelligence-root .ngi-detail-error p{margin:0;flex:1 1 220px;min-width:0}
 #global-intelligence-root .ngi-detail-retry{border:1px solid #e0a1a8;border-radius:7px;padding:6px 12px;background:#3a1b25;color:#fff;cursor:pointer}
 #global-intelligence-root .ngi-detail-retry:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#global-intelligence-root .ngi-propagation-route:focus-visible{stroke:#fff;stroke-width:4;opacity:1;filter:drop-shadow(0 0 7px #b8f0ff);outline:none}
