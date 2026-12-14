@@ -97,6 +97,32 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
 
 
 
+def test_scan_completion_history_is_not_reported_as_source_observation_time():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [],
+        [
+            {"observation_id": "scan-kr", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "observed_at": "2026-12-10T09:00:00Z",
+             "timestamp_basis": "scan_completed_at"},
+            {"observation_id": "scan-us", "region": "US", "topic": "AI agents",
+             "source_name": "US Feed", "observed_at": "2026-12-10T10:00:00Z",
+             "timestamp_basis": "scan_completed_at"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    by_region = {item["region"]: item for item in result["country_coverage"]}
+
+    assert by_region["KR"]["latest_observed_at"] is None
+    assert by_region["KR"]["latest_recorded_at"] == "2026-12-10T09:00:00+00:00"
+    assert by_region["KR"]["latest_timestamp_basis"] == "scan_completed_at"
+    topic = result["cross_market_topics"][0]
+    assert topic["market_metrics"]["first_observation_gap"] is None
+    assert topic["market_metrics"]["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
+
 def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
     client = Mock()
     client.select.side_effect = [
