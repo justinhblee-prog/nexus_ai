@@ -980,6 +980,20 @@
                   if (metrics) metrics.innerHTML = `<div><small data-i18n="최신 신호">${esc(tr("최신 신호"))}</small><strong>—</strong></div><div><small data-i18n="이력 관측">${esc(tr("이력 관측"))}</small><strong>—</strong></div><div><small data-i18n="수집 소스">${esc(tr("수집 소스"))}</small><strong>—</strong></div>`;
                   if (trends) trends.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
                   if (analysis) analysis.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
+                  const marketWords = detail.querySelector(".ngi-market-word-list");
+                  const marketWordsHeading = detail.querySelector(".ngi-market-words-head strong");
+                  const marketWordsCount = detail.querySelector(".ngi-market-words-head span");
+                  const wordInsight = detail.querySelector("[data-word-insight]");
+                  const noWords = "이 국가의 수집 데이터가 구성되어 있지 않습니다.";
+                  if (marketWords) marketWords.innerHTML = `<span class="ngi-market-words-empty" data-i18n="${esc(noWords)}">${esc(tr(noWords))}</span>`;
+                  if (marketWordsHeading) { marketWordsHeading.dataset.i18n = "국가별 주요 단어"; marketWordsHeading.textContent = tr("국가별 주요 단어"); }
+                  if (marketWordsCount) marketWordsCount.textContent = number(0) + tr("개 단어");
+                  if (wordInsight) { wordInsight.dataset.i18n = noWords; wordInsight.textContent = tr(noWords); }
+                  const naverResults = detail.querySelector("[data-naver-results]");
+                  const naverButton = detail.querySelector("[data-naver-datalab]");
+                  const noNaverData = "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다.";
+                  if (naverButton) naverButton.disabled = true;
+                  if (naverResults) { naverResults.innerHTML = `<span data-i18n="${esc(noNaverData)}">${esc(tr(noNaverData))}</span>`; }
                   detail.querySelector(".ngi-detail-loading")?.remove(); detail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail);
                 }
                 return;
