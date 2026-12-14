@@ -46,6 +46,11 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("const initialized=await saveStudioProject(true)", self.workspace)
         self.assertIn("if(initialized!==true)", self.workspace)
         self.assertIn("새 프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.", self.workspace)
+    def test_subtitle_import_rejects_malformed_blocks_instead_of_silently_dropping_them(self):
+        self.assertIn("if(i<0){const header=lines[0]?.trim()||''", self.workspace)
+        self.assertIn("throw Error('자막 블록 형식 오류')", self.workspace)
+        self.assertIn("/^(?:WEBVTT|NOTE|STYLE|REGION)(?:\\s|$)/", self.workspace)
+
     def test_project_and_timeline_use_hosted_api(self):
         for marker in (
             "/studio-project",
