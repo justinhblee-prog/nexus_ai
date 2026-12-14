@@ -2490,7 +2490,7 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 ## NEXUS-STUDIO-ASSET-CLEANUP-MIGRATION-CONTRACT-REGRESSION-20261215
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head Python CI not yet available.**
+- **Status: SUPERSEDED by the retry-order regression below; retain as implementation history.**
 - Extended `tests/test_studio_project_migration_contract.py` to validate the private Studio asset cleanup migration contract: job-row serialization and second idempotency lookup, project-reference rejection before metadata detachment, workspace/job storage-key scoping, durable unique cleanup journal, retry/completed-state semantics, and editor-vs-service-role RPC grants.
 - Code/test commit: `6449fce6c34336ef7c35a8902c60fff26f042c25`.
 - GitHub Actions run lookup for this exact SHA returned no workflow run; Vercel commit status is pending and is not treated as a test result. No local execution is claimed.
@@ -2498,8 +2498,9 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 ## NEXUS-STUDIO-ASSET-CLEANUP-RETRY-ORDER-REGRESSION-20261215
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head Python CI pending.**
+- **Status: VERIFIED — Python regression CI SUCCESS at code/test head `19e06fa05b64060d20e6864b64a02ad1466b91b0`.**
 - Extended the migration contract regression to assert that a previously journaled cleanup retry is looked up before the job edit-stage guard, and that concurrent first-time deletes serialize on the job row, recheck the journal, then check project references before detaching the asset.
-- Updated code/test commit: `19e06fa05b64060d20e6864b64a02ad1466b91b0`; supersedes the earlier test-only commit `6449fce6c34336ef7c35a8902c60fff26f042c25`.
-- The first exact-head workflow after the earlier ledger-only update skipped Python checks because that push changed documentation only; this follow-up code commit changes the Python test file and requires its own Python CI result. No test pass is claimed yet.
+- Exact-head NEXUS UI/runtime workflow `49423122749`: change-scope SUCCESS; dependency setup SUCCESS; application compile SUCCESS; regression tests SUCCESS; safe 30-output benchmark dry run SUCCESS. Render integration and Windows backup/restore were SKIPPED because this commit only changes the Python migration-contract test and ledger.
+- The current PR tip `30ced59a9418e9c8b4e5e72f30a5edebe00940b3` is documentation-only after the tested code head; no application/test source changed after `19e06fa05b64060d20e6864b64a02ad1466b91b0`.
+- No live Supabase migration, data/storage mutation, worker activation, provider request, deployment, or merge.
 - No live Supabase migration, data/storage mutation, worker activation, provider request, deployment, or merge.
