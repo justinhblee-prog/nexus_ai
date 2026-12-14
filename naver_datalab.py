@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 
 import requests
@@ -83,7 +83,7 @@ def fetch_naver_datalab_trends(
         or end.isoformat() != end_date
         or start < date(2016, 1, 1)
         or end < start
-        or end > today
+        or end > today + timedelta(days=1)
         or (end - start).days > 365
     ):
         raise ValueError("NAVER Search Trend date range must be valid, non-future, and at most 366 calendar days")
