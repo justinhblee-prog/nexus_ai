@@ -1239,3 +1239,13 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - This verifies the selected-market relationship query filter together with the preceding Global Intelligence evidence, replay, NAVER redirect, Studio, backup, and MP4 integration coverage included in that branch HEAD.
 - The PR remains OPEN / DRAFT / UNMERGED. This CI result is not authenticated Preview acceptance or device-side Windows GPU/TTS acceptance.
 - No live database mutation, collector/worker activation, provider publication, production deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade was performed.
+
+
+## 2026-12-14 — Exact-head observation timestamp provenance fix
+
+- **Application/test HEAD:** `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`.
+- Collector history now labels its scan/record timestamp as `signal_record_created_at`; only an explicitly supplied provider timestamp may be labeled `source_observed_at`.
+- Added migration `20261214190000_nexus_observation_timestamp_basis.sql` to backfill existing rows to record-time semantics and constrain supported clock bases. Legacy read paths default to record-time semantics.
+- Regression coverage includes writer payload, legacy reader behavior, explicit provider timestamp fixtures, and migration contract.
+- GitHub Actions run `49210680325`: `validate`, `render-integration`, and `Windows encrypted backup and isolated restore` all SUCCESS. This includes browser interaction checks and real MP4 render/inspection in the production runtime image.
+- This does not authorize or represent a live Supabase migration. Collector remains disabled; no live provider calls, publishing, deployment, or merge were performed. PR #175 remains OPEN / DRAFT / UNMERGED.
