@@ -53,8 +53,13 @@ def _integer(value: Any, field: str, *, minimum: int = 0) -> int:
 
 
 def _identifier(value: Any, field: str) -> str:
-    if not isinstance(value, str) or not value.strip() or len(value) > 160:
-        raise ProjectValidationError(f"{field}_must_be_nonempty_string")
+    if (
+        not isinstance(value, str)
+        or not value
+        or len(value) > 160
+        or any(char.isspace() or ord(char) < 0x20 or ord(char) == 0x7f for char in value)
+    ):
+        raise ProjectValidationError(f"{field}_must_be_nonempty_string_without_whitespace")
     return value
 
 
