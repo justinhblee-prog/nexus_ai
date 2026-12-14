@@ -13,6 +13,7 @@
     ? new Intl.NumberFormat(activeLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const isFreshSignal = (trend) => trend?.stale !== true && String(trend?.source_status || "").trim().toLowerCase() === "success";
   const normalizeTopic = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
   const tokenizeTrendTopic = (value) => {
     const topic = String(value ?? "").normalize("NFKC").trim();
@@ -94,11 +95,11 @@
     const trends = Array.isArray(data.trends) ? data.trends : [];
     // Keep historical signals visible in the evidence list, but never count them as
     // current market momentum or live map vocabulary.
-    const freshTrends = trends.filter((trend) => trend?.stale !== true);
+    const freshTrends = trends.filter(isFreshSignal);
     const selectedMarketTrends = selectedRegion
       ? trends.filter((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion)
       : [];
-    const selectedMarketFreshTrends = selectedMarketTrends.filter((trend) => trend?.stale !== true);
+    const selectedMarketFreshTrends = selectedMarketTrends.filter(isFreshSignal);
     const selectedMarketMomentum = selectedMarketFreshTrends.map((trend) => ({ ...trend, _velocity: signalCount(trend.velocity_pct) })).filter((trend) => trend._velocity !== null);
     const selectedMarketRising = selectedMarketMomentum.filter((trend) => trend._velocity > 0).length;
     const selectedMarketFalling = selectedMarketMomentum.filter((trend) => trend._velocity < 0).length;
