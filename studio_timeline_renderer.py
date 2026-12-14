@@ -309,6 +309,17 @@ def render_studio_timeline(project: dict, asset_paths: dict[str, str], output_pa
     fps = float(profile.get("fps_num") or 30) / float(profile.get("fps_den") or 1)
     tracks = sorted(project.get("tracks") or [], key=lambda item: int(item.get("order", 0)))
     target_audio_language = str(caption_language or project.get("render_language") or "ko").replace("_", "-").split("-")[0].lower()
+    audio_tracks = [
+        track for track in tracks
+        if track.get("kind") == "audio" and track.get("clips") and track.get("language")
+    ]
+    available_audio_languages = list(dict.fromkeys(
+        str(track.get("language")).replace("_", "-").split("-")[0].lower()
+        for track in audio_tracks
+    ))
+    if target_audio_language not in available_audio_languages and available_audio_languages:
+        # Keep a usable dub when the requested locale has no saved audio variant.
+        target_audio_language = available_audio_languages[0]
     media_tracks = [
         track for track in tracks
         if track.get("kind") in {"video", "image", "audio"}
