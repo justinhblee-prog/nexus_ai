@@ -864,3 +864,14 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - C-track update: hosted trend cache is scoped by workspace and period, prunes expired entries, preserves deep-copy isolation, and is only accessed after membership validation.
 - YouTube resumable upload URL authority restrictions were reviewed; this batch did not change the YouTube implementation.
 - No live Supabase migration/write, worker activation, provider request/publication, production deployment, paid upgrade, merge, main write, force-push, or history rewrite. No claim of authenticated owner/device acceptance is made from CI.
+
+
+## Current development handover — 2026-12-14
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; retired Shorts repository is not used.
+- PR #175 remains OPEN / DRAFT / UNMERGED. Branch: `fix/nexus-discussed-map-first-dashboard-20261211`; base: `integration/nexus-combined-runtime-studio-20261210`.
+- Latest verified application/test HEAD: `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`. Exact-head CI run `49210680325` passed all three jobs: validate, browser/runtime + production MP4 integration, and Windows encrypted backup/isolated restore.
+- Backend track: fixed observation clock provenance. Collector scan completion is explicitly `signal_record_created_at`; only source-provided timestamps may be `source_observed_at`. Additive migration backfills legacy rows. The live migration is not applied and the collector remains disabled.
+- Global Intelligence map relationship filtering, evidence validation, replay lifecycle, KO/EN/JA copy, NAVER redirect protection, and Studio regressions remain included in the verified branch.
+- Vercel Preview remains constrained by the free daily deployment limit; no deployment retry or paid upgrade was performed. CI is not authenticated Preview acceptance or local Windows GPU/TTS acceptance.
+- No live database migration/write, worker activation, live provider request, provider publication, production deployment, merge, main write, force-push, or history rewrite.
