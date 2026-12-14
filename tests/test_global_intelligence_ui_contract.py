@@ -1092,7 +1092,8 @@ def test_country_refresh_preserves_map_and_updates_only_adjacent_intelligence_pa
     load_end = source.index('const fetchEvidence = async (trend)', load_start)
     load_block = source[load_start:load_end]
     refresh_start = load_block.index("} else {", load_block.index("const initialLoad"))
-    refresh = load_block[refresh_start:]
+    refresh_end = load_block.index("        return data;", refresh_start)
+    refresh = load_block[refresh_start:refresh_end]
 
     assert 'existingDetail.setAttribute("aria-busy", "true")' in refresh
     assert 'const detached = document.createElement("div")' in refresh
