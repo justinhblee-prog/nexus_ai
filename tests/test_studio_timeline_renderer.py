@@ -418,7 +418,7 @@ if __name__ == "__main__":
             project = {"tracks": [
                 {"id": "ko", "kind": "caption", "language": "ko",
                  "cues": [{"id": "ko-1", "start_ms": 0, "end_ms": 800, "text": "한국어"}]},
-                {"id": "ja", "kind": "caption", "language": "ja-JP",
+                {"id": "ja", "kind": "caption", "language": "ja_JP",
                  "cues": [{"id": "ja-1", "start_ms": 0, "end_ms": 800, "text": "日本語"}]},
             ]}
             with patch("studio_timeline_renderer._caption_overlay", wraps=_caption_overlay) as factory:
