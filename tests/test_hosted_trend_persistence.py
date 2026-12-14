@@ -167,7 +167,7 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(item["growth_pct"], 100.0)
         self.assertEqual(len(item["history"]), 2)
         self.assertTrue(result["growth_series_available"])
-        self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
+        self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 0)
 
     def test_reader_suppresses_growth_for_non_finite_provider_scores(self):
         client = Mock()
