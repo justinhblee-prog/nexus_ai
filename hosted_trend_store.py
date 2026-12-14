@@ -242,9 +242,11 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
 
 def _observation_timestamp_basis(observation) -> str:
     """Return an explicitly stored clock basis; legacy rows are NEXUS record times."""
-    if isinstance(observation, dict) and observation.get("timestamp_basis") == "source_observed_at":
-        return "source_observed_at"
-    return "signal_record_created_at"
+    if isinstance(observation, dict) and observation.get("timestamp_basis") in {
+        "source_observed_at", "scan_completed_at", "signal_record_created_at",
+    }:
+        return observation["timestamp_basis"]
+    return "signal_record_created_at
 
 
 def _is_missing_identity_column_error(exc: SupabaseRestError) -> bool:
