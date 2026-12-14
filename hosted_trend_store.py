@@ -79,17 +79,20 @@ def _cross_market_observation_metrics(market_evidence):
     lead_lag = None
     lead_lag_status = "insufficient_markets"
     if len(first_by_market) >= 2:
-        first_time, first_region = first_by_market[0]
-        second_time, second_region = first_by_market[1]
-        first_basis = by_region[first_region]["timestamp_basis"]
-        second_basis = by_region[second_region]["timestamp_basis"]
-        if first_basis is not None and first_basis == second_basis:
+        # A global ordering is only meaningful when every included market uses
+        # the same recognized clock. Checking just the first two rows can hide
+        # a third market whose timestamp comes from an incomparable clock.
+        market_bases = {values["timestamp_basis"] for values in by_region.values()}
+        if len(market_bases) == 1 and None not in market_bases:
+            first_time, first_region = first_by_market[0]
+            second_time, second_region = first_by_market[1]
+            basis = next(iter(market_bases))
             lead_lag_status = "comparable_timestamp_basis"
             lead_lag = {
                 "earlier_market": first_region,
                 "later_market": second_region,
                 "elapsed_hours": round((second_time - first_time).total_seconds() / 3600, 2),
-                "basis": first_basis,
+                "basis": basis,
                 "interpretation": "descriptive_only_not_causal",
             }
         else:
