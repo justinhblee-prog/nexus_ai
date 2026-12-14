@@ -1265,3 +1265,50 @@ def test_naive_market_evidence_timestamp_is_not_assumed_to_be_utc():
     assert metrics["by_market"]["US"]["first_observed_at"] == "2026-12-10T11:00:00+00:00"
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "insufficient_markets"
+
+
+def test_market_lead_lag_rejects_later_observations_with_a_different_clock_basis():
+    metrics = _cross_market_observation_metrics([
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T09:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T12:00:00Z",
+            "timestamp_basis": "signal_record_created_at",
+        },
+        {
+            "region": "US",
+            "recorded_at": "2026-12-10T10:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+    ])
+
+    assert metrics["by_market"]["KR"]["timestamp_basis"] is None
+    assert metrics["first_observation_gap"] is None
+    assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
+
+def test_market_lead_lag_rejects_missing_basis_on_non_earliest_observation():
+    metrics = _cross_market_observation_metrics([
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T09:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T12:00:00Z",
+        },
+        {
+            "region": "US",
+            "recorded_at": "2026-12-10T10:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+    ])
+
+    assert metrics["by_market"]["KR"]["timestamp_basis"] is None
+    assert metrics["first_observation_gap"] is None
+    assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
