@@ -26,6 +26,7 @@ def _parse_timestamp(value):
 def _cross_market_observation_metrics(market_evidence):
     """Summarize observed market timing without inferring causal propagation."""
     by_region = {}
+    recognized_timestamp_bases = {"source_observed_at", "signal_record_created_at"}
     for evidence in market_evidence:
         region = evidence.get("region")
         if region not in REGIONS:
@@ -33,19 +34,16 @@ def _cross_market_observation_metrics(market_evidence):
         parsed = _parse_timestamp(evidence.get("recorded_at"))
         if parsed is None:
             continue
+        basis = evidence.get("timestamp_basis")
         current = by_region.setdefault(region, {
             "first_observed_at": parsed,
             "last_observed_at": parsed,
             "observation_count": 0,
-            "timestamp_basis": evidence.get("timestamp_basis"),
+            "timestamp_bases": set(),
         })
+        current["timestamp_bases"].add(basis)
         if parsed < current["first_observed_at"]:
             current["first_observed_at"] = parsed
-            current["timestamp_basis"] = evidence.get("timestamp_basis")
-        elif parsed == current["first_observed_at"] and evidence.get("timestamp_basis") != current["timestamp_basis"]:
-            # Equal earliest timestamps with different clock semantics are
-            # ambiguous; never let evidence input order choose the clock.
-            current["timestamp_basis"] = None
         current["last_observed_at"] = max(current["last_observed_at"], parsed)
         current["observation_count"] += 1
 
@@ -53,11 +51,18 @@ def _cross_market_observation_metrics(market_evidence):
     for region, values in by_region.items():
         first = values["first_observed_at"]
         last = values["last_observed_at"]
+        # Every observation in a market must use the same recognized clock.
+        # Looking only at the earliest record can silently mix clocks later.
+        bases = values["timestamp_bases"]
+        basis = next(iter(bases)) if len(bases) == 1 else None
+        if basis not in recognized_timestamp_bases:
+            basis = None
+        values["timestamp_basis"] = basis
         metrics[region] = {
             "first_observed_at": first.isoformat(),
             "last_observed_at": last.isoformat(),
             "observation_count": values["observation_count"],
-            "timestamp_basis": values["timestamp_basis"],
+            "timestamp_basis": basis,
         }
 
     first_by_market = sorted(
@@ -71,8 +76,7 @@ def _cross_market_observation_metrics(market_evidence):
         second_time, second_region = first_by_market[1]
         first_basis = by_region[first_region]["timestamp_basis"]
         second_basis = by_region[second_region]["timestamp_basis"]
-        recognized_timestamp_bases = {"source_observed_at", "signal_record_created_at"}
-        if first_basis in recognized_timestamp_bases and first_basis == second_basis:
+        if first_basis is not None and first_basis == second_basis:
             lead_lag_status = "comparable_timestamp_basis"
             lead_lag = {
                 "earlier_market": first_region,
