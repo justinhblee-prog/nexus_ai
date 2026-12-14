@@ -155,7 +155,18 @@ try {
         configured_source_count: 1
       })),
       global_summary: { configured_market_count: 46, observed_market_count: 4, observed_signal_count: 4, observed_source_count: 4, coverage_pct: 8.7, coverage_note: "설정된 46개 시장 중 실제 데이터가 관측된 4개 시장만 집계합니다." },
-      cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
+      cross_market_topics: [{
+        topic: "Korea AI Creator Trend", regions: ["KR", "US"], market_count: 2, source_count: 2,
+        market_evidence: [
+          { evidence_id: "11111111-1111-4111-8111-111111111111", region: "KR", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", recorded_at: "2026-12-02T00:00:00Z", timestamp_basis: "source_observed_at" },
+          { evidence_id: "22222222-2222-4222-8222-222222222222", region: "US", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", recorded_at: "2026-12-02T01:00:00Z", timestamp_basis: "source_observed_at" }
+        ]
+      }],
+      relationships: [{
+        from_market: "KR", to_market: "US", kind: "source_link", status: "observed_relationship",
+        evidence_ids: ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"],
+        evidence_url: "https://example.com/documented-market-link"
+      }],
       category_summary: [{ category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
       global_timeseries: [], scan: { status: "success", item_count: 4, completed_at: "2026-12-02T00:00:00Z" },
       fallback_scan: null, fallback_scanned_regions: [], fallback_regions: []
@@ -197,6 +208,10 @@ try {
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   await radar.locator('[data-map-country="CA"] title').first().waitFor({ state: "attached" });
+  await radar.locator('[data-cross-topic="Korea AI Creator Trend"]').click();
+  await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').waitFor({ state: "attached" });
+  const routeEvidenceCount = await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').getAttribute("data-evidence-count");
+  if (routeEvidenceCount !== "2") throw new Error("Map did not render the explicit two-evidence KR → US relationship for the selected trend");
   const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
