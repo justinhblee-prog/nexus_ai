@@ -1,3 +1,13 @@
+## Latest browser smoke harness readiness guard — 2026-12-14
+
+- GitHub Actions browser smoke exposed a startup race: Chromium could navigate before the local static preview server had begun listening.
+- Added an explicit bounded readiness probe (up to 30 seconds) before launching browser suites; startup failure now prints the server log.
+- Shared Studio media lifecycle smoke now exercises two timeline clips referencing one private asset and checks that cleanup occurs only after the final reference is deleted.
+- Exact-head browser CI pending; no local browser execution claimed.
+- No production data, storage, deployment, or provider action.
+
+---
+
 ## Hosted trend worker persistent-volume path validation — 2026-12-14
 
 - Fixed storage preflight to accept a database directory nested beneath a mounted persistent-volume root, rather than requiring the database's immediate parent directory itself to be a mount point.
