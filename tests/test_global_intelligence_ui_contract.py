@@ -616,6 +616,7 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert 'shared?.relationships' in source
     assert '["source_link", "documented_association"].includes(relationship?.kind)' in source
     assert 'relationship?.status === "observed_relationship"' in source
+    assert 'const relationGlyph = isDirectedSourceLink ? "→" : "—";' in source
     assert 'const selectedEvidenceIds = new Set' in source
     assert 'const selectedEvidenceMarkets = new Set' in source
     assert 'evidenceIds.length >= 2 && evidenceIds.every((id) => selectedEvidenceIds.has(id))' in source
