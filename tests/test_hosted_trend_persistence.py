@@ -555,7 +555,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             ]
             conn.executemany("INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", rows)
             source_summary = {
-                name: {"status": "success"}
+                name: {"region": "KR", "status": "success"}
                 for name in ("Feed Safe", "Feed Credentials", "Feed Malformed")
             }
             conn.execute(
