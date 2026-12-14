@@ -2,7 +2,7 @@
 
 - Corrected `delegated_review_context_available`: it now represents successfully loaded delegated scope context only, not general owner/admin access or required-mode queue access.
 - Regression coverage asserts required mode leaves delegated context unavailable while normal owner review remains permitted.
-- Previous CI run `49280015936` failed one regression assertion in this approval queue contract; a corrective commit is now being submitted for rerun.
+- Previous CI run `49280015936` failed one regression assertion in this approval queue contract; the first corrective commit exposed a literal newline escape in the test file; that syntax issue is corrected in the current commit.
 - No live DB writes, migrations, provider requests, worker activation, deployment, or merge.
 
 ---
