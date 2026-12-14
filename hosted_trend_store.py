@@ -422,13 +422,13 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             observation_identity_available = True
         except SupabaseRestError as exc:
             # Retry only when PostgREST explicitly reports a missing optional
-            # identity column. Other 400s must remain visible to the caller.
+            # identity/timestamp-basis column. Other 400s remain visible.
             if not _is_missing_identity_column_error(exc):
                 raise
             legacy_params = dict(observation_params)
             legacy_params["select"] = ",".join(
                 column for column in observation_select.split(",")
-                if not column.startswith("canonical_topic_")
+                if not column.startswith("canonical_topic_") and column != "timestamp_basis"
             )
             observations = _select_bounded_pages(
                 client, "public_trend_signal_observations", legacy_params,
