@@ -114,6 +114,43 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_expected_revision"], 1)
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_document"]["tracks"][0]["clips"][0]["timeline_start_ms"], 500)
 
+
+    def test_timeline_split_rebases_clip_local_keyframes_and_persists(self):
+        current = self.project()
+        current["tracks"][0]["clips"] = [{
+            "id": "clip-1", "asset_id": "44444444-4444-4444-8444-444444444444",
+            "source_in_ms": 1000, "source_out_ms": 6000,
+            "timeline_start_ms": 200, "rate": 1.0,
+            "keyframes": [
+                {"id": "kf-left", "at_ms": 500, "property": "opacity", "value": 0.5},
+                {"id": "kf-right", "at_ms": 2500, "property": "opacity", "value": 0.8},
+            ],
+        }]
+        saved = {"saved": True, "revision": 2, "project": {**current, "revision": 2}}
+        client = Mock()
+        client.rpc.side_effect = [current, saved]
+        req = self.api.HostedStudioTimelineCommandReq(
+            expected_revision=1,
+            command={
+                "type": "split", "track_id": "video", "clip_id": "clip-1",
+                "source_at_ms": 3000, "new_clip_id": "clip-2",
+            },
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_studio_project_command(WORKSPACE_ID, JOB_ID, req, self.request())
+        clips = result["project"]["tracks"][0]["clips"]
+        self.assertEqual([item["id"] for item in clips], ["clip-1", "clip-2"])
+        self.assertEqual(clips[0]["source_out_ms"], 3000)
+        self.assertEqual(clips[1]["source_in_ms"], 3000)
+        self.assertEqual(clips[1]["timeline_start_ms"], 2200)
+        self.assertEqual(clips[0]["keyframes"], [
+            {"id": "kf-left", "at_ms": 500, "property": "opacity", "value": 0.5},
+        ])
+        self.assertEqual(clips[1]["keyframes"], [
+            {"id": "kf-right", "at_ms": 500, "property": "opacity", "value": 0.8},
+        ])
+        self.assertEqual(client.rpc.call_args_list[1].args[1]["p_expected_revision"], 1)
+
     def test_project_frame_rate_rejects_huge_integer_without_float_overflow(self):
         project = self.project()
         project["profile"]["fps_num"] = 10 ** 1000
