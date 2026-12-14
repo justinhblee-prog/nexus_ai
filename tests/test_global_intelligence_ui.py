@@ -35,7 +35,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_all_static_global_intelligence_tr_labels_are_localized(self):
         sources = {
             json.loads('"' + match.group(1) + '"')
-            for match in re.finditer(r'\\btr\\("((?:\\\\.|[^"\\\\])*)"\\)', self.js)
+            for match in re.finditer(r'\btr\("((?:\\.|[^"\\])*)"\)', self.js)
         }
         self.assertGreater(len(sources), 0)
         for source in sorted(sources):
