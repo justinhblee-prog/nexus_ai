@@ -43,7 +43,7 @@ class HostedTrendWorkerCapacityTests(unittest.TestCase):
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily", "success", "2026-12-09T00:00:00", "2026-12-09T00:01:00",
-                 total, 1, 0, json.dumps({"Google News KR": {"status": "success"}})),
+                 total, 1, 0, json.dumps({"Google News KR": {"region": "KR", "status": "success"}})),
             )
             conn.commit()
             conn.close()
@@ -92,7 +92,7 @@ class HostedTrendWorkerCapacityTests(unittest.TestCase):
                 """INSERT INTO trend_recommendations
                    (period_type,region,rank_no,topic,source_name,source_url,created_at)
                    VALUES (?,?,?,?,?,?,?)""",
-                ("daily", "US", 1, "Example story", "Hacker News",
+                ("daily", "KR", 1, "Example story", "Hacker News",
                  "http://example.test/story", "2026-12-10T22:47:00+00:00"),
             )
             conn.execute(
@@ -102,7 +102,7 @@ class HostedTrendWorkerCapacityTests(unittest.TestCase):
                    VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily", "success", "2026-12-10T22:46:00+00:00",
                  "2026-12-10T22:47:00+00:00", 1, 1, 0,
-                 json.dumps({"Hacker News": {"status": "success"}})),
+                 json.dumps({"Hacker News": {"region": "KR", "status": "success"}})),
             )
             conn.commit()
             conn.close()
