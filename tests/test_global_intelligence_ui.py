@@ -869,6 +869,24 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
 
 
+    def test_market_source_status_panel_uses_locale_dictionary(self):
+        required = (
+            "이번 요청에서 검사한 시장", "대체 수집 대상", "수집 소스 상태",
+            "공개 피드 수집 상태", "성공 소스", "실패 소스", "수집 신호",
+            "확인 필요한 소스", "선택 시장별 수집 소스 상태",
+            "이번 API 응답에 포함된 실행 기록만 표시합니다.",
+            "선택 시장의 이번 실행별 소스 상태 기록이 없습니다.",
+            "시장별 소스 상태", "수집 확인 시각 미제공",
+            "상업 라이선스 미확인 · 자동 수집 제외", "유료 데이터 제공 · 자동 수집 제외",
+            "기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다.",
+        )
+        for copy in required:
+            self.assertIn(f'tr("{copy}")', self.js)
+            key = json.dumps(copy, ensure_ascii=False)
+            self.assertIn(f'dictionaries.en[{key}]', self.i18n)
+            self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
+
+
 if __name__ == "__main__":
     unittest.main()
 
