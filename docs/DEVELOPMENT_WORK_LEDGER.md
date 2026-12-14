@@ -2226,3 +2226,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** store `54f7be75c6454085a19d4185965e727fee857108`; backend tests `2bd2ffa7c72dbeb72b46d1d7cecff5f2b640fb25`; i18n `90c2229ecc52bf243053ab292f38852119b41054`; UI `0f4ecb63fad90c736fa2fb315b9cb2d831deeb2c`.
 - **Validation:** exact app/test head CI run `49211516635` is in progress; no local execution is claimed.
 - **Safety:** no live migration, database write, collector activation, provider request, publishing, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-GROWTH-METRIC-TIMESTAMP-BASIS-GUARD-20261214
+
+- **Status: IMPLEMENTED; exact-head CI pending.**
+- **Finding:** per-signal growth compared the current hosted scan (NEXUS record-time clock) with the latest historical score regardless of whether that history row carried a provider-observation clock. This could produce a growth percentage from incomparable temporal samples.
+- **Change:** growth calculations now select prior history only when its timestamp basis is `signal_record_created_at`, matching the current hosted scan's clock. History entries expose their basis explicitly. Provider-observed history remains visible but is not used to calculate growth against NEXUS scan time.
+- **Regression coverage:** mixed source-observed history produces no growth percentage; matching NEXUS record-time history retains expected growth calculation. Existing exact-source URL history tests were updated to assert basis disclosure.
+- **Commits:** store `508744c3a0265eb881b3ff9b5c76cddb2375910a`; tests `bbad8beb365a9b3df1e045b697a432e8336a1346`.
+- **Validation:** latest exact-head CI pending; no local test result claimed.
+- **Safety:** no live database mutation/migration, collector activation, provider request, publishing, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
