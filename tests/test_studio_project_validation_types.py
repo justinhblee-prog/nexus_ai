@@ -25,7 +25,7 @@ class MalformedStudioEnumValidationTests(unittest.TestCase):
         self.assertEqual(str(raised.exception), expected_error)
 
     def test_project_identifier_rejects_padding_and_embedded_whitespace(self):
-        for value in (" project-1", "project-1 ", "project 1", "project\\n1", "project\\t1"):
+        for value in (" project-1", "project-1 ", "project 1", "project\n1", "project\t1"):
             with self.subTest(value=value):
                 self.assert_rejected(
                     lambda p, identifier=value: p.update(project_id=identifier),
@@ -33,7 +33,7 @@ class MalformedStudioEnumValidationTests(unittest.TestCase):
                 )
 
     def test_track_identifier_rejects_control_and_whitespace_characters(self):
-        for value in ("video\\ntrack", "video\\x7ftrack"):
+        for value in ("video\ntrack", "video\x7ftrack"):
             with self.subTest(value=value):
                 self.assert_rejected(
                     lambda p, identifier=value: p["tracks"][0].update(id=identifier),
