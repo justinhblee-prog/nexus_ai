@@ -156,7 +156,7 @@ try {
   const associatedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="documented_association"]');
   if (await directedRoute.count() !== 1 || !(await directedRoute.getAttribute("marker-end"))) throw new Error("A source-linked relationship must show its direction marker");
   if (await associatedRoute.count() !== 1 || await associatedRoute.getAttribute("marker-end")) throw new Error("A documented association must not imply direction");
-  if (await radar.locator(".ngi-propagation-particle animateMotion mpath").count() !== 2) throw new Error("Evidence-backed routes must carry animated map particles");
+  if (await radar.locator(".ngi-propagation-particle animateMotion mpath").count() !== 1) throw new Error("Only the explicitly directed source relationship may carry a flow particle");
   if (await radar.locator(".ngi-route-evidence-list .ngi-route-evidence").count() !== 2) throw new Error("Rendered map routes must expose their supporting relationship records");
   await radar.locator("[data-gdelt-evidence]").click();
   await radar.locator(".ngi-gdelt-item").getByText("AI agents expand across markets").waitFor({ state: "visible", timeout: 10000 });
