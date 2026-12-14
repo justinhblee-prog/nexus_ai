@@ -51,6 +51,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("throw Error('자막 블록 형식 오류')", self.workspace)
         self.assertIn("/^(?:WEBVTT|NOTE|STYLE|REGION)(?:\\s|$)/", self.workspace)
 
+    def test_switching_caption_languages_preserves_unsaved_visible_cue_edits(self):
+        self.assertIn("function syncStudioCueRowsToTrack(language=studioRenderedCaptionLanguage)", self.workspace)
+        self.assertIn("studioRenderedCaptionLanguage=$('studio-caption-track').value||'ko'", self.workspace)
+        self.assertIn("$('studio-caption-track').onchange=()=>{if(activeStudioProject){syncStudioCueRowsToTrack();", self.workspace)
+        self.assertIn("if(!initial)syncStudioCueRowsToTrack();const track=activeCaptionTrack(true)", self.workspace)
+
     def test_project_and_timeline_use_hosted_api(self):
         for marker in (
             "/studio-project",
