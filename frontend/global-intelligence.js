@@ -916,6 +916,14 @@
       root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: normalizedRegion } }));
       currentRegion = normalizedRegion;
       currentData = null;
+      // Keep the independent trend-list filter aligned with map-driven selection.
+      // A country without a configured market option clears the filter instead
+      // of leaving a stale country selected beside the new map detail.
+      const countryFilter = root.querySelector('[data-filter="country"]');
+      if (countryFilter) {
+        countryFilter.value = [...countryFilter.options].some((option) => option.value === normalizedRegion)
+          ? normalizedRegion : "";
+      }
       const requestId = ++requestSequence;
       const existingDetail = root.querySelector("[data-map-detail]");
       const initialLoad = Boolean(options.initial) || !existingDetail;
