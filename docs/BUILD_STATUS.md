@@ -1222,3 +1222,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - NAVER DataLab requests disable HTTP redirects and reject 3xx responses to prevent custom API-key headers being forwarded to an untrusted redirect destination.
 - Added a mocked redirect regression test. Latest related CI run `49207209990` is still running: Windows backup/restore passed; validate and render-integration remain in progress.
 - No live provider calls, database writes, collector activation, external publishing, production deployment, or PR merge performed.
+
+
+## 2026-12-14 — Selected-market map relationship filtering
+
+- Intelligence endpoint now filters evidence-backed market relationships to those incident to the selected market, preventing unrelated global routes from appearing in country-specific context. Global view still returns the full bounded relationship set.
+- Regression test covers one matching and one unrelated relationship.
+- API commit `c9276446f05e186a507659efa13c05ef96189e92`; test commit `6873278d3b0c8395c95fb372500084e34bb7f391`.
+- Earlier NAVER redirect/evidence replay exact-head run `49207209990` passed validate, Windows backup/restore, and MP4 render integration. Selected-market exact-head CI is pending.
