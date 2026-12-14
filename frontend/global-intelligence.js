@@ -488,7 +488,8 @@
       button.addEventListener("click", () => {
         const dashboard = button.closest(".ngi-shell") || root;
         const term = String(button.dataset.mapWord || "");
-        const related = trends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));
+        const wordSourceTrends = selectedRegion ? selectedMarketTrends : trends;
+        const related = wordSourceTrends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));
         const marketCodes = [...new Set(related.map((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase()).filter(Boolean))];
         dashboard.querySelectorAll("[data-map-word]").forEach((node) => { const selected = node === button; node.classList.toggle("is-selected", selected); node.setAttribute("aria-pressed", String(selected)); });
         const wordInsight = dashboard.querySelector("[data-word-insight]");
