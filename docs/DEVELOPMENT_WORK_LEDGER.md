@@ -2198,8 +2198,8 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 - **Status: IMPLEMENTED; exact-HEAD CI pending.**
 - **Finding:** the intelligence endpoint filtered trend observations by selected market but returned every globally stored market relationship. Selecting a country could therefore leave unrelated map routes visible in its detail context.
-- **Change:** when a market is selected, relationship output is now limited to relationships incident to that market (either endpoint). Global view remains unchanged.
-- **Regression coverage:** added a focused endpoint test with one relationship touching the selected market and one unrelated relationship; only the incident relationship should be returned.
-- **Commits:** API `c9276446f05e186a507659efa13c05ef96189e92`; test `6873278d3b0c8395c95fb372500084e34bb7f391`.
-- **Validation:** preceding NAVER redirect + evidence replay exact-head CI run `49207209990` passed all three jobs, including MP4 render integration. The latest selected-market change has a new CI run in progress; no local test execution claimed.
+- **Change:** when a market is selected, relationship output is limited to relationships incident to that market (either endpoint). The filter is applied in PostgREST before the newest-100 row cap, preventing unrelated recent markets from hiding older relationships relevant to the selected country. Global view remains unchanged.
+- **Regression coverage:** endpoint test includes one relationship touching the selected market and one unrelated relationship, and asserts the server-side `or` filter is applied before the cap.
+- **Commits:** initial API/test `c9276446f05e186a507659efa13c05ef96189e92`, `6873278d3b0c8395c95fb372500084e34bb7f391`; server-side cap-safe filter API/test `bd3e8d93f746428f586fd1afe78ce940faa160d5`, `ec9efca22ffcfb4c6ca5111c70a56fd4a0697833`.
+- **Validation:** preceding NAVER redirect + evidence replay exact-head CI run `49207209990` passed all three jobs, including MP4 render integration. Latest cap-safe filter exact-head CI run `49207692409` is in progress; no local test execution claimed.
 - **Safety:** read-only API filter and regression test only. No database mutation, live provider request, worker activation, publishing, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
