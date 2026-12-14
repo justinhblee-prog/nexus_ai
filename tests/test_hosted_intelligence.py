@@ -76,6 +76,12 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertIsNone(item["reach_estimate"])
         self.assertIsNone(item["velocity_pct"])
 
+    def test_boolean_velocity_is_not_coerced_to_numeric_change(self):
+        for value in (True, False):
+            with self.subTest(value=value):
+                item = normalize_trend({"topic": "A", "velocity_pct": value})
+                self.assertIsNone(item["velocity_pct"])
+
     def test_negative_velocity_is_a_valid_directional_change(self):
         item = normalize_trend({"topic": "A", "velocity_pct": -12.5})
         self.assertEqual(item["velocity_pct"], -12.5)
@@ -95,6 +101,14 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertEqual(item["source_status"], "success")
         self.assertTrue(item["stale"])
 
+    def test_stale_flag_parses_explicit_false_values_without_truthiness_coercion(self):
+        for value in (False, None, 0, "false", "FALSE", "0", "no", ""):
+            with self.subTest(value=value):
+                self.assertFalse(normalize_trend({"topic": "Fresh", "stale": value})["stale"])
+        for value in (True, 1, "true", "TRUE", "yes", "unexpected"):
+            with self.subTest(value=value):
+                self.assertTrue(normalize_trend({"topic": "Possibly stale", "stale": value})["stale"])
+
     def test_empty_snapshot_does_not_claim_a_fresh_observation_time(self):
         result = build_intelligence_snapshot([])
         self.assertEqual(result["total"], 0)
@@ -107,6 +121,56 @@ class HostedIntelligenceTests(unittest.TestCase):
             {"topic": "B", "observed_at": "2026-12-03T09:00:00Z"},
         ])
         self.assertEqual(result["as_of"], "2026-12-03T09:00:00Z")
+
+    def test_normalize_trend_does_not_treat_storage_creation_as_observation_time(self):
+        item = normalize_trend({
+            "topic": "Stored row",
+            "created_at": "2026-12-03T10:00:00Z",
+        })
+        self.assertEqual(item["observed_at"], "")
+
+    def test_normalize_trend_preserves_explicit_provider_observation_time(self):
+        timestamp = "2026-12-03T09:30:00Z"
+        item = normalize_trend({
+            "topic": "Provider observed row",
+            "created_at": "2026-12-03T10:00:00Z",
+            "observed_at": timestamp,
+        })
+        self.assertEqual(item["observed_at"], timestamp)
+
+    def test_normalize_trend_rejects_malformed_provider_observation_time(self):
+        for timestamp in ("not-a-timestamp", "2026-02-30T12:00:00Z", " 2026-12-03T09:30:00Z"):
+            with self.subTest(timestamp=timestamp):
+                item = normalize_trend({"topic": "Invalid provider time", "observed_at": timestamp})
+                self.assertEqual(item["observed_at"], "")
+
+    def test_naive_provider_observation_timestamps_are_rejected(self):
+        for timestamp in ("2026-12-03T09:30:00", "2026-12-03 09:30:00"):
+            with self.subTest(timestamp=timestamp):
+                item = normalize_trend({"topic": "Ambiguous local time", "observed_at": timestamp})
+                self.assertEqual(item["observed_at"], "")
+
+    def test_snapshot_as_of_compares_timezone_offsets_as_instants(self):
+        result = build_intelligence_snapshot([
+            {"topic": "Later local clock", "observed_at": "2026-12-03T10:00:00+09:00"},
+            {"topic": "Later instant", "observed_at": "2026-12-03T02:00:00Z"},
+        ])
+        self.assertEqual(result["as_of"], "2026-12-03T02:00:00Z")
+
+    def test_snapshot_as_of_ignores_malformed_provider_timestamps(self):
+        result = build_intelligence_snapshot([
+            {"topic": "Invalid timestamp", "observed_at": "zzzz"},
+        ])
+        self.assertIsNone(result["as_of"])
+        self.assertEqual(result["trends"][0]["observed_at"], "")
+
+    def test_snapshot_as_of_uses_all_input_rows_not_only_display_limit(self):
+        result = build_intelligence_snapshot([
+            {"topic": "Displayed row", "observed_at": "2026-12-03T01:00:00Z"},
+            {"topic": "Beyond display limit", "observed_at": "2026-12-03T02:00:00Z"},
+        ], limit=1)
+        self.assertEqual([item["topic"] for item in result["trends"]], ["Displayed row"])
+        self.assertEqual(result["as_of"], "2026-12-03T02:00:00Z")
 
     def test_zero_source_rank_is_preserved_instead_of_falling_back(self):
         item = normalize_trend({"topic": "A", "source_rank": 0, "rank_no": 7})

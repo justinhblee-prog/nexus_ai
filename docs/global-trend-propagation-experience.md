@@ -18,7 +18,7 @@ The primary surface is a large, dark, subtly dimensional world map. A selected t
 - **Market nodes:** encode observed intensity, acceleration, and evidence confidence separately. Node size must not silently combine unlike measures.
 - **Arrival pulse:** show the first observed time for each market and the delay from the earliest observation.
 - **Unknown markets:** remain neutral/unobserved. Never draw a completed path through them.
-- **Replay controls:** play/pause, scrubber, 1x/2x/4x speed, and a selected time window. Replay is a reconstruction of stored observations, not a live-stream claim.
+- **Replay controls:** play/pause, scrubber, previous/next, and 1x/2x/4x speed. Playback advances through stored evidence records and stops at the end; changing the scrubber or stepping manually pauses playback. Replay is a reconstruction of stored observations, not a live-stream claim.
 
 Use a restrained luminous palette: deep navy space, cyan/blue observed signals, warm amber for attention/uncertainty, muted gray for unobserved, and rose only for source failure or negative risk. Motion should be layered and deliberate: a soft origin pulse, a moving particle on each evidenced arc, and a brief arrival bloom. Respect reduced-motion settings; provide a static equivalent.
 
@@ -133,9 +133,11 @@ The schema is illustrative. Do not persist or expose a field as observed unless 
 
 ## Current evidence-timeline implementation
 
-The selected-trend panel currently renders a **chronological source-observation ledger** from the available cross-market evidence records. Entries are ordered by parsed ISO-8601 record time, with missing or malformed timestamps placed last. Each entry retains its market, source name, timestamp, and validated source link when available.
+The selected-trend panel renders a **chronological source-observation ledger** from the available cross-market evidence records. Entries are ordered by parsed ISO-8601 record time, with missing or malformed timestamps placed last. Each entry retains its market, source name, timestamp, and validated source link when available.
 
-This ledger is intentionally labelled **observation order — not a propagation path**. It does not draw directional arcs, infer a causal origin, or claim that an earlier recorded observation transmitted the topic to a later market. Those capabilities remain gated on explicit source-linked relationships or defensible canonical topic/entity evidence. The current cross-market match remains normalized exact-title overlap only: trim leading/trailing whitespace, collapse internal whitespace, and compare case-insensitively. This is a conservative lexical match, not semantic/entity resolution; different-language or paraphrased titles do not match.
+The ledger is labelled **observation order — not a propagation path**. Timestamp order alone never creates a directional map connection. The map renderer now draws an arc only when the API supplies an explicit relationship with distinct supported market coordinates, `kind` equal to `source_link` or `documented_association`, `status=observed_relationship`, and at least one non-empty immutable `evidence_ids` entry. Inferred relationships, analyst hypotheses, exact-title overlap, shared timestamps, and missing evidence IDs are not drawn as observed routes. Each accepted arc exposes its evidence count in the SVG title.
+
+The current API does not yet emit this relationship collection for ordinary exact-title overlap groups. Therefore those groups continue to show their country nodes and chronological source ledger, but **no directional arc is drawn** until source-linked relationship evidence is actually available. The current cross-market match remains normalized exact-title overlap only: trim leading/trailing whitespace, collapse internal whitespace, and compare case-insensitively. This is a conservative lexical match, not semantic/entity resolution; different-language or paraphrased titles do not match.
 
 ## Optional multilingual news evidence adapter: GDELT DOC 2.0
 
@@ -229,3 +231,28 @@ The global observation timeline now has a date-step replay control driven by the
 - The replay window is bounded to the latest 14 dates represented in the returned history and at most 5,000 rows.
 - This is a descriptive history browser, not a forecast or causal propagation animation.
 - Reduced-motion preferences disable the repeating market pulse.
+
+## Dashboard overview: map-first multilingual trend word cloud — 2026-12-12
+
+This overview mode is distinct from the selected-trend propagation analysis below.
+
+- The **Global Trend Spread Map** is now the first and dominant dashboard surface. Operational KPIs are compact and placed below the map; cross-market, cross-language, source-health, and workflow panels follow beneath it.
+- A global word cloud is rendered directly over the world map from the returned observed trend records. The cloud displays up to 24 leading tokens; the right-side detail rail displays up to 8 leading words for the current scope.
+- Tokenization uses `Intl.Segmenter` at word granularity, with per-record token deduplication. A token's count is the number of observed trend records containing it; font size is log-scaled from that record count only. Color classes represent the number of distinct observed markets (one, two-to-three, or four-plus). Provider scores, views, searches, mentions, and sales are not mixed into the word weight.
+- Each word is positioned near the weighted geographic centroid of the markets where it was observed, with deterministic collision spacing. The word cloud is a visual layer that does not intercept map clicks.
+- With no country selected, the right rail shows global top words. Selecting a country keeps the existing world-map SVG mounted, highlights words observed in that market, and refreshes only the right-side market detail and its country-specific word chips. Selecting a right-rail word shows its related trend titles and observed markets.
+- The word cloud uses observed records only. Missing countries or tokens are not inferred as zero. The selected-trend route layer is separate from the chronological observation replay: timestamps, first-observed order, exact-title overlap, and shared market presence never create map routes. Only an explicit API relationship with supported market coordinates, an allowlisted evidence-backed relationship kind, `observed_relationship` status, and immutable evidence IDs may render a route. Until such records are supplied, no route is drawn; the chronological ledger remains available as a separate descriptive view.
+- New overview labels, word-chip states, map accessibility labels, and the interaction guidance are localized in Korean, English, and Japanese.
+
+### Exact application/test verification
+
+- Verified application/test HEAD: `8f9ec977c89d81a17a5f48e6e7c9ebea942f2fbc`.
+- NEXUS validation [48912299947](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48912299947): **1,201 Python tests** and frontend syntax passed.
+- NEXUS UI/runtime [48912299969](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48912299969): browser word-cloud selection, country selection without map remount, responsive desktop/mobile, existing Studio/OAuth flows, production-image MP4 integration **6/6**, and Windows encrypted backup/isolated restore passed.
+- Graphify [48912299944](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48912299944): code graph integrity and privacy validation passed.
+- Isolated Supabase [48912300024](https://github.com/justinhblee-prog/nexus_ai/actions/runs/48912300024): fresh migration replay, PKCE concurrency, workspace RLS, platform variant isolation, Studio settings/trend history, scheduled upload recovery, privileged ACL checks, and database lint passed.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No Production deployment, live database mutation, worker activation, or provider publication was performed.
+
+### Preview visibility limitation
+
+The current branch code is verified, but the existing Preview alias still resolves to deployment `dpl_GoZ9ioEZTpg6iMPknt6sj9U9iRn1` at source SHA `cf2e7b1609762e22cd995f9a4d6ace9e58ac291b`, not this word-cloud implementation. A new Preview deployment request was rejected by Vercel with HTTP 402, `api-deployments-free-per-day` (retry window 24 hours). No alias was reassigned and no Production deployment was attempted. The current Preview URL therefore does not yet show the new word-cloud layer.

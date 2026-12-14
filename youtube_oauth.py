@@ -7,7 +7,7 @@ import os
 import secrets
 from dataclasses import dataclass
 from typing import Callable, Mapping
-from urllib.parse import urlencode, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import requests
 
@@ -241,8 +241,30 @@ class GoogleOAuthConfig:
         if init_response.status_code not in (200, 201):
             raise GoogleOAuthError("YouTube rejected the private upload request")
         upload_url = init_response.headers.get("Location")
-        if not upload_url or not upload_url.startswith("https://"):
-            raise GoogleOAuthError("YouTube did not return a valid resumable upload URL")
+        try:
+            parsed_upload_url = urlparse(upload_url or "")
+            upload_port = parsed_upload_url.port
+        except ValueError:
+            parsed_upload_url = None
+            upload_port = None
+        if (
+            parsed_upload_url is None
+            or parsed_upload_url.scheme != "https"
+            or parsed_upload_url.hostname != "www.googleapis.com"
+            or parsed_upload_url.username is not None
+            or parsed_upload_url.password is not None
+            or upload_port not in (None, 443)
+            or parsed_upload_url.path != "/upload/youtube/v3/videos"
+            or parsed_upload_url.fragment
+        ):
+            raise GoogleOAuthError("YouTube did not return a trusted resumable upload URL")
+        try:
+            upload_query = parse_qs(parsed_upload_url.query, strict_parsing=True)
+        except ValueError as exc:
+            raise GoogleOAuthError("YouTube returned an invalid resumable upload URL") from exc
+        upload_ids = upload_query.get("upload_id", [])
+        if set(upload_query) != {"upload_id"} or len(upload_ids) != 1 or not upload_ids[0]:
+            raise GoogleOAuthError("YouTube returned an invalid resumable upload session identifier")
         try:
             upload_response = http_put(
                 upload_url,
@@ -253,6 +275,7 @@ class GoogleOAuthConfig:
                     "Content-Length": str(len(content)),
                 },
                 timeout=120,
+                allow_redirects=False,
             )
         except requests.RequestException as exc:
             raise GoogleOAuthError("YouTube media transfer failed") from exc

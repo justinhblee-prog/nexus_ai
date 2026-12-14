@@ -74,6 +74,16 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
         self.assertIn("admin.revoke_user_sessions(request.state.hosted_access_token)", self.api)
         self.assertIn("admin.mark_account_deletion_sessions_revoked(user_id)", self.api)
 
+    def test_workspace_role_changes_are_owner_only_and_cannot_mutate_owner_membership(self):
+        start = self.api.index('def hosted_update_workspace_member_role(')
+        end = self.api.index('@app.post("/api/hosted/workspaces/{workspace_id}/transfer-ownership")', start)
+        route = self.api[start:end]
+        self.assertIn('if own_role != "owner":', route)
+        self.assertIn('"select": "user_id,role"', route)
+        self.assertIn('if target[0].get("role") == "owner":', route)
+        self.assertIn("Workspace ownership can only be changed through ownership transfer", route)
+        self.assertNotIn('own_role not in ("owner", "admin")', route)
+
     def test_youtube_disconnect_persists_revocation_checkpoint_before_provider_call(self):
         start = self.api.index('def hosted_youtube_disconnect(')
         end = self.api.index('@app.get("/api/hosted/jobs/{job_id}/preview")', start)
@@ -89,7 +99,7 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
 
     def test_rpc_client_is_allowlisted_and_uses_user_token(self):
         self.assertIn('"review_hosted_shorts_job"', self.rest)
-        self.assertIn('_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project", "register_hosted_studio_asset", "delete_hosted_studio_asset", "review_workspace_trend_approval", "review_workspace_production_approval", "revoke_workspace_approval_delegation", "create_hosted_shorts_job_revision", "retry_failed_shorts_job_platform_variant"}', self.rest)
+        self.assertIn('_ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "create_hosted_shorts_job_with_studio_settings", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project", "read_hosted_shorts_job_trend_context", "register_hosted_studio_asset", "delete_hosted_studio_asset", "review_workspace_trend_approval", "review_workspace_production_approval", "revoke_workspace_approval_delegation", "create_hosted_shorts_job_revision", "retry_failed_shorts_job_platform_variant"}', self.rest)
         self.assertIn('if name not in _ALLOWED_RPCS:', self.rest)
         self.assertIn('"Authorization": f"Bearer {self.access_token}"', self.rest)
         self.assertNotIn("NEXUS_SUPABASE_SERVICE_ROLE_KEY", self.rest)

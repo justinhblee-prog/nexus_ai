@@ -126,10 +126,8 @@ CREATE OR REPLACE FUNCTION public.finish_hosted_studio_asset_cleanup(
 ) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $function$
-DECLARE
-  v_workspace_id text;
 BEGIN
-  SELECT workspace_id INTO v_workspace_id
+  PERFORM 1
   FROM private.studio_asset_storage_cleanup
   WHERE cleanup_id = p_cleanup_id
   FOR UPDATE;

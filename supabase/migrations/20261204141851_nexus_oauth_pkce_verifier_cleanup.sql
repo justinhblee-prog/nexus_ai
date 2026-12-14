@@ -1,10 +1,6 @@
 -- Retain the PKCE verifier only until the OAuth state is consumed.
--- The RPC locks the state row, copies the verifier into a local variable,
--- then clears the stored verifier before returning the one-time value.
+-- The consume RPC locks the row, copies the verifier, and clears its stored copy.
 
--- Opportunistically clear verifier material from expired/consumed rows whenever
--- a new OAuth state is stored. This also covers rows that expire after this
--- migration has run; the final migration UPDATE below handles legacy rows.
 CREATE OR REPLACE FUNCTION public.store_youtube_oauth_state(
   p_state_hash text,
   p_user_id uuid,
@@ -24,12 +20,16 @@ BEGIN
   IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
   END IF;
-  IF p_state_hash !~ '^[0-9a-f]{64}$'
-     OR p_provider <> 'youtube'
-     OR p_redirect_uri !~ '^https://'
-     OR p_return_uri !~ '^https://'
-     OR length(p_code_verifier) NOT BETWEEN 43 AND 128
-     OR p_expires_at <= now()
+
+  IF p_state_hash IS NULL
+     OR p_state_hash !~ '^[0-9a-f]{64}$'
+     OR p_user_id IS NULL
+     OR p_workspace_id IS NULL OR btrim(p_workspace_id) = ''
+     OR p_provider IS DISTINCT FROM 'youtube'
+     OR p_redirect_uri IS NULL OR p_redirect_uri !~ '^https://'
+     OR p_return_uri IS NULL OR p_return_uri !~ '^https://'
+     OR p_code_verifier IS NULL OR length(p_code_verifier) NOT BETWEEN 43 AND 128
+     OR p_expires_at IS NULL OR p_expires_at <= now()
      OR p_expires_at > now() + interval '10 minutes' THEN
     RAISE EXCEPTION 'OAuth state payload is invalid' USING ERRCODE = '22023';
   END IF;
@@ -48,6 +48,7 @@ BEGIN
     p_return_uri, p_code_verifier, p_expires_at
   )
   ON CONFLICT (state_hash) DO NOTHING;
+
   IF NOT FOUND THEN
     RAISE EXCEPTION 'OAuth state already exists' USING ERRCODE = '23505';
   END IF;
@@ -72,6 +73,10 @@ DECLARE
 BEGIN
   IF COALESCE(auth.jwt() ->> 'role', '') <> 'service_role' THEN
     RAISE EXCEPTION 'service_role required' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_state_hash IS NULL OR p_state_hash !~ '^[0-9a-f]{64}$' THEN
+    RETURN;
   END IF;
 
   SELECT s.user_id, s.workspace_id, s.provider, s.redirect_uri,
@@ -104,8 +109,7 @@ REVOKE ALL ON FUNCTION public.consume_youtube_oauth_state(text)
 GRANT EXECUTE ON FUNCTION public.consume_youtube_oauth_state(text)
   TO service_role;
 
--- Minimize retention for already-consumed or expired state rows created
--- before this migration. The one-time callback data is no longer needed.
+-- Clean verifier material left by states consumed or expired before this migration.
 UPDATE private.youtube_oauth_states
 SET code_verifier = NULL
 WHERE code_verifier IS NOT NULL

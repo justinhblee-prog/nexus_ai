@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
@@ -40,7 +40,7 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
-from hosted_trend_store import read_shared_trends
+from hosted_trend_store import merge_fallback_cross_market_topics, read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
@@ -60,6 +60,14 @@ from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVault
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
+
+
+class NaverDataLabTrendRequest(BaseModel):
+    """Bounded, on-demand NAVER Search Trend query; ratios remain ephemeral."""
+    keyword_groups: list[dict] = Field(min_length=1, max_length=5)
+    start_date: date
+    end_date: date
+    time_unit: str = "date"
 
 
 class OAuthCallbackLogFilter(logging.Filter):
@@ -613,7 +621,7 @@ def hosted_update_workspace_member_role(
     req: WorkspaceMemberRoleUpdateReq,
     request: Request,
 ):
-    """Allow only the current owner to promote or change a non-owner member role."""
+    """Allow only the workspace owner to change roles of non-owner members."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
@@ -621,16 +629,18 @@ def hosted_update_workspace_member_role(
         raise HTTPException(status_code=400, detail="The current owner role cannot be changed here")
     try:
         own_role = _require_workspace_member(client, workspace_id, user_id)
-        if own_role not in ("owner", "admin"):
-            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        if own_role != "owner":
+            raise HTTPException(status_code=403, detail="Workspace owner permission required")
         target = client.select("workspace_members", {
-            "select": "user_id",
+            "select": "user_id,role",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{member_id}",
             "limit": "1",
         }) or []
         if not target:
             raise HTTPException(status_code=404, detail="Workspace member not found")
+        if target[0].get("role") == "owner":
+            raise HTTPException(status_code=403, detail="Workspace ownership can only be changed through ownership transfer")
         updated = client.update("workspace_members", {
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{member_id}",
@@ -1205,6 +1215,51 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
     finally:
         if upload is not None and hasattr(upload, "close"):
             await upload.close()
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
+def hosted_studio_asset_list(workspace_id: str, job_id: UUID, request: Request):
+    """List only non-deleted private assets owned by this workspace job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        rows = client.select("shorts_assets", {
+            "select": "asset_id,asset_kind,media_type,size_bytes,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "order": "created_at.desc",
+            "limit": "32",
+        }) or []
+        assets = []
+        for row in rows:
+            if not row.get("asset_id"):
+                continue
+            try:
+                size_bytes = max(0, int(row.get("size_bytes") or 0))
+            except (TypeError, ValueError, OverflowError):
+                size_bytes = 0
+            assets.append({
+                "asset_id": str(row.get("asset_id")),
+                "asset_kind": str(row.get("asset_kind") or ""),
+                "media_type": str(row.get("media_type") or ""),
+                "size_bytes": size_bytes,
+                "created_at": row.get("created_at"),
+            })
+        return {"assets": assets}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/signed-url")
@@ -1825,17 +1880,12 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "100",
         }) or []
-        settings = client.select("shorts_job_studio_settings", {
-            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "100",
-        }) or []
+        settings_by_job = {}
         variants = client.select("shorts_job_platform_variants", {
             "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "500",
         }) or []
-        settings_by_job = {str(row["job_id"]): row.get("settings") or {} for row in settings}
         variants_by_job = {}
         for row in variants:
             variants_by_job.setdefault(str(row["job_id"]), []).append(row)
@@ -1844,6 +1894,30 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "select": "production_approval_mode", "workspace_id": f"eq.{workspace_id}", "limit": "1",
         }) or []
         mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        # Studio settings are service_role-only. Delegated production review needs
+        # only the minimal trend context, so retrieve it through a membership-
+        # checked RPC rather than opening direct table SELECT to authenticated.
+        delegated_scope_context_available = mode != "delegated" or role in ("owner", "admin")
+        if mode == "delegated" and role == "editor" and job_ids:
+            try:
+                context_rows = client.rpc("read_hosted_shorts_job_trend_context", {
+                    "p_workspace_id": workspace_id,
+                    "p_job_ids": job_ids,
+                }) or []
+                if not isinstance(context_rows, list):
+                    raise HTTPException(status_code=502, detail="위임 승인 범위 정보를 확인할 수 없습니다.")
+                settings_by_job = {
+                    str(row["job_id"]): {"trend_context": row.get("trend_context") or {}}
+                    for row in context_rows
+                    if isinstance(row, dict) and row.get("job_id")
+                }
+                delegated_scope_context_available = True
+            except SupabaseRestError as exc:
+                if exc.status_code != 404:
+                    raise
+                # The additive RPC migration is not deployed yet. Keep delegated
+                # approval fail-closed while preserving owner/admin queue access.
+                delegated_scope_context_available = False
         items = []
         for approval in approvals:
             job = jobs_by_id.get(str(approval["job_id"]))
@@ -1861,11 +1935,16 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
                 "category": str(context.get("category") or ""),
             }
             can_review = role in ("owner", "admin")
-            if not can_review and mode == "delegated":
+            if not can_review and mode == "delegated" and delegated_scope_context_available:
                 can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
             items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
                           and str(approval.get("requested_by")) != str(user_id)})
-        return {"items": items, "count": len(items), "approval_mode": mode}
+        return {
+            "items": items,
+            "count": len(items),
+            "approval_mode": mode,
+            "delegated_review_context_available": delegated_scope_context_available,
+        }
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="제작 시작 승인 마이그레이션이 적용되지 않았습니다.") from exc
@@ -2269,6 +2348,9 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         stored_budget = max(0, 100 - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
+        result["cross_market_topics"] = merge_fallback_cross_market_topics(
+            result.get("cross_market_topics"), fallback_items
+        )
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         _hosted_refresh_display_summary(result)
         return result
@@ -5882,6 +5964,84 @@ def hosted_workspace_gdelt_news_evidence(
         _hosted_rest_error(exc)
 
 
+@app.post("/api/hosted/workspaces/{workspace_id}/intelligence/naver-datalab")
+def hosted_workspace_naver_datalab_trends(
+    workspace_id: str, request: Request, payload: NaverDataLabTrendRequest
+):
+    """Run an explicitly enabled NAVER query for a verified workspace member.
+
+    Provider ratios are returned only to the caller and are never persisted or cached.
+    A durable service-role monthly budget reservation must succeed before any request.
+    """
+    _validate_workspace_id(workspace_id)
+    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(status_code=404, detail="NAVER DataLab lookup is disabled")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        from naver_datalab import NaverDataLabError, fetch_naver_datalab_trends_with_supabase_budget
+        try:
+            return fetch_naver_datalab_trends_with_supabase_budget(
+                payload.keyword_groups,
+                start_date=payload.start_date.isoformat(),
+                end_date=payload.end_date.isoformat(),
+                time_unit=payload.time_unit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except NaverDataLabError as exc:
+            message = str(exc)
+            if "disabled" in message.lower():
+                raise HTTPException(status_code=404, detail="NAVER DataLab lookup is disabled") from exc
+            if "credentials" in message.lower():
+                raise HTTPException(status_code=503, detail="NAVER API HUB credentials are not configured") from exc
+            raise HTTPException(status_code=503, detail="NAVER DataLab request could not be completed safely") from exc
+        except Exception as exc:
+            # In particular, a missing/unavailable durable budget RPC fails closed.
+            raise HTTPException(status_code=503, detail="NAVER monthly request budget is unavailable") from exc
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+_HOSTED_TREND_SNAPSHOT_CACHE = {}
+_HOSTED_TREND_SNAPSHOT_CACHE_LOCK = threading.Lock()
+_HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20
+_HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES = 256
+
+
+def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily") -> dict:
+    """Reuse a workspace-scoped public trend snapshot across its country-panel requests.
+
+    The caller must verify the requesting user's workspace membership first.
+    Even though the returned trend rows are public/shared, keep cache entries
+    workspace-scoped so a future workspace-specific fallback cannot cross tenants.
+    Expired entries are pruned on access to keep the process-local cache bounded.
+    """
+    now = time.monotonic()
+    cache_key = (str(workspace_id), str(period))
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        expired = [
+            key for key, value in _HOSTED_TREND_SNAPSHOT_CACHE.items()
+            if now - value[0] >= _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS
+        ]
+        for key in expired:
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(key, None)
+        cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(cache_key)
+        if cached:
+            # Dict insertion order provides a small process-local LRU policy.
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(cache_key, None)
+            _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = cached
+            return copy.deepcopy(cached[1])
+    result = hosted_workspace_trends(workspace_id, request, period=period)
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(result))
+        while len(_HOSTED_TREND_SNAPSHOT_CACHE) > _HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES:
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(next(iter(_HOSTED_TREND_SNAPSHOT_CACHE)), None)
+    return result
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
@@ -5906,14 +6066,82 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = _cached_hosted_workspace_trends(workspace_id, request, period="daily")
+        # Directional map routes are read only from the dedicated evidence table.
+        # Exact-title overlap and observation chronology never create relationships.
+        relationships = []
+        try:
+            relationship_rows = client.select("public_trend_market_relationships", {
+                "select": "from_region,to_region,relationship_kind,relationship_status,evidence_observation_ids,evidence_url",
+                "order": "created_at.desc",
+                "limit": "100",
+            }) or []
+            if not isinstance(relationship_rows, list):
+                relationship_rows = []
+            for relationship in relationship_rows:
+                if not isinstance(relationship, dict):
+                    continue
+                from_market = str(relationship.get("from_region") or "").strip().upper()
+                to_market = str(relationship.get("to_region") or "").strip().upper()
+                kind = str(relationship.get("relationship_kind") or "").strip()
+                status = str(relationship.get("relationship_status") or "").strip()
+                raw_evidence_ids = relationship.get("evidence_observation_ids")
+                evidence_ids = []
+                if isinstance(raw_evidence_ids, list) and 2 <= len(raw_evidence_ids) <= 20:
+                    try:
+                        # PostgREST should return canonical UUID strings for the
+                        # uuid[] column. Reject malformed, duplicate, or oversized
+                        # evidence lists rather than forwarding unverifiable IDs.
+                        evidence_ids = [str(UUID(value)) for value in raw_evidence_ids]
+                        if (len(set(evidence_ids)) != len(evidence_ids)
+                                or any(str(UUID(value)) != value.lower() for value in raw_evidence_ids)):
+                            evidence_ids = []
+                    except (TypeError, ValueError, AttributeError):
+                        evidence_ids = []
+                evidence_url = str(relationship.get("evidence_url") or "")
+                try:
+                    parsed_evidence_url = urlparse(evidence_url)
+                    _ = parsed_evidence_url.port  # Reject malformed port numbers.
+                    safe_evidence_url = (
+                        evidence_url == evidence_url.strip()
+                        and parsed_evidence_url.scheme.lower() == "https"
+                        and bool(parsed_evidence_url.hostname)
+                        and parsed_evidence_url.username is None
+                        and parsed_evidence_url.password is None
+                        and not any(char.isspace() for char in evidence_url)
+                    )
+                except ValueError:
+                    safe_evidence_url = False
+                if (from_market in configured_regions and to_market in configured_regions
+                        and from_market != to_market
+                        and kind in ("source_link", "documented_association")
+                        and status == "observed_relationship"
+                        and len(evidence_ids) >= 2
+                        and safe_evidence_url):
+                    relationships.append({
+                        "from_market": from_market,
+                        "to_market": to_market,
+                        "kind": kind,
+                        "status": status,
+                        "evidence_ids": evidence_ids,
+                        "evidence_url": evidence_url,
+                    })
+        except SupabaseRestError as exc:
+            # The additive migration may not yet be installed in hosted Supabase.
+            # Keep the dashboard available, but fail closed with no directional arcs.
+            if exc.status_code != 404:
+                raise
         items = trend_data.get("items") or []
         rows = [{
             **item,
             "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
-            "observed_at": item.get("created_at"),
+            # A row's created_at is when NEXUS stored the signal, not when
+            # the provider observed it. Keep it out of normalize_trend's
+            # observed_at fallback so the API never invents source chronology.
+            "observed_at": item.get("observed_at"),
+            "created_at": None,
         } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
@@ -5924,6 +6152,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["global_summary"] = trend_data.get("global_summary") or {}
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["relationships"] = relationships
         snapshot["cross_language_topics"] = trend_data.get("cross_language_topics") or []
         snapshot["identity_candidates"] = trend_data.get("identity_candidates") or []
         snapshot["identity_candidate_count"] = int(trend_data.get("identity_candidate_count") or 0)
@@ -5934,6 +6163,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         snapshot["gdelt_evidence_enabled"] = os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        # Expose only the feature gate; credential and budget readiness are checked at request time.
+        snapshot["naver_datalab_enabled"] = os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return snapshot
     except HTTPException:
         raise

@@ -15,6 +15,139 @@ from studio_timeline_renderer import render_studio_timeline
     'optional media rendering dependencies are installed in the production runtime image',
 )
 class StudioTimelineRendererTests(unittest.TestCase):
+    def test_keyframe_frame_compositing_clips_negative_and_outside_positions(self):
+        from PIL import Image
+        from studio_timeline_renderer import _composite_frame_on_canvas
+
+        canvas = Image.new("RGBA", (10, 10), (0, 0, 0, 0))
+        frame = Image.new("RGBA", (6, 6), (255, 0, 0, 255))
+        _composite_frame_on_canvas(canvas, frame, -3, -2)
+        self.assertEqual(canvas.getpixel((0, 0)), (255, 0, 0, 255))
+        self.assertEqual(canvas.getpixel((2, 3)), (255, 0, 0, 255))
+        self.assertEqual(canvas.getpixel((3, 3)), (0, 0, 0, 0))
+
+        _composite_frame_on_canvas(canvas, frame, 20, 20)
+        self.assertEqual(canvas.getpixel((9, 9)), (0, 0, 0, 0))
+        canvas.close()
+        frame.close()
+
+    def test_visual_keyframes_interpolate_opacity_scale_position_and_rotation(self):
+        import numpy as np
+        from moviepy import ColorClip
+        from studio_timeline_renderer import _apply_visual_keyframes, _keyframe_value
+
+        keyframes = [
+            {"id": "o0", "at_ms": 0, "property": "opacity", "value": 0.0},
+            {"id": "o1", "at_ms": 1000, "property": "opacity", "value": 1.0},
+            {"id": "s0", "at_ms": 0, "property": "scale_x", "value": 1.0},
+            {"id": "s1", "at_ms": 1000, "property": "scale_x", "value": 2.0},
+            {"id": "p0", "at_ms": 0, "property": "position_x", "value": 0.0},
+            {"id": "p1", "at_ms": 1000, "property": "position_x", "value": 40.0},
+            {"id": "r0", "at_ms": 0, "property": "rotation", "value": 0.0},
+            {"id": "r1", "at_ms": 1000, "property": "rotation", "value": 90.0},
+        ]
+        self.assertAlmostEqual(_keyframe_value(keyframes, "opacity", 500, 1), 0.5)
+        source = ColorClip(size=(100, 100), color=(255, 255, 255), duration=1)
+        transformed = _apply_visual_keyframes(source, {"keyframes": keyframes}, 100, 100, 1)
+        try:
+            mask = transformed.mask.get_frame(0.5)
+            self.assertAlmostEqual(float(np.max(mask)), 0.5, delta=0.02)
+            self.assertEqual(transformed.get_frame(0.5).shape, (100, 100, 3))
+            self.assertGreater(float(np.sum(mask)), 1000)
+        finally:
+            transformed.close()
+            source.close()
+
+    def test_caption_wrapping_respects_pixel_width_for_korean_and_japanese_without_spaces(self):
+        from PIL import Image, ImageDraw
+        from studio_timeline_renderer import _font, _wrap_caption_lines
+
+        draw = ImageDraw.Draw(Image.new("RGBA", (800, 300), (0, 0, 0, 0)))
+        font = _font("ja", 58)
+        for language_text in (
+            "이것은공백이없는한국어자막문장입니다그리고계속이어집니다이것은공백이없는한국어자막문장입니다그리고계속이어집니다",
+            "これは空白のない日本語字幕の文章ですさらに続きますこれは空白のない日本語字幕の文章ですさらに続きます",
+        ):
+            lines = _wrap_caption_lines(language_text, draw, font, 80, max_lines=5)
+            self.assertGreater(len(lines), 1)
+            self.assertLessEqual(len(lines), 5)
+            for line in lines:
+                bounds = draw.textbbox((0, 0), line, font=font, stroke_width=2)
+                self.assertLessEqual(bounds[2] - bounds[0], 80)
+
+    def test_caption_overlay_stays_inside_small_portrait_canvas(self):
+        import numpy as np
+        from studio_timeline_renderer import _caption_overlay
+
+        text = (
+            "이것은 작은 세로 화면에서도 아래쪽이 잘리지 않아야 하는 "
+            "다섯 줄 이상의 긴 자막 문장입니다. "
+            "일본어字幕も含む長いテキストです。"
+        )
+        overlay = _caption_overlay(text, "ko", 360, 640, 1.0, 0.0)
+        self.assertIsNotNone(overlay)
+        try:
+            frame = overlay.get_frame(0)
+            self.assertEqual(frame.shape, (640, 360, 3))
+            mask = overlay.mask.get_frame(0)
+            visible_rows = np.where(mask.max(axis=1) > 0)[0]
+            self.assertGreater(len(visible_rows), 0)
+            safe_margin = max(12, round(640 * 0.035))
+            self.assertLessEqual(int(visible_rows.max()), 640 - safe_margin - 1)
+        finally:
+            overlay.close()
+
+    def test_caption_wrapping_preserves_space_delimited_words(self):
+        from PIL import Image, ImageDraw
+        from studio_timeline_renderer import _font, _wrap_caption_lines
+
+        draw = ImageDraw.Draw(Image.new("RGBA", (800, 300), (0, 0, 0, 0)))
+        text = "NEXUS captions preserve complete English words"
+        lines = _wrap_caption_lines(text, draw, _font("en", 58), 420, max_lines=5)
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(" ".join(lines), text)
+        for line in lines:
+            bounds = draw.textbbox((0, 0), line, font=_font("en", 58), stroke_width=2)
+            self.assertLessEqual(bounds[2] - bounds[0], 420)
+
+    def test_regional_language_tags_match_base_render_language(self):
+        source = Path(__file__).resolve().parents[1] / "studio_timeline_renderer.py"
+        code = source.read_text(encoding="utf-8")
+        self.assertIn('str(track.get("language")).replace("_", "-").split("-")[0].lower() != target_audio_language', code)
+        self.assertIn('str(language).replace("_", "-").split("-")[0].lower() != target_caption_language', code)
+        self.assertIn('str(caption_language or "").replace("_", "-").split("-")[0].lower()', code)
+
+    def test_timeline_render_falls_back_to_only_saved_caption_language(self):
+        from unittest.mock import patch
+        from studio_timeline_renderer import _caption_overlay
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "source.png"
+            output_path = Path(directory) / "fallback.mp4"
+            Image.new("RGB", (360, 640), (30, 90, 150)).save(image_path)
+            project = {
+                "schema_version": 1, "project_id": "caption-fallback", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1000,
+                "tracks": [
+                    {"id": "image-track", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image-asset",
+                        "source_in_ms": 0, "source_out_ms": 1000,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "english-captions", "kind": "caption", "language": "en",
+                     "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 900, "text": "English fallback"}]},
+                ],
+            }
+            with patch("studio_timeline_renderer._caption_overlay", wraps=_caption_overlay) as overlay_factory:
+                render_studio_timeline(
+                    project, {"image-asset": str(image_path)}, str(output_path),
+                    caption_language="ko-KR",
+                )
+            self.assertEqual(overlay_factory.call_count, 1)
+            self.assertEqual(overlay_factory.call_args.args[1], "en")
+            self.assertTrue(output_path.is_file())
+
     def test_renders_image_audio_and_timed_caption_into_mp4(self):
         with tempfile.TemporaryDirectory() as directory:
             image_path = Path(directory) / "source.png"

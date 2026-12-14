@@ -37,13 +37,17 @@ No Naver API HUB credentials are assumed to exist. This change does not create c
 - It is disabled unless `NEXUS_NAVER_DATALAB_ENABLED=true`, requires server-side `NEXUS_NAVER_DATALAB_CLIENT_ID` and `NEXUS_NAVER_DATALAB_CLIENT_SECRET`, and validates the provider's five-group / twenty-keyword limits.
 - Every request requires a caller-supplied atomic durable monthly budget guard. Without that guard, no provider request is sent. The configurable local budget defaults to 1,000 and cannot exceed the documented 50,000 monthly ceiling.
 - The adapter returns provider-native ratios with the per-keyword-group peak=100 normalization scope. It does not combine ratios across groups, infer absolute search volume, cache results, or persist provider response data.
-- The adapter is not wired into scheduled collection and is not activated by credentials alone. The service-role-only `reserve_naver_search_trend_request` RPC provides an atomic shared monthly budget reservation (with a non-increasing cap for the current month); its migration must be applied before a caller can use it. API HUB credentials, legal retention review, and separate opt-in are still required before operational use.
+- The adapter is exposed only through the authenticated, workspace-member on-demand endpoint `POST /api/hosted/workspaces/{workspace_id}/intelligence/naver-datalab`. It remains unavailable unless `NEXUS_NAVER_DATALAB_ENABLED=true`; request input is bounded to five keyword groups and the provider's date/time-unit contract.
+- Each endpoint call delegates to the service-role monthly-budget RPC before the provider request. If the budget migration/RPC, service credentials, or provider credentials are unavailable, the endpoint fails closed and does not fall back to an unmetered request.
+- Responses are ephemeral to the request, carry the provider-native relative-ratio normalization scope, and are not cached, persisted, or merged into the global popularity ranking.
+- The selected-country detail rail now exposes an explicit NAVER lookup action. It derives up to five query groups only from actual trends already observed in that selected market, requests the trailing 30 calendar days, and renders returned daily relative ratios in the side panel without changing the map or triggering background collection. The control is unavailable when no observed trend terms exist. Korean, English, and Japanese labels and responsive layout are included.
+- The comparison is user-triggered only; opening the dashboard or selecting a country does not make a NAVER request. Each result is labelled as a per-group relative index, not a cross-platform comparable popularity score. The endpoint is not wired into scheduled collection and is not activated by credentials alone. The service-role-only `reserve_naver_search_trend_request` RPC provides an atomic shared monthly budget reservation (with a non-increasing cap for the current month); its migration must be applied before a caller can use it. API HUB credentials, legal retention review, and separate opt-in are still required before operational use.
 
 ## Collection and publishing guardrails
 
 - Push-triggered collector runs are validation-only and must never write to Supabase.
 - Manual collection requires the one-run `confirm_live_write=true` input in addition to the collector opt-in and configured credentials.
-- Scheduled collection requires both `NEXUS_TREND_COLLECTOR_ENABLED=true` and the separate persistent `NEXUS_TREND_COLLECTOR_SCHEDULED_WRITE_APPROVED=true` variable. The latter is intentionally absent by default.
+- The current collector workflow includes a six-hour schedule only as a dormant safety-visible trigger: every non-`workflow_dispatch` event (including scheduled and push events) is rejected before the worker is invoked. There is no scheduled-write approval path in this workflow. Enabling scheduled Supabase writes requires a separately reviewed code change and explicit owner authorization; setting credentials or the collector opt-in alone cannot activate it.
 - Failed sources retain their last successful records but those records remain marked stale/failed.
 - Missing observations are unknown, not zero. Growth is only calculated from comparable observations from the same source and metric.
 - Provider licensing, pricing, and API quotas must be re-reviewed before enabling a new provider or changing its collection frequency.
@@ -57,3 +61,19 @@ No Naver API HUB credentials are assumed to exist. This change does not create c
 - Sometrend pricing and free-plan limits: https://some.co.kr/pricing
 - Sometrend terms: https://m.some.co.kr/service/terms
 - retaildb product/transaction data request: https://www.retaildb.or.kr/data/subscribe
+
+
+## Selected-market provider status display
+
+The selected-country detail rail displays per-source outcomes only from the current API response's scan summary and only when the scan record names that market. An absent row is rendered as **no run record**, not as a successful connection or a failed provider. Google Trends is identified only when a matching source appears in that run summary. NAVER DataLab displays its server-side feature flag separately; an enabled flag is not presented as proof of credential validity, budget availability, or a successful provider request. Those checks occur when the user explicitly starts a NAVER lookup. No provider request is triggered by opening the dashboard or selecting a country. All new status copy is localized in Korean, English, and Japanese.
+
+
+### Provider-specific outcome details in the selected market panel
+
+- Google Trends now reports the actual selected-market source-run outcomes from the fallback scan summary: successful feed count, failed feed count, and observed item count. Individual feed rows retain their own status and item count. Missing scan entries remain explicitly "no record"; they are not treated as provider success.
+- NAVER DataLab continues to be queried only by the explicit user action. Its selected-market provider row transitions through request-in-progress, successful response (including returned group count), completed-with-no-observations, or failed. These are in-memory UI outcomes only; no NAVER result is persisted or represented as a historical collection run.
+- The display does not infer that Google Trends or NAVER is configured globally from a single scan, and does not merge their incompatible metrics.
+
+### Selected-market last-check timestamp
+
+The selected-market source panel shows the scan's `completed_at` (or `updated_at`) using the browser's active locale and time zone. This timestamp describes when NEXUS completed the scan represented by the current API response; it is not a provider observation timestamp and must not be used as source chronology. When the response has no scan timestamp, the UI explicitly says the time was not provided rather than inventing one. Korean, English, and Japanese labels are localized.

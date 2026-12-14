@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase/migrations/20261130090000_nexus_provider_bound_oauth_credentials.sql"
+MIGRATION = ROOT / "supabase/migrations/20261204141934_nexus_provider_bound_oauth_credentials.sql"
 
 
 class ProviderBoundOAuthCredentialMigrationTests(unittest.TestCase):

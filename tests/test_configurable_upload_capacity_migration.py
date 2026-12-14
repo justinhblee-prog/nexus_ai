@@ -3,7 +3,7 @@ import unittest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "supabase" / "migrations" / "20261130060000_nexus_configurable_upload_capacity.sql"
+MIGRATION = ROOT / "supabase" / "migrations" / "20261204141922_nexus_configurable_upload_capacity.sql"
 
 
 class ConfigurableUploadCapacityMigrationTests(unittest.TestCase):

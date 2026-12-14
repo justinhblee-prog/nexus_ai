@@ -12,6 +12,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 from starlette.requests import Request
 
+from supabase_rest import SupabaseRestError
+
 
 USER_ID = "11111111-1111-4111-8111-111111111111"
 WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
@@ -553,10 +555,10 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             approvals,
             [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
               "title": "Queue test", "stage": "production_approval_pending", "created_by": other_user}],
-            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
+        client.rpc.return_value = [{"job_id": job_id, "trend_context": {"region": "KR", "category": "Technology"}}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="editor"), \
              patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
@@ -570,15 +572,40 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             approvals,
             [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
               "title": "Queue test", "stage": "production_approval_pending", "created_by": USER_ID}],
-            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
+        client.rpc.return_value = [{"job_id": job_id, "trend_context": {"region": "KR", "category": "Technology"}}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "_require_workspace_member", return_value="editor"), \
              patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True):
             result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
         self.assertFalse(result["items"][0]["can_review"])
+        self.assertEqual(client.rpc.call_args.args[0], "read_hosted_shorts_job_trend_context")
+        self.assertNotIn("shorts_job_studio_settings", [call.args[0] for call in client.select.call_args_list])
+
+
+    def test_delegated_production_review_fails_closed_when_context_rpc_is_not_deployed(self):
+        approval_id = "55555555-5555-4555-8555-555555555555"
+        other_user = "66666666-6666-4666-8666-666666666666"
+        job_id = "77777777-7777-4777-8777-777777777777"
+        client = Mock()
+        client.select.side_effect = [
+            [{"approval_id": approval_id, "job_id": job_id,
+              "requested_by": other_user, "status": "pending"}],
+            [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
+              "title": "Queue test", "stage": "production_approval_pending", "created_by": other_user}],
+            [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        client.rpc.side_effect = SupabaseRestError(404, "RPC not found")
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "_require_workspace_member", return_value="editor"), \
+             patch.object(self.api, "_hosted_user_has_delegated_authority", return_value=True) as delegated:
+            result = self.api.hosted_production_approvals_list(WORKSPACE_ID, self.request(), status="pending")
+        self.assertFalse(result["delegated_review_context_available"])
+        self.assertFalse(result["items"][0]["can_review"])
+        delegated.assert_not_called()
 
 
     def test_production_approval_queue_scopes_all_variant_target_channels(self):
@@ -601,16 +628,13 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 "topic": "Multi-channel scope", "title": "Multi-channel scope",
                 "stage": "production_approval_pending", "created_by": other_user,
             }],
-            [{
-                "job_id": job_id,
-                "settings": {"trend_context": {"region": "KR", "category": "Technology"}},
-            }],
             [
                 {"job_id": job_id, "platform_id": "youtube", "target_channel_id": target_channels[0]},
                 {"job_id": job_id, "platform_id": "tiktok", "target_channel_id": target_channels[1]},
             ],
             [{"production_approval_mode": "delegated"}],
         ]
+        client.rpc.return_value = [{"job_id": job_id, "trend_context": {"region": "KR", "category": "Technology"}}]
         with (
             patch.object(self.api, "_hosted_rest_client", return_value=client),
             patch.object(self.api, "_require_workspace_member", return_value="editor"),

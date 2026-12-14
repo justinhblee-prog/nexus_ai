@@ -127,6 +127,10 @@ class SupabaseRestClientTests(unittest.TestCase):
                 "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
                 "p_job_id": "22222222-2222-4222-8222-222222222222",
             }),
+            ("read_hosted_shorts_job_trend_context", {
+                "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                "p_job_ids": ["22222222-2222-4222-8222-222222222222"],
+            }),
             ("save_hosted_studio_project", {
                 "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
                 "p_job_id": "22222222-2222-4222-8222-222222222222",
@@ -386,6 +390,24 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertNotIn("private HEAD provider detail", " ".join(captured.output))
         self.assertNotIn("sensitive count schema", " ".join(captured.output))
 
+    def test_atomic_studio_job_creation_rpc_is_allowlisted(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"job_id": "job-atomic", "idempotent_replay": False}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+
+        result = client.rpc("create_hosted_shorts_job_with_studio_settings", {
+            "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+            "p_studio_settings": {},
+        })
+
+        self.assertEqual(result["job_id"], "job-atomic")
+        self.assertEqual(http.call_args.args[0], "POST")
+        self.assertTrue(http.call_args.args[1].endswith(
+            "/rest/v1/rpc/create_hosted_shorts_job_with_studio_settings"
+        ))
+
     def test_postgrest_rpc_error_preserves_only_safe_diagnostic_metadata(self):
         http = Mock()
         response = Mock(status_code=400)
@@ -405,6 +427,25 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(error.operation, "POST")
         self.assertNotIn("private RPC provider detail", " ".join(captured.output))
         self.assertNotIn("sensitive function signature", " ".join(captured.output))
+
+
+    def test_postgrest_undefined_column_sqlstate_is_preserved_for_legacy_projection_fallback(self):
+        http = Mock()
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "code": "42703",
+            "message": "column public_trend_signals.canonical_topic_id does not exist",
+            "details": None,
+            "hint": None,
+        }
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        with self.assertRaises(SupabaseRestError) as raised:
+            client.select("public_trend_signals", {"select": "canonical_topic_id"})
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(raised.exception.provider_code, "42703")
+        self.assertEqual(raised.exception.public_message, "Supabase rejected the workspace data request")
+
 
 
 if __name__ == "__main__":

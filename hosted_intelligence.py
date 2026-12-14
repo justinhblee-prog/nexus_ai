@@ -6,6 +6,7 @@ The API layer can call build_intelligence_snapshot() after applying workspace au
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Iterable
 
@@ -45,6 +46,39 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
     return candidate[:limit]
 
 
+def _provider_stale(value: Any) -> bool:
+    """Parse provider stale flags without treating the string "false" as true."""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().casefold()
+        if normalized in {"true", "1", "yes"}:
+            return True
+        if normalized in {"", "false", "0", "no"}:
+            return False
+    # Unknown flag encodings are treated conservatively as stale.
+    return True
+
+
+def _provider_timestamp(value: Any) -> str:
+    """Keep only parseable provider timestamps; never synthesize observation time."""
+    if not isinstance(value, str) or not value or value != value.strip() or len(value) > 40:
+        return ""
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        # Naive provider timestamps have no declared timezone and cannot be
+        # safely ordered against observations from other markets.
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return ""
+    except ValueError:
+        return ""
+    return value
+
+
 def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a provider row while retaining only safe, displayable fields."""
     if not isinstance(row, dict):
@@ -55,7 +89,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     source_url = normalize_source_url(row.get("source_url") or row.get("url"), 2048)
     velocity = row.get("velocity_pct")
     try:
-        velocity = float(velocity) if velocity is not None else None
+        velocity = float(velocity) if velocity is not None and not isinstance(velocity, bool) else None
         if velocity is not None and not isfinite(velocity):
             velocity = None
     except (OverflowError, TypeError, ValueError):
@@ -74,9 +108,9 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_rank": _number(row.get("source_rank") if row.get("source_rank") is not None else row.get("rank_no")),
         "rank_scope": _text(row.get("rank_scope"), 48),
         "source_status": _text(row.get("source_status"), 32),
-        "stale": bool(row.get("stale", False)),
+        "stale": _provider_stale(row.get("stale", False)),
         "velocity_pct": velocity,
-        "observed_at": _text(row.get("observed_at") or row.get("created_at"), 40),
+        "observed_at": _provider_timestamp(row.get("observed_at")),
     }
     # Import lazily to keep the URL normalizer usable by the identity module itself.
     from trend_identity import normalize_topic_identity
@@ -89,15 +123,24 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
 def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 100) -> dict[str, Any]:
     """Return normalized trends and aggregate counts without inventing measurements."""
     safe_limit = max(1, min(int(limit), 500))
-    trends = [item for row in rows if (item := normalize_trend(row)) is not None][:safe_limit]
+    normalized_trends = [item for row in rows if (item := normalize_trend(row)) is not None]
+    trends = normalized_trends[:safe_limit]
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
     region_counts = [
         {"country_code": country, "trend_count": count}
         for country, count in sorted(country_counts.items(), key=lambda pair: (-pair[1], pair[0]))
     ]
-    observed = [item["observed_at"] for item in trends if item["observed_at"]]
+    observed = []
+    for item in normalized_trends:
+        if not item["observed_at"]:
+            continue
+        parsed = datetime.fromisoformat(item["observed_at"].replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        observed.append((parsed.astimezone(timezone.utc), item["observed_at"]))
+    as_of = max(observed, key=lambda entry: entry[0])[1] if observed else None
     return {
-        "as_of": max(observed) if observed else None,
+        "as_of": as_of,
         "total": len(trends),
         "regions": region_counts,
         "trends": trends,
