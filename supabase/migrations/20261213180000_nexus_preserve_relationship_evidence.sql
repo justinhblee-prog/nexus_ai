@@ -14,12 +14,12 @@ DECLARE
   earliest_from_observed_at timestamptz;
   earliest_to_observed_at timestamptz;
 BEGIN
-  -- KEY SHARE prevents a concurrent DELETE from removing evidence between
+  -- SHARE prevents concurrent DELETE or non-key UPDATE from changing evidence between
   -- validation and commit of the relationship row.
   PERFORM 1
   FROM public.public_trend_signal_observations
   WHERE observation_id = ANY(NEW.evidence_observation_ids)
-  FOR KEY SHARE;
+  FOR SHARE;
 
   SELECT
     count(*) FILTER (WHERE region = NEW.from_region),
