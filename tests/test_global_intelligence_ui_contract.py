@@ -1109,3 +1109,20 @@ def test_country_refresh_preserves_map_and_updates_only_adjacent_intelligence_pa
     assert 'root.innerHTML =' not in refresh
     assert 'root.querySelectorAll("[data-map-country]")' in refresh
 
+
+
+def test_global_map_evidence_and_timeline_copy_has_english_and_japanese_translations():
+    i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    required = (
+        "국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다.",
+        "시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다.",
+        "비교 가능한 시장 관측 기록이 2개 미만입니다.",
+        "지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다.",
+        "국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다.",
+        "이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다.",
+        "검증된 시장 관계",
+        "시간순 재생은 전파 경로를 뜻하지 않습니다.",
+    )
+    for source in required:
+        assert f'dictionaries.en[{source!r}]' in i18n
+        assert f'dictionaries.ja[{source!r}]' in i18n
