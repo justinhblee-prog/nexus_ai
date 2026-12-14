@@ -2182,3 +2182,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** curator `539917fe42a6ba73ff762dc1b5375f7e31d16188`; tests `cf9ea0c807c009a49efae0b4260c6b2d26a71458`, `db4c4fabd8fef94993893289701b1ad58b0f91d4`.
 - **Validation:** no local test run claimed; exact-HEAD GitHub Actions pending.
 - **Safety:** no curator --apply invocation, no live database mutation, no provider publication, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+## NEXUS-PR175-EVIDENCE-REPLAY-AND-NAVER-REDIRECT-GUARD-20261214
+
+- **Status: IMPLEMENTED; exact-HEAD CI pending.**
+- **Evidence replay UI:** changing the selected trend stops the previous evidence replay timer. The teardown resets the timer handle and play control state. Regression coverage checks timer cleanup and accessible button reset; an assertion-order issue in the first test revision was corrected.
+- **NAVER DataLab transport:** API requests now set `allow_redirects=False` because the API key is sent in custom request headers. Any 3xx response is rejected before a redirect can forward credentials to another host.
+- **Regression coverage:** a mocked 302 response with an external Location header must be rejected; the test asserts redirects are disabled and no follow-up request is issued.
+- **Commits:** replay fix `98cfab4703e24f54fd25d78dccd36dee5d3304c9`; replay test `e64062fee1b8e50314c317506a72174965077f90`, `701da920c4bf0a3a150ce836def2b817f287c59f`, assertion correction `abbe56f5b93c8950d55c780c47c865ab63c0b4b6`; NAVER fix `f1c9302d29a68bad4f84c68f9b058fefee2c9d06`; NAVER test `cc5263b201df81eac297b5a8cb659f93567a561b`.
+- **Validation:** prior replay test commit `e64062...` passed exact-HEAD CI; subsequent replay assertion correction was pushed. NAVER test commit CI run `49207209990` is in progress; Windows encrypted backup/restore passed, Python/browser validation and production MP4 render integration remain in progress. No local test execution claimed.
+- **Safety:** no live NAVER API request, Supabase write, collector activation, provider publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
