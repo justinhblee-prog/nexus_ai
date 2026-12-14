@@ -1,3 +1,12 @@
+## NEXUS-STUDIO-TIMELINE-STATUS-I18N-FIX-20261214
+
+- **Status: IMPLEMENTED — focused regression CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- The timeline command success/error status included dynamic revision/error text, so the complete Korean literal could not match the existing KO/EN/JA dictionary keys at runtime.
+- The status now translates the stable message prefix through `tr()` and appends the revision or error detail separately. Added a UI contract regression asserting both code paths and EN/JA dictionary entries.
+- No database, migration, worker, provider, or deployment operation.
+
+---
+
 ## NEXUS-DELEGATED-APPROVAL-CONTEXT-INITIALIZATION-CI-FIX-20261214
 
 - **Status: IMPLEMENTED — GitHub regression CI SUCCESS at code head `a6fc76e4412f8aad4c01f4364d9c9b75c4f56052`.**

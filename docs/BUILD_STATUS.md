@@ -1,3 +1,12 @@
+## Latest Creator Studio timeline localization change — 2026-12-14
+
+- Updated timeline edit success and failure status messages to use the existing KO/EN/JA translation dictionary even when revision numbers or error details are appended dynamically.
+- Added a UI contract regression test for both status paths.
+- PR #175 exact code/test head pending CI verification. No local test execution is claimed.
+- No deployment, merge, live database operation, worker activation, or provider action.
+
+---
+
 ## Latest approval-context regression status — 2026-12-14
 
 - Fixed the delegated production approval context initialization defect on PR #175.

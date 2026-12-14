@@ -326,5 +326,25 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("if(requestId===studioVoicePreviewRequestId){button.disabled=false", self.workspace)
 
 
+    def test_timeline_edit_status_uses_locale_dictionary_with_dynamic_revision_and_error(self):
+        self.assertIn(
+            "$('studio-project-status').textContent=tr('타임라인 편집 저장')+' · REV '+activeStudioProject.revision",
+            self.workspace,
+        )
+        self.assertIn(
+            "$('studio-project-status').textContent=tr('타임라인 편집 실패:')+error.message",
+            self.workspace,
+        )
+        i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
+        for marker in (
+            'dictionaries.en["타임라인 편집 저장"]="Timeline edit saved"',
+            'dictionaries.ja["타임라인 편집 저장"]="タイムライン編集を保存しました"',
+            '"타임라인 편집 실패:":"Failed to save timeline edit:"',
+            '"타임라인 편집 실패:":"タイムライン編集の保存に失敗しました："',
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, i18n)
+
+
 if __name__ == "__main__":
     unittest.main()
