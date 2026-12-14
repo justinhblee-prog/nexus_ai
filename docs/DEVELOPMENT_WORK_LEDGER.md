@@ -2114,3 +2114,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** implementation `3e80768a48e202e85a93686b1528303d5ea65d54`; test `99ee46e21b3e5ee3ad206005f482ae73eee71ea1`.
 - **Validation:** local tests not run. Exact-HEAD CI must pass before marking verified.
 - **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-STUDIO-TIMELINE-REVISION-CONFLICT-TEST-20261214
+
+- **Status: TEST_ADDED_UNVERIFIED.** PR #175 continuation branch only.
+- **Finding reviewed:** timeline commands read a project revision, apply a deterministic edit, then persist through the revision-guarded save RPC. A second editor can commit between the read and write; the save RPC must reject the stale revision and the API must surface HTTP 409 rather than silently accepting/retrying a stale edit.
+- **Regression coverage:** added `test_timeline_command_maps_concurrent_revision_conflict_to_http_409`; asserts the command returns 409 and performs only the expected load + guarded save RPC calls.
+- **Commit:** `428a2781ea334ae7e20d429ffc29db4ce23f6d40`.
+- **Validation:** local test suite not run; exact-HEAD CI status pending check.
+- **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
