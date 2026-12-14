@@ -30,6 +30,10 @@ const intelligence = {
       { from_market: "KR", to_market: "US", kind: "documented_association", status: "observed_relationship", evidence_ids: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"], evidence_url: "https://example.test/kr-us-association" }
     ]
   }],
+  relationships: [
+    { from_market: "KR", to_market: "US", kind: "source_link", status: "observed_relationship", evidence_ids: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"], evidence_url: "https://example.test/kr-us-source-link" },
+    { from_market: "KR", to_market: "US", kind: "documented_association", status: "observed_relationship", evidence_ids: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"], evidence_url: "https://example.test/kr-us-association" }
+  ],
   trends: [
     {
       topic: "NEXUS Global Radar Signal 인공지능",
