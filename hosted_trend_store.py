@@ -225,6 +225,13 @@ def merge_fallback_cross_market_topics(existing_topics, fallback_items):
     return merged[:20]
 
 
+def _observation_timestamp_basis(observation) -> str:
+    """Return an explicitly stored clock basis; legacy rows are NEXUS record times."""
+    if isinstance(observation, dict) and observation.get("timestamp_basis") == "source_observed_at":
+        return "source_observed_at"
+    return "signal_record_created_at"
+
+
 def _is_missing_identity_column_error(exc: SupabaseRestError) -> bool:
     """Allow legacy projection fallback only for a confirmed missing-column error."""
     return exc.status_code == 400 and exc.provider_code in {"42703", "PGRST204"}
@@ -243,7 +250,7 @@ def _select_with_identity_fallback(client, table: str, params: dict, legacy_colu
         selected = str(fallback.get("select") or "")
         fallback["select"] = ",".join(
             column for column in selected.split(",")
-            if not column.startswith("canonical_topic_")
+            if not column.startswith("canonical_topic_") and column != "timestamp_basis"
         ) or legacy_columns
         return client.select(table, fallback), False
 
@@ -399,7 +406,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # remain useful for timelines and must not disappear from the dashboard.
     try:
         observation_select = (
-            "observation_id,region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url,"
+            "observation_id,region,topic,source_name,source_score,source_score_label,source_rank,observed_at,timestamp_basis,source_url,"
             + _IDENTITY_COLUMNS
         )
         observation_params = {
@@ -687,7 +694,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "source_url": item.get("source_url"),
             "evidence_id": str((first_observation or {}).get("observation_id") or "").strip() or None,
             "recorded_at": (first_observation or {}).get("observed_at") or item.get("created_at"),
-            "timestamp_basis": "source_observed_at" if first_observation and first_observation.get("observed_at") else "signal_record_created_at",
+            "timestamp_basis": _observation_timestamp_basis(first_observation),
         })
         source_identity = _source_identity(item)
         if source_identity:
@@ -746,7 +753,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "source_url": item.get("source_url"),
             "evidence_id": str((latest_observation or {}).get("observation_id") or "").strip() or None,
             "recorded_at": (latest_observation or {}).get("observed_at") or item.get("created_at"),
-            "timestamp_basis": "source_observed_at" if latest_observation and latest_observation.get("observed_at") else "signal_record_created_at",
+            "timestamp_basis": _observation_timestamp_basis(latest_observation),
             "match_method": identity["canonical_topic_match_method"],
             "match_evidence": identity["canonical_topic_evidence"] or None,
             "match_evidence_url": identity["canonical_topic_evidence_url"] or None,
