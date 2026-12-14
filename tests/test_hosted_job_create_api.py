@@ -540,6 +540,30 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(len(base64.b64decode(result["audio_base64"])), len(b"nexus-voice-preview" * 80))
         self.assertEqual(client.select.call_count, 0)
 
+    def test_voice_preview_passes_every_creator_studio_voice_to_tts(self):
+        voices = []
+
+        class FakeCommunicate:
+            def __init__(self, text, voice, rate, pitch):
+                voices.append(voice)
+
+            async def save(self, path):
+                from pathlib import Path
+                Path(path).write_bytes(b"nexus-voice-preview" * 80)
+
+        fake_edge_tts = types.SimpleNamespace(Communicate=FakeCommunicate)
+        expected = sorted(self.api.SUPPORTED_STUDIO_VOICE_PROFILES)
+        with patch.dict(sys.modules, {"edge_tts": fake_edge_tts}), \\
+             patch.object(self.api, "_hosted_rest_client", return_value=Mock()), \\
+             patch.object(self.api, "_require_workspace_member", return_value="editor"):
+            for voice in expected:
+                body = self.api.HostedVoicePreviewReq(text="NEXUS voice check", voice_profile=voice)
+                result = asyncio.run(self.api.hosted_voice_preview(WORKSPACE_ID, body, self.request()))
+                self.assertEqual(result["voice_profile"], voice)
+                self.assertGreater(len(base64.b64decode(result["audio_base64"])), 500)
+
+        self.assertEqual(voices, expected)
+
     def test_voice_preview_rejects_non_member_before_generating_audio(self):
         body = self.api.HostedVoicePreviewReq(text="NEXUS")
         client = Mock()
