@@ -237,6 +237,15 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_args.args[1]["p_idempotency_key"], IDEMPOTENCY_KEY)
         self.assertEqual(client.rpc.call_args.args[1]["p_workspace_id"], WORKSPACE_ID)
 
+    def test_studio_caption_language_allowlist_matches_creator_studio_locales(self):
+        self.assertEqual(
+            self.api.SUPPORTED_STUDIO_CAPTION_LANGUAGES,
+            frozenset({"ko-KR", "en-US", "ja-JP"}),
+        )
+        for unsupported in ("fr-FR", "en", "", None, 7):
+            with self.subTest(caption_language=unsupported):
+                self.assertNotIn(unsupported, self.api.SUPPORTED_STUDIO_CAPTION_LANGUAGES)
+
     def test_studio_settings_are_saved_with_the_created_job(self):
         body = self.api.HostedJobCreateReq(
             channel_id=CHANNEL_ID,
