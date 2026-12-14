@@ -114,7 +114,7 @@ A propagation event should be representable without fabricating values:
     "from_market": "KR",
     "to_market": "JP",
     "kind": "source_link | temporal_topic_match | analyst_hypothesis",
-    "evidence_ids": ["immutable-evidence-id"],
+    "evidence_ids": ["immutable-evidence-id-from-market-a", "immutable-evidence-id-from-market-b"],
     "confidence": null,
     "status": "observed_relationship | inferred_relationship"
   }],
@@ -137,7 +137,7 @@ The selected-trend panel renders a **chronological source-observation ledger** f
 
 The ledger is labelled **observation order — not a propagation path**. Timestamp order alone never creates a directional map connection. The map renderer now draws an arc only when the API supplies an explicit relationship with distinct supported market coordinates, `kind` equal to `source_link` or `documented_association`, `status=observed_relationship`, and at least one non-empty immutable `evidence_ids` entry. Inferred relationships, analyst hypotheses, exact-title overlap, shared timestamps, and missing evidence IDs are not drawn as observed routes. Each accepted arc exposes its evidence count in the SVG title.
 
-The current API does not yet emit this relationship collection for ordinary exact-title overlap groups. Therefore those groups continue to show their country nodes and chronological source ledger, but **no directional arc is drawn** until source-linked relationship evidence is actually available. The current cross-market match remains normalized exact-title overlap only: trim leading/trailing whitespace, collapse internal whitespace, and compare case-insensitively. This is a conservative lexical match, not semantic/entity resolution; different-language or paraphrased titles do not match.
+The authenticated intelligence API now reads the dedicated `public_trend_market_relationships` collection and exposes only rows with configured, distinct endpoint markets, a supported kind/status, a safe HTTPS evidence URL, and 2–20 distinct canonical observation UUIDs. The UI further requires every relationship evidence ID and both endpoint markets to occur in the selected trend’s own evidence set; workspace-wide relationships therefore cannot leak onto an unrelated trend. Exact-title overlap still supplies only country nodes and the chronological source ledger; it never creates a directional arc. The current cross-market match remains normalized exact-title overlap only: trim leading/trailing whitespace, collapse internal whitespace, and compare case-insensitively. This is a conservative lexical match, not semantic/entity resolution; different-language or paraphrased titles do not match.\n\nA `source_link` additionally requires every cited persisted observation to have a non-null `observed_at` and the same recognized `timestamp_basis` (`source_observed_at` or `signal_record_created_at`) before chronological ordering is accepted. Mixed, missing, or unrecognized clocks fail closed. `documented_association` remains non-directional and does not imply chronology. This prevents comparing provider-observation time with NEXUS record-creation time as if they were one clock.
 
 ## Optional multilingual news evidence adapter: GDELT DOC 2.0
 
