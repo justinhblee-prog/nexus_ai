@@ -98,7 +98,7 @@
     const selectedMarketMomentum = selectedMarketTrends.map((trend) => ({ ...trend, _velocity: signalCount(trend.velocity_pct) })).filter((trend) => trend._velocity !== null);
     const selectedMarketRising = selectedMarketMomentum.filter((trend) => trend._velocity > 0).length;
     const selectedMarketFalling = selectedMarketMomentum.filter((trend) => trend._velocity < 0).length;
-    const selectedMarketSources = new Set(selectedMarketTrends.map((trend) => String(trend.source || "").trim()).filter(Boolean)).size;
+    const selectedMarketSources = new Set(selectedMarketTrends.map((trend) => String(trend.source_name || trend.source || "").trim()).filter(Boolean)).size;
     const selectedMarketCategories = new Map();
     selectedMarketTrends.forEach((trend) => { const category = String(trend.category || "").trim() || tr("카테고리 미분류"); selectedMarketCategories.set(category, (selectedMarketCategories.get(category) || 0) + 1); });
     const selectedMarketLeadingCategory = [...selectedMarketCategories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || tr("카테고리 미분류");
