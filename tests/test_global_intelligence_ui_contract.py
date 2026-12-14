@@ -145,7 +145,7 @@ def test_country_detail_filters_trends_to_selected_market_only():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     assert 'String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion' in source
     assert "selectedMarketTrends.slice(0, 4)" in source
-    assert "selectedMarketTrends.length : null" in source
+    assert "selectedMarketFreshTrends.length : null" in source
 
 
 def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
@@ -252,7 +252,7 @@ def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
 def test_selected_market_analysis_uses_measured_momentum_and_source_data():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
-    assert "const selectedMarketMomentum = selectedMarketTrends" in source
+    assert "const selectedMarketMomentum = selectedMarketFreshTrends" in source
     assert "selectedMarketMomentum.filter((trend) => trend._velocity > 0)" in source
     assert "selectedMarketMomentum.filter((trend) => trend._velocity < 0)" in source
     assert "selectedMarketSources" in source and "selectedMarketLeadingCategory" in source
