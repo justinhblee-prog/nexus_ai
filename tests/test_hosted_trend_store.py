@@ -100,7 +100,14 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
 def test_scan_completion_history_is_not_reported_as_source_observation_time():
     client = Mock()
     client.select.side_effect = [
-        [],
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://kr.example/ai", "created_at": "2026-12-10T09:00:00Z",
+             "source_status": "success", "stale": False},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://us.example/ai", "created_at": "2026-12-10T10:00:00Z",
+             "source_status": "success", "stale": False},
+        ],
         [],
         [
             {"observation_id": "scan-kr", "region": "KR", "topic": "AI agents",
