@@ -19,6 +19,7 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
             "source_summary": {
                 "Google News DE": {"region": "DE", "status": "success", "item_count": 0},
                 "Google Trends KR": {"region": "KR", "status": "success", "item_count": 1},
+                "Google News KR": {"region": "KR", "status": "failed", "item_count": 0},
                 "Google Trends US": {"region": "US", "status": "success", "item_count": 1},
                 "Google Trends DE": {"region": "DE", "status": "success", "item_count": 0},
             },
@@ -38,6 +39,11 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     by_region = {item["region"]: item for item in result["country_coverage"]}
     assert by_region["KR"]["coverage_status"] == "observed"
     assert by_region["KR"]["fresh_signal_count"] == 1
+    assert by_region["KR"]["configured_source_count"] == 2
+    assert by_region["KR"]["successful_source_count"] == 1
+    assert by_region["KR"]["failed_source_count"] == 1
+    assert by_region["KR"]["unknown_source_count"] == 0
+    assert by_region["KR"]["source_health_status"] == "degraded"
     assert by_region["KR"]["observation_count"] == 1
     assert by_region["KR"]["observation_topic_count"] == 1
     assert by_region["KR"]["observation_source_count"] == 1
@@ -1461,3 +1467,32 @@ def test_equal_provider_ranks_receive_equal_source_local_percentiles():
     assert {item["rank_scope"] for item in result["items"]} == {
         "same_region_and_source"
     }
+
+
+def test_market_source_health_distinguishes_unknown_and_unavailable_sources():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [{
+            "status": "partial",
+            "completed_at": "2026-12-15T01:00:00Z",
+            "source_summary": {
+                "Unknown status KR": {"region": "KR", "status": "timeout"},
+                "Failed source US": {"region": "US", "status": "failed"},
+            },
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+    by_region = {item["region"]: item for item in result["country_coverage"]}
+
+    assert by_region["KR"]["source_health_status"] == "incomplete"
+    assert by_region["KR"]["unknown_source_count"] == 1
+    assert by_region["KR"]["successful_source_count"] == 0
+    assert by_region["KR"]["failed_source_count"] == 0
+    assert by_region["US"]["source_health_status"] == "unavailable"
+    assert by_region["US"]["unknown_source_count"] == 0
+    assert by_region["US"]["failed_source_count"] == 1
+    assert by_region["JP"]["source_health_status"] == "unknown"
+    assert by_region["JP"]["configured_source_count"] == 0
