@@ -654,9 +654,13 @@
         const x1 = 20 + (from[0] + 180) / 360 * 960, y1 = 18 + (90 - from[1]) / 180 * 464;
         const x2 = 20 + (to[0] + 180) / 360 * 960, y2 = 18 + (90 - to[1]) / 180 * 464;
         const bend = Math.max(-34, Math.min(34, (x2 - x1) * 0.08));
-        const title = `${fromCode} → ${toCode} · ${relationship.evidence_ids.length}개 근거`;
+        const isDirectedSourceLink = relationship.kind === "source_link";
+        const title = isDirectedSourceLink
+          ? `${fromCode} → ${toCode} · 출처 연결 · ${relationship.evidence_ids.length}개 근거`
+          : `${fromCode} — ${toCode} · 문서화된 연관 관계 · ${relationship.evidence_ids.length}개 근거`;
         const revealDelay = Math.min(routeIndex * 180, 1800);
-        return `<path class="ngi-propagation-route is-evidence-backed" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" pathLength="1" tabindex="0" focusable="true" role="img" aria-label="${esc(title)}" style="--ngi-route-delay:${revealDelay}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#ngi-map-route-arrow)"><title>${esc(title)}</title></path>`;
+        const directionMarker = isDirectedSourceLink ? ' marker-end="url(#ngi-map-route-arrow)"' : "";
+        return `<path class="ngi-propagation-route is-evidence-backed" data-relationship-kind="${esc(relationship.kind)}" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" pathLength="1" tabindex="0" focusable="true" role="img" aria-label="${esc(title)}" style="--ngi-route-delay:${revealDelay}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"${directionMarker}><title>${esc(title)}</title></path>`;
       }).join("");
       const routeLayer = mapRoot.querySelector("[data-map-propagation-routes]");
       if (routeLayer) routeLayer.innerHTML = routeMarkup;
