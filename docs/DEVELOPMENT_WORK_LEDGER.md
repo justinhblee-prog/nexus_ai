@@ -1,3 +1,13 @@
+## NEXUS-STUDIO-UPLOADED-ASSET-SMOKE-SELECTOR-FIX-20261214
+
+- **Status: IMPLEMENTED — focused browser CI rerun pending.**
+- The workspace Studio browser smoke failed at the private-asset cleanup assertion because the test selected the first clip-delete button, which could belong to the pre-existing asset rather than the newly uploaded asset.
+- The test now scopes the delete action to the row displaying the uploaded asset ID prefix, so the response assertion observes deletion of the intended private object.
+- This is a test-targeting correction; no application deletion semantics were weakened.
+- No live storage/database mutation, provider action, worker activation, or deployment.
+
+---
+
 ## NEXUS-STUDIO-TIMELINE-STATUS-I18N-FIX-20261214
 
 - **Status: IMPLEMENTED — focused regression CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.

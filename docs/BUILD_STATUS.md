@@ -1,3 +1,12 @@
+## Latest Studio browser regression correction — 2026-12-14
+
+- CI run `49284127454`: render integration SUCCESS; validate failed only in `workspace_market_studio_smoke.mjs` at the uploaded-asset cleanup assertion.
+- Root cause: the smoke selected the first clip row rather than the row for the uploaded asset, so it could observe deletion of a different asset.
+- Scoped the clip-delete selector to the uploaded asset ID prefix. Browser CI rerun pending.
+- No local test execution is claimed. No deployment, merge, live DB/storage mutation, worker activation, or provider action.
+
+---
+
 ## Latest Creator Studio timeline localization change — 2026-12-14
 
 - Updated timeline edit success and failure status messages to use the existing KO/EN/JA translation dictionary even when revision numbers or error details are appended dynamically.
