@@ -114,8 +114,8 @@ class GoogleOAuthConfig:
             payload = response.json()
         except ValueError as exc:
             raise GoogleOAuthError("Google returned an invalid token response") from exc
-        if not payload.get("access_token"):
-            raise GoogleOAuthError("Google did not return an access token")
+        if not isinstance(payload, dict) or not isinstance(payload.get("access_token"), str) or not payload["access_token"].strip():
+            raise GoogleOAuthError("Google returned an invalid token response")
         return payload
 
     def fetch_account(self, access_token: str, http_get: Callable = requests.get) -> dict:
@@ -133,9 +133,13 @@ class GoogleOAuthConfig:
             account = response.json()
         except ValueError as exc:
             raise GoogleOAuthError("Google returned an invalid account response") from exc
-        if not account.get("sub"):
-            raise GoogleOAuthError("Google account subject is missing")
-        return {"account_id": account["sub"], "email": account.get("email", ""), "name": account.get("name", "")}
+        if not isinstance(account, dict) or not isinstance(account.get("sub"), str) or not account["sub"].strip():
+            raise GoogleOAuthError("Google returned an invalid account identity")
+        email = account.get("email", "")
+        name = account.get("name", "")
+        if not isinstance(email, str) or not isinstance(name, str):
+            raise GoogleOAuthError("Google returned invalid account profile fields")
+        return {"account_id": account["sub"], "email": email, "name": name}
 
     def fetch_channels(self, access_token: str, http_get: Callable = requests.get) -> list[dict]:
         try:
@@ -150,14 +154,19 @@ class GoogleOAuthConfig:
         if response.status_code != 200:
             raise GoogleOAuthError("YouTube channel identity could not be verified")
         try:
-            items = response.json().get("items", [])
+            payload = response.json()
         except ValueError as exc:
             raise GoogleOAuthError("YouTube returned an invalid channel response") from exc
+        if not isinstance(payload, dict) or not isinstance(payload.get("items", []), list):
+            raise GoogleOAuthError("YouTube returned an invalid channel inventory")
         channels = []
-        for item in items:
+        for item in payload.get("items", []):
+            if not isinstance(item, dict):
+                continue
             channel_id = item.get("id")
-            title = (item.get("snippet") or {}).get("title")
-            if channel_id and title:
+            snippet = item.get("snippet")
+            title = snippet.get("title") if isinstance(snippet, dict) else None
+            if isinstance(channel_id, str) and channel_id.strip() and isinstance(title, str) and title.strip():
                 channels.append({"channel_id": channel_id, "title": title})
         if not channels:
             raise GoogleOAuthError("No YouTube channel is available for this Google account")
@@ -181,13 +190,15 @@ class GoogleOAuthConfig:
             payload = response.json()
         except ValueError as exc:
             raise GoogleOAuthError("Google returned an invalid refreshed token response") from exc
+        if not isinstance(payload, dict):
+            raise GoogleOAuthError("Google returned an invalid refreshed token response")
         if response.status_code != 200:
             if payload.get("error") == "invalid_grant":
                 raise GoogleOAuthReauthRequired("Google refresh token must be reauthorized")
             raise GoogleOAuthError("Google rejected the stored refresh token")
         access_token = payload.get("access_token")
-        if not access_token:
-            raise GoogleOAuthError("Google did not return a refreshed access token")
+        if not isinstance(access_token, str) or not access_token.strip():
+            raise GoogleOAuthError("Google did not return a valid refreshed access token")
         return access_token
 
     def upload_private_video(
@@ -285,9 +296,13 @@ class GoogleOAuthConfig:
             uploaded = upload_response.json()
         except ValueError as exc:
             raise GoogleOAuthError("YouTube returned an invalid upload response") from exc
+        if not isinstance(uploaded, dict):
+            raise GoogleOAuthError("YouTube returned an invalid upload response")
+        snippet = uploaded.get("snippet")
+        status = uploaded.get("status")
         video_id = uploaded.get("id")
-        channel_id = (uploaded.get("snippet") or {}).get("channelId")
-        privacy_status = (uploaded.get("status") or {}).get("privacyStatus")
+        channel_id = snippet.get("channelId") if isinstance(snippet, dict) else None
+        privacy_status = status.get("privacyStatus") if isinstance(status, dict) else None
         if not video_id or channel_id != expected_channel_id or privacy_status != "private":
             raise GoogleOAuthError("YouTube upload channel or private visibility verification failed")
         return {
