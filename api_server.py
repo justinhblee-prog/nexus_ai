@@ -6120,6 +6120,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                     )
                 except ValueError:
                     safe_evidence_url = False
+                if selected_region and selected_region not in {from_market, to_market}:
+                    continue
                 if (from_market in configured_regions and to_market in configured_regions
                         and from_market != to_market
                         and kind in ("source_link", "documented_association")
