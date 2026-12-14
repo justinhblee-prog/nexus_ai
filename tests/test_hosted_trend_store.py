@@ -93,9 +93,9 @@ def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
         [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
         [
             {"observation_id": "obs-1", "region": "KR", "topic": "AI agent",
-             "source_name": "KR Feed", "observed_at": "2026-12-08T10:00:00Z"},
+             "source_name": "KR Feed", "observed_at": "2026-12-08T10:00:00Z", "timestamp_basis": "source_observed_at"},
             {"observation_id": "obs-2", "region": "KR", "topic": "AI agent",
-             "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z"},
+             "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z", "timestamp_basis": "source_observed_at"},
             {"observation_id": "obs-3", "region": "KR", "topic": "robotics",
              "source_name": "KR Feed", "observed_at": "2026-12-09T11:00:00Z", "timestamp_basis": "source_observed_at"},
             {"observation_id": "obs-4", "region": "KR", "topic": "robotics",
@@ -116,6 +116,55 @@ def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
     assert points[1]["previous_day_observation_count"] == 1
     assert points[1]["day_over_day_change_pct"] == 200.0
     assert points[1]["comparison_status"] == "comparable_adjacent_day"
+
+
+def test_market_timeseries_never_compares_different_timestamp_bases():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
+        [
+            {"observation_id": "obs-record", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "observed_at": "2026-12-08T10:00:00Z",
+             "timestamp_basis": "signal_record_created_at"},
+            {"observation_id": "obs-source", "region": "KR", "topic": "Robotics",
+             "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z",
+             "timestamp_basis": "source_observed_at"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    points = [point for point in result["market_timeseries"] if point["region"] == "KR"]
+
+    assert points[0]["timestamp_basis"] == "signal_record_created_at"
+    assert points[1]["timestamp_basis"] == "source_observed_at"
+    assert points[1]["comparison_status"] == "incomparable_timestamp_basis"
+    assert points[1]["previous_day_observation_count"] is None
+    assert points[1]["day_over_day_change_pct"] is None
+
+
+def test_market_timeseries_marks_same_day_mixed_timestamp_bases_unavailable():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
+        [
+            {"observation_id": "obs-source", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z",
+             "timestamp_basis": "source_observed_at"},
+            {"observation_id": "obs-record", "region": "KR", "topic": "Robotics",
+             "source_name": "KR Feed", "observed_at": "2026-12-09T11:00:00Z",
+             "timestamp_basis": "signal_record_created_at"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    point = next(item for item in result["market_timeseries"] if item["region"] == "KR")
+
+    assert point["timestamp_basis"] == "mixed_or_missing_timestamp_basis"
+    assert point["comparison_status"] == "mixed_or_missing_timestamp_basis"
+    assert point["previous_day_observation_count"] is None
+    assert point["day_over_day_change_pct"] is None
 
 
 def test_reads_more_than_two_thousand_observations_for_complete_bounded_history():
