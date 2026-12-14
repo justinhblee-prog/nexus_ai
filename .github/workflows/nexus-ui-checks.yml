@@ -82,6 +82,7 @@ jobs:
         with:
           python-version: "3.12"
       - uses: actions/setup-node@v4
+        if: needs.change-scope.outputs.browser == 'true'
         with:
           node-version: "20"
       - name: Install lightweight test dependencies
