@@ -689,9 +689,15 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         if source_identity:
             bucket["sources"].add(source_identity)
         stamp = _parse_timestamp(observation.get("observed_at"))
-        latest = _parse_timestamp(bucket["latest_observed_at"])
-        if stamp and (latest is None or stamp > latest):
-            bucket["latest_observed_at"] = stamp.isoformat()
+        basis = _observation_timestamp_basis(observation)
+        latest_recorded = _parse_timestamp(bucket["latest_recorded_at"])
+        if stamp and (latest_recorded is None or stamp > latest_recorded):
+            bucket["latest_recorded_at"] = stamp.isoformat()
+            bucket["latest_timestamp_basis"] = basis
+        if basis == "source_observed_at":
+            latest_observed = _parse_timestamp(bucket["latest_observed_at"])
+            if stamp and (latest_observed is None or stamp > latest_observed):
+                bucket["latest_observed_at"] = stamp.isoformat()
 
     market_summary = {}
     for region in REGIONS:
