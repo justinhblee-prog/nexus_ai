@@ -624,6 +624,26 @@
  dictionaries.ja["성과 데이터 연결 대기"]="実績データの接続待ち";
  dictionaries.en["최종 승인된 TikTok 파생본을 검토한 뒤, 건별 명시적 동의로 크리에이터 인박스에 전달합니다. 공개 게시가 아니며 마지막 게시 단계는 TikTok 앱에서 직접 완료해야 합니다."]="Review the finally approved TikTok variant, then send it to Creator Inbox with explicit per-item consent. This is not a public post; complete the final publishing step in the TikTok app.";
  dictionaries.ja["최종 승인된 TikTok 파생본을 검토한 뒤, 건별 명시적 동의로 크리에이터 인박스에 전달합니다. 공개 게시가 아니며 마지막 게시 단계는 TikTok 앱에서 직접 완료해야 합니다."]="最終承認済みのTikTok派生コンテンツを確認し、案件ごとの明示的な同意を得てクリエイターインボックスに送信します。公開投稿ではありません。最終的な投稿操作はTikTokアプリで行ってください。";
+ dictionaries.en["실제 관측 키워드 분석"]="Observed keyword analytics";
+ dictionaries.ja["실제 관측 키워드 분석"]="実際に観測されたキーワード分析";
+ dictionaries.en["전체 작업 진행 현황"]="Production pipeline status";
+ dictionaries.ja["전체 작업 진행 현황"]="制作ワークフローの進行状況";
+ dictionaries.en["국가 간 공통 관측 트렌드"]="Cross-market observed trends";
+ dictionaries.ja["국가 간 공통 관측 트렌드"]="複数市場で共通して観測されたトレンド";
+ dictionaries.en["다국어 동일 주제 분석"]="Verified cross-language topics";
+ dictionaries.ja["다국어 동일 주제 분석"]="多言語の同一トピック分析";
+ dictionaries.en["다국어 엔티티 검토 후보"]="Unverified cross-language identity candidates";
+ dictionaries.ja["다국어 엔티티 검토 후보"]="未検証の多言語エンティティ候補";
+ dictionaries.en["선택 트렌드 글로벌 전파 분석"]="Selected trend propagation analysis";
+ dictionaries.ja["선택 트렌드 글로벌 전파 분석"]="選択したトレンドの世界的な広がり分析";
+ dictionaries.en["글로벌 인텔리전스 분석"]="Global intelligence breakdown";
+ dictionaries.ja["글로벌 인텔리전스 분석"]="グローバルインテリジェンス分析";
+ dictionaries.en["NAVER 검색 트렌드 비교"]="NAVER DataLab comparison";
+ dictionaries.ja["NAVER 검색 트렌드 비교"]="NAVER DataLabの検索トレンド比較";
+ dictionaries.en["실제 관측 키워드 데이터"]="OBSERVED VOCABULARY / DATA LAYER";
+ dictionaries.ja["실제 관측 키워드 데이터"]="実際に観測されたキーワードデータ";
+ dictionaries.en["개 검토 대기 후보"]="pending candidates";
+ dictionaries.ja["개 검토 대기 후보"]="件の確認待ち候補";
  // Global intelligence empty, loading and evidence-state copy.
  dictionaries.en["이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다."]="No feed failures were recorded in this collection run. This does not guarantee continuous source availability.";
  dictionaries.ja["이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다."]="今回の収集ではフィード障害は記録されていません。これはソースの継続的な可用性を保証するものではありません。";
