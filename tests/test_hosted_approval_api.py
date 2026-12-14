@@ -257,10 +257,6 @@ class HostedApprovalApiTests(unittest.TestCase):
             )
         self.assertFalse(result["items"][0]["can_review"])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
     def test_production_approval_list_does_not_read_service_role_only_studio_settings(self):
         client = Mock()
         approval = {
@@ -373,3 +369,7 @@ if __name__ == "__main__":
         scope = delegated_check.call_args.args[3]
         self.assertEqual(scope["country_code"], "KR")
         self.assertEqual(scope["category"], "technology")
+
+
+if __name__ == "__main__":
+    unittest.main()
