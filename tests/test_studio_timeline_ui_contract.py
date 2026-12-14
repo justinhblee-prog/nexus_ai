@@ -57,6 +57,15 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("$('studio-caption-track').onchange=()=>{if(activeStudioProject){syncStudioCueRowsToTrack();", self.workspace)
         self.assertIn("if(!initial)syncStudioCueRowsToTrack();const track=activeCaptionTrack(true)", self.workspace)
 
+    def test_studio_project_writes_lock_editor_until_revision_response(self):
+        self.assertIn("function beginStudioProjectWrite()", self.workspace)
+        self.assertIn("panel.inert=true", self.workspace)
+        self.assertIn("panel.setAttribute('aria-busy','true')", self.workspace)
+        self.assertIn("finally{endStudioProjectWrite()}", self.workspace)
+        self.assertIn("studioProjectWriteCount>0", self.workspace)
+        self.assertIn("const payload=cloneStudioProject(project)", self.workspace)
+        self.assertIn("beginStudioProjectWrite();try{const result=await api('/api/hosted/workspaces/'", self.workspace)
+
     def test_asr_result_language_uses_its_own_caption_track(self):
         self.assertIn("syncStudioCueRowsToTrack();const targetJobId=activeStudioProjectJobId", self.workspace)
         self.assertIn("sourceLanguage=track.language", self.workspace)
