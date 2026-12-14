@@ -175,9 +175,12 @@ def test_cross_market_cards_render_descriptive_market_timing_metrics():
 def test_evidence_timeline_never_interleaves_different_timestamp_clocks():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
-    assert 'const aBasis = a.timestamp_basis === "source_observed_at" ? 0 : 1;' in source
-    assert 'const bBasis = b.timestamp_basis === "source_observed_at" ? 0 : 1;' in source
+    assert 'const clockOrder = (basis) => basis === "source_observed_at" ? 0' in source
+    assert 'basis === "signal_record_created_at" ? 1 : 2;' in source
     assert 'if (aBasis !== bBasis) return aBasis - bBasis;' in source
+    assert 'entry.timestamp_basis === "source_observed_at"' in source
+    assert 'entry.timestamp_basis === "signal_record_created_at"' in source
+    assert ': "혼합 시간 기준";' in source
     assert 'tr("시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님")' in source
 
 
