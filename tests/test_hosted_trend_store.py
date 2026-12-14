@@ -18,8 +18,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
             "completed_at": "2026-12-02T10:00:00+00:00",
             "source_summary": {
                 "Google News DE": {"region": "DE", "status": "success", "item_count": 0},
-                "Google Trends KR": {"region": "KR", "status": "success", "item_count": 1},
-                "Google News KR": {"region": "KR", "status": "failed", "item_count": 0},
+                "Google Trends KR": {"region": " kr ", "status": " SUCCESS ", "item_count": 1},
+                "Google News KR": {"region": "KR", "status": " FAILED ", "item_count": 0},
                 "Google Trends US": {"region": "US", "status": "success", "item_count": 1},
                 "Google Trends DE": {"region": "DE", "status": "success", "item_count": 0},
             },
