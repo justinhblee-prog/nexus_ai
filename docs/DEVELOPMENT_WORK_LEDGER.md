@@ -2449,3 +2449,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Expanded `docs/global-intelligence-api.md` with the market-coverage contract: total vs fresh vs stale row counts, source-health counts, coverage states, and the requirement to use fresh counts for current map metrics.
 - Exact-head commit before this ledger entry: `16add54ec0d64e19497e5c48837946dae3b4c19a`; workflow run `49339939989`: `change-scope` and `validate` SUCCESS. This run covered the latest freshness predicate, updated contract tests, and API documentation.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No live DB writes, collector activation, provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NAVER-RESPONSE-GROUP-BOUND-20261215
+
+- **Status: IMPLEMENTED; exact-head validation SUCCESS.** PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Re-applied the NAVER Search Trend response-shape guard on this PR branch: provider `results` may not contain more groups than the request supplied (bounded by both `NAVER_MAX_RESPONSE_RESULTS` and `len(keyword_groups)`). This prevents an otherwise valid but unexpected extra provider group from being silently accepted and shown as an unrelated comparison series.
+- Added a regression test using one requested group and a two-group provider response; it must fail closed with a sanitized invalid-results error.
+- Exact head: `ee6848b84b3a0da6ed07c2b9371cf3953f13d681`; GitHub Actions run `49341422623`: `change-scope` SUCCESS and `validate` SUCCESS. Render integration and Windows backup/restore were skipped by change-scope because the change is limited to the NAVER adapter and its tests.
+- The prior exact-head run for `729bd688397626320f2ef78f7696e6da0549ed91` also passed `change-scope` and `validate` (run `49340085455`).
+- PR #175 remains OPEN / DRAFT / UNMERGED. No real NAVER provider request, budget reservation, live DB write, worker activation, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
