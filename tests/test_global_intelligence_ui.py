@@ -842,6 +842,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29)", source)
         self.assertNotIn("today.toISOString().slice(0, 10)", source)
         self.assertNotIn("start.toISOString().slice(0, 10)", source)
+    def test_global_intelligence_source_urls_reject_control_bytes_and_oversized_values(self):
+        self.assertIn('value.length > 2048', self.js)
+        self.assertIn(r'/[\\u0000-\\u001f\\u007f]/.test(value)', self.js)
+        self.assertIn(r'/[\\s\\\\]/.test(value)', self.js)
+        self.assertIn('url.protocol !== "https:"', self.js)
+        self.assertIn('url.username || url.password', self.js)
+
 
 if __name__ == "__main__":
     unittest.main()
