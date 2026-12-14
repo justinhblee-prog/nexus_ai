@@ -1,3 +1,13 @@
+## NEXUS-STUDIO-CLIP-CLEANUP-SMOKE-ORDER-FIX-20261214
+
+- **Status: IMPLEMENTED — focused browser CI rerun pending.**
+- The prior browser run reached the uploaded-clip delete click but timed out waiting for the subsequent private-asset DELETE. The smoke now explicitly waits for the timeline command POST to complete before subscribing to the follow-up asset cleanup response, removing a response-listener race from the test.
+- The asset-specific row selector remains scoped to the newly uploaded asset.
+- If the cleanup request still does not occur, the next failure will distinguish a rejected/missing timeline command from a cleanup behavior defect.
+- No production data or storage was touched.
+
+---
+
 ## NEXUS-STUDIO-UPLOADED-ASSET-SMOKE-SELECTOR-FIX-20261214
 
 - **Status: IMPLEMENTED — focused browser CI rerun pending.**

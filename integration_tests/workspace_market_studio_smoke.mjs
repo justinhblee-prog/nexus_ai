@@ -531,11 +531,17 @@ try {
   await uploadedAssetRow.locator("[data-bin-preview]").click();
   await page.locator("#studio-media-preview img").waitFor({ state: "visible", timeout: 10000 });
   const uploadedClipDelete = page.locator("#studio-media-track-rows tr[data-track-id]").filter({ hasText: uploadedStudioAssetId.slice(0, 8) }).locator("[data-clip-delete]");
+  const clipCommandResponse = page.waitForResponse(response =>
+    response.url().endsWith("/studio-project/commands") &&
+    response.request().method() === "POST"
+  );
+  await uploadedClipDelete.first().click();
+  const clipCommand = await clipCommandResponse;
+  if (!clipCommand.ok()) throw new Error("Timeline clip deletion command was rejected");
   const clipCleanupResponse = page.waitForResponse(response =>
     response.url().includes("/studio-assets/" + uploadedStudioAssetId) &&
     response.request().method() === "DELETE"
   );
-  await uploadedClipDelete.first().click();
   const clipCleanup = await clipCleanupResponse;
   if (!clipCleanup.ok()) throw new Error("Timeline clip deletion did not clean up its private media object");
   await page.locator("#studio-media-bin-refresh").click();

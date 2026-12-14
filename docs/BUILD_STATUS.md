@@ -1,3 +1,12 @@
+## Latest Creator Studio browser smoke follow-up — 2026-12-14
+
+- CI run `49285021466` failed in the Studio browser smoke: the uploaded-clip deletion click completed but the test timed out waiting for the subsequent private-asset DELETE response.
+- Updated the smoke to await the timeline command POST before registering the cleanup-response wait; this isolates a possible response-listener race and retains the uploaded-asset-specific row targeting.
+- New focused browser CI pending. No local test execution is claimed.
+- No deployment, merge, live DB/storage mutation, worker activation, or provider action.
+
+---
+
 ## Latest Studio browser regression correction — 2026-12-14
 
 - CI run `49284127454`: render integration SUCCESS; validate failed only in `workspace_market_studio_smoke.mjs` at the uploaded-asset cleanup assertion.
