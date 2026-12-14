@@ -573,6 +573,16 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         matches = history_by_key.get(history_key(item), []) if history_key(item) else []
         return max(matches, key=lambda pair: pair[0])[1] if matches else None
 
+    # Index legacy display-name -> market membership once. Re-scanning every
+    # trend row for every item made freshness attribution quadratic at the
+    # bounded 5,000-row scan size.
+    source_name_regions = {}
+    for candidate in all_items:
+        candidate_name = str(candidate.get("source_name") or "").strip()
+        candidate_region = str(candidate.get("region") or "").strip().upper()
+        if candidate_name and candidate_region:
+            source_name_regions.setdefault(candidate_name, set()).add(candidate_region)
+
     for item in all_items:
         source_name = str(item.get("source_name") or "").strip()
         item_region = str(item.get("region") or "").strip().upper()
@@ -585,13 +595,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             str(source_status.get("region") or "").strip().upper()
             if isinstance(source_status, dict) else ""
         )
-        same_name_regions = {
-            str(candidate.get("region") or "").strip().upper()
-            for candidate in all_items
-            if source_name
-            and str(candidate.get("source_name") or "").strip() == source_name
-            and str(candidate.get("region") or "").strip().upper()
-        }
+        same_name_regions = source_name_regions.get(source_name, set())
         unambiguous_legacy_name = not summary_region and same_name_regions == {item_region}
         if (
             not isinstance(source_status, dict)
