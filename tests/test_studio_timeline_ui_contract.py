@@ -57,6 +57,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("$('studio-caption-track').onchange=()=>{if(activeStudioProject){syncStudioCueRowsToTrack();", self.workspace)
         self.assertIn("if(!initial)syncStudioCueRowsToTrack();const track=activeCaptionTrack(true)", self.workspace)
 
+    def test_history_restore_detects_unsaved_project_model_changes(self):
+        self.assertIn("JSON.stringify(activeStudioProject)!==JSON.stringify(studioLastSavedSnapshot)", self.workspace)
+        self.assertIn("저장되지 않은 프로젝트 수정은 취소됩니다", self.workspace)
+        self.assertIn("Unsaved project edits will be discarded", self.workspace)
+        self.assertIn("保存されていないプロジェクトの変更は破棄されます", self.workspace)
+
     def test_studio_project_writes_lock_editor_until_revision_response(self):
         self.assertIn("function beginStudioProjectWrite()", self.workspace)
         self.assertIn("panel.inert=true", self.workspace)
