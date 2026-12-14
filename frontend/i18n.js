@@ -1125,4 +1125,10 @@
   dictionaries.en["상업 라이선스 미확인 · 자동 수집 제외"] = "Commercial license unverified · excluded from automated collection"; dictionaries.ja["상업 라이선스 미확인 · 자동 수집 제외"] = "商用ライセンス未確認・自動収集対象外";
   dictionaries.en["유료 데이터 제공 · 자동 수집 제외"] = "Paid data source · excluded from automated collection"; dictionaries.ja["유료 데이터 제공 · 자동 수집 제외"] = "有料データソース・自動収集対象外";
   dictionaries.en["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."] = "Enabling the feature does not mean collection succeeded. NAVER requests are made only when the user explicitly runs them."; dictionaries.ja["기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."] = "機能が有効でも収集成功を意味しません。NAVERへのリクエストはユーザーが明示的に実行した場合のみ送信されます。";
+  dictionaries.en["개 관측"] = "observations"; dictionaries.ja["개 관측"] = "건の観測";
+  dictionaries.en["개 국가"] = "markets"; dictionaries.ja["개 국가"] = "か国";
+  dictionaries.en["국가 정보 미제공"] = "Market information unavailable"; dictionaries.ja["국가 정보 미제공"] = "市場情報は提供されていません";
+  dictionaries.en["연관 트렌드 정보가 없습니다."] = "No related trend information is available."; dictionaries.ja["연관 트렌드 정보가 없습니다."] = "関連するトレンド情報はありません。";
+  dictionaries.en["선택 단어"] = "Selected word"; dictionaries.ja["선택 단어"] = "選択した単語";
+  dictionaries.en["이 단어와 연결된 개별 관측 신호가 없습니다."] = "No individual observation signals are linked to this word."; dictionaries.ja["이 단어와 연결된 개별 관측 신호가 없습니다."] = "この単語に紐づく個別の観測シグナルはありません。";
   })();
