@@ -323,8 +323,6 @@ class NaverDataLabAdapterTests(unittest.TestCase):
             )
 
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_rejects_non_string_or_control_character_group_names_and_keywords(self):
         invalid_groups = (
@@ -339,11 +337,29 @@ if __name__ == "__main__":
                 guard = Mock(return_value=True)
                 with self.assertRaises(ValueError):
                     naver_datalab.fetch_naver_datalab_trends(
-                        groups,
-                        start_date="2026-12-01",
-                        end_date="2026-12-08",
-                        budget_guard=guard,
-                        session=session,
+                        groups, start_date="2026-12-01", end_date="2026-12-08",
+                        budget_guard=guard, session=session,
                     )
                 guard.assert_not_called()
                 session.post.assert_not_called()
+
+    def test_rejects_provider_keyword_metadata_over_limit(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "results": [{
+                "title": "AI",
+                "keywords": ["keyword"] * (naver_datalab.NAVER_MAX_KEYWORDS_PER_GROUP + 1),
+                "data": [],
+            }]
+        }
+        session.post.return_value = response
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "keyword metadata"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True, session=session,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
