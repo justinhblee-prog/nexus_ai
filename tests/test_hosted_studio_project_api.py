@@ -140,6 +140,22 @@ class HostedStudioProjectApiTests(unittest.TestCase):
                 self.api.hosted_studio_project_save(WORKSPACE_ID, JOB_ID, req, self.request())
         self.assertEqual(raised.exception.status_code, 409)
 
+    def test_studio_rpc_errors_map_stable_sqlstates_to_http_status(self):
+        cases = (
+            ("P0002", 404),
+            ("42501", 403),
+            ("22023", 422),
+        )
+        for provider_code, expected_status in cases:
+            with self.subTest(provider_code=provider_code):
+                error = SupabaseRestError(
+                    400, "Supabase rejected the workspace operation",
+                    provider_code=provider_code,
+                )
+                with self.assertRaises(HTTPException) as raised:
+                    self.api._hosted_studio_rpc_error(error)
+                self.assertEqual(raised.exception.status_code, expected_status)
+
     def test_invalid_workspace_is_rejected_before_database_access(self):
         client = Mock()
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
