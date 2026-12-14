@@ -107,6 +107,11 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('dictionaries.ja[ko] = values[1]', i18n)
         self.assertIn('dynamicPatterns.en.push', i18n)
         self.assertIn('dynamicPatterns.ja.push', i18n)
+        self.assertIn('class="ngi-route-evidence-list is-empty" role="status"', self.js)
+        self.assertIn("검증된 시장 관계", self.js)
+        self.assertIn("아직 검토·등록된 시장 간 관계가 없습니다.", self.js)
+        self.assertIn("동일 제목이나 시간순 관측만으로 관계를 만들지 않습니다.", i18n)
+        self.assertIn("No cross-market relationships have been reviewed and recorded yet.", i18n)
 
     def test_mobile_trend_cards_keep_text_column_full_width(self):
         self.assertIn("@media(max-width:680px)", self.html)
