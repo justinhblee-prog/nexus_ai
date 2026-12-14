@@ -1,3 +1,13 @@
+## NEXUS-GLOBAL-MAP-VERIFIED-RELATIONSHIP-EMPTY-STATE-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- The selected-trend map now always renders a relationship evidence panel. When no reviewed relationship exists, it explicitly reports zero verified relationships and explains which evidence is required before a route can appear.
+- The empty state is localized in Korean, English, and Japanese, uses a status landmark, and states that matching titles or chronological observations alone never create relationships.
+- This improves the product's empty-state clarity without fabricating propagation candidates or changing relationship data.
+- No live database writes/migrations, provider requests, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+---
+
 ## Latest verified global-map route animation batch — 2026-12-14
 
 - PR #175 exact application/test head: `f4440967ab83ad2a64e1d2f67a30d993063ce6f9`; PR remains OPEN / DRAFT / UNMERGED and mergeable.
