@@ -371,5 +371,26 @@ class HostedApprovalApiTests(unittest.TestCase):
         self.assertEqual(scope["category"], "technology")
 
 
+
+    def test_approve_requires_confirmed_job_object_from_atomic_rpc(self):
+        client = Mock()
+        client.rpc.return_value = {"job": None, "variant_status_sync": "complete"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_approve_job(APPROVAL_ID, self.request(
+                    path=f"/api/hosted/jobs/{APPROVAL_ID}/approve"
+                ))
+        self.assertEqual(raised.exception.status_code, 502)
+
+    def test_reject_requires_confirmed_job_object_from_atomic_rpc(self):
+        client = Mock()
+        client.rpc.return_value = {"variant_status_sync": "complete"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_reject_job(APPROVAL_ID, self.request(
+                    path=f"/api/hosted/jobs/{APPROVAL_ID}/reject"
+                ))
+        self.assertEqual(raised.exception.status_code, 502)
+
 if __name__ == "__main__":
     unittest.main()

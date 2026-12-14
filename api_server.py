@@ -4358,6 +4358,8 @@ def hosted_approve_job(job_id: UUID, request: Request):
             raise HTTPException(status_code=404, detail="Job not found")
         if result.get("error") == "not_reviewable":
             raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be approved")
+        if not isinstance(result.get("job"), dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
         return {
             "job": result.get("job"),
             "variant_status_sync": result.get("variant_status_sync", "complete"),
@@ -4384,6 +4386,8 @@ def hosted_reject_job(job_id: UUID, request: Request):
             raise HTTPException(status_code=404, detail="Job not found")
         if result.get("error") == "not_reviewable":
             raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be rejected")
+        if not isinstance(result.get("job"), dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
         return {
             "job": result.get("job"),
             "variant_status_sync": result.get("variant_status_sync", "complete"),
