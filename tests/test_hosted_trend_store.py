@@ -613,6 +613,70 @@ def test_same_title_articles_keep_separate_source_url_history():
 
 
 
+def test_growth_never_compares_provider_observation_clock_with_current_scan_clock():
+    client = Mock()
+    client.select.side_effect = [
+        [{
+            "region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+            "source_url": "https://example.kr/ai-agents", "rank_no": 1,
+            "source_score": 120, "source_score_label": "traffic",
+            "created_at": "2026-12-09T12:00:00Z",
+        }],
+        [{
+            "status": "success", "completed_at": "2026-12-09T12:02:00Z",
+            "source_summary": {"KR Feed": {"region": "KR", "status": "success", "item_count": 1}},
+        }],
+        [
+            {"observation_id": "obs-1", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "source_url": "https://example.kr/ai-agents",
+             "source_score": 80, "source_score_label": "traffic",
+             "observed_at": "2026-12-09T08:00:00Z", "timestamp_basis": "source_observed_at"},
+            {"observation_id": "obs-2", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "source_url": "https://example.kr/ai-agents",
+             "source_score": 100, "source_score_label": "traffic",
+             "observed_at": "2026-12-09T09:00:00Z", "timestamp_basis": "source_observed_at"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    item = result["items"][0]
+
+    assert item["growth_pct"] is None
+    assert {entry["timestamp_basis"] for entry in item["history"]} == {"source_observed_at"}
+
+
+def test_growth_uses_only_matching_nexus_record_time_history():
+    client = Mock()
+    client.select.side_effect = [
+        [{
+            "region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+            "source_url": "https://example.kr/ai-agents", "rank_no": 1,
+            "source_score": 120, "source_score_label": "traffic",
+            "created_at": "2026-12-09T12:00:00Z",
+        }],
+        [{
+            "status": "success", "completed_at": "2026-12-09T12:02:00Z",
+            "source_summary": {"KR Feed": {"region": "KR", "status": "success", "item_count": 1}},
+        }],
+        [
+            {"observation_id": "obs-1", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "source_url": "https://example.kr/ai-agents",
+             "source_score": 80, "source_score_label": "traffic",
+             "observed_at": "2026-12-09T08:00:00Z", "timestamp_basis": "signal_record_created_at"},
+            {"observation_id": "obs-2", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "source_url": "https://example.kr/ai-agents",
+             "source_score": 100, "source_score_label": "traffic",
+             "observed_at": "2026-12-09T09:00:00Z", "timestamp_basis": "signal_record_created_at"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    item = result["items"][0]
+
+    assert item["growth_pct"] == 20.0
+    assert {entry["timestamp_basis"] for entry in item["history"]} == {"signal_record_created_at"}
+
+
 def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
     client = Mock()
     client.select.side_effect = [
