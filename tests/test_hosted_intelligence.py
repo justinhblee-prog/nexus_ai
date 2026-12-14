@@ -76,6 +76,12 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertIsNone(item["reach_estimate"])
         self.assertIsNone(item["velocity_pct"])
 
+    def test_boolean_velocity_is_not_coerced_to_numeric_change(self):
+        for value in (True, False):
+            with self.subTest(value=value):
+                item = normalize_trend({"topic": "A", "velocity_pct": value})
+                self.assertIsNone(item["velocity_pct"])
+
     def test_negative_velocity_is_a_valid_directional_change(self):
         item = normalize_trend({"topic": "A", "velocity_pct": -12.5})
         self.assertEqual(item["velocity_pct"], -12.5)
