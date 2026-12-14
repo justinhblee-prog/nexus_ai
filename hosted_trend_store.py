@@ -680,7 +680,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         source_identity = _source_identity(observation)
         bucket = observation_market_summary.setdefault(region, {
             "observation_count": 0, "topics": set(), "sources": set(),
-            "latest_observed_at": None,
+            "latest_observed_at": None, "latest_recorded_at": None,
+            "latest_timestamp_basis": None,
         })
         bucket["observation_count"] += 1
         if topic:
