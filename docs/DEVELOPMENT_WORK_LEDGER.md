@@ -2487,3 +2487,11 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Application/test commit: `914486fcf2f04a633ffef0bc8c18856c16a93d31`. Exact-head UI/runtime workflow run: [49422420370](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49422420370), observed queued/in progress; browser interaction step not yet observed complete. JavaScript syntax check passed; Playwright installation was in progress at last observation.
 - No production code, provider configuration, live data, migration, worker activation, approval gate, deployment, or publishing behavior changed.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No merge, main write, force-push, history rewrite, paid upgrade, or Production deployment.
+
+## NEXUS-STUDIO-ASSET-CLEANUP-MIGRATION-CONTRACT-REGRESSION-20261215
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head Python CI not yet available.**
+- Extended `tests/test_studio_project_migration_contract.py` to validate the private Studio asset cleanup migration contract: job-row serialization and second idempotency lookup, project-reference rejection before metadata detachment, workspace/job storage-key scoping, durable unique cleanup journal, retry/completed-state semantics, and editor-vs-service-role RPC grants.
+- Code/test commit: `6449fce6c34336ef7c35a8902c60fff26f042c25`.
+- GitHub Actions run lookup for this exact SHA returned no workflow run; Vercel commit status is pending and is not treated as a test result. No local execution is claimed.
+- This is contract regression coverage only; no live Supabase migration, data mutation, Storage operation, worker activation, provider request, or deployment.
