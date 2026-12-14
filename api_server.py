@@ -44,6 +44,15 @@ from hosted_trend_store import merge_fallback_cross_market_topics, read_shared_t
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 
 SUPPORTED_STUDIO_CAPTION_LANGUAGES = frozenset({"ko-KR", "en-US", "ja-JP"})
+SUPPORTED_STUDIO_VOICE_PROFILES = frozenset({
+    "ko-KR-SunHiNeural",
+    "ko-KR-InJoonNeural",
+    "ko-KR-HyunsuMultilingualNeural",
+    "en-US-JennyNeural",
+    "en-US-GuyNeural",
+    "ja-JP-NanamiNeural",
+    "ja-JP-KeitaNeural",
+})
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
@@ -2827,7 +2836,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if set(studio_settings) - allowed_settings:
                 raise HTTPException(status_code=422, detail="Unsupported Studio setting")
             voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
-            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+            if not isinstance(voice_profile, str) or voice_profile not in SUPPORTED_STUDIO_VOICE_PROFILES:
                 raise HTTPException(status_code=422, detail="Unsupported voice profile")
             voice_rate = studio_settings.get("voice_rate", 12)
             voice_pitch = studio_settings.get("voice_pitch", 2)
