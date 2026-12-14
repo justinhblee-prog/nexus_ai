@@ -1195,3 +1195,14 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Windows encrypted backup and isolated restore:** PASS — backup, verification, restore regression suite, and Windows ACL command availability.
 - This closes the previously pending docs-only exact-HEAD verification. It does not replace authenticated real-user Preview acceptance or device-side Windows GPU/TTS acceptance.
 - Vercel deployment remains blocked by the existing daily build-rate limit. No deployment retry, live Supabase migration/write, worker activation, provider publication, merge, main write, force-push, history rewrite, or paid upgrade was performed.
+
+
+## NEXUS-PR175-MARKET-RELATIONSHIP-URL-HARDENING-20261214
+
+- **Status: IMPLEMENTED; exact-HEAD CI pending.**
+- **Finding:** the authenticated Global Intelligence API rejected whitespace and credential-bearing evidence URLs, but did not reject embedded ASCII control characters, backslashes, or oversized URL values when reading persisted relationship rows. The writer and database constraints are separate defenses; the API must also fail closed on malformed legacy or manually inserted rows.
+- **Change:** API evidence URL validation now caps values at 2,048 characters and rejects backslashes, whitespace, C0 control characters, and DEL in addition to requiring HTTPS, a hostname, no credentials, and a parseable port.
+- **Regression coverage:** endpoint fixture now includes embedded NUL/control, backslash, and over-limit evidence URLs; only the fully valid relationship is returned.
+- **Commits:** API f015b8391ee5b3b3d63359b004c2801956081fe7; tests 1f6cbc0b60161f7c5597cb275d44a538b92f7a32.
+- **Validation:** no local test run claimed; exact-HEAD GitHub Actions pending.
+- **Safety:** read-path validation only. No live DB/storage write, provider request/publication, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
