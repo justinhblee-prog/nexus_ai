@@ -172,6 +172,15 @@ def test_cross_market_cards_render_descriptive_market_timing_metrics():
     assert '기술적 순서, 인과관계 아님' in source
 
 
+def test_evidence_timeline_never_interleaves_different_timestamp_clocks():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'const aBasis = a.timestamp_basis === "source_observed_at" ? 0 : 1;' in source
+    assert 'const bBasis = b.timestamp_basis === "source_observed_at" ? 0 : 1;' in source
+    assert 'if (aBasis !== bBasis) return aBasis - bBasis;' in source
+    assert 'tr("시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님")' in source
+
+
 def test_evidence_timeline_has_play_pause_and_speed_controls():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
