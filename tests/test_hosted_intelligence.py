@@ -19,6 +19,8 @@ class HostedIntelligenceTests(unittest.TestCase):
             "https://user:pass@example.com/story",
             "https://example.com\\@attacker.test/story",
             "https://example.com/story ",
+            "https://example.com/story\x00hidden",
+            "https://example.com/story\x7fhidden",
             "https://example.com:99999/story",
             "https://[invalid-ipv6/story",
         )
