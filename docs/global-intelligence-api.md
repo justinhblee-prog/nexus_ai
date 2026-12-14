@@ -143,3 +143,8 @@ Observation history rows now carry an explicit `timestamp_basis`:
 - `signal_record_created_at`: NEXUS recorded the signal/scan; this is not provider chronology.
 
 The hosted collector currently writes `signal_record_created_at` because its RSS ingestion path does not parse a provider observation timestamp. Existing history rows are backfilled to this basis by migration `20261214190000_nexus_observation_timestamp_basis.sql`. Legacy readers without the new column default to record-time semantics. The UI labels each clock basis, and cross-market elapsed-time comparisons require matching, recognized bases. Matching record times may describe NEXUS collection order but never prove propagation or causation. Apply the additive migration before enabling the hosted collector; live migration remains approval-gated.
+
+
+### Time-series clock comparability
+
+Market daily observation counts retain their raw recorded volume, but day-over-day changes are emitted only when both adjacent days contain one identical recognized timestamp basis (`source_observed_at` or `signal_record_created_at`). If one day mixes clock bases, or the adjacent day uses a different basis, `day_over_day_change_pct` and `previous_day_observation_count` are null and `comparison_status` reports `mixed_or_missing_timestamp_basis` or `incomparable_timestamp_basis`. Each market time-series row includes `timestamp_basis`; the UI displays that basis and withholds the percentage. This prevents provider-observation chronology from being compared with NEXUS collection chronology.
