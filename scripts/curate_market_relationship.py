@@ -147,7 +147,7 @@ def persist(row: dict, base_url: str, service_key: str) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate", type=Path, help="JSON file containing one manually reviewed relationship")
-    parser.add_argument("--apply", action="store_true", help="persist the validated row (otherwise dry-run)")
+    parser.add_argument("--apply", action="store_true", help="request a write; also requires NEXUS_MARKET_RELATIONSHIP_WRITE_ENABLED=true (otherwise dry-run)")
     args = parser.parse_args(argv)
     try:
         candidate = json.loads(args.candidate.read_text(encoding="utf-8"))
@@ -156,6 +156,10 @@ def main(argv: list[str] | None = None) -> int:
         if not args.apply:
             print("Dry run only; no network request or database write was made.")
             return 0
+        # --apply is an explicit CLI request, but require a second opt-in so a
+        # copied command or accidental flag cannot write to hosted Supabase.
+        if os.getenv("NEXUS_MARKET_RELATIONSHIP_WRITE_ENABLED", "").strip().lower() != "true":
+            raise ValueError("NEXUS_MARKET_RELATIONSHIP_WRITE_ENABLED=true is required for --apply")
         base_url = os.getenv("NEXUS_SUPABASE_URL", "").strip()
         service_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
         if not service_key:
