@@ -705,7 +705,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         source_health_status = (
             "unknown" if not region_health else
             "degraded" if successful_source_count and failed_source_count else
-            "unavailable" if failed_source_count and not successful_source_count else
+            "unavailable" if failed_source_count and not successful_source_count and not unknown_source_count else
             "incomplete" if unknown_source_count else
             "healthy"
         )
