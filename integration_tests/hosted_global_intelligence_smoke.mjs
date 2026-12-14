@@ -50,6 +50,36 @@ const intelligence = {
       observed_at: "2026-12-03T00:00:00Z"
     },
     {
+      topic: "ORBITALMANGO unknown source must stay out of current map metrics",
+      country_code: "KR",
+      category: "technology",
+      source: "Unknown health provider",
+      source_status: "unknown",
+      stale: false,
+      source_score: 99,
+      source_rank: 1
+    },
+    {
+      topic: "SILVERPINE failed source must stay out of current map metrics",
+      country_code: "KR",
+      category: "technology",
+      source: "Failed health provider",
+      source_status: "failed",
+      stale: false,
+      source_score: 98,
+      source_rank: 2
+    },
+    {
+      topic: "COPPERBADGER stale success must stay out of current map metrics",
+      country_code: "KR",
+      category: "technology",
+      source: "Stale health provider",
+      source_status: "success",
+      stale: true,
+      source_score: 97,
+      source_rank: 3
+    },
+    {
       topic: "Unsafe source must not become a link",
       country_code: "US",
       category: "finance",
@@ -146,6 +176,12 @@ try {
   if (!mapBeforeKpis) throw new Error("Global trend map is not the primary dashboard surface");
   const mapWords = radar.locator(".ngi-map-word");
   if (!(await mapWords.count())) throw new Error("Global trend word cloud did not render from collected trend records");
+  const renderedMapWords = (await mapWords.allTextContents()).join(" ").toLocaleUpperCase("en");
+  for (const excludedSignalToken of ["ORBITALMANGO", "SILVERPINE", "COPPERBADGER"]) {
+    if (renderedMapWords.includes(excludedSignalToken)) {
+      throw new Error("Unknown, failed, or stale source-health row leaked into current map metrics: " + excludedSignalToken);
+    }
+  }
   await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.smokeIdentity = "preserve-world-map"; });
   const selectedWordButton = radar.locator(".ngi-market-word").first();
   const selectedWord = await selectedWordButton.getAttribute("data-map-word");
