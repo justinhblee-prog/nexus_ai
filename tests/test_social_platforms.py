@@ -15,6 +15,16 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         self.assertIn("/^NEXUS_[A-Z0-9_]+$/", workspace)
         self.assertNotIn("NEXUS_GOOGLE_OAUTH_CLIENT_SECRET=", workspace)
 
+    def test_connect_start_failure_is_announced_in_account_settings_and_restores_button(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        handler = workspace.split("async function startSocialConnect", 1)[1].split("\nfunction renderTopics", 1)[0]
+        self.assertIn("button.setAttribute('aria-busy','true')", handler)
+        self.assertIn("notice.textContent=message", handler)
+        self.assertIn("notice.classList.add('error')", handler)
+        self.assertIn("notice.setAttribute('role','alert')", handler)
+        self.assertIn("button.disabled=false;button.textContent=previous", handler)
+        self.assertIn("button.removeAttribute('aria-busy')", handler)
+
     def test_youtube_is_connectable_only_with_complete_server_oauth_configuration(self):
         env = {
             "NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured",
