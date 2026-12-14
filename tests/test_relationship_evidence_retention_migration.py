@@ -12,7 +12,8 @@ class RelationshipEvidenceRetentionMigrationTests(unittest.TestCase):
         cls.sql = MIGRATION.read_text(encoding="utf-8")
 
     def test_relationship_validation_locks_observations_until_transaction_finishes(self):
-        self.assertIn("FOR KEY SHARE", self.sql)
+        self.assertIn("FOR SHARE", self.sql)
+        self.assertNotIn("FOR KEY SHARE", self.sql)
         self.assertIn("WHERE observation_id = ANY(NEW.evidence_observation_ids)", self.sql)
 
     def test_referenced_observations_cannot_be_deleted_or_reidentified(self):
