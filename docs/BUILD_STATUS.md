@@ -1230,3 +1230,12 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Regression test covers matching vs unrelated relationships and asserts the server-side filter expression.
 - API/test commits: `c9276446f05e186a507659efa13c05ef96189e92`, `6873278d3b0c8395c95fb372500084e34bb7f391`; cap-safe API/test: `bd3e8d93f746428f586fd1afe78ce940faa160d5`, `ec9efca22ffcfb4c6ca5111c70a56fd4a0697833`.
 - NAVER redirect/evidence replay exact-head run `49207209990` passed validate, Windows backup/restore, and MP4 render integration. Latest cap-safe filter run `49207692409` remains in progress.
+
+
+## 2026-12-14 — Exact-head Global Intelligence validation
+
+- **Validated PR branch HEAD:** `e6be1f4d8b00af7df7b16431facdbe7b93b72c5b`.
+- **GitHub Actions run:** `49207760678`; all three jobs completed successfully: `validate`, `render-integration`, and `Windows encrypted backup and isolated restore`.
+- This verifies the selected-market relationship query filter together with the preceding Global Intelligence evidence, replay, NAVER redirect, Studio, backup, and MP4 integration coverage included in that branch HEAD.
+- The PR remains OPEN / DRAFT / UNMERGED. This CI result is not authenticated Preview acceptance or device-side Windows GPU/TTS acceptance.
+- No live database mutation, collector/worker activation, provider publication, production deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade was performed.
