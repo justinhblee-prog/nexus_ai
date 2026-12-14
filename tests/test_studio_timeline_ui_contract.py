@@ -57,6 +57,14 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("$('studio-caption-track').onchange=()=>{if(activeStudioProject){syncStudioCueRowsToTrack();", self.workspace)
         self.assertIn("if(!initial)syncStudioCueRowsToTrack();const track=activeCaptionTrack(true)", self.workspace)
 
+    def test_asr_result_language_uses_its_own_caption_track(self):
+        self.assertIn("syncStudioCueRowsToTrack();const targetJobId=activeStudioProjectJobId", self.workspace)
+        self.assertIn("sourceLanguage=track.language", self.workspace)
+        self.assertIn("let resultTrack=activeStudioProject.tracks.find(item=>item.kind==='caption'&&item.language===result.language)", self.workspace)
+        self.assertIn("if(resultTrack!==track&&resultTrack.cues.length&&!window.confirm", self.workspace)
+        self.assertIn("resultTrack.cues=(result.cues||[]).map(cue=>", self.workspace)
+        self.assertIn("sourceLanguage,result.language", self.workspace)
+
     def test_project_and_timeline_use_hosted_api(self):
         for marker in (
             "/studio-project",
