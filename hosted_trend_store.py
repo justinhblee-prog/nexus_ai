@@ -881,12 +881,21 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     observed_source_count = len({identity for item in all_items if (identity := _source_identity(item))})
     observed_market_count = sum(1 for region in REGIONS if market_summary.get(region, {}).get("signal_count", 0) > 0)
     coverage_pct = round(observed_market_count / len(REGIONS) * 100, 1) if REGIONS else 0.0
+    source_health_market_counts = {
+        status: sum(
+            market_summary.get(region, {}).get("source_health_status") == status
+            for region in REGIONS
+        )
+        for status in ("healthy", "degraded", "unavailable", "incomplete", "unknown")
+    }
     global_summary = {
         "configured_market_count": len(REGIONS),
         "configured_region_codes": list(REGIONS),
         "observed_market_count": observed_market_count,
         "fresh_observed_market_count": sum(1 for region in REGIONS if market_summary.get(region, {}).get("fresh_signal_count", 0) > 0),
         "stale_only_market_count": sum(1 for region in REGIONS if market_summary.get(region, {}).get("coverage_status") == "stale_only"),
+        "source_health_market_counts": source_health_market_counts,
+        "source_health_observed_market_count": len(REGIONS) - source_health_market_counts["unknown"],
         "observed_region_codes": observed_regions,
         "coverage_pct": coverage_pct,
         "observed_signal_count": observed_signal_count,
