@@ -465,7 +465,7 @@
         <header class="ngi-header"><div><span class="ngi-kicker">NEXUS / 글로벌 트렌드 인텔리전스</span><h2>글로벌 트렌드 인텔리전스</h2><p>국가 간 트렌드 전파 경로와 시장별 관측 신호</p></div><span class="ngi-live">${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span></header>
         <div class="ngi-map-intelligence">${mapMarkup}</div>
         ${wordAnalyticsMarkup}
-        <div class="ngi-kpis"><div><small>발견 신호</small><strong>${number(total)}</strong></div><div><small>관측 시장</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong><small class="ngi-kpi-detail">최신 신호 ${number(freshMarkets)} · 과거 신호만 ${number(staleOnlyMarkets)}</small></div><div><small>관측 출처</small><strong>${number(sources)}</strong></div><div><small>시장 수집 범위</small><strong>${pct(coveragePct)}</strong></div></div>
+        <div class="ngi-kpis"><div><small>${esc(tr("발견 신호"))}</small><strong>${number(total)}</strong></div><div><small>${esc(tr("관측 시장"))}</small><strong>${number(countries)} <em>/ ${number(configured)}</em></strong><small class="ngi-kpi-detail">${esc(tr("최신 신호"))} ${number(freshMarkets)} · ${esc(tr("과거 신호만"))} ${number(staleOnlyMarkets)}</small></div><div><small>${esc(tr("관측 출처"))}</small><strong>${number(sources)}</strong></div><div><small>${esc(tr("시장 수집 범위"))}</small><strong>${pct(coveragePct)}</strong></div></div>
         ${trendPropagationPanel}${crossMarketMarkup}${crossLanguageMarkup}
         ${identityCandidateMarkup}
         ${intelligencePanels}
@@ -477,7 +477,7 @@
           ${replayMarkup}
         </section>
         ${sourceHealthPanel}
-                ${categoryRows ? `<section class="ngi-section" aria-label="Category intelligence"><div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("콘텐츠 카테고리 분포"))}</span><h3>${esc(tr("카테고리별 신호 분포"))}</h3></div><span>${esc(tr("상위"))} ${number(Math.min(8, categories.length))}${esc(tr("개 카테고리"))}</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
+                ${categoryRows ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}"><div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("콘텐츠 카테고리 분포"))}</span><h3>${esc(tr("카테고리별 신호 분포"))}</h3></div><span>${esc(tr("상위"))} ${number(Math.min(8, categories.length))}${esc(tr("개 카테고리"))}</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
 
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">${esc(tr("출처 기반 트렌드 탐색"))}</span><h3>${esc(tr("수집된 트렌드 신호"))}</h3></div><span>${number(total)}${esc(tr("개 신호"))}</span></div>
         <div class="ngi-toolbar"><label>${esc(tr("국가"))} <select data-filter="country"><option value="">${esc(tr("전체 국가"))}</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("카테고리"))} <select data-filter="category"><option value="">${esc(tr("전체 카테고리"))}</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>${esc(tr("필터 초기화"))}</button></div>
