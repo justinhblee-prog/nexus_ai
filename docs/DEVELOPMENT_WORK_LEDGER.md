@@ -2430,3 +2430,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Application commit: `d03692a83192de9ff1d5b32337a2212244a6aac0`; browser regression commit / current exact head: `4984f437b9fa3b4ad2e13962911dae8297bcf3b8`.
 - Exact-head GitHub Actions run `49335553794`: `change-scope` SUCCESS and `validate` SUCCESS, including real Playwright static-preview browser interactions and screenshot upload. Render integration and Windows backup/restore were skipped by change-scope; unrelated regression suites were not run. The test uses mocked OAuth; real Google consent and signed-in account acceptance remain external E2E gates.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No live Supabase change, worker activation, real provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## GLOBAL-MAP-FRESH-SIGNAL-ONLY-20261215
+
+- **Status: IMPLEMENTED; exact-head validation SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- The global word cloud, selected-market momentum/category/source summaries, word-selection evidence drilldown, and NAVER DataLab query eligibility now exclude rows explicitly marked stale. Historical/stale rows remain visible in the underlying trend evidence list with their stale disclosure.
+- Map point counts and the selected-market “latest signals” metric now use `fresh_signal_count`, never the all-history `signal_count` fallback.
+- Added focused UI contract coverage and updated the existing dashboard/market tests to assert fresh-only behavior.
+- Exact PR head: `417caf6f63a407ba427c69aa54aae605a07f49b6`; GitHub Actions run `49339506579`: `change-scope` SUCCESS and `validate` SUCCESS (regression suite: 1,367 tests; exact-head run passed). Render integration and Windows backup/restore were skipped by change-scope because this was a frontend-only change.
+- Previous exact-head run `49339154752` failed only because five pre-existing source-contract assertions still expected stale-inclusive counts; those assertions were updated to match the new fresh-only behavior. No product behavior test failure remained in the successful exact-head run.
+- No live database mutation, worker activation, provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade. PR #175 remains OPEN / DRAFT / UNMERGED.
