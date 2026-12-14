@@ -679,8 +679,10 @@
         const toName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === toCode)) || toCode;
         const evidenceUrl = safeUrl(relationship.evidence_url);
         const evidenceIds = relationship.evidence_ids.map((id) => esc(id)).join(" · ");
-        const kindLabel = relationship.kind === "source_link" ? tr("출처 문서의 직접 연결") : tr("문서에 명시된 시장 연관성");
-        return `<article class="ngi-route-evidence"><div><strong>${esc(fromName)} (${esc(fromCode)}) → ${esc(toName)} (${esc(toCode)})</strong><small>${esc(kindLabel)} · ${number(relationship.evidence_ids.length)}개 관측 근거</small><small class="ngi-route-evidence-ids">${evidenceIds}</small></div>${evidenceUrl ? `<a href="${esc(evidenceUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr("관계 근거 문서 ↗"))}</a>` : `<span>${esc(tr("근거 링크 미제공"))}</span>`}</article>`;
+        const isDirectedSourceLink = relationship.kind === "source_link";
+        const relationGlyph = isDirectedSourceLink ? "→" : "—";
+        const kindLabel = isDirectedSourceLink ? tr("출처 문서의 직접 연결") : tr("문서에 명시된 시장 연관성");
+        return `<article class="ngi-route-evidence"><div><strong>${esc(fromName)} (${esc(fromCode)}) ${relationGlyph} ${esc(toName)} (${esc(toCode)})</strong><small>${esc(kindLabel)} · ${number(relationship.evidence_ids.length)}개 관측 근거</small><small class="ngi-route-evidence-ids">${evidenceIds}</small></div>${evidenceUrl ? `<a href="${esc(evidenceUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr("관계 근거 문서 ↗"))}</a>` : `<span>${esc(tr("근거 링크 미제공"))}</span>`}</article>`;
       }).join("");
       const relationshipEvidencePanel = relationshipEvidenceMarkup
         ? `<section class="ngi-route-evidence-list"><div class="ngi-evidence-heading"><strong>${esc(tr("지도 연결선의 출처 근거"))}</strong><span>${number(supportedRelationships.length)}개 관계</span></div><small>${esc(tr("이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."))}</small>${relationshipEvidenceMarkup}</section>`
