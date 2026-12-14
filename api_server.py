@@ -6074,11 +6074,20 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Exact-title overlap and observation chronology never create relationships.
         relationships = []
         try:
-            relationship_rows = client.select("public_trend_market_relationships", {
+            relationship_query = {
                 "select": "from_region,to_region,relationship_kind,relationship_status,evidence_observation_ids,evidence_url",
                 "order": "created_at.desc",
                 "limit": "100",
-            }) or []
+            }
+            if selected_region:
+                # Apply the selected-market filter before the 100-row cap so older
+                # but relevant evidence is not hidden by unrelated recent markets.
+                relationship_query["or"] = (
+                    f"(from_region.eq.{selected_region},to_region.eq.{selected_region})"
+                )
+            relationship_rows = client.select(
+                "public_trend_market_relationships", relationship_query
+            ) or []
             if not isinstance(relationship_rows, list):
                 relationship_rows = []
             for relationship in relationship_rows:
