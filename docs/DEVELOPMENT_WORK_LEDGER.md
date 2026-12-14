@@ -1,3 +1,13 @@
+## NEXUS-GLOBAL-MAP-RELATIONSHIP-COUNT-I18N-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`, application/test head `1d9cda525c691fe5ed6c652824754d6de776e5b2`.
+- Fixed the populated relationship evidence panel: its count now uses the existing KO/EN/JA translation key instead of hard-coded Korean text. Empty and populated states therefore share the same localized count unit.
+- Added a UI contract regression assertion for the populated count expression. Both edits are present on the branch head.
+- GitHub Actions returned no workflow runs for either content-API commit at this check; exact-head CI is **NOT VERIFIED**. No local execution is claimed.
+- No live database write/migration, worker activation, provider request/publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-GLOBAL-MAP-VERIFIED-RELATIONSHIP-EMPTY-STATE-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
