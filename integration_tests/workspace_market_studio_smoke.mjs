@@ -98,8 +98,13 @@ try {
       url: "https://example.supabase.co/private-media", media_type: "image/png", expires_in: 300
     });
     if (path.includes("/studio-assets/") && request.method() === "DELETE") {
+      const assetId = path.split("/").at(-1);
+      const stillReferenced = (studioProjectSaved?.tracks || []).some(track =>
+        (track.clips || []).some(clip => clip.asset_id === assetId)
+      );
+      if (stillReferenced) return json({ detail: "Studio media is referenced" }, 409);
       studioAssetDeleteCount += 1;
-      studioAssets = studioAssets.filter(asset => asset.asset_id !== path.split("/").at(-1));
+      studioAssets = studioAssets.filter(asset => asset.asset_id !== assetId);
       return json({ deleted: true });
     }
     if (path.endsWith("/jobs")) return json({ items: studioProjectSaved ? [{ job_id: "job-trend-context-1", title: "Korea AI Creator Trend", topic: "Korea AI Creator Trend", stage: "queued", approval_status: "pending", created_at: "2026-12-12T00:00:00Z" }] : [] });
