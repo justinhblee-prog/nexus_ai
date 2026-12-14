@@ -32,3 +32,14 @@ def test_relationship_rows_preserve_human_review_audit_fields():
     sql = MIGRATION.read_text(encoding="utf-8")
     assert "reviewed_by text NOT NULL CHECK (length(btrim(reviewed_by)) >= 3)" in sql
     assert "review_note text NOT NULL CHECK (length(btrim(review_note)) >= 20)" in sql
+
+def test_directed_source_relationships_require_temporal_order_and_evidence_timestamps_are_immutable():
+    sql = (ROOT / "supabase" / "migrations" / "20261213180000_nexus_preserve_relationship_evidence.sql").read_text(encoding="utf-8")
+    assert "earliest_from_observed_at timestamptz" in sql
+    assert "earliest_to_observed_at timestamptz" in sql
+    assert "min(observed_at) FILTER (WHERE region = NEW.from_region)" in sql
+    assert "min(observed_at) FILTER (WHERE region = NEW.to_region)" in sql
+    assert "NEW.relationship_kind = 'source_link'" in sql
+    assert "earliest_from_observed_at >= earliest_to_observed_at" in sql
+    assert "directed source relationships require earlier source-market evidence" in sql
+    assert "BEFORE UPDATE OF observation_id, region, observed_at ON public.public_trend_signal_observations" in sql
