@@ -71,6 +71,8 @@ try {
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
+    if (path.endsWith("/social/platforms")) return json({ items: [{ id: "youtube", label: "YouTube", status: "ready", connectable: true, connected_account_count: 0 }, { id: "tiktok", label: "TikTok", status: "ready", connectable: true, connected_account_count: 0 }] });
+    if (path.endsWith("/social/connections")) return json({ items: [] });
     if (path.endsWith("/jobs") && request.method() === "POST") {
       createJobBody = request.postDataJSON();
       return json({ job: { job_id: "job-trend-context-1", stage: "queued" }, idempotent_replay: false });
