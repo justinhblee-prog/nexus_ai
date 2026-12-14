@@ -56,7 +56,7 @@ class StudioTTSTests(unittest.TestCase):
         self.assertEqual(model.calls, [])
 
     def test_rejects_non_finite_and_boolean_audio_samples(self):
-        for invalid_sample in (float("nan"), float("inf"), float("-inf"), True):
+        for invalid_sample in (float("nan"), float("inf"), float("-inf"), True, "0.25", b"0.25", complex(0.25, 0)):
             with self.subTest(invalid_sample=invalid_sample):
                 with self.assertRaisesRegex(StudioTTSError, "qwen_tts_invalid_audio_samples"):
                     synthesize_qwen3_tts(
