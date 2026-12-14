@@ -4,7 +4,7 @@ from __future__ import annotations
 import io
 import math
 import os
-from numbers import Integral
+from numbers import Integral, Real
 import struct
 import wave
 from functools import lru_cache
@@ -74,7 +74,7 @@ def _flatten_samples(value: Any) -> list[float]:
             if isinstance(item, (list, tuple)) or hasattr(item, "tolist"):
                 result.extend(_flatten_samples(item))
             else:
-                if isinstance(item, bool):
+                if isinstance(item, bool) or not isinstance(item, Real):
                     raise StudioTTSError("qwen_tts_invalid_audio_samples")
                 try:
                     sample = float(item)
@@ -84,7 +84,7 @@ def _flatten_samples(value: Any) -> list[float]:
                     raise StudioTTSError("qwen_tts_invalid_audio_samples")
                 result.append(sample)
         return result
-    if isinstance(value, bool):
+    if isinstance(value, bool) or not isinstance(value, Real):
         raise StudioTTSError("qwen_tts_invalid_audio_samples")
     try:
         sample = float(value)
