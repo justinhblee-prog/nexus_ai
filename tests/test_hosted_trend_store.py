@@ -1479,6 +1479,8 @@ def test_market_source_health_distinguishes_unknown_and_unavailable_sources():
             "source_summary": {
                 "Unknown status KR": {"region": "KR", "status": "timeout"},
                 "Failed source US": {"region": "US", "status": "failed"},
+                "Unknown status US": {"region": "US", "status": "timeout"},
+                "Failed source JP": {"region": "JP", "status": "failed"},
             },
         }],
         [],
@@ -1491,8 +1493,8 @@ def test_market_source_health_distinguishes_unknown_and_unavailable_sources():
     assert by_region["KR"]["unknown_source_count"] == 1
     assert by_region["KR"]["successful_source_count"] == 0
     assert by_region["KR"]["failed_source_count"] == 0
-    assert by_region["US"]["source_health_status"] == "unavailable"
-    assert by_region["US"]["unknown_source_count"] == 0
+    assert by_region["US"]["source_health_status"] == "incomplete"
+    assert by_region["US"]["unknown_source_count"] == 1
     assert by_region["US"]["failed_source_count"] == 1
-    assert by_region["JP"]["source_health_status"] == "unknown"
-    assert by_region["JP"]["configured_source_count"] == 0
+    assert by_region["JP"]["source_health_status"] == "unavailable"
+    assert by_region["JP"]["configured_source_count"] == 1
