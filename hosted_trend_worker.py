@@ -66,9 +66,14 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         source_summary = json.loads(scan_row["source_summary_json"] or "{}") if scan_row else {}
     except (TypeError, ValueError):
         source_summary = {}
+    # The SQLite health column is JSON from a local collector. Treat malformed
+    # non-object JSON as unavailable metadata rather than crashing persistence.
+    if not isinstance(source_summary, dict):
+        source_summary = {}
     successful_sources = {
         name for name, details in source_summary.items()
-        if scan_row and scan_row["status"] in ("success", "partial")
+        if isinstance(name, str)
+        and scan_row and scan_row["status"] in ("success", "partial")
         and isinstance(details, dict) and details.get("status") == "success"
     }
     observed_at = (scan_row["completed_at"] if scan_row else None)
