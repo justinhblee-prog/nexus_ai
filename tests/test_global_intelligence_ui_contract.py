@@ -614,6 +614,7 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert 'selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)' in source
     assert 'const routeCodes = []' not in source
     assert 'ngi-propagation-route is-evidence-backed' in source
+    assert 'tabindex="0" focusable="true" role="img" aria-label="${esc(title)}"' in source
     assert "국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다." in source
     assert "시간순 정렬 · 전파 경로 아님" in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     assert "@keyframes ngi-route-flow" in styles
