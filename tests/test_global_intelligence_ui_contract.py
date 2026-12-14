@@ -1025,6 +1025,20 @@ def test_market_selection_listener_uses_latest_replay_controller_after_rerender(
     assert 'mapRoot.addEventListener("nexus:market-selection", () => mapRoot.__nexusStopMarketReplay?.())' in source
     assert 'mapRoot.addEventListener("nexus:market-selection", stopMarketReplay)' not in source
 
+
+def test_word_insight_dynamic_states_use_active_locale():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locales = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    for copy in (
+        "개 관측", "개 국가", "국가 정보 미제공",
+        "연관 트렌드 정보가 없습니다.", "선택 단어",
+        "이 단어와 연결된 개별 관측 신호가 없습니다.",
+    ):
+        assert f'tr("{copy}")' in source
+        assert f'dictionaries.en["{copy}"]' in locales
+        assert f'dictionaries.ja["{copy}"]' in locales
+
+
 def test_market_keyword_empty_state_interpolates_localized_copy():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
