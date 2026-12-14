@@ -1215,3 +1215,10 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Regression fixtures cover literal NUL, DEL, oversized evidence URL, NUL in the Supabase origin, and oversized origin.
 - Commits: curator `539917fe42a6ba73ff762dc1b5375f7e31d16188`; tests `cf9ea0c807c009a49efae0b4260c6b2d26a71458`, `db4c4fabd8fef94993893289701b1ad58b0f91d4`.
 - No local test run claimed; exact-HEAD CI pending. No `--apply`, DB mutation, deployment, merge, or external publishing.
+
+## 2026-12-14 — Evidence replay lifecycle and NAVER redirect handling
+
+- Trend selection now stops the prior evidence replay interval and resets its play-button state; static UI regression coverage asserts teardown behavior.
+- NAVER DataLab requests disable HTTP redirects and reject 3xx responses to prevent custom API-key headers being forwarded to an untrusted redirect destination.
+- Added a mocked redirect regression test. Latest related CI run `49207209990` is still running: Windows backup/restore passed; validate and render-integration remain in progress.
+- No live provider calls, database writes, collector activation, external publishing, production deployment, or PR merge performed.
