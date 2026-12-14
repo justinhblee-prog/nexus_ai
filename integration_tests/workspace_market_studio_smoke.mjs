@@ -17,6 +17,7 @@ let studioAssets = [{
 }];
 let studioProjectSaved = null;
 let studioAssetDeleteCount = 0;
+let youtubeConnectRequestCount = 0;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
   { region: "US", topic: "US Robotics Trend", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, history: [] },
@@ -50,6 +51,7 @@ try {
     contentType: "image/png",
     body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9XcAAAAASUVORK5CYII=", "base64")
   }));
+  await page.route("https://accounts.google.com/**", route => route.fulfill({ status: 200, contentType: "text/html", body: "<title>Google OAuth Mock</title>" }));
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -61,6 +63,10 @@ try {
       return json({ ok: true });
     }
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
+    if (path.endsWith("/youtube/connect") && request.method() === "POST") {
+      youtubeConnectRequestCount += 1;
+      return json({ authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=mock&response_type=code" });
+    }
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
@@ -637,10 +643,17 @@ try {
       }
     }
   }
+  await page.locator('[data-view="settings"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-settings")?.classList.contains("active"));
+  await page.locator("#connect-youtube").waitFor({ state: "visible" });
+  if (await page.locator("#connect-tiktok").isVisible()) throw new Error("TikTok connection UI must remain hidden until provider approval");
+  await page.locator("#connect-youtube").click();
+  await page.waitForURL("https://accounts.google.com/**");
+  if (youtubeConnectRequestCount !== 1) throw new Error("YouTube account connect did not call the authenticated OAuth start endpoint");
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", privateMediaLifecycle: "passed", privateMediaUpload: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", privateMediaLifecycle: "passed", privateMediaUpload: "passed", youtubeOAuthStart: "passed", tiktokConnectionHidden: "passed", mobileMarketLayout: "passed" }, null, 2));
 } finally {
   await browser.close();
 }
