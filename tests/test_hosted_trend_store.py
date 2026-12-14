@@ -1240,6 +1240,31 @@ def test_market_lead_lag_rejects_equal_earliest_timestamps_with_mixed_clock_base
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
 
 
+def test_market_lead_lag_checks_timestamp_basis_for_every_included_market():
+    metrics = _cross_market_observation_metrics([
+        {
+            "region": "KR",
+            "recorded_at": "2026-12-10T09:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+        {
+            "region": "US",
+            "recorded_at": "2026-12-10T10:00:00Z",
+            "timestamp_basis": "source_observed_at",
+        },
+        {
+            "region": "JP",
+            "recorded_at": "2026-12-10T08:00:00Z",
+            "timestamp_basis": "signal_record_created_at",
+        },
+    ])
+
+    # Even though the first two markets share a clock, the third market is
+    # included in the global ordering and uses a different, incomparable clock.
+    assert metrics["first_observation_gap"] is None
+    assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
+
 def test_market_lead_lag_rejects_unknown_but_matching_timestamp_basis():
     metrics = _cross_market_observation_metrics([
         {
