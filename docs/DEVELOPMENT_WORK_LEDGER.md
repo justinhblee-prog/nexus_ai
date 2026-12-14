@@ -2092,3 +2092,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - 코드 커밋 `f8ba4827423a4a83c4bd24213ff6503260ab654e`, 테스트 커밋 `2ab82ed2f50699122482857e3a1c24bde5de2afa`.
 - 로컬 테스트는 실행하지 않았습니다. 정확한 새 HEAD의 GitHub Actions 결과를 확인한 뒤 검증 상태를 갱신합니다.
 - 실 DB/스토리지 변경, 배포, 병합, 외부 게시 없음.
+
+
+## NEXUS-PR175-STUDIO-CAPTION-LANGUAGE-SWITCH-PERSISTENCE-20261214
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #175 continuation branch only.
+- **Finding:** caption text/start/end edits are held in the rendered table inputs until save. Changing the KO/EN/JA caption-track selector immediately re-rendered the table from the model, silently discarding edits in the previous language track if the user had not pressed Save.
+- **Change:** track the language currently represented by the rendered cue rows; flush those visible rows into that exact language track before changing languages and before a normal project save. The selected language's rows are then rendered as before.
+- **Regression coverage:** UI contract test asserts the rendered-language binding, flush-before-switch, and flush-before-save paths.
+- **Commits:** implementation `8139b178d9344d5e9b41a0e079cf78ddd8d231a1`; test `45fae02198158fdb95bd9dc03d2cd3ee2f4414df`.
+- **Validation:** no local test run claimed. Await exact-HEAD GitHub Actions; do not mark verified until all required workflows pass.
+- **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
