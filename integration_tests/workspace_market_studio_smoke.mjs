@@ -553,6 +553,10 @@ try {
       studioProjectSaved.tracks.reduce((count, track) => count + (track.clips || []).filter(clip => clip.asset_id === uploadedStudioAssetId).length, 0) !== 1) {
     throw new Error("Deleting one of two timeline references incorrectly removed their shared private asset");
   }
+  if (await page.locator("#studio-media-track-rows tr[data-clip-id] [data-clip-delete]").count() < 1 ||
+      await page.locator("#studio-media-track-rows tr[data-clip-id='" + sharedClipId + "']").count() !== 1) {
+    throw new Error("The remaining shared timeline reference was not retained in the editor");
+  }
 
   const lastClipCommandResponse = page.waitForResponse(response =>
     response.url().endsWith("/studio-project/commands") &&
