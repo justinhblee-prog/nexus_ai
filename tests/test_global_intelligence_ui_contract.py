@@ -631,7 +631,8 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
     assert 'data-map-propagation-routes' in source
-    assert 'shared?.relationships' in source
+    assert 'Array.isArray(data.relationships) ? data.relationships : []' in source
+    assert 'shared?.relationships' not in source
     assert '["source_link", "documented_association"].includes(relationship?.kind)' in source
     assert 'relationship?.status === "observed_relationship"' in source
     assert 'const relationGlyph = isDirectedSourceLink ? "→" : "—";' in source
