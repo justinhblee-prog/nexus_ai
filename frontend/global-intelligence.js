@@ -556,8 +556,12 @@
             const code = String(row.region).toUpperCase();
             const marketName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || coverageByRegion.get(code)?.name || code;
             const comparable = row.comparison_status === "comparable_adjacent_day" && Number.isFinite(Number(row.day_over_day_change_pct));
-            const changeMarkup = comparable ? `<em>${esc(tr("전일 대비"))} ${esc(pct(row.day_over_day_change_pct))}</em>` : `<em>${esc(tr("비교 기준 없음"))}</em>`;
-            return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${tr(`${number(row.observation_count)}건 관측`)}</span>${changeMarkup}</button>`;
+            const basisLabel = row.timestamp_basis === "source_observed_at" ? tr("출처 관측 시각")
+              : row.timestamp_basis === "signal_record_created_at" ? tr("NEXUS 저장 시각") : tr("혼합 시간 기준");
+            const changeMarkup = comparable ? `<em>${esc(tr("전일 대비"))} ${esc(pct(row.day_over_day_change_pct))}</em>`
+              : row.comparison_status === "incomparable_timestamp_basis" || row.comparison_status === "mixed_or_missing_timestamp_basis"
+                ? `<em>${esc(tr("시간 기준 불일치"))}</em>` : `<em>${esc(tr("비교 기준 없음"))}</em>`;
+            return `<button type="button" data-replay-region="${esc(code)}"><strong>${esc(marketName)}</strong><span>${esc(code)} · ${tr(`${number(row.observation_count)}건 관측`)} · ${esc(basisLabel)}</span>${changeMarkup}</button>`;
           }).join("")}</div>`
         : `<span class="ngi-replay-total">${esc(tr("이 날짜에 저장된 시장별 관측이 없습니다."))}</span>`;
       root.querySelectorAll(".ngi-map-point.is-replay-active").forEach((point) => point.classList.remove("is-replay-active"));
