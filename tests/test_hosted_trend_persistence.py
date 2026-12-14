@@ -351,6 +351,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(observations[0]["source_name"], "Feed")
             self.assertEqual(observations[0]["source_rank"], 1)
             self.assertEqual(observations[0]["observed_at"], "2026-11-28T00:01:00")
+            self.assertEqual(observations[0]["timestamp_basis"], "signal_record_created_at")
             admin.delete_stale_public_trend_signals.assert_called_once_with(
                 "daily", "Feed", "2026-11-28T00:00:00"
             )
