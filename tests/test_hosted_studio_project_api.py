@@ -126,15 +126,17 @@ class HostedStudioProjectApiTests(unittest.TestCase):
                 {"id": "kf-right", "at_ms": 2500, "property": "opacity", "value": 0.8},
             ],
         }]
-        saved = {"saved": True, "revision": 2, "project": {**current, "revision": 2}}
+        command = {
+            "type": "split", "track_id": "video", "clip_id": "clip-1",
+            "source_at_ms": 3000, "new_clip_id": "clip-2",
+        }
+        expected_project = self.api.apply_timeline_command(current, command)
+        expected_project["revision"] = 2
+        saved = {"saved": True, "revision": 2, "project": expected_project}
         client = Mock()
         client.rpc.side_effect = [current, saved]
         req = self.api.HostedStudioTimelineCommandReq(
-            expected_revision=1,
-            command={
-                "type": "split", "track_id": "video", "clip_id": "clip-1",
-                "source_at_ms": 3000, "new_clip_id": "clip-2",
-            },
+            expected_revision=1, command=command,
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_studio_project_command(WORKSPACE_ID, JOB_ID, req, self.request())
