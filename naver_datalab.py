@@ -34,17 +34,28 @@ def _validate_groups(keyword_groups: list[dict]) -> list[dict]:
     for group in keyword_groups:
         if not isinstance(group, dict):
             raise ValueError("each keyword group must be an object")
-        name = str(group.get("groupName") or "").strip()
+        raw_name = group.get("groupName")
+        name = raw_name.strip() if isinstance(raw_name, str) else ""
         keywords = group.get("keywords")
-        if not name or not isinstance(keywords, list) or not 1 <= len(keywords) <= NAVER_MAX_KEYWORDS_PER_GROUP:
-            raise ValueError("each group requires a name and 1 to 20 keywords")
+        if (
+            not name
+            or len(name) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in name)
+            or not isinstance(keywords, list)
+            or not 1 <= len(keywords) <= NAVER_MAX_KEYWORDS_PER_GROUP
+        ):
+            raise ValueError("each group requires a clean name of at most 100 characters and 1 to 20 keywords")
         clean_keywords = []
         for keyword in keywords:
-            value = str(keyword).strip() if isinstance(keyword, str) else ""
-            if not value or len(value) > 100:
-                raise ValueError("keywords must be non-empty strings of at most 100 characters")
+            value = keyword.strip() if isinstance(keyword, str) else ""
+            if (
+                not value
+                or len(value) > 100
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)
+            ):
+                raise ValueError("keywords must be clean, non-empty strings of at most 100 characters")
             clean_keywords.append(value)
-        normalized.append({"groupName": name[:100], "keywords": clean_keywords})
+        normalized.append({"groupName": name, "keywords": clean_keywords})
     return normalized
 
 
