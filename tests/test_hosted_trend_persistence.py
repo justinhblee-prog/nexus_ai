@@ -630,7 +630,7 @@ class HostedTrendWorkerStorageTests(unittest.TestCase):
                 "NEXUS_TREND_WORKER_ENABLED": "true",
                 "NEXUS_TREND_RADAR_DB_PATH": path,
             }, clear=True), patch.object(os.path, "ismount", return_value=False), patch.object(worker, "SupabaseAdminRestClient") as admin_factory:
-                with self.assertRaisesRegex(RuntimeError, "not a mounted volume"):
+                with self.assertRaisesRegex(RuntimeError, "not inside a mounted volume"):
                     worker.run_worker()
             admin_factory.assert_not_called()
 
