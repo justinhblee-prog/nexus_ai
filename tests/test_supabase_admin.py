@@ -432,23 +432,26 @@ class SupabaseAdminClientTests(unittest.TestCase):
         http.return_value = Mock(status_code=204)
         client = SupabaseAdminRestClient(ENV, http_request=http)
         client.delete_stale_public_trend_signals(
-            "daily", "Google News KR", "2026-11-28T00:00:00"
+            "daily", "KR", "Google News KR", "2026-11-28T00:00:00"
         )
         self.assertEqual(http.call_args.args[0], "DELETE")
         self.assertIn("/rest/v1/public_trend_signals", http.call_args.args[1])
         self.assertEqual(http.call_args.kwargs["params"], {
             "period_type": "eq.daily",
+            "region": "eq.KR",
             "source_name": "eq.Google News KR",
             "created_at": "lt.2026-11-28T00:00:00",
         })
         self.assertEqual(http.call_args.kwargs["headers"]["Prefer"], "return=minimal")
-        for period, source, cutoff in (
-            ("monthly", "Feed", "2026-11-28T00:00:00"),
-            ("daily", "", "2026-11-28T00:00:00"),
-            ("weekly", "Feed", ""),
+        for period, region, source, cutoff in (
+            ("monthly", "KR", "Feed", "2026-11-28T00:00:00"),
+            ("daily", "", "Feed", "2026-11-28T00:00:00"),
+            ("daily", "KOR", "Feed", "2026-11-28T00:00:00"),
+            ("daily", "KR", "", "2026-11-28T00:00:00"),
+            ("weekly", "KR", "Feed", ""),
         ):
             with self.assertRaises(ValueError):
-                client.delete_stale_public_trend_signals(period, source, cutoff)
+                client.delete_stale_public_trend_signals(period, region, source, cutoff)
 
     def test_youtube_connection_inventory_is_workspace_scoped_and_excludes_tokens(self):
         http = Mock()
