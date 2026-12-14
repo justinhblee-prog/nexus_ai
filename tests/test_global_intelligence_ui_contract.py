@@ -1085,3 +1085,21 @@ def test_map_country_selection_syncs_country_filter_and_clears_unconfigured_choi
     assert "option.value === normalizedRegion" in load_block
     assert ' ? normalizedRegion : "";' in load_block
     assert load_block.index("countryFilter.value") < load_block.index("const requestId = ++requestSequence")
+
+def test_country_refresh_preserves_map_and_updates_only_adjacent_intelligence_panels():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    load_start = source.index('const load = async (region = "", options = {})')
+    load_end = source.index('const fetchEvidence = async (trend)', load_start)
+    load_block = source[load_start:load_end]
+    refresh_start = load_block.index("} else {", load_block.index("const initialLoad"))
+    refresh = load_block[refresh_start:]
+
+    assert 'existingDetail.setAttribute("aria-busy", "true")' in refresh
+    assert 'const detached = document.createElement("div")' in refresh
+    assert 'liveDetail.replaceWith(nextDetail)' in refresh
+    assert 'liveWordCloud.replaceWith(nextWordCloud)' in refresh
+    assert 'livePropagationPanel.replaceWith(nextPropagationPanel)' in refresh
+    assert 'root.replaceChildren(' not in refresh
+    assert 'root.innerHTML =' not in refresh
+    assert 'root.querySelectorAll("[data-map-country]")' in refresh
+
