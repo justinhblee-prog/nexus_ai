@@ -564,6 +564,32 @@ def test_same_title_articles_keep_separate_source_url_history():
 
 
 
+def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "created_at": "2026-12-09T12:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "created_at": "2026-12-09T12:01:00Z"},
+        ],
+        [{"status": "success", "completed_at": "2026-12-09T12:02:00Z", "source_summary": {}}],
+        [
+            {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T08:00:00Z"},
+            {"region": "US", "topic": "AI agents", "source_name": "US Feed",
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+    evidence = result["cross_market_topics"][0]["market_evidence"]
+
+    assert {entry["timestamp_basis"] for entry in evidence} == {"signal_record_created_at"}
+    assert result["cross_market_topics"][0]["market_metrics"]["first_observation_gap"] is None
+    assert result["cross_market_topics"][0]["market_metrics"]["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
+
 def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creation_time():
     client = Mock()
     client.select.side_effect = [
