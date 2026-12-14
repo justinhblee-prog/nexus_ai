@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import math
 
 from hosted_intelligence import normalize_source_url
 from supabase_rest import SupabaseRestError
@@ -648,7 +649,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             current_label = item.get("source_score_label")
             previous_label = previous.get("source_score_label") if previous else None
             if (isinstance(current_score, (int, float)) and not isinstance(current_score, bool)
+                    and math.isfinite(current_score)
                     and isinstance(previous_score, (int, float)) and not isinstance(previous_score, bool)
+                    and math.isfinite(previous_score)
                     and previous_score > 0 and current_label and current_label == previous_label):
                 item["growth_pct"] = round(((current_score - previous_score) / previous_score) * 100, 1)
 
