@@ -383,10 +383,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "order": "updated_at.desc",
         "limit": "1",
     }) or []
-    scan = scans[0] if scans else {
+    scan = next((row for row in scans if isinstance(row, dict)), {
         "status": "not_scanned", "completed_at": None, "item_count": 0,
         "successful_sources": 0, "failed_sources": 0, "source_summary": {}, "updated_at": None,
-    }
+    })
     # A percentile is only meaningful inside the same market and source. It is
     # deliberately not a cross-platform/global popularity score.
     source_groups = {}
