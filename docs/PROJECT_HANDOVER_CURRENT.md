@@ -893,3 +893,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Follow-up review found the observations query is ordered newest-first by PostgREST. After filtering to NEXUS record-time samples, the growth code now sorts those samples chronologically before selecting the latest prior score.
 - Regression test mirrors the production descending result order and includes a newer source-observed row to ensure the most recent comparable NEXUS record-time score is selected.
 - Application/test commits: `32c5d2d9974625de440e5e5d26817bc14ad26843`, `e8d9065a1467f2f5e66fc601d77c87f9177b7483`. Exact-head CI pending.
+
+
+## 2026-12-14 — Exact-head CI verification: growth history ordering
+
+- Verified PR #175 head `f3dd041c19f467330ee87c338ca015b04f63d4b3` with workflow run `49212585489`.
+- All three required jobs completed SUCCESS: `validate`, `render-integration`, and `Windows encrypted backup and isolated restore`.
+- The growth-history ordering regression is now CI-verified at the exact current PR head. This validates the automated checks only; it does not authorize live database changes, collector activation, provider requests/publication, deployment, or merge.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No main write, force-push, history rewrite, or paid upgrade.
