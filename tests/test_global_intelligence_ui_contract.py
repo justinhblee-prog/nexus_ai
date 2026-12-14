@@ -1071,8 +1071,21 @@ def test_market_replay_discloses_timestamp_basis_and_blocks_mixed_clock_comparis
 def test_selected_market_word_insights_stay_scoped_to_selected_market():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
-    assert 'const wordSourceTrends = selectedRegion ? selectedMarketTrends : trends;' in source
+    assert 'const wordSourceTrends = selectedRegion ? selectedMarketFreshTrends : freshTrends;' in source
     assert 'const related = wordSourceTrends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));' in source
+
+def test_stale_signals_never_contribute_to_live_map_or_market_momentum():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert "const freshTrends = trends.filter((trend) => trend?.stale !== true);" in source
+    assert "const selectedMarketFreshTrends = selectedMarketTrends.filter((trend) => trend?.stale !== true);" in source
+    assert "selectedMarketFreshTrends.map((trend) => ({ ...trend, _velocity: signalCount(trend.velocity_pct) }))" in source
+    assert "const wordCloudItems = selectedRegion ? selectedMarketFreshTrends : freshTrends;" in source
+    assert "signals: signalCount(country?.fresh_signal_count)" in source
+    assert "?.fresh_signal_count ?? (selectedRegion ? selectedMarketFreshTrends.length : null)" in source
+    assert "const wordSourceTrends = selectedRegion ? selectedMarketFreshTrends : freshTrends;" in source
+    assert "selectedMarketFreshTrends.length ? \"\" : \"disabled\"" in source
+
 
 def test_stale_naver_request_cannot_reenable_button_after_market_switch():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
