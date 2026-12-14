@@ -20,7 +20,15 @@ const intelligence = {
     topic: "NEXUS Global Radar Signal 인공지능",
     market_count: 2,
     source_count: 3,
-    regions: ["KR", "US"]
+    regions: ["KR", "US"],
+    market_evidence: [
+      { evidence_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", region: "KR", recorded_at: "2026-12-03T00:00:00Z", timestamp_basis: "source_observed_at", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR" },
+      { evidence_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", region: "US", recorded_at: "2026-12-03T01:00:00Z", timestamp_basis: "source_observed_at", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US" }
+    ],
+    relationships: [
+      { from_market: "KR", to_market: "US", kind: "source_link", status: "observed_relationship", evidence_ids: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"], evidence_url: "https://example.test/kr-us-source-link" },
+      { from_market: "KR", to_market: "US", kind: "documented_association", status: "observed_relationship", evidence_ids: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"], evidence_url: "https://example.test/kr-us-association" }
+    ]
   }],
   trends: [
     {
@@ -126,6 +134,14 @@ try {
   const radar = page.locator("#global-intelligence-root");
   await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
   if (!(await radar.innerText()).includes("NEXUS Global Radar Signal 인공지능")) throw new Error("Global Intelligence API signal did not render");
+  const evidenceRoutes = radar.locator(".ngi-propagation-route");
+  if (await evidenceRoutes.count() !== 2) throw new Error("Only explicitly evidenced market relationships should render as map routes");
+  const directedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="source_link"]');
+  const associatedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="documented_association"]');
+  if (await directedRoute.count() !== 1 || !(await directedRoute.getAttribute("marker-end"))) throw new Error("A source-linked relationship must show its direction marker");
+  if (await associatedRoute.count() !== 1 || await associatedRoute.getAttribute("marker-end")) throw new Error("A documented association must not imply direction");
+  if (await radar.locator(".ngi-propagation-particle animateMotion mpath").count() !== 2) throw new Error("Evidence-backed routes must carry animated map particles");
+  if (await radar.locator(".ngi-route-evidence-list .ngi-route-evidence").count() !== 2) throw new Error("Rendered map routes must expose their supporting relationship records");
   const mapBeforeKpis = await radar.locator(".ngi-market-map").evaluate(node =>
     Boolean(node.compareDocumentPosition(document.querySelector(".ngi-kpis")) & Node.DOCUMENT_POSITION_FOLLOWING)
   );
