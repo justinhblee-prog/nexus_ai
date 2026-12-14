@@ -61,24 +61,26 @@ PLATFORM_DEFINITIONS = (
 def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[dict]:
     """Return public capability metadata without exposing provider credentials."""
     values = os.environ if env is None else env
-    tiktok_ready = all(
-        values.get(key, "").strip()
-        for key in (
-            "NEXUS_TIKTOK_CLIENT_KEY",
-            "NEXUS_TIKTOK_CLIENT_SECRET",
-            "NEXUS_TIKTOK_OAUTH_REDIRECT_URI",
-            "NEXUS_HOSTED_APP_URL",
-        )
-    )
-    google_ready = all(
-        values.get(key, "").strip()
-        for key in (
+    required_config = {
+        "youtube": (
             "NEXUS_GOOGLE_OAUTH_CLIENT_ID",
             "NEXUS_GOOGLE_OAUTH_CLIENT_SECRET",
             "NEXUS_GOOGLE_OAUTH_REDIRECT_URI",
             "NEXUS_HOSTED_APP_URL",
-        )
-    )
+        ),
+        "tiktok": (
+            "NEXUS_TIKTOK_CLIENT_KEY",
+            "NEXUS_TIKTOK_CLIENT_SECRET",
+            "NEXUS_TIKTOK_OAUTH_REDIRECT_URI",
+            "NEXUS_HOSTED_APP_URL",
+        ),
+    }
+    missing_config = {
+        provider: [key for key in keys if not values.get(key, "").strip()]
+        for provider, keys in required_config.items()
+    }
+    tiktok_ready = not missing_config["tiktok"]
+    google_ready = not missing_config["youtube"]
     result = []
     for definition in PLATFORM_DEFINITIONS:
         item = dict(definition)
@@ -97,6 +99,7 @@ def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[di
         else:
             item["status"] = "setup_required"
             item["connectable"] = False
+        item["setup_missing"] = list(missing_config.get(item["id"], ()))
         item["multiple_accounts"] = True
         result.append(item)
     return result
