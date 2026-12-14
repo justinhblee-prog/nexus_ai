@@ -1529,3 +1529,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Runtime review: the previously observed `workspace_approval_policies` and `workspace_trend_approvals` unsupported-table failures belong to an older deployment; both tables are present in the current PostgREST allowlist and regression coverage passes. No matching current-preview authenticated request was available to reproduce the user's reported Global Intelligence HTTP 400. Do not claim live authenticated acceptance from CI or unauthenticated health checks.
 - Live Supabase was not modified. Remaining owner-controlled acceptance: authenticated hosted Studio save/reload and private-media lifecycle; authenticated Global Intelligence request reproduction; approval and safe rollout of pending live migrations; separately authorized trend-worker activation and real trend persistence; user-device Windows/Ollama/WhisperX/Qwen3-TTS acceptance; explicitly authorized private-only YouTube end-to-end test. Google OAuth is already complete. Human approval remains mandatory before publishing.
 - No merge, main write, force-push/history rewrite, Production deployment, live Supabase mutation, worker activation, credential/Auth/ACL change, provider upload/publication, paid upgrade, or Cloudflare deployment was performed. Cloudflare bot status is an external GitHub App check and is not a NEXUS deployment requirement.
+
+## Local Qwen3-TTS waveform validation hardening — 2026-12-14
+
+- PR #174 / Studio speech track: reject NaN, positive/negative infinity, and boolean values in generated waveform samples instead of silently clamping or converting them into PCM output.
+- Sample rates must be integral (not boolean or fractional) and remain within the supported 8–96 kHz range before WAV encoding.
+- Added regression tests for invalid sample values and invalid sample rates; existing KO/EN/JA built-in voice behavior remains unchanged.
+- Code commit: `a2ff6e8ec45f90031ca60a596f73361685b25cfc`; tests: `92bddd23b0c14130c40788c1ee0c14637544e5ca`.
+- Exact-head CI pending. No model download, GPU invocation, local device acceptance claim, credential/configuration change, deployment, merge, or provider publishing.
