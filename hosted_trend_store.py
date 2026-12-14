@@ -246,7 +246,7 @@ def _observation_timestamp_basis(observation) -> str:
         "source_observed_at", "scan_completed_at", "signal_record_created_at",
     }:
         return observation["timestamp_basis"]
-    return "signal_record_created_at
+    return "signal_record_created_at"
 
 
 def _is_missing_identity_column_error(exc: SupabaseRestError) -> bool:
