@@ -1206,3 +1206,12 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Commits:** API f015b8391ee5b3b3d63359b004c2801956081fe7; tests 1f6cbc0b60161f7c5597cb275d44a538b92f7a32.
 - **Validation:** no local test run claimed; exact-HEAD GitHub Actions pending.
 - **Safety:** read-path validation only. No live DB/storage write, provider request/publication, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-MARKET-RELATIONSHIP-WRITER-URL-HARDENING-20261214
+
+- **Status: IMPLEMENTED; exact-HEAD CI pending.**
+- Curated relationship dry-run validation now applies the map API's 2,048-character HTTPS evidence URL limit and rejects C0 control characters/DEL. The privileged Supabase origin validator caps input at 512 characters and rejects control characters before parsing.
+- Regression fixtures cover literal NUL, DEL, oversized evidence URL, NUL in the Supabase origin, and oversized origin.
+- Commits: curator `539917fe42a6ba73ff762dc1b5375f7e31d16188`; tests `cf9ea0c807c009a49efae0b4260c6b2d26a71458`, `db4c4fabd8fef94993893289701b1ad58b0f91d4`.
+- No local test run claimed; exact-HEAD CI pending. No `--apply`, DB mutation, deployment, merge, or external publishing.
