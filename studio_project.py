@@ -171,6 +171,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             if not isinstance(keyframes, list) or len(keyframes) > MAX_KEYFRAMES_PER_CLIP:
                 raise ProjectValidationError("clip_keyframes_must_be_array_within_limit")
             clip_duration = timeline_end - timeline_start
+            keyframe_slots = set()
             for keyframe_index, keyframe in enumerate(keyframes):
                 if not isinstance(keyframe, dict):
                     raise ProjectValidationError("clip_keyframe_must_be_object")
@@ -181,6 +182,10 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 prop = keyframe.get("property")
                 if not isinstance(prop, str) or prop not in KEYFRAME_PROPERTIES:
                     raise ProjectValidationError("unsupported_keyframe_property")
+                slot = (at_ms, prop)
+                if slot in keyframe_slots:
+                    raise ProjectValidationError("duplicate_keyframe_property_timestamp")
+                keyframe_slots.add(slot)
                 _keyframe_value(keyframe.get("value"), prop)
 
     variants = document.get("language_variants", ["ko"])
