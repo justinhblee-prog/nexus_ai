@@ -134,3 +134,12 @@ For countries outside the configured collection markets, the right-side detail p
 The hosted intelligence response now includes `relationships`, read from the additive `public_trend_market_relationships` table. Each rendered candidate must have distinct configured endpoint markets, kind `source_link` or `documented_association`, status `observed_relationship`, at least two immutable observation IDs, and a traceable HTTP(S) evidence URL. The migration trigger verifies that the referenced observation IDs are distinct and include persisted observations from both endpoint markets. Browser roles are read-only; only `service_role` can write relationship rows.
 
 If the migration is not installed, the API returns an empty `relationships` array and keeps the dashboard available. Exact-title overlap, canonical identity, timestamp order, and hypotheses are never converted into directional routes. The schema and API reader are now present; a trusted collector/curation writer and live evidence records are still required before real arcs can appear. Applying the migration to live Supabase remains approval-gated.
+
+
+### Observation timestamp provenance
+
+Observation history rows now carry an explicit `timestamp_basis`:
+- `source_observed_at`: the provider explicitly supplied the observation timestamp.
+- `signal_record_created_at`: NEXUS recorded the signal/scan; this is not provider chronology.
+
+The hosted collector currently writes `signal_record_created_at` because its RSS ingestion path does not parse a provider observation timestamp. Existing history rows are backfilled to this basis by migration `20261214190000_nexus_observation_timestamp_basis.sql`. Legacy readers without the new column default to record-time semantics. The UI labels each clock basis, and cross-market elapsed-time comparisons require matching, recognized bases. Matching record times may describe NEXUS collection order but never prove propagation or causation. Apply the additive migration before enabling the hosted collector; live migration remains approval-gated.
