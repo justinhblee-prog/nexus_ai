@@ -295,7 +295,7 @@
         <div class="ngi-word-insight" data-word-insight role="status" aria-live="polite">${esc(tr("단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."))}</div>
         ${selectedMarketAnalysisMarkup}
         ${selectedProviderStatusMarkup}
-        ${selectedRegion ? `<section class="ngi-naver-panel" aria-label="NAVER DataLab comparison">
+        ${selectedRegion ? `<section class="ngi-naver-panel" aria-label="${esc(tr("NAVER 검색 트렌드 비교"))}">
           <div class="ngi-naver-panel-head"><div><strong data-i18n="NAVER 검색 트렌드 비교">NAVER 검색 트렌드 비교</strong><small data-i18n="선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.">선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.</small></div>
           <button type="button" class="ngi-naver-query" data-naver-datalab ${selectedMarketTrends.length ? "" : "disabled"} data-i18n="NAVER 데이터 조회">NAVER 데이터 조회</button></div>
           <div class="ngi-naver-results" data-naver-results role="status" aria-live="polite"><span data-i18n="${selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."}">${esc(tr(selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."))}</span></div>
@@ -305,8 +305,8 @@
       </aside></div>
       <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
     </section>`;
-    const wordAnalyticsMarkup = `<section class="ngi-section ngi-word-analytics" aria-label="Observed keyword analytics">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">OBSERVED VOCABULARY / DATA LAYER</span><h3>${esc(tr("실제 관측 키워드 분석"))}</h3><p class="ngi-disclaimer">${esc(tr("수집된 트렌드 제목에서 추출한 키워드입니다. 크기는 관측 트렌드 수, 국가 수는 해당 키워드가 관측된 시장 수를 나타냅니다."))}</p></div><span>${number(globalWordStats.length)}${esc(tr("개 키워드"))}</span></div>
+    const wordAnalyticsMarkup = `<section class="ngi-section ngi-word-analytics" aria-label="${esc(tr("실제 관측 키워드 분석"))}">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("실제 관측 키워드 데이터"))}</span><h3>${esc(tr("실제 관측 키워드 분석"))}</h3><p class="ngi-disclaimer">${esc(tr("수집된 트렌드 제목에서 추출한 키워드입니다. 크기는 관측 트렌드 수, 국가 수는 해당 키워드가 관측된 시장 수를 나타냅니다."))}</p></div><span>${number(globalWordStats.length)}${esc(tr("개 키워드"))}</span></div>
       <div class="ngi-word-analytics-layout">
         <div class="ngi-map-word-cloud" data-map-word-cloud aria-label="${esc(tr(selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"))}">${globalWordMarkup || `<div class="ngi-word-cloud-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</div>`}</div>
         <aside class="ngi-word-ranking"><strong>${esc(tr("관측 빈도 상위 키워드"))}</strong>${globalWordStats.slice(0,8).map((word,index)=>`<div class="ngi-word-rank"><span>${String(index+1).padStart(2,"0")}</span><b>${esc(word.term)}</b><i><em style="width:${Math.max(4,word.count/Math.max(1,globalWordStats[0]?.count||1)*100).toFixed(1)}%"></em></i><small>${number(word.count)} · ${number(word.marketCount)}${esc(tr("개국"))}</small></div>`).join("") || `<p class="ngi-panel-empty">${esc(tr("분석할 실제 키워드 데이터가 없습니다."))}</p>`}</aside>
@@ -332,7 +332,7 @@
       const statusLabel = stage === "review_pending" ? "최종 검토 대기" : stage === "published" ? "게시 완료" : stage === "failed" ? "실패" : stage === "queued" ? "제작 대기" : stage;
       return `<div class="ngi-pipeline-job"><span class="ngi-job-state state-${esc(stage)}"></span><div><strong>${esc(title)}</strong><small>${esc(statusLabel)}</small></div></div>`;
     }).join("");
-    const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="Production pipeline status">
+    const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="${esc(tr("전체 작업 진행 현황"))}">
       <div class="ngi-section-head"><div><span class="ngi-kicker">작업 진행 관리</span><h3>전체 작업 진행 현황</h3><p class="ngi-disclaimer">워크스페이스 작업 API와 승인 목록 기준</p></div><span>${number(overview.job_count ?? jobs.length)}개 작업</span></div>
       <div class="ngi-pipeline-flow">${pipelineStages.map(([key,label,count,slug],index)=>`<div class="ngi-pipeline-stage stage-${slug}"><small>${key}</small><strong>${number(count)}</strong><span>${label}</span></div>${index<3?'<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>':''}`).join("")}</div>
       <div class="ngi-pipeline-footer"><span>수집·제작 실패 <b>${number(failedJobs)}</b></span><span>검수 대기 <b>${number(pendingReview)}</b></span><span>승인 요청 <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>승인·전결 관리 ↗</button></div>
@@ -385,7 +385,7 @@
       const metricPanel = metricMarkup || gapMarkup ? `<div class="ngi-market-metrics" aria-label="시장별 관측 시간 분석">${metricMarkup}${gapMarkup}</div>` : "";
       return `<article class="ngi-overlap"><button type="button" class="ngi-overlap-select" data-cross-topic="${esc(item.topic)}" aria-label="공통 관측 트렌드 선택: ${esc(item.topic)}"><strong>${esc(item.topic)}</strong><span>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</span><small>${(Array.isArray(item.regions) ? item.regions : []).map(esc).join(" · ")}</small>${Array.isArray(item.markets_without_source_evidence) && item.markets_without_source_evidence.length ? `<small data-i18n="시장 목록 중 일부는 출처별 근거가 없습니다.">시장 목록 중 일부는 출처별 근거가 없습니다.</small>` : ""}</button>${metricPanel}<div class="ngi-overlap-evidence" aria-label="시장별 관측 출처">${evidenceLinks || '<span>시장별 출처 근거 미제공</span>'}</div></article>`;
     }).join("");
-    const crossMarketMarkup = `<section class="ngi-section ngi-cross-market" aria-label="Cross market topics">
+    const crossMarketMarkup = `<section class="ngi-section ngi-cross-market" aria-label="${esc(tr("국가 간 공통 관측 트렌드"))}">
       <div class="ngi-section-head"><div><span class="ngi-kicker">글로벌 상승 신호</span><h3>국가 간 공통 관측 트렌드</h3><p class="ngi-disclaimer">동일 제목의 다중 국가 관측입니다. 동시 관측만으로 국가 간 전파 경로나 인과관계가 입증되지는 않습니다.</p></div></div>
       <div class="ngi-overlap-grid">${overlapCards || '<div class="ngi-empty">여러 국가에서 공통으로 관측된 트렌드가 아직 없습니다.</div>'}</div>
     </section>`;
@@ -409,7 +409,7 @@
       }).join("");
       return `<article class="ngi-overlap ngi-multilingual"><button type="button" class="ngi-overlap-select" data-canonical-topic="${esc(item.canonical_topic_id)}" aria-label="검증된 다국어 주제 선택: ${esc(item.canonical_topic_label)}"><strong>${esc(item.canonical_topic_label)}</strong><span>${(Array.isArray(item.languages) ? item.languages : []).map(esc).join(" · ")}</span><small>${number(item.market_count)}개 시장 · ${number(item.source_count)}개 출처</small></button><div class="ngi-overlap-evidence" aria-label="언어별 원문 관측">${links || '<span>원문 근거 미제공</span>'}</div><small class="ngi-identity-method">검증 방식: ${esc(item.match_method)} · 동일 엔티티 식별이며 전파 인과관계가 아닙니다</small></article>`;
     }).join("");
-    const crossLanguageMarkup = `<section class="ngi-section ngi-cross-language" aria-label="Verified cross-language topics">
+    const crossLanguageMarkup = `<section class="ngi-section ngi-cross-language" aria-label="${esc(tr("다국어 동일 주제 분석"))}">
       <div class="ngi-section-head"><div><span class="ngi-kicker">표준 주제 식별 분석</span><h3>다국어 동일 주제 분석</h3><p class="ngi-disclaimer">명시적 canonical ID와 근거가 있는 항목만 묶습니다. 번역 유사도나 동시 유행만으로는 자동 통합하지 않습니다.</p></div></div>
       <div class="ngi-overlap-grid">${crossLanguageCards || (canonicalIdentityAvailable ? '<div class="ngi-empty">검증된 다국어 주제 연결 근거가 아직 없습니다.</div>' : '<div class="ngi-empty">다국어 식별 메타데이터 스키마가 아직 활성화되지 않았습니다. 기존 국가별 관측은 계속 표시됩니다.</div>')}</div>
     </section>`;
@@ -423,7 +423,7 @@
       }).join("");
       return `<article class="ngi-identity-candidate"><div class="ngi-identity-candidate-head"><span>사람 검토 필요</span><small>${esc(candidate.candidate_status || "pending_human_review")}</small></div><strong>${(Array.isArray(candidate.shared_entity_anchors) ? candidate.shared_entity_anchors : []).map(esc).join(" · ")}</strong><p>${esc(candidate.interpretation || "공통 엔티티 문자열이 발견된 검토 후보입니다. 동일 주제 또는 전파를 증명하지 않습니다.")}</p><div class="ngi-identity-candidate-evidence">${sources}</div></article>`;
     }).join("");
-    const identityCandidateMarkup = identityCandidates.length ? `<section class="ngi-section ngi-identity-candidate-section" aria-label="Unverified cross-language identity candidates"><div class="ngi-section-head"><div><span class="ngi-kicker">주제 식별 후보</span><h3>다국어 엔티티 검토 후보</h3><p class="ngi-disclaimer">공통 고유명사 기반의 조사 후보입니다. 검토 전까지 canonical ID를 부여하지 않으며 전파 증거로 취급하지 않습니다.</p></div><span>${number(data.identity_candidate_count ?? identityCandidates.length)} pending candidates</span></div><div class="ngi-identity-candidate-grid">${identityCandidateCards}</div></section>` : "";
+    const identityCandidateMarkup = identityCandidates.length ? `<section class="ngi-section ngi-identity-candidate-section" aria-label="${esc(tr("다국어 엔티티 검토 후보"))}"><div class="ngi-section-head"><div><span class="ngi-kicker">주제 식별 후보</span><h3>다국어 엔티티 검토 후보</h3><p class="ngi-disclaimer">공통 고유명사 기반의 조사 후보입니다. 검토 전까지 canonical ID를 부여하지 않으며 전파 증거로 취급하지 않습니다.</p></div><span>${number(data.identity_candidate_count ?? identityCandidates.length)}${esc(tr("개 검토 대기 후보"))}</span></div><div class="ngi-identity-candidate-grid">${identityCandidateCards}</div></section>` : "";
     const maxCategorySignals = Math.max(1, ...categories.map((item) => Number(item.signal_count) || 0));
     const regionalLeaders = coverage
       .filter((item) => item && Number.isFinite(Number(item.signal_count)) && Number(item.signal_count) > 0)
@@ -442,12 +442,12 @@
     const signalHighlights = trends.slice(0, 6).map((item, index) =>
       `<article class="ngi-signal-row"><span>${String(index + 1).padStart(2, "0")}</span><div><strong>${esc(item.topic || "제목 미확인")}</strong><small>${esc(item.country_code || item.region || "GLOBAL")} · ${esc(item.source_name || "출처 미확인")}</small></div><b>${esc(item.category || "미분류")}</b></article>`
     ).join("");
-    const trendPropagationPanel = `<section class="ngi-section ngi-propagation" aria-label="Selected trend propagation" data-propagation-panel aria-live="polite">
+    const trendPropagationPanel = `<section class="ngi-section ngi-propagation" aria-label="${esc(tr("선택 트렌드 글로벌 전파 분석"))}" data-propagation-panel aria-live="polite">
       <div class="ngi-section-head"><div><span class="ngi-kicker">트렌드 확산 분석</span><h3>선택 트렌드 글로벌 전파 분석</h3></div><span class="ngi-propagation-state">트렌드 선택 대기</span></div>
       <p class="ngi-disclaimer">트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다.</p>
       <div class="ngi-propagation-empty">트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요.</div>
     </section>`;
-    const intelligencePanels = `<section class="ngi-intelligence-panels" aria-label="Global intelligence breakdown">
+    const intelligencePanels = `<section class="ngi-intelligence-panels" aria-label="${esc(tr("글로벌 인텔리전스 분석"))}">
       <article class="ngi-intel-panel ngi-intel-regions"><div class="ngi-panel-heading"><div><span class="ngi-kicker">지역별 신호</span><h3>지역별 주요 관측</h3></div><span>${number(regionalLeaders.length)}개 시장</span></div>
         ${regionalRows || '<p class="ngi-panel-empty">실제 관측된 지역 데이터가 아직 없습니다.</p>'}</article>
       <article class="ngi-intel-panel ngi-intel-sources"><div class="ngi-panel-heading"><div><span class="ngi-kicker">출처 네트워크</span><h3>수집 소스 상태</h3></div><span>${number(sourceEntries.length)}개 출처</span></div>
