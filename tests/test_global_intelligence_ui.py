@@ -136,6 +136,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn("dictionaries.en[" + key + "]", self.i18n)
             self.assertIn("dictionaries.ja[" + key + "]", self.i18n)
 
+    def test_relationship_evidence_ids_must_cover_both_endpoint_markets(self):
+        # A trend can contain KR and US observations while a relationship cites
+        # two KR evidence IDs only. Those IDs do not substantiate a KR-to-US route.
+        self.assertIn("const selectedEvidenceMarketsById = new Map();", self.js)
+        self.assertIn("selectedEvidenceMarketsById.get(evidenceId).add(marketCode)", self.js)
+        self.assertIn("const evidenceCoversBothEndpoints = evidenceIds.some((id) => selectedEvidenceMarketsById.get(id)?.has(from))", self.js)
+        self.assertIn("&& evidenceIds.some((id) => selectedEvidenceMarketsById.get(id)?.has(to))", self.js)
+        self.assertIn("&& evidenceMatchesSelectedTrend && evidenceCoversBothEndpoints", self.js)
+
     def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
         self.assertIn('...coverage.map(country => country.region)', self.js)
         self.assertIn('render(root, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);', self.js)

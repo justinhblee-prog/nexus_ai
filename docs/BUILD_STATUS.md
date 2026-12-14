@@ -1,3 +1,12 @@
+## Latest global map endpoint-evidence validation — 2026-12-14
+
+- PR #175 global diffusion map now verifies that the relationship's cited immutable evidence IDs themselves cover both endpoint markets. Separate, unrelated observations from the second market cannot complete a route.
+- Added a focused UI contract regression test.
+- Code/test commit and exact-head CI status are recorded in the development ledger after the GitHub run completes.
+- No live database operation, migration, provider request, deployment, merge, or worker activation.
+
+---
+
 ## Latest Studio project identifier validation — 2026-12-14
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.

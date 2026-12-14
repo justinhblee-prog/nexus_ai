@@ -646,11 +646,18 @@
 
       // A timestamp sequence is not a relationship. Draw a directional arc only when
       // the API supplies an explicit, source-backed relationship with immutable evidence IDs.
-      const selectedEvidenceIds = new Set((Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])
-        .map((entry) => typeof entry?.evidence_id === "string" ? entry.evidence_id.trim() : "")
-        .filter(Boolean));
-      const selectedEvidenceMarkets = new Set((Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])
-        .map((entry) => String(entry?.region || "").trim().toUpperCase()).filter((code) => /^[A-Z]{2}$/.test(code)));
+      const selectedEvidenceIds = new Set();
+      const selectedEvidenceMarkets = new Set();
+      const selectedEvidenceMarketsById = new Map();
+      for (const entry of (Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])) {
+        const evidenceId = typeof entry?.evidence_id === "string" ? entry.evidence_id.trim() : "";
+        const marketCode = String(entry?.region || "").trim().toUpperCase();
+        if (!evidenceId || !/^[A-Z]{2}$/.test(marketCode)) continue;
+        selectedEvidenceIds.add(evidenceId);
+        selectedEvidenceMarkets.add(marketCode);
+        if (!selectedEvidenceMarketsById.has(evidenceId)) selectedEvidenceMarketsById.set(evidenceId, new Set());
+        selectedEvidenceMarketsById.get(evidenceId).add(marketCode);
+      }
       // Relationship rows are workspace-wide; only show one on this trend when its
       // immutable evidence IDs overlap this trend's own market observations and both
       // endpoints are represented in that same evidence set.
@@ -661,9 +668,13 @@
           const evidenceIds = Array.isArray(relationship?.evidence_ids)
             ? relationship.evidence_ids.filter((id) => typeof id === "string" && id.trim()) : [];
           const evidenceMatchesSelectedTrend = evidenceIds.length >= 2 && evidenceIds.every((id) => selectedEvidenceIds.has(id));
+          // The relationship's own immutable evidence IDs must cover both endpoint
+          // markets; unrelated evidence from the second market cannot complete a route.
+          const evidenceCoversBothEndpoints = evidenceIds.some((id) => selectedEvidenceMarketsById.get(id)?.has(from))
+            && evidenceIds.some((id) => selectedEvidenceMarketsById.get(id)?.has(to));
           return from !== to && NEXUS_MARKET_COORDINATES[from] && NEXUS_MARKET_COORDINATES[to]
             && selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)
-            && evidenceMatchesSelectedTrend
+            && evidenceMatchesSelectedTrend && evidenceCoversBothEndpoints
             && ["source_link", "documented_association"].includes(relationship?.kind)
             && relationship?.status === "observed_relationship" && evidenceIds.length >= 2;
         });

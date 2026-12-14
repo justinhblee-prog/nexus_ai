@@ -1,3 +1,12 @@
+## NEXUS-GLOBAL-MAP-RELATIONSHIP-ENDPOINT-EVIDENCE-GUARD-20261214
+
+- **Status: IMPLEMENTED — exact-head CI verified separately after commit.**
+- Tightened the global map relationship filter: every displayed relationship must cite immutable evidence IDs that individually map to both endpoint markets. Merely having unrelated KR and US observations on the selected trend no longer allows a relationship supported only by KR evidence IDs to draw a KR→US route.
+- Added a UI contract regression test for the two-endpoint evidence requirement.
+- No data, database, provider, or deployment operation was performed.
+
+---
+
 ## NEXUS-STUDIO-PROJECT-IDENTIFIER-CANONICALIZATION-20261214
 
 - **Status: IMPLEMENTED — regression CI SUCCESS at code/test head `8647497f0092eca9e0a805d54415974fcde21885`.**
