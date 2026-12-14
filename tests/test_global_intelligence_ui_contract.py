@@ -190,6 +190,14 @@ def test_replacing_selected_trend_stops_previous_evidence_replay_timer():
     timer_cleanup = source.index("propagationPanel.__nexusStopEvidenceReplay = stopReplay;")
     assert stop_before_replace < replace_panel < timer_cleanup
 
+    stop_body_start = source.index("const stopReplay = () => {", timer_cleanup)
+    stop_body_end = source.index("\n        };", stop_body_start)
+    stop_body = source[stop_body_start:stop_body_end]
+    assert "window.clearInterval(replayTimer)" in stop_body
+    assert "replayTimer = null;" in stop_body
+    assert 'play.setAttribute("aria-pressed", "false")' in stop_body
+    assert 'play.textContent = tr("재생")' in stop_body
+
 
 def test_cross_market_evidence_cards_expose_immutable_observation_ids():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
