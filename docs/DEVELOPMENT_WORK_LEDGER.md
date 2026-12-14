@@ -2420,3 +2420,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Added regression tests for null and omitted job results; both expect HTTP 502 and fail closed.
 - Code/test commit: `c26ed77464dab54e3db38e396c60741e23917095`. No local execution is claimed; GitHub Actions for this exact content-API commit had not appeared at documentation time.
 - No live database mutation, worker activation, provider action, deployment, merge, main write, or force-push.
+
+
+## YOUTUBE-ONLY-ACCOUNT-CONNECTION-UI-20261214
+
+- **Status: IMPLEMENTED; browser-mock verification SUCCESS.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Account Settings now exposes only the YouTube connect action while TikTok provider approval remains outstanding. The final provider-catalogue visibility pass also suppresses TikTok even when its OAuth adapter/configuration reports connectable; this prevents an earlier UI visibility assignment from re-enabling the button.
+- Extended `integration_tests/workspace_market_studio_smoke.mjs` to mock a connectable YouTube/TikTok catalogue, assert TikTok stays hidden, click YouTube connect, verify the authenticated `POST /youtube/connect` request, and follow the allow-listed Google OAuth authorization URL.
+- Application commit: `d03692a83192de9ff1d5b32337a2212244a6aac0`; browser regression commit / current exact head: `4984f437b9fa3b4ad2e13962911dae8297bcf3b8`.
+- Exact-head GitHub Actions run `49335553794`: `change-scope` SUCCESS and `validate` SUCCESS, including real Playwright static-preview browser interactions and screenshot upload. Render integration and Windows backup/restore were skipped by change-scope; unrelated regression suites were not run. The test uses mocked OAuth; real Google consent and signed-in account acceptance remain external E2E gates.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No live Supabase change, worker activation, real provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
