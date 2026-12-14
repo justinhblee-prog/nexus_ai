@@ -317,5 +317,14 @@ class StudioTimelineUiContractTests(unittest.TestCase):
                 self.assertIn(korean, self.workspace)
 
 
+    def test_voice_preview_response_is_scoped_to_originating_workspace_and_latest_request(self):
+        self.assertIn("let studioVoicePreviewRequestId=0", self.workspace)
+        self.assertIn("requestId=++studioVoicePreviewRequestId,workspaceId=active.workspace_id", self.workspace)
+        self.assertIn("encodeURIComponent(workspaceId)+'/voice-preview'", self.workspace)
+        self.assertIn("requestId!==studioVoicePreviewRequestId||active.workspace_id!==workspaceId", self.workspace)
+        self.assertIn("requestId===studioVoicePreviewRequestId&&active.workspace_id===workspaceId", self.workspace)
+        self.assertIn("if(requestId===studioVoicePreviewRequestId){button.disabled=false", self.workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
