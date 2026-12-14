@@ -535,13 +535,13 @@ try {
     response.url().endsWith("/studio-project/commands") &&
     response.request().method() === "POST"
   );
-  await uploadedClipDelete.first().click();
-  const clipCommand = await clipCommandResponse;
-  if (!clipCommand.ok()) throw new Error("Timeline clip deletion command was rejected");
   const clipCleanupResponse = page.waitForResponse(response =>
     response.url().includes("/studio-assets/" + uploadedStudioAssetId) &&
     response.request().method() === "DELETE"
   );
+  await uploadedClipDelete.first().click();
+  const clipCommand = await clipCommandResponse;
+  if (!clipCommand.ok()) throw new Error("Timeline clip deletion command was rejected");
   const clipCleanup = await clipCleanupResponse;
   if (!clipCleanup.ok()) throw new Error("Timeline clip deletion did not clean up its private media object");
   await page.locator("#studio-media-bin-refresh").click();

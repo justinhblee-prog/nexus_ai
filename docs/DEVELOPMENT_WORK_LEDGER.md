@@ -1,3 +1,12 @@
+## NEXUS-STUDIO-CLIP-CLEANUP-SMOKE-RESPONSE-RACE-FIX-20261214
+
+- **Status: IMPLEMENTED — focused browser CI rerun pending.**
+- The smoke test now subscribes to both the timeline command POST and follow-up private-asset DELETE before clicking the clip delete button. This prevents missing the cleanup response if it is emitted immediately after the command response.
+- The selector remains scoped to the uploaded asset row; command rejection and cleanup failure remain separately observable.
+- No production data or storage was touched.
+
+---
+
 ## NEXUS-STUDIO-CLIP-CLEANUP-SMOKE-ORDER-FIX-20261214
 
 - **Status: IMPLEMENTED — focused browser CI rerun pending.**

@@ -1,5 +1,14 @@
 ## Latest Creator Studio browser smoke follow-up — 2026-12-14
 
+- CI run `49285021466` reached the uploaded-clip deletion click but timed out waiting for the private-asset DELETE.
+- The smoke now registers both command and cleanup response listeners before the click, eliminating the test's response-subscription race. Uploaded asset row targeting is retained.
+- Focused browser CI pending. No local test execution is claimed.
+- No deployment, merge, live DB/storage mutation, worker activation, or provider action.
+
+---
+
+## Latest Creator Studio browser smoke follow-up — 2026-12-14
+
 - CI run `49285021466` failed in the Studio browser smoke: the uploaded-clip deletion click completed but the test timed out waiting for the subsequent private-asset DELETE response.
 - Updated the smoke to await the timeline command POST before registering the cleanup-response wait; this isolates a possible response-listener race and retains the uploaded-asset-specific row targeting.
 - New focused browser CI pending. No local test execution is claimed.
