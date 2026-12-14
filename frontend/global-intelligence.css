@@ -1018,6 +1018,8 @@
 @keyframes ngi-route-reveal{to{stroke-dashoffset:0}}
 @keyframes ngi-route-flow{to{stroke-dashoffset:-.06}}
 @media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-propagation-route{stroke-dasharray:7 7;stroke-dashoffset:0;animation:none}}
+#global-intelligence-root .ngi-propagation-particle{pointer-events:none;fill:#e5fbff;filter:drop-shadow(0 0 5px #63d9ff)}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-propagation-particle{display:none}}
 
 
 /* Global word-cloud map: the map and observed vocabulary dominate the first viewport. */
