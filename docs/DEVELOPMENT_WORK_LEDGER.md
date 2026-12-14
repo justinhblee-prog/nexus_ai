@@ -2285,3 +2285,12 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Restored three production-approval regression tests to the unittest class in `tests/test_hosted_approval_api.py`; they had been placed after the `unittest.main()` guard and therefore were not discovered by normal test discovery.
 - Coverage restored for required-mode access without service-role-only settings, fail-closed delegated review when the member-scoped context RPC is unavailable, and delegated review using the minimal member-scoped context RPC.
 - Code commit: `0102c36c7f20ceb9287169867ebb1bed2d38563b`. No database, provider, or deployment action was performed.
+
+
+## NEXUS-CROSS-MARKET-UNIFORM-CLOCK-GUARD-20261214
+
+- **Status: IMPLEMENTED — exact-head CI not yet available.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Hardened cross-market observation-gap reporting: the global first-observation comparison is now withheld unless every included market uses the same recognized timestamp basis. Previously, the comparison checked only the two earliest markets and could overlook a third market whose timestamp came from an incomparable clock.
+- Added focused regression coverage for mixed clocks, unknown/malformed clock metadata, and the valid all-markets-same-clock case.
+- Code/test commit: `b2167c1177d6fbbd46315e574df522ca9d77031f`. GitHub Actions returned no workflow runs for this content-API commit at the time of recording; exact-head CI remains **NOT VERIFIED**. No local test execution is claimed.
+- No live database read/write beyond existing CI mocks, migration, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.

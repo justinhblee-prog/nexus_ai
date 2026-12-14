@@ -1305,3 +1305,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - All three required jobs completed SUCCESS: `validate`, `render-integration`, and `Windows encrypted backup and isolated restore`.
 - The growth-history ordering regression is now CI-verified at the exact current PR head. This validates the automated checks only; it does not authorize live database changes, collector activation, provider requests/publication, deployment, or merge.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No main write, force-push, history rewrite, or paid upgrade.
+
+
+## Latest change — cross-market timestamp comparability (2026-12-14)
+
+- Commit: `b2167c1177d6fbbd46315e574df522ca9d77031f` on PR #175.
+- Cross-market first-observation gap is now withheld unless all included markets have one identical, recognized timestamp basis. This prevents a third market with an incomparable clock from being silently ignored when calculating the displayed gap.
+- Added three focused regression cases (mixed recognized bases, malformed/unknown basis, and all markets sharing one basis).
+- Exact-head GitHub Actions: **not available at update time**; no local execution is claimed. PR remains OPEN / DRAFT / UNMERGED. No live DB operation or deployment.
