@@ -79,6 +79,11 @@ def test_unconfigured_country_does_not_show_invented_market_signals():
 
     assert "국가 경계만 표시하며 수집 신호를 추정하지 않습니다." in source
     assert 'if (metrics) metrics.innerHTML' in source
+    assert 'const marketWords = detail.querySelector(".ngi-market-word-list");' in source
+    assert 'if (marketWords) marketWords.innerHTML' in source
+    assert 'if (wordInsight) { wordInsight.dataset.i18n = noWords;' in source
+    assert 'if (naverButton) naverButton.disabled = true;' in source
+    assert 'if (naverResults) { naverResults.innerHTML' in source
 
 
 def test_country_intelligence_panel_copy_is_localized():
