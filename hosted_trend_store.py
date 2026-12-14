@@ -454,7 +454,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         region = str(observation.get("region") or "").strip().upper()
         topic = " ".join(str(observation.get("topic") or "").casefold().split())
         source_identity = _source_identity(observation)
-        if not stamp or not region or not topic:
+        # The country-market time series must not count GLOBAL, UN, or
+        # unrecognized provider scopes as countries. Those scopes may remain
+        # in source inventory, but they cannot inflate map replay or market counts.
+        if not stamp or region not in REGIONS or not topic:
             continue
         day = stamp.date().isoformat()
         bucket = timeseries_buckets.setdefault((day, region), {
