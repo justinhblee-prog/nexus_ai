@@ -408,6 +408,10 @@ try {
   if (!selectedCountryDetail.includes("대한민국") || !selectedCountryDetail.includes("Korea AI Creator Trend")) {
     throw new Error("Country selection did not update the right-side market detail panel");
   }
+  await radar.locator('[data-cross-topic="Korea AI Creator Trend"]').click();
+  await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').waitFor({ state: "attached" });
+  const routeEvidenceCount = await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').getAttribute("data-evidence-count");
+  if (routeEvidenceCount !== "2") throw new Error("Map did not render the explicit two-evidence KR → US relationship for the selected trend");
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
   if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
@@ -436,10 +440,6 @@ try {
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||
       await page.locator("#studio-title").inputValue() !== "Korea AI Creator Trend") throw new Error("Approved trend was not transferred into the Studio brief");
-  await radar.locator('[data-cross-topic="Korea AI Creator Trend"]').click();
-  await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').waitFor({ state: "attached" });
-  const routeEvidenceCount = await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').getAttribute("data-evidence-count");
-  if (routeEvidenceCount !== "2") throw new Error("Map did not render the explicit two-evidence KR → US relationship for the selected trend");
   const sourceContext = await page.locator("#studio-source-context").innerText();
   if (!sourceContext.includes("KR") || !sourceContext.includes("Google Trends KR") ||
       !sourceContext.includes("Approximate traffic") || !sourceContext.includes("82")) {
