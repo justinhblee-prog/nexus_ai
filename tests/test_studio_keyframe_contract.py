@@ -129,6 +129,30 @@ class StudioKeyframeContractTests(unittest.TestCase):
         with self.assertRaises(ProjectValidationError):
             validate_project_document(document)
 
+    def test_keyframe_values_respect_property_specific_render_ranges(self):
+        invalid_frames = (
+            {"id": "kf-opacity-low", "at_ms": 10, "property": "opacity", "value": -0.01},
+            {"id": "kf-opacity-high", "at_ms": 10, "property": "opacity", "value": 1.01},
+            {"id": "kf-scale-low", "at_ms": 10, "property": "scale_x", "value": 0},
+            {"id": "kf-scale-high", "at_ms": 10, "property": "scale_y", "value": 20.01},
+            {"id": "kf-rotation", "at_ms": 10, "property": "rotation", "value": 36001},
+        )
+        for frame in invalid_frames:
+            document = project()
+            document["tracks"][0]["clips"][0]["keyframes"] = [frame]
+            with self.subTest(frame=frame), self.assertRaises(ProjectValidationError):
+                validate_project_document(document)
+
+        for prop, value in (("opacity", 0.5), ("scale_x", 20), ("scale_y", 0.01),
+                            ("position_x", -100000), ("position_y", 100000),
+                            ("rotation", -36000)):
+            with self.subTest(prop=prop, value=value):
+                result = apply_timeline_command(project(), {
+                    "type": "keyframe_upsert", "track_id": "video-track", "clip_id": "clip-1",
+                    "keyframe_id": f"kf-{prop}", "at_ms": 100, "property": prop, "value": value,
+                })
+                self.assertEqual(result["tracks"][0]["clips"][0]["keyframes"][0]["value"], value)
+
     def test_keyframe_commands_reject_out_of_clip_time_and_unsupported_properties(self):
         for command in (
             {"type": "keyframe_upsert", "keyframe_id": "kf-1", "at_ms": 5001, "property": "opacity", "value": 1},
