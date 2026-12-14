@@ -343,6 +343,26 @@ class NaverDataLabAdapterTests(unittest.TestCase):
                 guard.assert_not_called()
                 session.post.assert_not_called()
 
+    def test_rejects_malformed_provider_keyword_and_title_metadata(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        session.post.return_value = response
+        invalid_results = (
+            {"title": "AI", "keywords": ["AI", None], "data": []},
+            {"title": "AI", "keywords": ["A\\x00I"], "data": []},
+            {"title": "AI" * 51, "keywords": ["AI"], "data": []},
+            {"title": "AI\\x7f", "keywords": ["AI"], "data": []},
+        )
+        for row in invalid_results:
+            with self.subTest(row=row):
+                response.json.return_value = {"results": [row]}
+                with self.assertRaises(naver_datalab.NaverDataLabError):
+                    naver_datalab.fetch_naver_datalab_trends(
+                        self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                        budget_guard=lambda *_: True, session=session,
+                    )
+
+
     def test_rejects_provider_keyword_metadata_over_limit(self):
         session = Mock()
         response = Mock(status_code=200)
