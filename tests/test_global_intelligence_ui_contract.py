@@ -624,6 +624,9 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert 'ngi-propagation-route is-evidence-backed' in source
     assert 'const isDirectedSourceLink = relationship.kind === "source_link"' in source
     assert 'data-relationship-kind="${esc(relationship.kind)}"' in source
+    assert '<animateMotion dur="4s" begin="${revealDelay}ms" repeatCount="indefinite" rotate="auto"><mpath href="#${routeId}"></mpath></animateMotion>' in source
+    assert ".ngi-propagation-particle{pointer-events:none" in styles
+    assert "@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-propagation-particle{display:none}}" in styles
     assert 'marker-end="url(#ngi-map-route-arrow)"' in source
     assert 'tabindex="0" focusable="true" role="img" aria-label="${esc(title)}"' in source
     assert 'data-map-propagation-routes aria-hidden="true"' not in source
