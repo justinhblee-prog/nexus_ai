@@ -2441,3 +2441,11 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact PR head: `417caf6f63a407ba427c69aa54aae605a07f49b6`; GitHub Actions run `49339506579`: `change-scope` SUCCESS and `validate` SUCCESS (regression suite: 1,367 tests; exact-head run passed). Render integration and Windows backup/restore were skipped by change-scope because this was a frontend-only change.
 - Previous exact-head run `49339154752` failed only because five pre-existing source-contract assertions still expected stale-inclusive counts; those assertions were updated to match the new fresh-only behavior. No product behavior test failure remained in the successful exact-head run.
 - No live database mutation, worker activation, provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## GLOBAL-MAP-FRESH-SIGNAL-STATUS-ALIGNMENT-20261215
+
+- Follow-up to `GLOBAL-MAP-FRESH-SIGNAL-ONLY-20261215`: tightened the frontend freshness predicate to require both `stale !== true` and `source_status === success`, matching the backend's `fresh_signal_count` definition. Rows with unknown/failed source health are no longer eligible for current momentum, word-cloud, or NAVER comparison metrics.
+- Expanded `docs/global-intelligence-api.md` with the market-coverage contract: total vs fresh vs stale row counts, source-health counts, coverage states, and the requirement to use fresh counts for current map metrics.
+- Exact-head commit before this ledger entry: `16add54ec0d64e19497e5c48837946dae3b4c19a`; workflow run `49339939989`: `change-scope` and `validate` SUCCESS. This run covered the latest freshness predicate, updated contract tests, and API documentation.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No live DB writes, collector activation, provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
