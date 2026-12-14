@@ -1,3 +1,14 @@
+## NEXUS-STUDIO-SHARED-ASSET-REFERENCE-CLEANUP-SMOKE-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.**
+- Hosted Studio browser smoke now seeds two timeline clips that reference one uploaded private asset.
+- Deleting the first reference must leave the asset in the media bin and must not call the private-asset DELETE endpoint.
+- Deleting the final reference must call DELETE, remove the asset from the bin, and persist the next project revision.
+- This exercises shared-asset lifecycle safety through the actual workspace UI and mocked hosted API.
+- No production storage/database mutation or deployment.
+
+---
+
 ## NEXUS-INTELLIGENCE-NULL-STALE-FLAG-FALLBACK-20261214
 
 - **Status: IMPLEMENTED — exact-head CI running.**
