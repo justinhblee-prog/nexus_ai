@@ -101,7 +101,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
 
     def test_global_diffusion_evidence_and_playback_copy_is_localized(self):
         i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-        for phrase in ("관측 기록 타임라인", "시간순 정렬 · 전파 경로 아님", "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다.", "출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다.", "관측 순서 탐색"):
+        for phrase in ("관측 기록 타임라인", "시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님", "지도 경로는 출처 관측 시각이 제공된 시장의 시간순 관측 연결입니다.", "출처 관측 시각이 포함된 복수 시장 기록이 부족해 지도 경로를 표시하지 않습니다.", "관측 순서 탐색"):
             self.assertIn(phrase, i18n)
         self.assertIn('dictionaries.en[ko] = values[0]', i18n)
         self.assertIn('dictionaries.ja[ko] = values[1]', i18n)
