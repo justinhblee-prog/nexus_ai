@@ -2061,3 +2061,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** implementation 866e627aff4eaead55f4c29d7fab9363a408005c; tests 3c3a06d7fc486fe2878ca22b9b2693daa5dccace.
 - **Validation:** exact-HEAD CI has not been observed; keep status UNVERIFIED until the required workflows pass.
 - **Safety:** no NAVER request, credential/configuration change, Supabase write/migration, worker activation, deployment, merge, or publishing.
+
+
+## NEXUS-PR175-STUDIO-MEDIA-QUOTA-BOUNDARY-TESTS-20261214
+
+- Status: TEST COVERAGE ADDED — exact-head CI pending. PR #175 branch only.
+- Audited the hosted Studio upload path and its registration migration. The API's early checks are a user-facing fast rejection; the SQL register_hosted_studio_asset RPC locks the job row and is the authoritative serialized 32-asset / 250 MiB quota boundary. Concurrent uploads cannot bypass the database cap.
+- Added two API regression tests: an already-full job rejects before multipart parsing/storage initialization, and an upload that would cross the aggregate 250 MiB limit rejects before storage upload and closes the incoming file.
+- Test commit: 6584054f3999d2c423620475fa1bc20193f5dbd4.
+- Exact-head CI has not yet been verified. No local test execution is claimed.
+- No live Supabase request/write/migration, worker activation, provider request/publication, deployment, merge, main-branch write, force-push/history rewrite, or paid upgrade.
