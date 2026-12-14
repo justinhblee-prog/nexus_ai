@@ -255,6 +255,14 @@
  dictionaries.en["클립 시작 기준 키프레임 시간(ms)"]="Keyframe time from clip start (ms)"; dictionaries.ja["클립 시작 기준 키프레임 시간(ms)"]="クリップ開始からのキーフレーム時間 (ms)";
  dictionaries.en["키프레임 값"]="Keyframe value"; dictionaries.ja["키프레임 값"]="キーフレーム値";
 
+ dictionaries.en["국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."]="Shows country signals and propagation paths only when supported by verified evidence. Keyword analysis appears below, separately from the map."; dictionaries.ja["국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."]="国別シグナルと根拠が確認された伝播経路を表示します。キーワード分析は地図とは分けて下部に表示します。";
+ dictionaries.en["시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다."]="Market time differences are not calculated because timestamp bases differ or are missing."; dictionaries.ja["시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다."]="時刻の基準が異なるか欠落しているため、市場間の時間差は計算しません。";
+ dictionaries.en["비교 가능한 시장 관측 기록이 2개 미만입니다."]="Fewer than two markets have comparable observations."; dictionaries.ja["비교 가능한 시장 관측 기록이 2개 미만입니다."]="比較可能な市場観測記録が2件未満です。";
+ dictionaries.en["지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다."]="Map connections are shown only for relationships with explicit source links and verified evidence IDs."; dictionaries.ja["지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다."]="地図上の接続線は、明示的な出典リンクと確認済み根拠IDがある関係のみ表示します。";
+ dictionaries.en["국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다."]="No propagation path is drawn because there is no evidence linking the markets. The observation timeline is shown separately."; dictionaries.ja["국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다."]="市場間を結ぶ根拠がないため、地図に伝播経路は描画しません。観測タイムラインは別途表示します。";
+ dictionaries.en["이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."]="This connection is a market relationship documented in a source; it does not prove actual spread or causation."; dictionaries.ja["이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."]="この接続は出典に記録された市場間の関係であり、実際の拡散や因果関係を証明するものではありません。";
+ dictionaries.en["검증된 시장 관계"]="Verified market relationships"; dictionaries.ja["검증된 시장 관계"]="検証済み市場間関係";
+ dictionaries.en["시간순 재생은 전파 경로를 뜻하지 않습니다."]="Chronological playback does not represent a propagation path."; dictionaries.ja["시간순 재생은 전파 경로를 뜻하지 않습니다."]="時系列再生は伝播経路を意味しません。";
  function translateText(core){
   if(activeLocale==='ko')return core;
   const exact=dictionaries[activeLocale]?.[core];
