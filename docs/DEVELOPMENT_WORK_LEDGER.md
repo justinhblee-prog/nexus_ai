@@ -1,3 +1,14 @@
+## NEXUS-STUDIO-PROJECT-SERIALIZED-SIZE-GUARD-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Fixed the hosted Studio project 2 MiB request guard. It previously measured Python's `str(dict)` representation, which can be materially smaller than the actual compact JSON payload when captions contain many double quotes. The API now measures UTF-8 bytes of compact JSON with non-ASCII characters preserved.
+- Added a regression test with 600 valid caption cues containing quote-heavy text. Its compact JSON payload is 2,439,029 bytes while the Python representation is 1,243,875 bytes; the API must return HTTP 413 before any Supabase RPC.
+- Commits: API fix `c1d6a9699d354fd5a13534ec42dd961a0b624fc3`; regression test `e2b70d6bfd50a77689058ebc38f237baeebe4a5f`.
+- No local test execution is claimed. Exact-head GitHub Actions status is pending verification.
+- No live Supabase operation, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-MARKET-RELATIONSHIP-CONCURRENT-EVIDENCE-MUTATION-GUARD-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
