@@ -392,8 +392,10 @@
         const url = safeUrl(entry.source_url);
         const title = [entry.region, entry.topic].filter(Boolean).join(" · ");
         const isSourceObservation = entry.timestamp_basis === "source_observed_at";
-        const timestampBasisLabel = isSourceObservation
-          ? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";
+        const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"
+          ? "출처 관측 시각"
+          : entry.timestamp_basis === "signal_record_created_at"
+            ? "신호 저장 시각 · 출처 관측 시각 미제공" : "혼합 시간 기준";
         const timestampMarkup = entry.recorded_at
           ? `<small>${esc(timestampBasisLabel)} · ${esc(recordedTimeLabel(entry.recorded_at))}</small>` : "";
         const evidenceId = typeof entry.evidence_id === "string" && entry.evidence_id.trim() ? entry.evidence_id.trim() : "";
@@ -627,8 +629,10 @@
           // Provider-observed timestamps and NEXUS record-created timestamps are
           // separate clocks. Group by basis before sorting; never interleave them
           // into a single apparent cross-market chronology.
-          const aBasis = a.timestamp_basis === "source_observed_at" ? 0 : 1;
-          const bBasis = b.timestamp_basis === "source_observed_at" ? 0 : 1;
+          const clockOrder = (basis) => basis === "source_observed_at" ? 0
+            : basis === "signal_record_created_at" ? 1 : 2;
+          const aBasis = clockOrder(a.timestamp_basis);
+          const bBasis = clockOrder(b.timestamp_basis);
           if (aBasis !== bBasis) return aBasis - bBasis;
           const aValid = Number.isFinite(a._time), bValid = Number.isFinite(b._time);
           if (aValid !== bValid) return aValid ? -1 : 1;
