@@ -1,5 +1,9 @@
 import importlib.util
+import json
+import os
+import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).resolve().parents[1] / "scripts" / "curate_market_relationship.py"
@@ -111,6 +115,29 @@ class MarketRelationshipWriterTests(unittest.TestCase):
             MODULE.validate_supabase_base_url("https://project.supabase.co/"),
             "https://project.supabase.co",
         )
+
+    def test_dry_run_never_persists_even_when_write_environment_is_configured(self):
+        with tempfile.TemporaryDirectory() as directory:
+            candidate_path = Path(directory) / "candidate.json"
+            candidate_path.write_text(json.dumps(self.candidate()), encoding="utf-8")
+            with patch.dict(os.environ, {
+                "NEXUS_MARKET_RELATIONSHIP_WRITE_ENABLED": "true",
+                "NEXUS_SUPABASE_URL": "https://project.supabase.co",
+                "SUPABASE_SERVICE_ROLE_KEY": "test-only",
+            }), patch.object(MODULE, "persist") as persist:
+                self.assertEqual(MODULE.main([str(candidate_path)]), 0)
+                persist.assert_not_called()
+
+    def test_apply_requires_secondary_write_opt_in_before_network_or_database_access(self):
+        with tempfile.TemporaryDirectory() as directory:
+            candidate_path = Path(directory) / "candidate.json"
+            candidate_path.write_text(json.dumps(self.candidate()), encoding="utf-8")
+            with patch.dict(os.environ, {
+                "NEXUS_SUPABASE_URL": "https://project.supabase.co",
+                "SUPABASE_SERVICE_ROLE_KEY": "test-only",
+            }, clear=True), patch.object(MODULE, "persist") as persist:
+                self.assertEqual(MODULE.main([str(candidate_path), "--apply"]), 2)
+                persist.assert_not_called()
 
     def test_requires_review_note(self):
         candidate = self.candidate()
