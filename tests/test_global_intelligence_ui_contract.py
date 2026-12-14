@@ -190,6 +190,14 @@ def test_cross_market_evidence_cards_expose_immutable_observation_ids():
     assert source.count('ID: ${esc(evidenceId)}') >= 2
 
 
+def test_evidence_backed_map_routes_have_visible_keyboard_focus():
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert 'tabindex="0" focusable="true" role="img" aria-label="${esc(title)}"' in source
+    assert ".ngi-propagation-route:focus-visible{stroke:#fff;stroke-width:4" in styles
+
+
 def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
