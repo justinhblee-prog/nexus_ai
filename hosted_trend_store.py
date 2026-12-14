@@ -600,16 +600,25 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         item["stale"] = status != "success"
         # Reuse the same URL-first, source-fallback key used for indexing.
         key = history_key(item)
-        history = sorted(history_by_key.get(key, []), key=lambda pair: pair[0])[-7:] if key else []
+        all_history = history_by_key.get(key, []) if key else []
+        history = sorted(all_history, key=lambda pair: pair[0])[-7:]
         item["history"] = [{
             "observed_at": observation.get("observed_at"),
+            "timestamp_basis": _observation_timestamp_basis(observation),
             "source_score": observation.get("source_score"),
             "source_score_label": observation.get("source_score_label"),
             "source_rank": observation.get("source_rank"),
         } for _, observation in history]
+        # Current hosted scan values are timestamped at NEXUS record time.
+        # A provider-observed timestamp cannot be ordered against that clock
+        # to select a previous score, even when the metric label matches.
+        record_time_history = [
+            pair for pair in all_history
+            if _observation_timestamp_basis(pair[1]) == "signal_record_created_at"
+        ]
         item["growth_pct"] = None
-        if not item["stale"] and current_scan_at and len(history) >= 2:
-            previous = next((obs for stamp, obs in reversed(history) if stamp < current_scan_at), None)
+        if not item["stale"] and current_scan_at and len(record_time_history) >= 2:
+            previous = next((obs for stamp, obs in reversed(record_time_history) if stamp < current_scan_at), None)
             current_score = item.get("source_score")
             previous_score = previous.get("source_score") if previous else None
             current_label = item.get("source_score_label")
