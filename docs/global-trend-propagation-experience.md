@@ -265,3 +265,8 @@ The current branch code is verified, but the existing Preview alias still resolv
 - The additive migration `20261214190000_nexus_observation_timestamp_basis.sql` backfills existing observation rows as NEXUS record time. The dashboard labels the clock basis and only compares markets on a matching basis; this ordering remains descriptive, never causal.
 - Exact application/test HEAD `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`; CI run `49210680325` passed validation, browser/runtime checks, Windows backup/restore, and production-image MP4 render integration.
 - Migration is not applied to live Supabase; worker remains disabled and no live provider request or write was made.
+
+
+## 2026-12-14 — Market replay clock-basis guard
+
+Daily market observation totals remain available as recorded counts. Day-over-day percentage changes are withheld whenever either day mixes clock types or adjacent days use different timestamp bases. The replay row identifies source-observed time versus NEXUS record time, and all unavailable states are localized. This is a descriptive data-quality guard; it does not imply propagation.
