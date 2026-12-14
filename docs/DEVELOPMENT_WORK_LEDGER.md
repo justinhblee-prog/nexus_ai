@@ -2237,3 +2237,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** store `508744c3a0265eb881b3ff9b5c76cddb2375910a`; tests `bbad8beb365a9b3df1e045b697a432e8336a1346`.
 - **Validation:** latest exact-head CI pending; no local test result claimed.
 - **Safety:** no live database mutation/migration, collector activation, provider request, publishing, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-GROWTH-LATEST-COMPARABLE-SAMPLE-20261214
+
+- **Status: IMPLEMENTED; exact-head CI pending.**
+- **Finding:** history is fetched from PostgREST in descending timestamp order. The new timestamp-basis filter retained that order, then reversed it while selecting the previous score; this could select the oldest comparable sample rather than the latest one and inflate/understate growth.
+- **Change:** matching `signal_record_created_at` history is now sorted chronologically before selecting the latest prior sample. Provider-observed rows remain excluded from comparisons against NEXUS scan time.
+- **Regression coverage:** fixture mirrors production descending query order, includes a newer source-observed row and two NEXUS record-time rows, and asserts growth uses the latest comparable score (20%, not 50%).
+- **Commits:** store `32c5d2d9974625de440e5e5d26817bc14ad26843`; test `e8d9065a1467f2f5e66fc601d77c87f9177b7483`.
+- **Validation:** exact-head CI pending; no local test result claimed.
+- **Safety:** no live DB migration/write, collector activation, provider request/publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
