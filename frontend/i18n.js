@@ -1083,6 +1083,8 @@
   dictionaries.en["시장별 소스 상태"]="Market source status"; dictionaries.ja["시장별 소스 상태"]="市場別ソース状況";
   dictionaries.en["최근 수집 확인"]="Last collection check"; dictionaries.ja["최근 수집 확인"]="最終収集確認";
   dictionaries.en["실제 신호 관측"]="Observed signal"; dictionaries.ja["실제 신호 관측"]="実際のシグナル観測";
+  dictionaries.en["수집 완료 시각"]="Collection completion time"; dictionaries.ja["수집 완료 시각"]="収集完了時刻";
+  dictionaries.en["신호 저장 시각"]="Signal record time"; dictionaries.ja["신호 저장 시각"]="シグナル記録時刻";
   dictionaries.en["실제 신호 관측 시각 미제공"]="Signal observation time unavailable"; dictionaries.ja["실제 신호 관측 시각 미제공"]="シグナル観測時刻は未提供";
   dictionaries.en["수집 확인 시각 미제공"]="Collection check time unavailable"; dictionaries.ja["수집 확인 시각 미제공"]="収集確認時刻は未提供";
   dictionaries.en["이번 API 응답에 포함된 실행 기록만 표시합니다."]="Only run records included in this API response are shown."; dictionaries.ja["이번 API 응답에 포함된 실행 기록만 표시합니다."]="このAPI応答に含まれる実行記録のみ表示します。";
