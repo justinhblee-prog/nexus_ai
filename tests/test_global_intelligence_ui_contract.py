@@ -1017,3 +1017,16 @@ def test_naver_keyword_groups_respect_provider_keyword_length_limit():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
     assert 'keyword_groups: sourceTopics.map((topic) => { const keyword = topic.slice(0, 100).trim(); return { groupName: keyword, keywords: [keyword] }; })' in source
+
+
+def test_market_replay_discloses_timestamp_basis_and_blocks_mixed_clock_comparisons():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locales = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    assert 'row.comparison_status === "incomparable_timestamp_basis"' in source
+    assert 'row.comparison_status === "mixed_or_missing_timestamp_basis"' in source
+    assert 'row.timestamp_basis === "source_observed_at"' in source
+    assert 'row.timestamp_basis === "signal_record_created_at"' in source
+    for phrase in ("시간 기준 불일치", "출처 관측 시각", "NEXUS 저장 시각", "혼합 시간 기준"):
+        assert f'dictionaries.en["{phrase}"]' in locales
+        assert f'dictionaries.ja["{phrase}"]' in locales
