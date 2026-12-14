@@ -624,6 +624,7 @@ def test_selected_trend_draws_only_explicit_evidence_backed_market_relationships
     assert 'ngi-propagation-route is-evidence-backed' in source
     assert 'const isDirectedSourceLink = relationship.kind === "source_link"' in source
     assert 'data-relationship-kind="${esc(relationship.kind)}"' in source
+    assert "const particleMarkup = isDirectedSourceLink" in source
     assert '<animateMotion dur="4s" begin="${revealDelay}ms" repeatCount="indefinite" rotate="auto"><mpath href="#${routeId}"></mpath></animateMotion>' in source
     assert ".ngi-propagation-particle{pointer-events:none" in styles
     assert "@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-propagation-particle{display:none}}" in styles
