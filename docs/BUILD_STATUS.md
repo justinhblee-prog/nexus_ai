@@ -1433,3 +1433,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Hosted approve/reject routes now return HTTP 502 unless the atomic review RPC includes a job object, preventing false success when the RPC response omits the state-transition result.
 - Added two focused regression tests for null/missing job payloads.
 - Exact-head CI: not yet available at update time; no local test run is claimed. PR remains OPEN / DRAFT / UNMERGED; no DB mutation or deployment.
+
+## 2026-12-14 — Single-sample comparable growth baseline
+
+- Review found that growth calculation required at least two historical NEXUS record-time observations even though the calculation selects one latest prior sample and compares it with the current successful scan.
+- Relaxed the guard to require at least one comparable prior record-time observation. Provider-observed timestamps remain excluded from comparisons against the current NEXUS scan clock.
+- Added a regression test with exactly one prior matching sample; expected growth is calculated from that sample.
+- Code commits: test `24c78e3dc5c0c6b4905aa71dfe45c73ffa962bb3`; implementation `baf8b6b70aece0e9e0490602f92871650a729438`.
+- Exact-head CI has not yet been verified for this increment. No live Supabase migration/write, collector activation, provider request/publication, Vercel deployment, merge, main-branch write, force-push, or history rewrite was performed.
