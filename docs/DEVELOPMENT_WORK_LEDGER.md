@@ -1,3 +1,12 @@
+## NEXUS-STUDIO-TTS-WAVEFORM-NUMERIC-TYPE-VALIDATION-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`.
+- Hardened local Qwen3-TTS waveform parsing to accept only real numeric sample values. Previously, numeric-looking strings and byte strings could be coerced to floats and silently accepted as audio samples; booleans, non-finite values, and invalid values are now rejected consistently.
+- Regression coverage adds numeric strings, byte strings, and complex values alongside the existing boolean/NaN/infinity cases.
+- No model download, local GPU execution, provider request, live DB write/migration, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-ARTICLE-HISTORY-SOURCE-URL-ISOLATION-20261209
 
 - **Status: VERIFIED — exact PR #174 HEAD CI passed.**
