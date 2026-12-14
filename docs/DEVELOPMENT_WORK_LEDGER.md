@@ -2137,3 +2137,15 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** write lock `4b7bcbb21cb09bb49bb8f452d70f0618d48d0a0a`; stale-response unlock `a55f09b6024e9ca71cc94b406dab1e4a5fdeb44d`; unsaved-history guard `c70dd3dee949e31e8003ad2ac1f23036918c2437`; tests `5f862b4bd190211a476716e04f61d3aa34f239dc`, `2f9ee223774f88f74fd93d064bb51971e2261a5d`.
 - **Validation:** static source/contract marker checks only; local tests not executed; exact-HEAD CI pending.
 - **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-CI-VALIDATION-20261214
+
+- **Validated commit:** `d12d4bb9cd0825e35cf23c4f1e6f089004b3e43b` (Studio write-lock/history-guard regression updates).
+- **GitHub Actions run:** `49202502812` — `NEXUS UI and runtime validation`, event `push`, conclusion **SUCCESS**.
+- **validate job:** PASS — Python regression suite (1,322 tests; 14 skipped), browser JavaScript syntax checks, governance checks, benchmark dry-run, and Playwright static-preview browser smoke flows.
+- **render-integration job:** PASS — production runtime Docker image build and real MP4 render/integration tests.
+- **Windows encrypted backup and isolated restore job:** PASS — backup/verification/restore regression suite and Windows ACL command check.
+- An earlier run exposed two stale UI-contract expectations after the expanded unsaved-project warning and write-in-progress guard. The assertions were updated to the intended behavior; the subsequent complete run passed all jobs.
+- **Vercel:** separate deployment status remains rate-limited; no deployment attempted.
+- **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
