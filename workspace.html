@@ -902,7 +902,7 @@ async function loadSocialAccounts(){
  if(!notice||!platformNode||!connectionNode||!channelNode)return;
  platformNode.replaceChildren();connectionNode.replaceChildren();channelNode.replaceChildren();
  const canManage=['owner','admin'].includes(active.member_role);
- $('connect-youtube').hidden=!canManage;$('connect-tiktok').hidden=!canManage;
+ $('connect-youtube').hidden=!canManage;$('connect-tiktok').hidden=true;
  notice.textContent='계정 및 채널 정보를 불러오는 중…';notice.classList.remove('error');
  const base='/api/hosted/workspaces/'+encodeURIComponent(workspaceId);
  const results=await Promise.allSettled([api(base+'/social/platforms'),api(base+'/social/connections'),api(base+'/channels')]);
