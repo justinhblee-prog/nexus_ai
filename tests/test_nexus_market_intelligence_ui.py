@@ -110,6 +110,7 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('class="ngi-route-evidence-list is-empty" role="status"', self.js)
         self.assertIn("검증된 시장 관계", self.js)
         self.assertIn('tr("개 관계")', self.js)
+        self.assertIn('${number(supportedRelationships.length)}${tr("개 관계")}', self.js)
         self.assertIn('dictionaries.en["개 관계"]', i18n)
         self.assertIn("아직 검토·등록된 시장 간 관계가 없습니다.", self.js)
         self.assertIn("동일 제목이나 시간순 관측만으로 관계를 만들지 않습니다.", i18n)
