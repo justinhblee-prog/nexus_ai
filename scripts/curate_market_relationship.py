@@ -36,7 +36,7 @@ def validate_candidate(candidate: dict) -> dict:
     if (
         not source_url
         or len(source_url) > 2048
-        or re.search(r"[\\s\\\\]", source_url)
+        or re.search(r"[\s\\]", source_url)
         or any(ord(char) < 0x20 or ord(char) == 0x7f for char in source_url)
     ):
         raise ValueError("evidence_url must be an HTTPS URL of at most 2,048 characters without whitespace, controls, or backslashes")
@@ -85,7 +85,7 @@ def validate_supabase_base_url(value: str) -> str:
     if (
         not candidate
         or len(candidate) > 512
-        or re.search(r"[\\s\\\\]", candidate)
+        or re.search(r"[\s\\]", candidate)
         or any(ord(char) < 0x20 or ord(char) == 0x7f for char in candidate)
     ):
         raise ValueError("NEXUS_SUPABASE_URL must be a valid HTTPS origin")
