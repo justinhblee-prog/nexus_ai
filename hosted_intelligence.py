@@ -31,7 +31,8 @@ def normalize_source_url(value: Any, limit: int = 2048) -> str:
         return ""
     candidate = value.strip()
     if (not candidate or len(candidate) > limit or candidate != value
-            or any(char.isspace() for char in candidate) or chr(92) in candidate):
+            or any(char.isspace() or ord(char) < 0x20 or ord(char) == 0x7f for char in candidate)
+            or chr(92) in candidate):
         return ""
     from urllib.parse import urlsplit
     try:
