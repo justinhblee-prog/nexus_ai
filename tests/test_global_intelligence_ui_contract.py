@@ -1055,3 +1055,8 @@ def test_selected_market_word_insights_stay_scoped_to_selected_market():
     assert 'const wordSourceTrends = selectedRegion ? selectedMarketTrends : trends;' in source
     assert 'const related = wordSourceTrends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));' in source
 
+def test_stale_naver_request_cannot_reenable_button_after_market_switch():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    assert "if (button.isConnected && currentRegion === region)" in source
+    assert "if (button.isConnected) {\n          button.disabled = false;" not in source
