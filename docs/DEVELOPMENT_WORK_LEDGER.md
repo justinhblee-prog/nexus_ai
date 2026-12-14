@@ -2468,3 +2468,12 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Added regression coverage for shared source names across KR/US, region-filtered PostgREST cleanup, unsupported region input, and region-matched observation persistence. Updated worker capacity and URL-sanitization fixtures to include explicit market health.
 - Exact test run `49342453606` — `validate` SUCCESS; full regression suite: 1,369 tests, no failures (16 skipped). The earlier run `49342181851` exposed three fixtures that lacked explicit region metadata; fixtures were corrected to the real source-health contract and the exact-head run passed.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No live database write, worker activation, provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## GLOBAL-INTELLIGENCE-SMOKE-FRESH-SOURCE-FIX-20261215
+
+- **Status: IMPLEMENTED_UNVERIFIED.** Repaired the current exact-head browser smoke failure after the dashboard's fresh-signal-only contract became stricter: the deterministic KR success fixture now explicitly declares `source_status: "success"` and `stale: false`. The UI correctly excludes unknown/failed source-health rows; the fixture had incorrectly relied on the former permissive behavior.
+- Failure evidence: PR #175 exact-head UI/runtime run [49351339828](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49351339828), job log showed `hosted_global_intelligence_smoke.mjs:146` failing because the word cloud had no eligible fresh trend. The same run's preceding three browser flows passed.
+- Changed path: `integration_tests/hosted_global_intelligence_smoke.mjs`. No production code, provider configuration, live data, or approval gate changed.
+- Next: verify this fixture repair with the browser smoke and exact-head CI; keep the run's unrelated Cloudflare build failure separate from the Vercel target.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No merge, main write, deployment, live DB mutation, worker activation, provider request/publication, paid upgrade, force-push, or history rewrite.
