@@ -1,3 +1,13 @@
+## Latest relationship evidence concurrency guard — 2026-12-14
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; latest code/test commit: `b7b04439fee00db0eb8ec29d4b908524942132d1`.
+- Fixed a concurrency gap in the evidence-retention migration. The prior `FOR KEY SHARE` lock blocked deletion but was compatible with a concurrent non-key UPDATE of the observation's `region` or `observed_at`; that could invalidate the endpoint-market/chronology validation after it ran. The relationship validator now uses `FOR SHARE`, preventing those concurrent mutations until the transaction finishes.
+- Regression test now asserts `FOR SHARE` and rejects `FOR KEY SHARE`.
+- Exact-head CI: **NOT VERIFIED**; no local test execution is claimed.
+- No live database operation, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Latest unverified NAVER local-calendar boundary fix — 2026-12-14
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
