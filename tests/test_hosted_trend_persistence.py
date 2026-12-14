@@ -169,6 +169,26 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertTrue(result["growth_series_available"])
         self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
 
+    def test_reader_suppresses_growth_for_non_finite_provider_scores(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "rank_no": 1,
+              "source_score": float("nan"), "source_score_label": "Google Trends approximate search traffic", "created_at": "2026-12-02T10:00:00+00:00"}],
+            [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {"Google Trends US": {"status": "success"}}}],
+            [
+                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 100,
+                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 1, "observed_at": "2026-12-02T10:00:00+00:00"},
+                {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 50,
+                 "source_score_label": "Google Trends approximate search traffic", "source_rank": 3, "observed_at": "2026-12-01T10:00:00+00:00"},
+            ],
+        ]
+        result = read_shared_trends(client)
+        item = result["items"][0]
+        self.assertIsNone(item["growth_pct"])
+        self.assertEqual(len(item["history"]), 2)
+        self.assertFalse(result["growth_series_available"])
+        self.assertEqual(result["market_summary"]["US"]["growth_signal_count"], 1)
+
     def test_failed_source_is_marked_stale_and_has_no_growth_rate(self):
         client = Mock()
         client.select.side_effect = [
