@@ -237,6 +237,23 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_args.args[1]["p_idempotency_key"], IDEMPOTENCY_KEY)
         self.assertEqual(client.rpc.call_args.args[1]["p_workspace_id"], WORKSPACE_ID)
 
+    def test_studio_voice_profile_allowlist_matches_creator_studio_options(self):
+        self.assertEqual(
+            self.api.SUPPORTED_STUDIO_VOICE_PROFILES,
+            frozenset({
+                "ko-KR-SunHiNeural",
+                "ko-KR-InJoonNeural",
+                "ko-KR-HyunsuMultilingualNeural",
+                "en-US-JennyNeural",
+                "en-US-GuyNeural",
+                "ja-JP-NanamiNeural",
+                "ja-JP-KeitaNeural",
+            }),
+        )
+        for unsupported in ("en-US-UnknownNeural", "", None, 7):
+            with self.subTest(voice_profile=unsupported):
+                self.assertNotIn(voice_profile if False else unsupported, self.api.SUPPORTED_STUDIO_VOICE_PROFILES)
+
     def test_studio_caption_language_allowlist_matches_creator_studio_locales(self):
         self.assertEqual(
             self.api.SUPPORTED_STUDIO_CAPTION_LANGUAGES,
