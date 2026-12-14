@@ -28,7 +28,50 @@ on:
       - "integration/nexus-studio-vercel-api-20261210"
       - "fix/nexus-discussed-map-first-dashboard-20261211"
 jobs:
+  change-scope:
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.filter.outputs.python }}
+      browser: ${{ steps.filter.outputs.browser }}
+      render: ${{ steps.filter.outputs.render }}
+      windows: ${{ steps.filter.outputs.windows }}
+      compose: ${{ steps.filter.outputs.compose }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            python:
+              - '**/*.py'
+              - 'requirements*.txt'
+              - 'pyproject.toml'
+            browser:
+              - '*.html'
+              - 'frontend/**'
+              - 'integration_tests/*.mjs'
+            render:
+              - 'studio_timeline_renderer.py'
+              - 'video_encoding.py'
+              - 'tests/test_studio_timeline_renderer.py'
+              - 'tests/test_studio_timeline_ui_contract.py'
+              - 'integration_tests/test_*render*'
+              - 'Dockerfile'
+              - 'requirements*.txt'
+            windows:
+              - 'scripts/nexus_backup.py'
+              - 'tests/test_nexus_backup.py'
+              - 'docs/LOCAL_BACKUP_RECOVERY.md'
+            compose:
+              - 'docker-compose*.yml'
+              - 'docker-compose*.yaml'
+              - 'compose*.yml'
+              - 'compose*.yaml'
+
   validate:
+    needs: change-scope
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -56,10 +99,13 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python scripts/check-development-governance.py
       - name: Validate Docker Compose configuration
+        if: needs.change-scope.outputs.compose == 'true'
         run: docker compose config --quiet
       - name: Compile application modules
+        if: needs.change-scope.outputs.python == 'true'
         run: python -m compileall -q studio_project.py hosted_auth.py supabase_rest.py supabase_admin.py youtube_oauth.py token_vault.py hosted_worker.py hosted_upload_worker.py hosted_trend_worker.py hosted_trend_store.py api_server.py app.py streamlit_auth.py audit_log.py video_qa.py upload_safety.py review_workflow.py script_templates.py production_plan.py platform_adaptation.py local_ollama.py procedural_visuals.py trend_radar.py video_maker.py video_encoding.py yt_uploader.py
       - name: Validate browser studio JavaScript syntax
+        if: needs.change-scope.outputs.browser == 'true'
         run: |
           python -c "from pathlib import Path; import re; html=Path('index.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-studio.js').write_text(scripts[-1], encoding='utf-8'); signup=Path('signup.html').read_text(encoding='utf-8'); modules=re.findall(r'<script type=\"module\">(.*?)</script>', signup, re.S); assert modules; Path('/tmp/nexus-signup.mjs').write_text(modules[-1], encoding='utf-8')"
           node --check /tmp/nexus-studio.js
@@ -69,15 +115,19 @@ jobs:
           node --check frontend/global-intelligence.js
           node --check frontend/i18n.js
       - name: Run regression tests
+        if: needs.change-scope.outputs.python == 'true'
         run: python -m unittest discover -s tests -v
       - name: Verify safe 30-output benchmark dry run
+        if: needs.change-scope.outputs.python == 'true'
         run: python scripts/benchmark_nexus_daily_batch.py
 
       - name: Install Playwright browser automation
+        if: needs.change-scope.outputs.browser == 'true'
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Verify real browser interactions in the static preview
+        if: needs.change-scope.outputs.browser == 'true'
         run: |
           python -m http.server 4173 > /tmp/nexus-preview-http.log 2>&1 &
           SERVER_PID=$!
@@ -96,6 +146,8 @@ jobs:
           retention-days: 7
 
   render-integration:
+    needs: change-scope
+    if: needs.change-scope.outputs.render == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -113,6 +165,8 @@ jobs:
             python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
 
   windows-backup-restore:
+    needs: change-scope
+    if: needs.change-scope.outputs.windows == 'true'
     name: Windows encrypted backup and isolated restore
     runs-on: windows-latest
     timeout-minutes: 15
