@@ -195,14 +195,28 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
     return result
 
 
+def _has_persistent_mount_ancestor(directory: str) -> bool:
+    """Accept a directory anywhere inside a mounted volume, but not container root."""
+    root = os.path.abspath(os.sep)
+    current = os.path.realpath(directory)
+    while current != root:
+        if os.path.ismount(current):
+            return True
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
+    return False
+
+
 def _require_persistent_storage() -> str:
     configured_path = os.getenv("NEXUS_TREND_RADAR_DB_PATH", "").strip()
     if not configured_path or not os.path.isabs(configured_path):
         raise RuntimeError("Hosted trend worker requires an absolute NEXUS_TREND_RADAR_DB_PATH on a mounted persistent volume.")
     database_path = os.path.abspath(configured_path)
     parent = os.path.dirname(database_path)
-    if not os.path.isdir(parent) or not os.path.ismount(parent):
-        raise RuntimeError("Hosted trend worker storage path is not a mounted volume; refusing ephemeral container storage.")
+    if not os.path.isdir(parent) or not _has_persistent_mount_ancestor(parent):
+        raise RuntimeError("Hosted trend worker storage path is not inside a mounted volume; refusing ephemeral container storage.")
     if not os.access(parent, os.W_OK | os.X_OK):
         raise RuntimeError("Hosted trend worker persistent volume is not writable by the worker user.")
     if os.path.exists(database_path) and not os.access(database_path, os.R_OK | os.W_OK):
