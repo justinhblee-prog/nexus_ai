@@ -182,6 +182,15 @@ def test_evidence_timeline_has_play_pause_and_speed_controls():
     assert 'play.setAttribute("aria-pressed"' in source
 
 
+def test_replacing_selected_trend_stops_previous_evidence_replay_timer():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    stop_before_replace = source.index("propagationPanel.__nexusStopEvidenceReplay?.();")
+    replace_panel = source.index("propagationPanel.innerHTML =", stop_before_replace)
+    timer_cleanup = source.index("propagationPanel.__nexusStopEvidenceReplay = stopReplay;")
+    assert stop_before_replace < replace_panel < timer_cleanup
+
+
 def test_cross_market_evidence_cards_expose_immutable_observation_ids():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
