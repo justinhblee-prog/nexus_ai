@@ -167,6 +167,40 @@ def test_market_timeseries_marks_same_day_mixed_timestamp_bases_unavailable():
     assert point["day_over_day_change_pct"] is None
 
 
+
+def test_market_timeseries_excludes_global_unknown_and_unrecognized_scopes():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
+        [
+            {"observation_id": "obs-kr", "region": "KR", "topic": "AI agents",
+             "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z",
+             "timestamp_basis": "source_observed_at"},
+            {"observation_id": "obs-global", "region": "GLOBAL", "topic": "AI agents",
+             "source_name": "Global Feed", "observed_at": "2026-12-09T10:01:00Z",
+             "timestamp_basis": "source_observed_at"},
+            {"observation_id": "obs-un", "region": "UN", "topic": "AI agents",
+             "source_name": "Unknown Feed", "observed_at": "2026-12-09T10:02:00Z",
+             "timestamp_basis": "source_observed_at"},
+            {"observation_id": "obs-zz", "region": "ZZ", "topic": "AI agents",
+             "source_name": "Unmapped Feed", "observed_at": "2026-12-09T10:03:00Z",
+             "timestamp_basis": "source_observed_at"},
+        ],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert [(point["region"], point["observation_count"]) for point in result["market_timeseries"]] == [("KR", 1)]
+    assert result["global_timeseries"] == [{
+        "date": "2026-12-09",
+        "observation_count": 1,
+        "market_count": 1,
+        "source_count": 1,
+    }]
+
+
+
 def test_reads_more_than_two_thousand_observations_for_complete_bounded_history():
     client = Mock()
     observations = [
