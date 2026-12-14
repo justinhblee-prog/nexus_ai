@@ -328,8 +328,8 @@ class NaverDataLabAdapterTests(unittest.TestCase):
         invalid_groups = (
             [{"groupName": {"name": "AI"}, "keywords": ["AI"]}],
             [{"groupName": "AI" * 51, "keywords": ["AI"]}],
-            [{"groupName": "AI\\x00hidden", "keywords": ["AI"]}],
-            [{"groupName": "AI", "keywords": ["AI\\x7fhidden"]}],
+            [{"groupName": "AI\x00hidden", "keywords": ["AI"]}],
+            [{"groupName": "AI", "keywords": ["AI\x7fhidden"]}],
         )
         for groups in invalid_groups:
             with self.subTest(groups=groups):
