@@ -11,12 +11,14 @@ from studio_tts import (
 
 
 class FakeQwenModel:
-    def __init__(self):
+    def __init__(self, samples=None, sample_rate=24000):
         self.calls = []
+        self.samples = samples if samples is not None else [0.0, 0.25, -0.25, 1.0, -1.0]
+        self.sample_rate = sample_rate
 
     def generate_custom_voice(self, **kwargs):
         self.calls.append(kwargs)
-        return [[0.0, 0.25, -0.25, 1.0, -1.0]], 24000
+        return [self.samples], self.sample_rate
 
 
 class StudioTTSTests(unittest.TestCase):
@@ -52,6 +54,24 @@ class StudioTTSTests(unittest.TestCase):
         with self.assertRaisesRegex(StudioTTSError, "tts_text_must_be_between_1_and_450_characters"):
             synthesize_qwen3_tts("x" * 451, language="ko", model=model)
         self.assertEqual(model.calls, [])
+
+    def test_rejects_non_finite_and_boolean_audio_samples(self):
+        for invalid_sample in (float("nan"), float("inf"), float("-inf"), True):
+            with self.subTest(invalid_sample=invalid_sample):
+                with self.assertRaisesRegex(StudioTTSError, "qwen_tts_invalid_audio_samples"):
+                    synthesize_qwen3_tts(
+                        "hello", language="en",
+                        model=FakeQwenModel(samples=[0.0, invalid_sample]),
+                    )
+
+    def test_rejects_non_integral_or_boolean_sample_rates(self):
+        for invalid_rate in (24000.5, True, 7999, 96001):
+            with self.subTest(invalid_rate=invalid_rate):
+                with self.assertRaisesRegex(StudioTTSError, "qwen_tts_invalid_sample_rate"):
+                    synthesize_qwen3_tts(
+                        "hello", language="en",
+                        model=FakeQwenModel(sample_rate=invalid_rate),
+                    )
 
     def test_rejects_audio_longer_than_one_minute(self):
         model = FakeQwenModel()
