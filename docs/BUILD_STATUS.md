@@ -1,3 +1,14 @@
+## Latest unverified NAVER local-calendar boundary fix — 2026-12-14
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Browser NAVER lookup now derives its 30-day window from local calendar components. The API date guard permits only a one-calendar-day UTC rollover for legitimate positive-offset local dates; two or more days ahead and windows over 366 calendar days remain rejected before budget reservation/network access.
+- Regression coverage added for local browser date construction and the fixed-clock +1-day accepted / +2-day rejected server boundary.
+- Commits: browser implementation `92f59096f944206856ea0edf4cd28f516ebbff26`; browser test `9eb8d209b59e25cc2fa25f0edfcf5f83f91fbce3`; API guard `866e627aff4eaead55f4c29d7fab9363a408005c`; API test `3c3a06d7fc486fe2878ca22b9b2693daa5dccace`; ledger `5d9904ead6783be5815030d3ee6092f0c6cb37d9`.
+- Exact-head GitHub Actions lookup returned no workflow runs for the content-API commits. CI is **NOT VERIFIED**; no local test execution is claimed.
+- No NAVER provider request, credential/configuration change, Supabase write/migration, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-GLOBAL-MAP-RELATIONSHIP-EVIDENCE-COUNT-I18N-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`, application/test head `f4423cf7b3358a058cd7ae13e49dea76c7c34d8c`.
