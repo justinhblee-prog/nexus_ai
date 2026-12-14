@@ -1156,7 +1156,9 @@
           if (providerStatus) providerStatus.textContent = translate("NAVER 조회 실패");
         }
       } finally {
-        if (button.isConnected) {
+        // A request started for a previous market must not re-enable the
+        // persistent button after the user has selected another market.
+        if (button.isConnected && currentRegion === region) {
           button.disabled = false;
           button.removeAttribute("aria-busy");
           button.textContent = translate("NAVER 데이터 조회");
