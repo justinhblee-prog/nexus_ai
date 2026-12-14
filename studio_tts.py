@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import io
+import math
 import os
+from numbers import Integral
 import struct
 import wave
 from functools import lru_cache
@@ -72,19 +74,32 @@ def _flatten_samples(value: Any) -> list[float]:
             if isinstance(item, (list, tuple)) or hasattr(item, "tolist"):
                 result.extend(_flatten_samples(item))
             else:
+                if isinstance(item, bool):
+                    raise StudioTTSError("qwen_tts_invalid_audio_samples")
                 try:
-                    result.append(float(item))
-                except (TypeError, ValueError) as exc:
+                    sample = float(item)
+                except (TypeError, ValueError, OverflowError) as exc:
                     raise StudioTTSError("qwen_tts_invalid_audio_samples") from exc
+                if not math.isfinite(sample):
+                    raise StudioTTSError("qwen_tts_invalid_audio_samples")
+                result.append(sample)
         return result
+    if isinstance(value, bool):
+        raise StudioTTSError("qwen_tts_invalid_audio_samples")
     try:
-        return [float(value)]
-    except (TypeError, ValueError) as exc:
+        sample = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
         raise StudioTTSError("qwen_tts_invalid_audio_samples") from exc
+    if not math.isfinite(sample):
+        raise StudioTTSError("qwen_tts_invalid_audio_samples")
+    return [sample]
 
 
 def _wav_bytes(samples: Any, sample_rate: int) -> bytes:
-    if not isinstance(sample_rate, int) or not 8000 <= sample_rate <= 96000:
+    if isinstance(sample_rate, bool) or not isinstance(sample_rate, Integral):
+        raise StudioTTSError("qwen_tts_invalid_sample_rate")
+    sample_rate = int(sample_rate)
+    if not 8000 <= sample_rate <= 96000:
         raise StudioTTSError("qwen_tts_invalid_sample_rate")
     flattened = _flatten_samples(samples)
     if not flattened:
@@ -132,7 +147,10 @@ def synthesize_qwen3_tts(
         )
         if not isinstance(wavs, (list, tuple)) or not wavs:
             raise StudioTTSError("qwen_tts_returned_no_audio")
-        audio = _wav_bytes(wavs[0], int(sample_rate))
+        if isinstance(sample_rate, bool) or not isinstance(sample_rate, Integral):
+            raise StudioTTSError("qwen_tts_invalid_sample_rate")
+        sample_rate = int(sample_rate)
+        audio = _wav_bytes(wavs[0], sample_rate)
     except StudioTTSError:
         raise
     except Exception as exc:
