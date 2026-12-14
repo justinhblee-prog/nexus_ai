@@ -1,3 +1,13 @@
+## Latest Creator Studio shared-media lifecycle regression — 2026-12-14
+
+- Extended the hosted Studio browser smoke with two timeline clips referencing the same private media asset.
+- The smoke verifies deleting the first clip preserves the shared asset, while deleting the final reference removes the private object and advances the saved project revision.
+- This covers the media-reference safety boundary beyond the existing single-clip cleanup scenario.
+- Exact-head browser/validation CI pending; no local browser execution claimed.
+- No production storage, database, deployment, or provider action.
+
+---
+
 ## Latest global intelligence stale-flag null handling — 2026-12-14
 
 - A provider row with `stale: null` now treats the flag as unspecified and falls back to `source_status`; non-success states remain stale by default.
