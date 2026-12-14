@@ -1,3 +1,13 @@
+## Latest global intelligence stale-flag null handling — 2026-12-14
+
+- A provider row with `stale: null` now treats the flag as unspecified and falls back to `source_status`; non-success states remain stale by default.
+- Explicit boolean/recognized non-null stale values still override the status-derived default.
+- Added regression coverage for null flags with failed, timeout, unknown, and partial source states.
+- Exact-head CI is running; no local test execution is claimed.
+- No live provider requests, collector activation, DB writes, deployment, or merge.
+
+---
+
 ## Latest global intelligence source-status hardening — 2026-12-14
 
 - Trend normalization now defaults `stale=true` when a non-empty source status is not `success` and the provider omitted the explicit stale field. Explicit stale values remain authoritative.
