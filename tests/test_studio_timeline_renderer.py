@@ -289,7 +289,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 ],
             }
             assets = {"image-asset": str(image_path), "en-asset": str(en_path), "ja-asset": str(ja_path)}
-            for locale, expected in (("en", 1.0), ("ja", 2.0)):
+            for locale, expected in (("en", 1.0), ("ja", 2.0), ("fr", 1.0)):
                 output = Path(directory) / f"locale-{locale}.mp4"
                 render_studio_timeline(project, assets, str(output), caption_language=locale)
                 rendered = VideoFileClip(str(output))
