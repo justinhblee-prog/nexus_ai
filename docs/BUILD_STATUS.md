@@ -1,3 +1,12 @@
+## Latest approval-context regression status — 2026-12-14
+
+- Fixed the delegated production approval context initialization defect on PR #175.
+- Exact code head: `a6fc76e4412f8aad4c01f4364d9c9b75c4f56052`.
+- GitHub Actions run `49283003088`: change-scope and Python regression SUCCESS; unrelated render and Windows suites SKIPPED.
+- PR #175 remains Draft/Open/Unmerged. No deployment, merge, live DB operation, worker activation, or provider action.
+
+---
+
 ## Approval queue delegated-context status — 2026-12-14
 
 - Corrected `delegated_review_context_available`: it now represents successfully loaded delegated scope context only, not general owner/admin access or required-mode queue access.

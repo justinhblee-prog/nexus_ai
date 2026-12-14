@@ -1,3 +1,13 @@
+## NEXUS-DELEGATED-APPROVAL-CONTEXT-INITIALIZATION-CI-FIX-20261214
+
+- **Status: IMPLEMENTED — GitHub regression CI SUCCESS at code head `a6fc76e4412f8aad4c01f4364d9c9b75c4f56052`.**
+- The prior CI run `49281677898` found an `UnboundLocalError`: the default initialization of `delegated_scope_context_available` had accidentally been swallowed by a comment containing literal escaped newline characters.
+- Restored actual source newlines so the flag is initialized for every approval mode, and only becomes true after the membership-checked delegated-context RPC succeeds.
+- Follow-up CI run `49283003088`: change-scope SUCCESS; Python regression SUCCESS; render integration and Windows backup/restore SKIPPED because unrelated to the changed API file.
+- No local test execution is claimed. No live DB operation, migration, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-APPROVAL-DELEGATED-CONTEXT-STATUS-FIX-20261214
 
 - **Status: IMPLEMENTED; CI rerun exposed a test-source newline escaping error; corrected in the following commit.**
