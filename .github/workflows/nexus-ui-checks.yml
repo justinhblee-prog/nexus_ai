@@ -26,6 +26,7 @@ on:
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "integration/nexus-studio-vercel-api-20261210"
+      - "fix/nexus-discussed-map-first-dashboard-20261211"
 jobs:
   validate:
     runs-on: ubuntu-latest
