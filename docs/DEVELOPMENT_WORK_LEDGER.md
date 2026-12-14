@@ -2192,3 +2192,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** replay fix `98cfab4703e24f54fd25d78dccd36dee5d3304c9`; replay test `e64062fee1b8e50314c317506a72174965077f90`, `701da920c4bf0a3a150ce836def2b817f287c59f`, assertion correction `abbe56f5b93c8950d55c780c47c865ab63c0b4b6`; NAVER fix `f1c9302d29a68bad4f84c68f9b058fefee2c9d06`; NAVER test `cc5263b201df81eac297b5a8cb659f93567a561b`.
 - **Validation:** prior replay test commit `e64062...` passed exact-HEAD CI; subsequent replay assertion correction was pushed. NAVER test commit CI run `49207209990` is in progress; Windows encrypted backup/restore passed, Python/browser validation and production MP4 render integration remain in progress. No local test execution claimed.
 - **Safety:** no live NAVER API request, Supabase write, collector activation, provider publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-SELECTED-MARKET-RELATIONSHIP-FILTER-20261214
+
+- **Status: IMPLEMENTED; exact-HEAD CI pending.**
+- **Finding:** the intelligence endpoint filtered trend observations by selected market but returned every globally stored market relationship. Selecting a country could therefore leave unrelated map routes visible in its detail context.
+- **Change:** when a market is selected, relationship output is now limited to relationships incident to that market (either endpoint). Global view remains unchanged.
+- **Regression coverage:** added a focused endpoint test with one relationship touching the selected market and one unrelated relationship; only the incident relationship should be returned.
+- **Commits:** API `c9276446f05e186a507659efa13c05ef96189e92`; test `6873278d3b0c8395c95fb372500084e34bb7f391`.
+- **Validation:** preceding NAVER redirect + evidence replay exact-head CI run `49207209990` passed all three jobs, including MP4 render integration. The latest selected-market change has a new CI run in progress; no local test execution claimed.
+- **Safety:** read-only API filter and regression test only. No database mutation, live provider request, worker activation, publishing, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
