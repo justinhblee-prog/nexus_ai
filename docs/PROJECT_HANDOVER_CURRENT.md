@@ -886,3 +886,10 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Application/test tip: `bbad8beb365a9b3df1e045b697a432e8336a1346`; documentation tip/current PR head: `53fe9284822130eb56ef5754d9cfe5f78f78dc55`.
 - Prior application/test tip `00b1f799c21b0dc8af448a16e350943de7fc051c` passed all three CI jobs in run `49211628726`. Current exact-head run `49211966680` is in progress; do not claim its result until all three jobs complete.
 - No live migration/write, worker activation, provider request/publication, production deployment, merge, main write, force-push, history rewrite, or paid upgrade was intentionally performed. Vercel Preview is not claimed updated.
+
+
+## 2026-12-14 — Growth history ordering correction
+
+- Follow-up review found the observations query is ordered newest-first by PostgREST. After filtering to NEXUS record-time samples, the growth code now sorts those samples chronologically before selecting the latest prior score.
+- Regression test mirrors the production descending result order and includes a newer source-observed row to ensure the most recent comparable NEXUS record-time score is selected.
+- Application/test commits: `32c5d2d9974625de440e5e5d26817bc14ad26843`, `e8d9065a1467f2f5e66fc601d77c87f9177b7483`. Exact-head CI pending.
