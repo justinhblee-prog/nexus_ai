@@ -6161,7 +6161,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             # observed_at fallback so the API never invents source chronology.
             "observed_at": item.get("observed_at"),
             "created_at": None,
-        } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
+        } for item in items if isinstance(item, dict)
+            and (not selected_region or str(item.get("region") or "").strip().upper() == selected_region)]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
         snapshot["scan"] = trend_data.get("scan") or {}
