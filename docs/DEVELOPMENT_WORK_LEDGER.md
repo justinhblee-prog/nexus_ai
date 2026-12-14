@@ -2278,3 +2278,10 @@ The current branch code is verified, but the existing Preview alias still resolv
 - All three required jobs completed SUCCESS: `validate`, `render-integration`, and `Windows encrypted backup and isolated restore`.
 - The growth-history ordering regression is now CI-verified at the exact current PR head. This validates the automated checks only; it does not authorize live database changes, collector activation, provider requests/publication, deployment, or merge.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No main write, force-push, history rewrite, or paid upgrade.
+
+## HOSTED-PRODUCTION-APPROVAL-REGRESSION-DISCOVERY-20261214
+
+- **Status: IMPLEMENTED — CI verification pending.**
+- Restored three production-approval regression tests to the unittest class in `tests/test_hosted_approval_api.py`; they had been placed after the `unittest.main()` guard and therefore were not discovered by normal test discovery.
+- Coverage restored for required-mode access without service-role-only settings, fail-closed delegated review when the member-scoped context RPC is unavailable, and delegated review using the minimal member-scoped context RPC.
+- Code commit: `0102c36c7f20ceb9287169867ebb1bed2d38563b`. No database, provider, or deployment action was performed.
