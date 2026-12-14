@@ -23,6 +23,24 @@ MAX_FPS = 120
 MAX_KEYFRAMES_PER_CLIP = 1000
 KEYFRAME_PROPERTIES = frozenset({"opacity", "scale_x", "scale_y", "position_x", "position_y", "rotation"})
 
+KEYFRAME_VALUE_RANGES = {
+    "opacity": (0.0, 1.0),
+    "scale_x": (0.01, 20.0),
+    "scale_y": (0.01, 20.0),
+    "position_x": (-100000.0, 100000.0),
+    "position_y": (-100000.0, 100000.0),
+    "rotation": (-36000.0, 36000.0),
+}
+
+
+def _keyframe_value(value: Any, prop: str) -> float | int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+        raise ProjectValidationError("keyframe_value_must_be_finite_number")
+    minimum, maximum = KEYFRAME_VALUE_RANGES[prop]
+    if not minimum <= value <= maximum:
+        raise ProjectValidationError("keyframe_value_out_of_range")
+    return value
+
 
 class ProjectValidationError(ValueError):
     """Raised when a project document violates the canonical contract."""
@@ -163,11 +181,7 @@ def validate_project_document(document: Any) -> dict[str, Any]:
                 prop = keyframe.get("property")
                 if not isinstance(prop, str) or prop not in KEYFRAME_PROPERTIES:
                     raise ProjectValidationError("unsupported_keyframe_property")
-                value = keyframe.get("value")
-                if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
-                    raise ProjectValidationError("keyframe_value_must_be_finite_number")
-                if abs(value) > 100000:
-                    raise ProjectValidationError("keyframe_value_out_of_range")
+                _keyframe_value(keyframe.get("value"), prop)
 
     variants = document.get("language_variants", ["ko"])
     if not isinstance(variants, list) or any(not _supported_language(item) for item in variants) or len(set(variants)) != len(variants):
@@ -229,8 +243,7 @@ def apply_timeline_command(document: Any, command: Any) -> dict[str, Any]:
             value = command.get("value")
             if not isinstance(prop, str) or prop not in KEYFRAME_PROPERTIES:
                 raise ProjectValidationError("unsupported_keyframe_property")
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or abs(value) > 100000:
-                raise ProjectValidationError("keyframe_value_out_of_range")
+            _keyframe_value(value, prop)
             existing = next((item for item in keyframes if item.get("id") == keyframe_id), None)
             record = {"id": keyframe_id, "at_ms": at_ms, "property": prop, "value": value}
             if existing is None:
