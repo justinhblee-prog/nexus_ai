@@ -65,7 +65,7 @@
   const safeUrl = (value) => {
     // Match the API's URL boundary before browser parsing or anchor rendering.
     if (typeof value !== "string" || !value || value.length > 2048
-      || value.trim() !== value || /[\\s\\\\]/.test(value)
+      || value.trim() !== value || /[\s\\]/.test(value)
       || /[\\u0000-\\u001f\\u007f]/.test(value)) return "";
     try {
       const url = new URL(value);
