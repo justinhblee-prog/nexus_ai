@@ -1,3 +1,14 @@
+## NEXUS-MARKET-RELATIONSHIP-WRITE-SECONDARY-OPT-IN-20261214
+
+- **Status: VERIFIED — exact PR #175 head `0d7c60c4e45abf844f796cac291c748123de50c2`; NEXUS UI/runtime validation SUCCESS.**
+- Added a second explicit opt-in to the manual relationship curation writer. `--apply` now also requires `NEXUS_MARKET_RELATIONSHIP_WRITE_ENABLED=true` before reading Supabase credentials or attempting persistence; default dry-run remains network-free.
+- Added regression tests proving dry-run never calls persistence even when write settings are present, and `--apply` without the secondary gate exits before network/database access.
+- Commits: writer `d1f03a24c2e5e7d1d447514c4dbe3671e444d696`; tests `0d7c60c4e45abf844f796cac291c748123de50c2`.
+- CI run `49275802792`: change-scope SUCCESS; Python compile/regression SUCCESS; benchmark dry-run SUCCESS; Windows backup/restore and render integration SKIPPED as unrelated. No local test execution is claimed.
+- No live Supabase write, migration, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-STUDIO-PROJECT-SERIALIZED-SIZE-GUARD-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
