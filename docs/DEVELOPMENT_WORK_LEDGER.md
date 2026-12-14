@@ -2071,3 +2071,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Test commit: 6584054f3999d2c423620475fa1bc20193f5dbd4.
 - Exact-head CI has not yet been verified. No local test execution is claimed.
 - No live Supabase request/write/migration, worker activation, provider request/publication, deployment, merge, main-branch write, force-push/history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-STUDIO-INITIAL-PROJECT-PERSISTENCE-FAILURE-20261214
+
+- Status: FIX AND REGRESSION CONTRACT ADDED — exact-head CI pending.
+- Found a Studio first-load defect: when a job had no saved project, the editor created an in-memory starter project and awaited its initial PUT, but ignored a failed save result. The UI then proceeded as though the project was loaded, allowing edits that could be lost on refresh.
+- The loader now stops on an unsuccessful initial save and leaves a clear Korean error status; stale project-switch responses still return without mutating the new view.
+- Added a UI contract regression test for the failed-initial-persistence branch.
+- Code commit: ff270a45f61427b275e2ba8895aba598940af0d7. Test commit: 7ae0d782e6a75def691ff8812aa0c8c295539627.
+- Tests have not been executed locally. Exact-head CI pending; do not infer a pass from static source inspection.
+- No live DB operation, deployment, merge, provider publication, worker activation, main write, force-push/history rewrite, or paid upgrade.
