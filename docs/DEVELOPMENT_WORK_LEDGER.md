@@ -2203,3 +2203,15 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** initial API/test `c9276446f05e186a507659efa13c05ef96189e92`, `6873278d3b0c8395c95fb372500084e34bb7f391`; server-side cap-safe filter API/test `bd3e8d93f746428f586fd1afe78ce940faa160d5`, `ec9efca22ffcfb4c6ca5111c70a56fd4a0697833`.
 - **Validation:** preceding NAVER redirect + evidence replay exact-head CI run `49207209990` passed all three jobs, including MP4 render integration. Latest cap-safe filter exact-head CI run `49207692409` is in progress; no local test execution claimed.
 - **Safety:** read-only API filter and regression test only. No database mutation, live provider request, worker activation, publishing, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-OBSERVATION-TIMESTAMP-BASIS-20261214
+
+- **Status: IMPLEMENTED; exact-HEAD CI passed.**
+- **Finding:** hosted trend persistence used the collector's `completed_at` value as the observation row's `observed_at`, while the read model inferred that any non-null observation timestamp was `source_observed_at`. This incorrectly presented NEXUS scan time as provider-observed chronology and could mislabel market lead/lag.
+- **Change:** collector rows now explicitly write `timestamp_basis=signal_record_created_at`. The read model trusts only an explicit `source_observed_at` marker; absent/legacy basis is conservatively classified as NEXUS record time. Cross-market timing retains the matching-basis guard.
+- **Migration:** `20261214190000_nexus_observation_timestamp_basis.sql` adds a constrained basis column and backfills existing rows to `signal_record_created_at`.
+- **Regression coverage:** writer asserts the record-time basis; reader proves legacy rows cannot be labeled source-observed; source-observation fixtures must explicitly declare that basis; migration contract test added.
+- **Commits:** worker `0fab7ece6c03cd5bf23a53c1939da93313730681`; reader `003e9468bf6880924dc3b15c3d8286ccd9aeb541`; tests `c588035a954291d9ad5f56d15d4218c4d6ad7d0a`, `899f22d486c8f126777881d55734a9c11c5c2b37`, `d5bba6aec0b8dc97e81d58bd5c4d2d9390f9c37d`, `c92cad8fa09602fa53cf5c88ee0014ddd6e7c36c`, `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`; migration `b084570b6fd030204d86d7e2131e68e4f2adb002`.
+- **Validation:** exact application/test HEAD `0fc70a28eba51a7d20e0676a91983c6a6af69fc6`, GitHub Actions run `49210680325`: validate SUCCESS, render-integration SUCCESS, Windows encrypted backup/isolated restore SUCCESS.
+- **Safety:** no live migration, DB mutation, collector activation, provider request, publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
