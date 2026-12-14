@@ -1131,4 +1131,13 @@
   dictionaries.en["연관 트렌드 정보가 없습니다."] = "No related trend information is available."; dictionaries.ja["연관 트렌드 정보가 없습니다."] = "関連するトレンド情報はありません。";
   dictionaries.en["선택 단어"] = "Selected word"; dictionaries.ja["선택 단어"] = "選択した単語";
   dictionaries.en["이 단어와 연결된 개별 관측 신호가 없습니다."] = "No individual observation signals are linked to this word."; dictionaries.ja["이 단어와 연결된 개별 관측 신호가 없습니다."] = "この単語に紐づく個別の観測シグナルはありません。";
-  })();
+  
+  dictionaries.en["변화율 측정"] = "Change rate measured";
+  dictionaries.ja["변화율 측정"] = "変化率の測定";
+  dictionaries.en["저장된 기록 "] = "Saved observations ";
+  dictionaries.ja["저장된 기록 "] = "保存された記録 ";
+  dictionaries.en["건 · 전파 경로 아님"] = "records · not a propagation route";
+  dictionaries.ja["건 · 전파 경로 아님"] = "件・伝播経路ではありません";
+  dictionaries.en["기록 시각 미제공"] = "Record timestamp unavailable";
+  dictionaries.ja["기록 시각 미제공"] = "記録時刻は提供されていません";
+})();
