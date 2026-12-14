@@ -45,7 +45,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS validate_trend_market_relationship_evidence
   ON public.public_trend_market_relationships;
