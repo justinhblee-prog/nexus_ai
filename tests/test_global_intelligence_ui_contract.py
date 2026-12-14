@@ -1054,4 +1054,4 @@ def test_selected_market_word_insights_stay_scoped_to_selected_market():
 
     assert 'const wordSourceTrends = selectedRegion ? selectedMarketTrends : trends;' in source
     assert 'const related = wordSourceTrends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));' in source
-\n
+
