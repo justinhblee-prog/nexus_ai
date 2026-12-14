@@ -1,3 +1,14 @@
+## Latest relationship-curation writer safety gate — 2026-12-14
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- `scripts/curate_market_relationship.py --apply` now requires the independent `NEXUS_MARKET_RELATIONSHIP_WRITE_ENABLED=true` environment gate in addition to the explicit CLI flag and service-role credential. Dry-run remains the default and never persists.
+- Added tests for network-free dry-run and rejection of `--apply` without the secondary gate.
+- Commits: `d1f03a24c2e5e7d1d447514c4dbe3671e444d696`, `0d7c60c4e45abf844f796cac291c748123de50c2`.
+- Exact-head GitHub CI run `49275802792`: Python compile/regression SUCCESS; Windows backup/restore and render integration SKIPPED. No local test execution is claimed.
+- No live database operation, deployment, merge, provider publication, worker activation, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Latest Studio initial-project persistence failure handling — 2026-12-14
 
 - PR #175 branch fix/nexus-discussed-map-first-dashboard-20261211.
