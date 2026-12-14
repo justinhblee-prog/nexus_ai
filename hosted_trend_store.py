@@ -723,7 +723,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "observed" if fresh_signal_count else
             "stale_only" if market_items else
             "scanned_no_signals" if successful_source_count else
-            "source_failed" if failed_source_count else
+            "source_failed" if failed_source_count and not unknown_source_count else
             "not_observed"
         )
         market_summary[region] = {
