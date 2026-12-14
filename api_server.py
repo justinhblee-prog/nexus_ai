@@ -565,6 +565,21 @@ def _hosted_rest_error(exc: SupabaseRestError):
     status = exc.status_code if 400 <= exc.status_code < 500 else 502
     raise HTTPException(status_code=status, detail=exc.public_message) from exc
 
+def _hosted_studio_rpc_error(exc: SupabaseRestError):
+    """Translate stable SQLSTATEs without depending on redacted provider messages."""
+    code = exc.provider_code
+    if code == "P0002":
+        raise HTTPException(status_code=404, detail="Workspace job not found") from exc
+    if code == "40001":
+        raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
+    if code == "55000":
+        raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
+    if code == "42501":
+        raise HTTPException(status_code=403, detail="Workspace access denied") from exc
+    if code == "22023":
+        raise HTTPException(status_code=422, detail="Studio project data is invalid") from exc
+    _hosted_rest_error(exc)
+
 
 def _validate_workspace_id(workspace_id: str):
     if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", workspace_id or ""):
@@ -997,9 +1012,7 @@ def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request)
         })
         return {"project": project, "revision": project.get("revision", 0) if isinstance(project, dict) else 0}
     except SupabaseRestError as exc:
-        if "Workspace job not found" in str(exc):
-            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
-        _hosted_rest_error(exc)
+        _hosted_studio_rpc_error(exc)
 
 
 @app.put("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
@@ -1028,16 +1041,7 @@ def hosted_studio_project_save(
     except HTTPException:
         raise
     except SupabaseRestError as exc:
-        message = str(exc).lower()
-        if "revision conflict" in message:
-            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
-        if "workspace job not found" in message:
-            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
-        if "unavailable workspace asset" in message:
-            raise HTTPException(status_code=403, detail="Studio project references an asset outside this workspace") from exc
-        if "locked after approval or render handoff" in message:
-            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
-        _hosted_rest_error(exc)
+        _hosted_studio_rpc_error(exc)
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project/commands")
@@ -1071,14 +1075,7 @@ def hosted_studio_project_command(
     except HTTPException:
         raise
     except SupabaseRestError as exc:
-        message = str(exc).lower()
-        if "revision conflict" in message:
-            raise HTTPException(status_code=409, detail="Studio project changed; reload the latest revision") from exc
-        if "workspace job not found" in message:
-            raise HTTPException(status_code=404, detail="Workspace job not found") from exc
-        if "locked after approval or render handoff" in message:
-            raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
-        _hosted_rest_error(exc)
+        _hosted_studio_rpc_error(exc)
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
