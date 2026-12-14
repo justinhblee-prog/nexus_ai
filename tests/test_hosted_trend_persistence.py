@@ -290,7 +290,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily", "success", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
-                 4, 4, 0, json.dumps({"Feed KR": {"status": "success"}, "Feed CA": {"status": "success"}, "Feed KE": {"status": "success"}, "Feed Global": {"status": "success"}})),
+                 4, 4, 0, json.dumps({"Feed KR": {"region": "KR", "status": "success"}, "Feed CA": {"region": "CA", "status": "success"}, "Feed KE": {"region": "KE", "status": "success"}, "Feed Global": {"region": "GLOBAL", "status": "success"}})),
             )
             conn.commit()
             conn.close()
@@ -333,7 +333,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily", "partial", "2026-11-28T00:00:00", "2026-11-28T00:01:00",
-                 1, 1, 1, json.dumps({"Feed": {"status": "success"}, "Broken Feed": {"status": "failed"}})),
+                 1, 1, 1, json.dumps({"Feed": {"region": "KR", "status": "success"}, "Broken Feed": {"region": "KR", "status": "failed"}})),
             )
             conn.commit()
             conn.close()
@@ -386,19 +386,20 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
-                 2, 1, 0, json.dumps({"Shared Feed": {"status": "success"}})),
+                 2, 1, 0, json.dumps({"Shared Feed": {"region": "KR", "status": "success"}})),
             )
             conn.commit()
             conn.close()
 
             admin = Mock()
             self.assertEqual(persist_period(admin, "daily", str(path)), 2)
+            observations = admin.insert_public_trend_observations.call_args.args[0]
+            self.assertEqual({row["region"] for row in observations}, {"KR"})
             calls = admin.delete_stale_public_trend_signals.call_args_list
             self.assertEqual(
                 [call.args for call in calls],
                 [
                     ("daily", "KR", "Shared Feed", "2026-12-03T00:00:00"),
-                    ("daily", "US", "Shared Feed", "2026-12-03T00:00:00"),
                 ],
             )
 
@@ -431,7 +432,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                     successful_sources,failed_sources,source_summary_json)
                    VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
-                 1, 1, 0, json.dumps({"Google Trends KR": {"status": "success"}})),
+                 1, 1, 0, json.dumps({"Google Trends KR": {"region": "KR", "status": "success"}})),
             )
             conn.commit()
             conn.close()
@@ -614,7 +615,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                    (period_type,status,started_at,completed_at,item_count,successful_sources,
                     failed_sources,source_summary_json) VALUES (?,?,?,?,?,?,?,?)""",
                 ("daily","success","2026-12-09T00:00:00","2026-12-09T00:01:00",
-                 1,1,0,json.dumps({"Feed KR":{"status":"success"}})),
+                 1,1,0,json.dumps({"Feed KR":{"region":"KR","status":"success"}})),
             )
             conn.commit()
             conn.close()
