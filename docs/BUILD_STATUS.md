@@ -1249,3 +1249,12 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Regression coverage includes writer payload, legacy reader behavior, explicit provider timestamp fixtures, and migration contract.
 - GitHub Actions run `49210680325`: `validate`, `render-integration`, and `Windows encrypted backup and isolated restore` all SUCCESS. This includes browser interaction checks and real MP4 render/inspection in the production runtime image.
 - This does not authorize or represent a live Supabase migration. Collector remains disabled; no live provider calls, publishing, deployment, or merge were performed. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## 2026-12-14 — Market time-series timestamp-basis guard
+
+- **Application/test HEAD:** `0f4ecb63fad90c736fa2fb315b9cb2d831deeb2c`.
+- Daily market time-series now retains raw observation counts but only computes day-over-day change when adjacent days use the same single timestamp basis. Mixed same-day bases or different adjacent-day bases suppress the comparison.
+- UI exposes whether a row is based on source observation time or NEXUS record time, including localized unavailable states.
+- Regression tests added for different-day mixed clocks, same-day mixed clocks, and localized UI copy.
+- Exact-head GitHub Actions run `49211516635` is in progress. No local test result is claimed.
