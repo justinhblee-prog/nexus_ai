@@ -123,15 +123,15 @@
     const failedSourceEntries = sourceEntries.filter(([, details]) => details.status === "failed");
     const fallbackScannedRegions = Array.isArray(data.fallback_scanned_regions) ? data.fallback_scanned_regions : [];
     const fallbackRegions = Array.isArray(data.fallback_regions) ? data.fallback_regions : [];
-    const fallbackRegionNote = fallbackScannedRegions.length ? `<p class="ngi-disclaimer">이번 요청에서 검사한 시장: ${fallbackScannedRegions.map(esc).join(" · ")}${fallbackRegions.length ? ` · 대체 수집 대상: ${fallbackRegions.map(esc).join(" · ")}` : ""}</p>` : "";
+    const fallbackRegionNote = fallbackScannedRegions.length ? `<p class="ngi-disclaimer">${esc(tr("이번 요청에서 검사한 시장"))}:  ${fallbackScannedRegions.map(esc).join(" · ")}${fallbackRegions.length ? ` · ${esc(tr("대체 수집 대상"))}:  ${fallbackRegions.map(esc).join(" · ")}` : ""}</p>` : "";
 
-    const sourceHealthPanel = (sourceEntries.length || scan.status) ? `<section class="ngi-section" aria-label="Public feed health">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">수집 소스 상태</span><h3>공개 피드 수집 상태</h3></div>
+    const sourceHealthPanel = (sourceEntries.length || scan.status) ? `<section class="ngi-section" aria-label="${esc(tr("수집 소스 상태"))}">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("수집 소스 상태"))}</span><h3>${esc(tr("공개 피드 수집 상태"))}</h3></div>
         <span class="ngi-health-state ngi-health-${esc(scan.status || "unknown")}">${esc(scan.status || "상태 미확인")}</span></div>
-      <div class="ngi-health-metrics"><div><small>성공 소스</small><strong>${number(scan.successful_sources ?? sourceEntries.filter(([, item]) => item.status === "success").length)}</strong></div>
-        <div><small>실패 소스</small><strong>${number(scan.failed_sources ?? failedSourceEntries.length)}</strong></div>
-        <div><small>수집 신호</small><strong>${number(scan.item_count ?? trends.length)}</strong></div></div>
-      ${fallbackRegionNote}\n      ${failedSourceEntries.length ? `<div class="ngi-health-failures" role="status"><strong>확인 필요한 소스</strong>${failedSourceEntries.map(([name, item]) => `<span><b>${esc(name)}</b> · ${esc(item.region || "지역 미확인")} · ${esc(item.error || "수집 실패")}</span>`).join("")}</div>` : '<p class="ngi-disclaimer">이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다.</p>'}
+      <div class="ngi-health-metrics"><div><small>${esc(tr("성공 소스"))}</small><strong>${number(scan.successful_sources ?? sourceEntries.filter(([, item]) => item.status === "success").length)}</strong></div>
+        <div><small>${esc(tr("실패 소스"))}</small><strong>${number(scan.failed_sources ?? failedSourceEntries.length)}</strong></div>
+        <div><small>${esc(tr("수집 신호"))}</small><strong>${number(scan.item_count ?? trends.length)}</strong></div></div>
+      ${fallbackRegionNote}\n      ${failedSourceEntries.length ? `<div class="ngi-health-failures" role="status"><strong>${esc(tr("확인 필요한 소스"))}</strong>${failedSourceEntries.map(([name, item]) => `<span><b>${esc(name)}</b> · ${esc(item.region || "지역 미확인")} · ${esc(item.error || "수집 실패")}</span>`).join("")}</div>` : '<p class="ngi-disclaimer">이번 수집 기록에 등록된 피드 실패가 없습니다. 이는 소스의 상시 가용성을 보장하지 않습니다.</p>'}
     </section>` : "";
     const timeline = (Array.isArray(data.global_timeseries) ? data.global_timeseries : [])
       .filter((point) => point && /^\d{4}-\d{2}-\d{2}$/.test(String(point.date || ""))
@@ -212,7 +212,7 @@
     const selectedScanTimeMarkup = selectedScanTimestamp
       ? `<small class="ngi-market-source-time">${esc(tr("최근 수집 확인"))}: ${esc(recordedTimeLabel(selectedScanTimestamp))}</small>`
       : `<small class="ngi-market-source-time">${esc(tr("수집 확인 시각 미제공"))}</small>`;
-    const selectedProviderStatusMarkup = selectedRegion ? `<section class="ngi-market-source-status" aria-label="선택 시장별 수집 소스 상태">
+    const selectedProviderStatusMarkup = selectedRegion ? `<section class="ngi-market-source-status" aria-label="${esc(tr("선택 시장별 수집 소스 상태"))}">
       <div class="ngi-market-source-heading"><strong>${esc(tr("시장별 소스 상태"))}</strong><small>${esc(tr("이번 API 응답에 포함된 실행 기록만 표시합니다."))}</small>${selectedScanTimeMarkup}</div>
       ${selectedSourceMarkup || `<p>${esc(tr("선택 시장의 이번 실행별 소스 상태 기록이 없습니다."))}</p>`}
       <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(googleTrendStatus)}</small></div>
