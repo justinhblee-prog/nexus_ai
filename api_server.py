@@ -6106,12 +6106,17 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
                     parsed_evidence_url = urlparse(evidence_url)
                     _ = parsed_evidence_url.port  # Reject malformed port numbers.
                     safe_evidence_url = (
-                        evidence_url == evidence_url.strip()
+                        len(evidence_url) <= 2048
+                        and evidence_url == evidence_url.strip()
                         and parsed_evidence_url.scheme.lower() == "https"
                         and bool(parsed_evidence_url.hostname)
                         and parsed_evidence_url.username is None
                         and parsed_evidence_url.password is None
-                        and not any(char.isspace() for char in evidence_url)
+                        and chr(92) not in evidence_url
+                        and not any(
+                            char.isspace() or ord(char) < 0x20 or ord(char) == 0x7f
+                            for char in evidence_url
+                        )
                     )
                 except ValueError:
                     safe_evidence_url = False
