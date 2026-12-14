@@ -826,5 +826,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.en[{json.dumps(copy, ensure_ascii=False)}]', locale, copy)
             self.assertIn(f'dictionaries.ja[{json.dumps(copy, ensure_ascii=False)}]', locale, copy)
 
+    def test_naver_query_dates_use_local_calendar_day_not_utc_date(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        self.assertIn("const localCalendarDate = (date) => [", source)
+        self.assertIn("date.getFullYear()", source)
+        self.assertIn("date.getMonth() + 1", source)
+        self.assertIn("date.getDate()", source)
+        self.assertIn("new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29)", source)
+        self.assertNotIn("today.toISOString().slice(0, 10)", source)
+        self.assertNotIn("start.toISOString().slice(0, 10)", source)
+
 if __name__ == "__main__":
     unittest.main()
