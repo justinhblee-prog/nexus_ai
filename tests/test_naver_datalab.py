@@ -349,9 +349,9 @@ class NaverDataLabAdapterTests(unittest.TestCase):
         session.post.return_value = response
         invalid_results = (
             {"title": "AI", "keywords": ["AI", None], "data": []},
-            {"title": "AI", "keywords": ["A\\x00I"], "data": []},
+            {"title": "AI", "keywords": ["A\x00I"], "data": []},
             {"title": "AI" * 51, "keywords": ["AI"], "data": []},
-            {"title": "AI\\x7f", "keywords": ["AI"], "data": []},
+            {"title": "AI\x7f", "keywords": ["AI"], "data": []},
         )
         for row in invalid_results:
             with self.subTest(row=row):
