@@ -1,3 +1,13 @@
+## NEXUS-GLOBAL-MAP-RELATIONSHIP-EVIDENCE-COUNT-I18N-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`, application/test head `f4423cf7b3358a058cd7ae13e49dea76c7c34d8c`.
+- Localized both populated evidence-panel counts: total verified relationships and observation evidence records. English and Japanese dictionary entries now accompany the Korean source labels; the map UI uses the translation helper for both counts.
+- Added regression assertions for the populated relationship count, observation evidence count, and EN/JA dictionary entries. Re-read the branch files and confirmed all five expected code/test conditions are present at this head.
+- GitHub Actions returned no workflow runs for the content-API commits at this check. Exact-head CI remains **NOT VERIFIED**; no local test execution is claimed.
+- No live database write/migration, worker activation, provider request/publication, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+---
+
 ## Latest implementation — localized populated relationship count — 2026-12-14
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`, application/test head `1d9cda525c691fe5ed6c652824754d6de776e5b2`.
