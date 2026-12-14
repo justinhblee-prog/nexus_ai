@@ -1,3 +1,14 @@
+## Latest Studio initial-project persistence failure handling — 2026-12-14
+
+- PR #175 branch fix/nexus-discussed-map-first-dashboard-20261211.
+- Fixed first-load handling when a job has no existing Studio project: the loader previously ignored a failed initial project PUT and presented an unsaved in-memory project as loaded. It now stops and displays a clear Korean error state if initial persistence fails.
+- Added a UI contract regression test covering the failure branch.
+- Code commit: ff270a45f61427b275e2ba8895aba598940af0d7. Test commit: 7ae0d782e6a75def691ff8812aa0c8c295539627.
+- Exact-head CI: PENDING / NOT VERIFIED. Local test execution not performed.
+- No live DB operation, deployment, merge, provider publication, worker activation, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Latest Studio private-media quota boundary regression coverage — 2026-12-14
 
 - PR #175 branch fix/nexus-discussed-map-first-dashboard-20261211.
