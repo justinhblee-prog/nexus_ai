@@ -640,7 +640,7 @@
       // Relationship rows are workspace-wide; only show one on this trend when its
       // immutable evidence IDs overlap this trend's own market observations and both
       // endpoints are represented in that same evidence set.
-      const supportedRelationships = (Array.isArray(shared?.relationships) ? shared.relationships : [])
+      const supportedRelationships = (Array.isArray(data.relationships) ? data.relationships : [])
         .filter((relationship) => {
           const from = String(relationship?.from_market || "").trim().toUpperCase();
           const to = String(relationship?.to_market || "").trim().toUpperCase();
