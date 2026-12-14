@@ -1267,3 +1267,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Regression tests cover suppression for source-observed history and retained growth for matching record-time history.
 - Commits: `508744c3a0265eb881b3ff9b5c76cddb2375910a`, `bbad8beb365a9b3df1e045b697a432e8336a1346`.
 - Exact-head CI is pending; no local test pass is claimed.
+
+
+## 2026-12-14 — Latest comparable growth sample selection
+
+- Corrected the prior-score selection order: PostgREST history arrives newest-first, while the growth read model now explicitly sorts the filtered NEXUS record-time samples chronologically before selecting the latest prior sample.
+- Regression fixture mirrors descending production order, includes a newer incomparable source-observed row, and verifies the latest matching prior score is used.
+- Commits: `32c5d2d9974625de440e5e5d26817bc14ad26843`, `e8d9065a1467f2f5e66fc601d77c87f9177b7483`.
+- Exact-head CI pending; no local test pass is claimed.
