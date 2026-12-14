@@ -581,6 +581,39 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             self.assertEqual(observation["canonical_topic_language"],"ko")
             self.assertEqual(observation["canonical_topic_evidence_url"],"https://example.kr/story")
 
+    def test_persist_period_treats_non_object_scan_summary_as_empty_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, period_type TEXT, status TEXT,
+                    started_at TEXT, completed_at TEXT, item_count INTEGER,
+                    successful_sources INTEGER, failed_sources INTEGER, source_summary_json TEXT
+                );
+            """)
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-10T00:00:00",
+                 "2026-12-10T00:01:00", 0, 1, 0, "[]"),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 0)
+            admin.upsert_public_trend_scan.assert_called_once()
+            self.assertEqual(admin.upsert_public_trend_scan.call_args.args[0]["source_summary"], {})
+
     def test_persist_period_rejects_unknown_period(self):
         with self.assertRaises(ValueError):
             persist_period(Mock(), "monthly", "unused.db")
