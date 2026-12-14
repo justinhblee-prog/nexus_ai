@@ -2029,3 +2029,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** implementation 92f59096f944206856ea0edf4cd28f516ebbff26; test 9eb8d209b59e25cc2fa25f0edfcf5f83f91fbce3.
 - **Validation:** exact-HEAD workflow lookup has not yet returned runs for the test commit. Keep status UNVERIFIED until exact-HEAD CI passes.
 - **Safety:** no NAVER request, credential/configuration change, Supabase write/migration, worker activation, deployment, merge, or publishing.
+
+## NEXUS-PR175-NAVER-LOCAL-DATE-UTC-ROLLOVER-20261214
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #175 continuation branch only.
+- **Finding:** after the browser date range was corrected to use local calendar days, the server's strict UTC `end <= today` check could reject a legitimate local date one day ahead of UTC (for example, shortly after midnight in UTC+14). This would make the local-calendar fix fail at the API boundary.
+- **Change:** permit at most one calendar-day UTC rollover while retaining rejection of dates two or more days ahead and historical windows longer than 366 calendar days. Validation still occurs before durable budget reservation and before provider network access.
+- **Regression coverage:** fixed-clock test verifies the +1-day rollover is accepted and +2 days is rejected before budget reservation/network access.
+- **Commits:** implementation 866e627aff4eaead55f4c29d7fab9363a408005c; tests 3c3a06d7fc486fe2878ca22b9b2693daa5dccace.
+- **Validation:** exact-HEAD CI has not been observed; keep status UNVERIFIED until the required workflows pass.
+- **Safety:** no NAVER request, credential/configuration change, Supabase write/migration, worker activation, deployment, merge, or publishing.
