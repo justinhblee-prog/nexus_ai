@@ -1,3 +1,12 @@
+## Latest implementation — localized populated relationship count — 2026-12-14
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`, application/test head `1d9cda525c691fe5ed6c652824754d6de776e5b2`.
+- Populated evidence-panel relationship count now calls the existing KO/EN/JA translation key, matching the empty state; added a UI contract regression assertion.
+- Exact-head CI: **NOT VERIFIED**. GitHub Actions returned no workflow runs for the two content-API commits at this check. No local test execution is claimed.
+- No live DB operation, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Latest verified global-map route animation batch — 2026-12-14
 
 - PR #175 exact application/test head: `f4440967ab83ad2a64e1d2f67a30d993063ce6f9`; PR remains OPEN / DRAFT / UNMERGED and mergeable.
