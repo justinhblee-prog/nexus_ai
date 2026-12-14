@@ -252,7 +252,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         )
         for unsupported in ("en-US-UnknownNeural", "", None, 7):
             with self.subTest(voice_profile=unsupported):
-                self.assertNotIn(voice_profile if False else unsupported, self.api.SUPPORTED_STUDIO_VOICE_PROFILES)
+                self.assertNotIn(unsupported, self.api.SUPPORTED_STUDIO_VOICE_PROFILES)
 
     def test_studio_caption_language_allowlist_matches_creator_studio_locales(self):
         self.assertEqual(
