@@ -24,6 +24,31 @@ class NaverDataLabAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "disabled"):
                 naver_datalab.fetch_naver_datalab_trends(self.groups, start_date="2026-12-01", end_date="2026-12-08")
 
+    def test_enabled_flag_accepts_surrounding_whitespace_and_mixed_case(self):
+        session = Mock()
+        guard = Mock(return_value=False)
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "  TrUe  "}):
+            with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
+                naver_datalab.fetch_naver_datalab_trends(
+                    self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                    budget_guard=guard, session=session,
+                )
+        guard.assert_called_once()
+        session.post.assert_not_called()
+
+    def test_budget_wrapper_uses_normalized_enabled_flag(self):
+        session = Mock()
+        admin = Mock()
+        admin.reserve_naver_search_trend_request.return_value = False
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "  TRUE  "}):
+            with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
+                naver_datalab.fetch_naver_datalab_trends_with_supabase_budget(
+                    self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                    session=session, admin_client=admin,
+                )
+        admin.reserve_naver_search_trend_request.assert_called_once()
+        session.post.assert_not_called()
+
     def test_requires_durable_budget_guard_before_network_call(self):
         session = Mock()
         with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget guard"):
