@@ -27,7 +27,7 @@ def _parse_timestamp(value):
 def _cross_market_observation_metrics(market_evidence):
     """Summarize observed market timing without inferring causal propagation."""
     by_region = {}
-    recognized_timestamp_bases = {"source_observed_at", "signal_record_created_at"}
+    recognized_timestamp_bases = {"source_observed_at", "signal_record_created_at", "scan_completed_at"}
     for evidence in market_evidence:
         # Persisted observation collections can contain legacy or malformed rows.
         # Ignore non-object entries and normalize untrusted clock metadata before
