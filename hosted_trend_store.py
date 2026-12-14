@@ -757,6 +757,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         market["observation_topic_count"] = len(history["topics"])
         market["observation_source_count"] = len(history["sources"])
         market["latest_observed_at"] = history["latest_observed_at"]
+        market["latest_recorded_at"] = history["latest_recorded_at"]
+        market["latest_timestamp_basis"] = history["latest_timestamp_basis"]
     growth_available = any(item.get("growth_pct") is not None for item in all_items)
     # Cross-market overlap is an observed co-occurrence count, not a synthetic
     # global popularity score. Only topics present in >=2 distinct markets qualify.
