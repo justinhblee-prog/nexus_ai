@@ -967,14 +967,22 @@ async function loadSocialAccounts(){
 }
 async function startSocialConnect(provider,button){
  if(!['youtube','tiktok'].includes(provider)||!['owner','admin'].includes(active.member_role)){say('SNS 계정 연결은 워크스페이스 소유자 또는 관리자만 할 수 있습니다.',true);return}
- const previous=button.textContent;button.disabled=true;button.textContent='연결 화면 여는 중…';
+ const previous=button.textContent;button.disabled=true;button.setAttribute('aria-busy','true');button.textContent='연결 화면 여는 중…';
  try{
   const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/'+encodeURIComponent(provider)+'/connect',{method:'POST'});
   if(typeof result.authorization_url!=='string'||!result.authorization_url)throw Error('SNS 권한 승인 주소를 받지 못했습니다.');
   const target=new URL(result.authorization_url,location.origin),allowed=provider==='youtube'?['accounts.google.com']:['www.tiktok.com'];
   if(target.protocol!=='https:'||!allowed.includes(target.hostname)||target.username||target.password)throw Error('허용되지 않은 SNS 권한 승인 주소입니다. 보안을 위해 연결을 중단했습니다.');
   location.assign(target.toString());
- }catch(error){say(error.message||'SNS 계정 연결을 시작하지 못했습니다.',true);button.disabled=false;button.textContent=previous}
+ }catch(error){
+  const message=error.message||'SNS 계정 연결을 시작하지 못했습니다.';
+  const notice=$('account-notice');
+  if(notice){notice.textContent=message;notice.classList.add('error');notice.setAttribute('role','alert')}
+  say(message,true);
+  button.disabled=false;button.textContent=previous;
+ }finally{
+  button.removeAttribute('aria-busy');
+ }
 }
 function renderTopics(){
  const host=$('topic-list'),form=$('topic-form');
