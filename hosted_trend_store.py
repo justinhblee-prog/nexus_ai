@@ -637,7 +637,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             key=lambda pair: pair[0],
         )
         item["growth_pct"] = None
-        if not item["stale"] and current_scan_at and len(record_time_history) >= 2:
+        if not item["stale"] and current_scan_at and record_time_history:
             previous = next((obs for stamp, obs in reversed(record_time_history) if stamp < current_scan_at), None)
             current_score = item.get("source_score")
             previous_score = previous.get("source_score") if previous else None
