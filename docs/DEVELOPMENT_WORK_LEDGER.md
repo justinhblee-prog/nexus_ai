@@ -2477,3 +2477,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Changed path: `integration_tests/hosted_global_intelligence_smoke.mjs`. No production code, provider configuration, live data, or approval gate changed.
 - Next: verify this fixture repair with the browser smoke and exact-head CI; keep the run's unrelated Cloudflare build failure separate from the Vercel target.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No merge, main write, deployment, live DB mutation, worker activation, provider request/publication, paid upgrade, force-push, or history rewrite.
+
+
+## GLOBAL-MAP-FRESH-SOURCE-EXCLUSION-BROWSER-REGRESSION-20261215
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head browser CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Extended `integration_tests/hosted_global_intelligence_smoke.mjs` with uniquely identifiable unknown-health, failed-health, and stale-success trend rows. The browser smoke asserts that none of those rows can leak into the live map word cloud; the valid KR success row remains eligible.
+- This directly exercises the frontend's current predicate (`stale !== true` and `source_status === "success"`) against adversarial fixture data, rather than relying only on source-text contract assertions.
+- Application/test commit: `914486fcf2f04a633ffef0bc8c18856c16a93d31`. Exact-head UI/runtime workflow run: [49422420370](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49422420370), observed queued/in progress; browser interaction step not yet observed complete. JavaScript syntax check passed; Playwright installation was in progress at last observation.
+- No production code, provider configuration, live data, migration, worker activation, approval gate, deployment, or publishing behavior changed.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No merge, main write, force-push, history rewrite, paid upgrade, or Production deployment.
