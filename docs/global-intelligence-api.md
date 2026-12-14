@@ -153,3 +153,6 @@ Market daily observation counts retain their raw recorded volume, but day-over-d
 ### Per-signal growth clock comparability
 
 Current hosted scan scores use the NEXUS record-time clock. A growth percentage is now calculated only from prior observations explicitly classified as `signal_record_created_at`; provider-observed history is still returned with its own `timestamp_basis` but is not used to calculate growth against a NEXUS scan timestamp. This prevents a metric comparison from selecting its prior sample using incomparable clocks.
+
+
+Growth calculation selects the latest prior observation after sorting the timestamp-basis-matching history chronologically. The underlying history query is descending for efficient retrieval, so the read model must not reverse that unsorted provider response when choosing the prior sample.
