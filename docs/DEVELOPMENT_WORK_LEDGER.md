@@ -2171,3 +2171,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** API f015b8391ee5b3b3d63359b004c2801956081fe7; tests 1f6cbc0b60161f7c5597cb275d44a538b92f7a32.
 - **Validation:** no local test run claimed; exact-HEAD GitHub Actions pending.
 - **Safety:** read-path validation only. No live DB/storage write, provider request/publication, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-MARKET-RELATIONSHIP-WRITER-URL-HARDENING-20261214
+
+- **Status: IMPLEMENTED; exact-HEAD CI pending.**
+- **Finding:** the dry-run/manual relationship curator validated HTTPS, credentials, whitespace, and backslashes, but did not enforce the same URL size/control-character policy as the authenticated map API. Its privileged Supabase destination validator also accepted control characters and had no input length bound.
+- **Change:** curator evidence URLs now cap at 2,048 characters and reject C0 controls/DEL; the privileged Supabase origin input caps at 512 characters and rejects C0 controls/DEL before URL parsing. Existing HTTPS/host/credential/path restrictions remain.
+- **Regression coverage:** added literal NUL and DEL evidence URL cases, oversized evidence URL, NUL in the Supabase origin, and oversized origin.
+- **Commits:** curator `539917fe42a6ba73ff762dc1b5375f7e31d16188`; tests `cf9ea0c807c009a49efae0b4260c6b2d26a71458`, `db4c4fabd8fef94993893289701b1ad58b0f91d4`.
+- **Validation:** no local test run claimed; exact-HEAD GitHub Actions pending.
+- **Safety:** no curator --apply invocation, no live database mutation, no provider publication, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
