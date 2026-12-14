@@ -1313,3 +1313,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Cross-market first-observation gap is now withheld unless all included markets have one identical, recognized timestamp basis. This prevents a third market with an incomparable clock from being silently ignored when calculating the displayed gap.
 - Added three focused regression cases (mixed recognized bases, malformed/unknown basis, and all markets sharing one basis).
 - Exact-head GitHub Actions: **not available at update time**; no local execution is claimed. PR remains OPEN / DRAFT / UNMERGED. No live DB operation or deployment.
+
+
+## Latest change — final-review RPC confirmation guard (2026-12-14)
+
+- Commit: `c26ed77464dab54e3db38e396c60741e23917095` on PR #175.
+- Hosted approve/reject routes now return HTTP 502 unless the atomic review RPC includes a job object, preventing false success when the RPC response omits the state-transition result.
+- Added two focused regression tests for null/missing job payloads.
+- Exact-head CI: not yet available at update time; no local test run is claimed. PR remains OPEN / DRAFT / UNMERGED; no DB mutation or deployment.

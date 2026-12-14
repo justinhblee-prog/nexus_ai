@@ -2294,3 +2294,12 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Added focused regression coverage for mixed clocks, unknown/malformed clock metadata, and the valid all-markets-same-clock case.
 - Code/test commit: `b2167c1177d6fbbd46315e574df522ca9d77031f`. GitHub Actions returned no workflow runs for this content-API commit at the time of recording; exact-head CI remains **NOT VERIFIED**. No local test execution is claimed.
 - No live database read/write beyond existing CI mocks, migration, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+
+## HOSTED-ATOMIC-REVIEW-RESPONSE-CONFIRMATION-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.**
+- Hardened both hosted final-review endpoints (`approve` and `reject`): an RPC response must now contain a job object before the API returns success. Previously, a dictionary-shaped RPC response with a missing/null job could be returned as HTTP 200 despite the state transition not being confirmed.
+- Added regression tests for null and omitted job results; both expect HTTP 502 and fail closed.
+- Code/test commit: `c26ed77464dab54e3db38e396c60741e23917095`. No local execution is claimed; GitHub Actions for this exact content-API commit had not appeared at documentation time.
+- No live database mutation, worker activation, provider action, deployment, merge, main write, or force-push.
