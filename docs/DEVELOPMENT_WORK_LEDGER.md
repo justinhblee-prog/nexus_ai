@@ -1,3 +1,13 @@
+## Hosted trend worker persistent-volume path validation — 2026-12-14
+
+- Fixed storage preflight to accept a database directory nested beneath a mounted persistent-volume root, rather than requiring the database's immediate parent directory itself to be a mount point.
+- The container root filesystem alone is still rejected; symlink-resolved ancestor paths are checked.
+- Added regression tests for nested mounted directories and root-only mount rejection.
+- Exact-head CI pending; no local test execution is claimed. Worker remains opt-in and was not started.
+- No database writes, provider requests, deployment, or merge.
+
+---
+
 ## NEXUS-STUDIO-SHARED-ASSET-REFERENCE-CLEANUP-SMOKE-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.**
