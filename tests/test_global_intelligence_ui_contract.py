@@ -135,6 +135,11 @@ def test_global_map_headings_and_legend_are_localized():
         assert phrase in source
 
 
+def test_country_detail_counts_provider_source_name_and_legacy_source_fields():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'String(trend.source_name || trend.source || "").trim()' in source
+
+
 def test_country_detail_filters_trends_to_selected_market_only():
     assert "const selectedMarketTrends = selectedRegion" in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
