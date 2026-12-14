@@ -1331,3 +1331,17 @@ def test_market_lead_lag_rejects_missing_basis_on_non_earliest_observation():
     assert metrics["by_market"]["KR"]["timestamp_basis"] is None
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
+def test_malformed_scan_rows_do_not_break_trend_read_model():
+    client = Mock()
+    client.select.side_effect = [
+        [],
+        [None, "malformed scan row", ["not", "an", "object"]],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+
+    assert result["available"] is True
+    assert result["scan"]["status"] == "not_scanned"
+    assert result["scan"]["source_summary"] == {}
