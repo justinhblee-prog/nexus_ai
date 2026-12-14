@@ -955,7 +955,7 @@ async function loadSocialAccounts(){
  }
  for(const provider of ['youtube','tiktok']){
   const p=(platforms||[]).find(item=>item.id===provider),button=$('connect-'+provider);
-  button.hidden=!canManage||!p?.connectable;
+  button.hidden=!canManage||!p?.connectable||provider==='tiktok';
   button.textContent=(Number(p?.connected_account_count||0)>0?(provider==='youtube'?'YouTube':'TikTok')+' 계정 추가':(provider==='youtube'?'YouTube':'TikTok')+' 계정 연결하기');
  }
  const errors=[];
