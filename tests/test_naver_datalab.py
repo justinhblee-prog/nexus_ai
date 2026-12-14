@@ -212,6 +212,19 @@ class NaverDataLabAdapterTests(unittest.TestCase):
             )
         session.post.assert_not_called()
 
+    def test_provider_redirect_is_rejected_without_following_or_forwarding_credentials(self):
+        session = Mock()
+        response = Mock(status_code=302)
+        response.headers = {"Location": "https://attacker.example/collect"}
+        session.post.return_value = response
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "unexpected redirect"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=Mock(return_value=True), session=session,
+            )
+        self.assertEqual(session.post.call_args.kwargs["allow_redirects"], False)
+        session.get.assert_not_called()
+        session.request.assert_not_called()
     def test_budget_exhaustion_prevents_provider_call(self):
         session = Mock()
         with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
