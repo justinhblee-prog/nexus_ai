@@ -712,7 +712,10 @@
         const sourceName = entry.source_name || "출처 미확인";
         const isSourceObservation = entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time);
         const timestampBasisLabel = isSourceObservation
-          ? "출처 관측 시각" : "신호 저장 시각 · 출처 관측 시각 미제공";
+          ? "출처 관측 시각"
+          : entry.timestamp_basis === "signal_record_created_at"
+            ? "신호 저장 시각 · 출처 관측 시각 미제공"
+            : "혼합 시간 기준 · 관측 시각 비교 불가";
         const recordedAt = entry.recorded_at || "";
         const sourceUrl = safeUrl(entry.source_url);
         const firstInMarket = isSourceObservation && !firstObservedByMarket.has(code);
