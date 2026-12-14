@@ -518,20 +518,42 @@ try {
     throw new Error("Studio private upload did not register the asset and persist its timeline clip");
   }
 
-  // Re-open through the visible Recent Projects action. The mock API returns
-  // the server-persisted revision rather than a fresh empty project.
+  // Seed a second timeline reference to the same private asset. Removing one
+  // clip must not delete the shared object while another clip still uses it.
+  const uploadedClip = studioProjectSaved.tracks.flatMap(track => track.clips || [])
+    .find(clip => clip.asset_id === uploadedStudioAssetId);
+  if (!uploadedClip) throw new Error("Uploaded timeline clip was not available for shared-asset fixture");
+  studioProjectSaved.tracks.find(track => track.clips.includes(uploadedClip)).clips.push({
+    ...structuredClone(uploadedClip), id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", timeline_start_ms: 1000
+  });
+  studioProjectSaved.revision += 1;
+
+  // Re-open through Recent Projects and verify both references were restored.
   const reopenButton = page.locator('#studio-jobs [data-studio-project="job-trend-context-1"]');
   await reopenButton.waitFor({ state: "visible", timeout: 10000 });
   await reopenButton.click();
   await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("프로젝트를 불러왔습니다"));
-  if (studioProjectSaved?.revision !== 2 ||
-      !(await page.locator("#studio-media-track-rows tr[data-track-id] [data-clip-delete]").count())) {
-    throw new Error("Reopening the Studio project did not restore its saved revision and uploaded timeline clip");
+  if (studioProjectSaved?.revision !== 3 ||
+      await page.locator("#studio-media-track-rows tr[data-track-id] [data-clip-delete]").count() !== 2) {
+    throw new Error("Reopening the Studio project did not restore both references to the shared private asset");
   }
   await uploadedAssetRow.locator("[data-bin-preview]").click();
   await page.locator("#studio-media-preview img").waitFor({ state: "visible", timeout: 10000 });
-  const uploadedClipDelete = page.locator("#studio-media-track-rows tr[data-track-id]").filter({ hasText: uploadedStudioAssetId.slice(0, 8) }).locator("[data-clip-delete]");
+  const uploadedClipRows = page.locator("#studio-media-track-rows tr[data-track-id]").filter({ hasText: uploadedStudioAssetId.slice(0, 8) });
   const clipCommandResponse = page.waitForResponse(response =>
+    response.url().endsWith("/studio-project/commands") &&
+    response.request().method() === "POST"
+  );
+  await uploadedClipRows.first().locator("[data-clip-delete]").click();
+  const firstClipCommand = await clipCommandResponse;
+  if (!firstClipCommand.ok()) throw new Error("First shared timeline clip deletion command was rejected");
+  if (studioAssetDeleteCount !== 1 || studioAssets.length !== 1 ||
+      studioProjectSaved?.revision !== 4 ||
+      !studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
+    throw new Error("Deleting one of two timeline references incorrectly removed their shared private asset");
+  }
+
+  const lastClipCommandResponse = page.waitForResponse(response =>
     response.url().endsWith("/studio-project/commands") &&
     response.request().method() === "POST"
   );
@@ -539,15 +561,15 @@ try {
     response.url().includes("/studio-assets/" + uploadedStudioAssetId) &&
     response.request().method() === "DELETE"
   );
-  await uploadedClipDelete.first().click();
-  const clipCommand = await clipCommandResponse;
-  if (!clipCommand.ok()) throw new Error("Timeline clip deletion command was rejected");
+  await page.locator("#studio-media-track-rows tr[data-track-id]").filter({ hasText: uploadedStudioAssetId.slice(0, 8) }).locator("[data-clip-delete]").click();
+  const lastClipCommand = await lastClipCommandResponse;
+  if (!lastClipCommand.ok()) throw new Error("Last shared timeline clip deletion command was rejected");
   const clipCleanup = await clipCleanupResponse;
-  if (!clipCleanup.ok()) throw new Error("Timeline clip deletion did not clean up its private media object");
+  if (!clipCleanup.ok()) throw new Error("Deleting the last timeline reference did not clean up its private media object");
   await page.locator("#studio-media-bin-refresh").click();
   await page.waitForFunction(() => document.querySelectorAll("#studio-media-bin-items [data-bin-asset]").length === 0);
   if (studioAssetDeleteCount !== 2 || studioAssets.length !== 0 ||
-      studioProjectSaved?.revision !== 3 ||
+      studioProjectSaved?.revision !== 5 ||
       studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
     throw new Error("Deleting the last timeline clip did not clean up its private media object and revisioned project");
   }
