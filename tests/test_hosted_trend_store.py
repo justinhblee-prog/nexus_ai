@@ -1426,3 +1426,38 @@ def test_malformed_scan_rows_do_not_break_trend_read_model():
     assert result["available"] is True
     assert result["scan"]["status"] == "not_scanned"
     assert result["scan"]["source_summary"] == {}
+
+
+
+def test_equal_provider_ranks_receive_equal_source_local_percentiles():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "Alpha topic", "source_name": "Provider",
+             "source_url": "https://provider.example/alpha", "rank_no": 1},
+            {"region": "KR", "topic": "Beta topic", "source_name": "Provider",
+             "source_url": "https://provider.example/beta", "rank_no": 1},
+            {"region": "KR", "topic": "Gamma topic", "source_name": "Provider",
+             "source_url": "https://provider.example/gamma", "rank_no": 2},
+        ],
+        [{
+            "status": "success", "completed_at": "2026-12-15T00:00:00Z",
+            "source_summary": {"Provider": {"status": "success", "region": "KR"}},
+        }],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+    percentiles = {
+        item["topic"]: item["source_rank_percentile"]
+        for item in result["items"]
+    }
+
+    assert percentiles == {
+        "Alpha topic": 75.0,
+        "Beta topic": 75.0,
+        "Gamma topic": 0.0,
+    }
+    assert {item["rank_scope"] for item in result["items"]} == {
+        "same_region_and_source"
+    }
