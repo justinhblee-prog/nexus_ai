@@ -1040,9 +1040,14 @@
       if (!sourceTopics.length) return;
       const translate = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
       const today = new Date();
-      const endDate = today.toISOString().slice(0, 10);
-      const start = new Date(today.getTime() - 29 * 86400000);
-      const startDate = start.toISOString().slice(0, 10);
+      const localCalendarDate = (date) => [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")
+      ].join("-");
+      const endDate = localCalendarDate(today);
+      const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+      const startDate = localCalendarDate(start);
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
       button.textContent = translate("NAVER 조회 중…");
