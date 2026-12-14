@@ -153,6 +153,33 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         ])
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_expected_revision"], 1)
 
+    def test_timeline_split_at_keyframe_boundary_respects_playback_rate(self):
+        project = self.project()
+        project["tracks"][0]["clips"] = [{
+            "id": "clip-1", "asset_id": "44444444-4444-4444-8444-444444444444",
+            "source_in_ms": 1000, "source_out_ms": 6000,
+            "timeline_start_ms": 200, "rate": 2.0,
+            "keyframes": [
+                {"id": "kf-before", "at_ms": 999, "property": "opacity", "value": 0.4},
+                {"id": "kf-boundary", "at_ms": 1000, "property": "opacity", "value": 0.6},
+                {"id": "kf-after", "at_ms": 1001, "property": "opacity", "value": 0.8},
+            ],
+        }]
+        updated = self.api.apply_timeline_command(project, {
+            "type": "split", "track_id": "video", "clip_id": "clip-1",
+            "source_at_ms": 3000, "new_clip_id": "clip-2",
+        })
+        left, right = updated["tracks"][0]["clips"]
+        self.assertEqual(left["source_out_ms"], 3000)
+        self.assertEqual(left["keyframes"], [
+            {"id": "kf-before", "at_ms": 999, "property": "opacity", "value": 0.4},
+        ])
+        self.assertEqual(right["timeline_start_ms"], 1200)
+        self.assertEqual(right["keyframes"], [
+            {"id": "kf-boundary", "at_ms": 0, "property": "opacity", "value": 0.6},
+            {"id": "kf-after", "at_ms": 1, "property": "opacity", "value": 0.8},
+        ])
+
     def test_project_frame_rate_rejects_huge_integer_without_float_overflow(self):
         project = self.project()
         project["profile"]["fps_num"] = 10 ** 1000
