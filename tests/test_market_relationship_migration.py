@@ -44,3 +44,17 @@ def test_directed_source_relationships_require_temporal_order_and_evidence_times
     assert "earliest_from_observed_at >= earliest_to_observed_at" in sql
     assert "directed source relationships require earlier source-market evidence" in sql
     assert "BEFORE UPDATE OF observation_id, region, observed_at ON public.public_trend_signal_observations" in sql
+
+
+def test_documented_associations_do_not_claim_direction_or_chronology():
+    sql = (ROOT / "supabase" / "migrations" / "20261213180000_nexus_preserve_relationship_evidence.sql").read_text(encoding="utf-8")
+    chronology_guard = sql.split("IF NEW.relationship_kind = 'source_link'", 1)[1].split("END IF;", 1)[0]
+    assert "earliest_from_observed_at >= earliest_to_observed_at" in chronology_guard
+    assert "documented_association" not in chronology_guard
+    assert "directed source relationships require earlier source-market evidence" in chronology_guard
+
+
+def test_equal_observation_timestamps_are_not_accepted_as_directed_source_order():
+    sql = (ROOT / "supabase" / "migrations" / "20261213180000_nexus_preserve_relationship_evidence.sql").read_text(encoding="utf-8")
+    assert "earliest_from_observed_at >= earliest_to_observed_at" in sql
+    assert "earliest_from_observed_at > earliest_to_observed_at" not in sql
