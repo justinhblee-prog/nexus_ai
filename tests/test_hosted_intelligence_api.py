@@ -616,6 +616,42 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "evidence_url": "https://example.com/report",
         }])
 
+    def test_selected_region_filters_relationships_to_incident_markets(self):
+        client = Mock()
+        client.select.return_value = [
+            {
+                "from_region": "KR", "to_region": "JP",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": [
+                    "123e4567-e89b-12d3-a456-426614174000",
+                    "123e4567-e89b-12d3-a456-426614174001",
+                ],
+                "evidence_url": "https://example.com/kr-jp",
+            },
+            {
+                "from_region": "US", "to_region": "GB",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": [
+                    "123e4567-e89b-12d3-a456-426614174002",
+                    "123e4567-e89b-12d3-a456-426614174003",
+                ],
+                "evidence_url": "https://example.com/us-gb",
+            },
+        ]
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20, region="JP"
+            )
+        self.assertEqual(
+            [(row["from_market"], row["to_market"]) for row in result["relationships"]],
+            [("KR", "JP")],
+        )
+
     def test_endpoint_fails_closed_when_relationship_migration_is_not_installed(self):
         client = Mock()
         client.select.side_effect = self.api.SupabaseRestError(
