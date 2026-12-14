@@ -42,6 +42,10 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("stage==='queued'&&['owner','admin','editor'].includes(active.member_role)", self.workspace)
         self.assertIn("loadStudioProject(b.dataset.studioProject,b.dataset.studioStage)", self.workspace)
 
+    def test_new_project_load_stops_when_initial_persistence_fails(self):
+        self.assertIn("const initialized=await saveStudioProject(true)", self.workspace)
+        self.assertIn("if(initialized!==true)", self.workspace)
+        self.assertIn("새 프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.", self.workspace)
     def test_project_and_timeline_use_hosted_api(self):
         for marker in (
             "/studio-project",
