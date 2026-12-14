@@ -155,7 +155,7 @@ def overlay_studio_captions(video_path: str, project: dict, caption_language: st
     )
     tracks = [
         track for track in caption_tracks
-        if str(track.get("language") or "ko").split("-")[0].lower() == language
+        if str(track.get("language") or "ko").replace("_", "-").split("-")[0].lower() == language
     ]
     cues = [cue for track in tracks for cue in (track.get("cues") or [])]
     if not cues:
