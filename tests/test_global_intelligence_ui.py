@@ -368,7 +368,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_world_map_and_market_cards_preserve_unknown_signal_counts(self):
         self.assertIn("const signalCount = (value) => value === null", self.js)
-        self.assertIn("signals: signalCount(country?.signal_count)", self.js)
+        self.assertIn("signals: signalCount(country?.fresh_signal_count)", self.js)
         self.assertIn("const signals = signalCount(market?.signal_count);", self.js)
         self.assertIn("number(signalCount(country.signal_count))", self.js)
         self.assertNotIn("Number(country?.signal_count || 0)", self.js)
@@ -376,7 +376,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("number(country.signal_count || 0)", self.js)
 
     def test_selected_market_detail_preserves_unknown_metrics_and_coverage(self):
-        self.assertIn("?.signal_count ?? (selectedRegion ? selectedMarketTrends.length : null)", self.js)
+        self.assertIn("?.fresh_signal_count ?? (selectedRegion ? selectedMarketFreshTrends.length : null)", self.js)
         self.assertIn("const selectedMarketTrends = selectedRegion", self.js)
         self.assertIn("trends.filter((trend)", self.js)
         self.assertIn("selectedMarketTrends.slice(0, 4)", self.js)
