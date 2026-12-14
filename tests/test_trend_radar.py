@@ -86,10 +86,13 @@ class TrendRadarSmokeTests(unittest.TestCase):
     def test_database_initializes_required_tables(self):
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH
-            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            nested_database_dir = os.path.join(directory, "mounted-volume", "nexus")
+            trend_radar.DB_PATH = os.path.join(nested_database_dir, "studio_data.db")
             try:
+                self.assertFalse(os.path.exists(nested_database_dir))
                 connection = trend_radar.init_radar_db()
                 try:
+                    self.assertTrue(os.path.isdir(nested_database_dir))
                     tables = {
                         row[0]
                         for row in connection.execute(
@@ -523,6 +526,37 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(json.loads(rows[0][1]), ["JP", "KR"])
         self.assertEqual(json.loads(rows[0][2]), ["ja", "ko"])
         self.assertEqual(len(json.loads(rows[0][3])), 2)
+
+
+    # Cross-market overlap is lexical evidence, not semantic topic clustering.
+    def test_cross_market_overlap_discloses_normalized_exact_title_matching(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        feeds = (
+            ("KR", "Google News KR", "https://example.test/kr"),
+            ("US", "Google News US", "https://example.test/us"),
+            ("JP", "Google News JP", "https://example.test/jp"),
+        )
+        topics = {
+            "Google News KR": "  AI   Creator Tools ",
+            "Google News US": "ai creator tools",
+            "Google News JP": "AI creator tool",
+        }
+        try:
+            with (
+                patch.object(trend_radar, "RSS_FEEDS", feeds),
+                patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda geo, label, url: ([(geo, topics[label], label, url, None)], None)),
+                patch.object(trend_radar, "_fetch_hn", return_value=([], None)),
+            ):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
+        self.assertEqual(len(result["cross_market_topics"]), 1)
+        overlap = result["cross_market_topics"][0]
+        self.assertEqual(overlap["regions"], ["KR", "US"])
+        self.assertEqual(overlap["match_method"], "normalized_exact_title")
+        self.assertNotIn("AI creator tool", [item["topic"] for item in result["cross_market_topics"]])
+
 
 if __name__ == "__main__":
     unittest.main()

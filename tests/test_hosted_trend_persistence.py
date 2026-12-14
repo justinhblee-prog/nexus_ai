@@ -542,5 +542,48 @@ class SharedTrendPersistenceTests(unittest.TestCase):
             persist_period(Mock(), "monthly", "unused.db")
 
 
+class HostedTrendWorkerStorageTests(unittest.TestCase):
+    def test_enabled_worker_refuses_unmounted_ephemeral_storage_before_connecting(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "studio_data.db")
+            with patch.dict(os.environ, {
+                "NEXUS_TREND_WORKER_ENABLED": "true",
+                "NEXUS_TREND_RADAR_DB_PATH": path,
+            }, clear=True), patch.object(os.path, "ismount", return_value=False), patch.object(worker, "SupabaseAdminRestClient") as admin_factory:
+                with self.assertRaisesRegex(RuntimeError, "not a mounted volume"):
+                    worker.run_worker()
+            admin_factory.assert_not_called()
+
+    def test_enabled_worker_requires_absolute_database_path(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with patch.dict(os.environ, {
+            "NEXUS_TREND_WORKER_ENABLED": "true",
+            "NEXUS_TREND_RADAR_DB_PATH": "data/studio_data.db",
+        }, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "absolute NEXUS_TREND_RADAR_DB_PATH"):
+                worker._require_persistent_storage()
+
+    def test_disabled_worker_does_not_require_storage_or_connect_supabase(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with patch.dict(os.environ, {"NEXUS_TREND_WORKER_ENABLED": "false"}, clear=True), patch.object(worker, "SupabaseAdminRestClient") as admin_factory:
+            worker.run_worker()
+        admin_factory.assert_not_called()
+
+    def test_storage_preflight_accepts_existing_mounted_writable_volume(self):
+        import os
+        import hosted_trend_worker as worker
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "studio_data.db")
+            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}, clear=True), patch.object(os.path, "ismount", return_value=True):
+                self.assertEqual(worker._require_persistent_storage(), path)
+
 if __name__ == "__main__":
     unittest.main()

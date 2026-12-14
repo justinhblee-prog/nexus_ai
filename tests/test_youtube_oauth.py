@@ -31,7 +31,15 @@ class GoogleOAuthTests(unittest.TestCase):
         with self.assertRaises(GoogleOAuthError):
             GoogleOAuthConfig.from_env({**ENV, "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://attacker.example/callback"})
         with self.assertRaises(GoogleOAuthError):
-            GoogleOAuthConfig.from_env({**ENV, "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://attacker.example/callback"})
+            GoogleOAuthConfig.from_env({**ENV, "NEXUS_HOSTED_APP_URL": "https://"})
+        with self.assertRaises(GoogleOAuthError):
+            GoogleOAuthConfig.from_env({**ENV, "NEXUS_HOSTED_APP_URL": "https://user:pass@app.example.test"})
+        with self.assertRaises(GoogleOAuthError):
+            GoogleOAuthConfig.from_env({**ENV, "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https:///api/hosted/youtube/callback"})
+        with self.assertRaises(GoogleOAuthError):
+            GoogleOAuthConfig.from_env({**ENV, "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://user:pass@api.example.test/api/hosted/youtube/callback"})
+        with self.assertRaises(GoogleOAuthError):
+            GoogleOAuthConfig.from_env({**ENV, "NEXUS_GOOGLE_OAUTH_REDIRECT_URI": "https://api.example.test:invalid/api/hosted/youtube/callback"})
 
     def test_pkce_and_state_are_unpredictable_and_hashed(self):
         verifier, challenge = create_pkce_pair()

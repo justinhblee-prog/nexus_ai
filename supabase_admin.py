@@ -65,6 +65,7 @@ _ALLOWED_RPCS = {
     "record_tiktok_inbox_status",
     "get_tiktok_inbox_delivery",
     "list_tiktok_inbox_deliveries",
+    "reserve_naver_search_trend_request",
 }
 
 
@@ -145,6 +146,17 @@ class SupabaseAdminRestClient:
         if name not in _ALLOWED_RPCS:
             raise ValueError("Unsupported Supabase admin RPC")
         return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload)
+
+
+    def reserve_naver_search_trend_request(self, month, budget):
+        if not isinstance(month, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+            raise ValueError("NAVER trend budget month is invalid")
+        if isinstance(budget, bool) or not isinstance(budget, int) or not 1 <= budget <= 50000:
+            raise ValueError("NAVER trend monthly budget is invalid")
+        return self.rpc("reserve_naver_search_trend_request", {
+            "p_month": month,
+            "p_budget": budget,
+        }) is True
 
     def store_oauth_state(self, state_hash, user_id, workspace_id, redirect_uri, return_uri, code_verifier, expires_at, provider="youtube"):
         if provider not in {"youtube", "tiktok", "instagram", "facebook", "linkedin"}:

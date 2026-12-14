@@ -48,11 +48,33 @@ class GoogleOAuthConfig:
         if not redirect_uri.startswith("https://") or not app_url.startswith("https://"):
             raise GoogleOAuthError("Google OAuth callback and hosted app URLs must use HTTPS")
         parsed_redirect = urlparse(redirect_uri)
-        if parsed_redirect.path != "/api/hosted/youtube/callback" or parsed_redirect.query or parsed_redirect.fragment:
-            raise GoogleOAuthError("Google OAuth redirect URI must be the exact NEXUS callback endpoint")
         parsed_app = urlparse(app_url)
-        if parsed_app.path or parsed_app.query or parsed_app.fragment:
-            raise GoogleOAuthError("NEXUS_HOSTED_APP_URL must be an origin without a path")
+        try:
+            # Access .port as well: urllib raises for malformed ports even when
+            # the hostname itself looks valid.
+            _ = parsed_redirect.port, parsed_app.port
+        except ValueError as exc:
+            raise GoogleOAuthError("Google OAuth URLs contain an invalid port") from exc
+        if (
+            parsed_redirect.scheme != "https"
+            or not parsed_redirect.hostname
+            or parsed_redirect.username is not None
+            or parsed_redirect.password is not None
+            or parsed_redirect.path != "/api/hosted/youtube/callback"
+            or parsed_redirect.query
+            or parsed_redirect.fragment
+        ):
+            raise GoogleOAuthError("Google OAuth redirect URI must be a valid HTTPS NEXUS callback endpoint")
+        if (
+            parsed_app.scheme != "https"
+            or not parsed_app.hostname
+            or parsed_app.username is not None
+            or parsed_app.password is not None
+            or parsed_app.path
+            or parsed_app.query
+            or parsed_app.fragment
+        ):
+            raise GoogleOAuthError("NEXUS_HOSTED_APP_URL must be a valid HTTPS origin without a path")
         return cls(client_id, client_secret, redirect_uri, app_url)
 
     def authorization_url(self, state: str, code_challenge: str) -> str:

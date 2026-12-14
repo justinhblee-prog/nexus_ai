@@ -80,7 +80,10 @@ RSS_FEEDS = tuple(
 
 
 def init_radar_db():
-    os.makedirs("data", exist_ok=True)
+    # Create the parent of the configured database path, not a hard-coded
+    # working-directory ./data folder. Hosted workers point DB_PATH at their
+    # mounted persistent volume; local development still resolves to ./data.
+    os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
     conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=30)
     conn.execute("""CREATE TABLE IF NOT EXISTS trend_recommendations (
         id INTEGER PRIMARY KEY AUTOINCREMENT, period_type TEXT, region TEXT,
@@ -401,11 +404,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         bucket = topic_regions.setdefault(key, {"topic": item.get("topic", ""), "regions": set(), "sources": set()})
         bucket["regions"].add(item["region"])
         bucket["sources"].add(item["source_name"])
-    cross_market_topics = [
-        {"topic": bucket["topic"], "regions": sorted(bucket["regions"]),
-         "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"])}
-        for bucket in topic_regions.values() if len(bucket["regions"]) >= 2
-    ]
+    cross_market_topics = [{"topic": bucket["topic"], "regions": sorted(bucket["regions"]), "market_count": len(bucket["regions"]), "source_count": len(bucket["sources"]), "match_method": "normalized_exact_title"} for bucket in topic_regions.values() if len(bucket["regions"]) >= 2]
     cross_market_topics.sort(key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold()))
     category_buckets = {}
     for item in items:

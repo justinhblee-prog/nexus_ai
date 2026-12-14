@@ -33,8 +33,10 @@ def _select_with_identity_fallback(client, table: str, params: dict, legacy_colu
     try:
         return client.select(table, params), True
     except SupabaseRestError as exc:
-        message = str(exc).casefold()
-        if exc.status_code != 400 or "canonical_topic_" not in message:
+        # SupabaseRestError intentionally sanitizes provider details, so the
+        # public message cannot identify the missing optional column. Retry the
+        # legacy projection for any 400 from this identity-extended SELECT.
+        if exc.status_code != 400:
             raise
         fallback = dict(params)
         selected = str(fallback.get("select") or "")
@@ -43,6 +45,51 @@ def _select_with_identity_fallback(client, table: str, params: dict, legacy_colu
             if not column.startswith("canonical_topic_")
         ) or legacy_columns
         return client.select(table, fallback), False
+
+def _select_bounded_pages(client, table: str, params: dict, max_rows: int = 5000, page_size: int = 1000):
+    """Read bounded PostgREST pages with a composite keyset cursor.
+
+    Offset pagination can skip or repeat rows when new observations arrive before
+    an already-read page. The immutable primary key breaks timestamp ties, so
+    each request starts strictly after the last returned (observed_at, id) tuple.
+    """
+    safe_max = max(1, int(max_rows))
+    safe_page = max(1, min(int(page_size), safe_max))
+    rows = []
+    cursor = None
+    while len(rows) < safe_max:
+        request = dict(params)
+        request["limit"] = str(min(safe_page, safe_max - len(rows)))
+        if cursor is not None:
+            stamp, observation_id = cursor
+            request["or"] = (
+                f"(observed_at.lt.{stamp},"
+                f"and(observed_at.eq.{stamp},observation_id.gt.{observation_id}))"
+            )
+        raw_page = client.select(table, request) or []
+        if not raw_page:
+            break
+        if cursor is None and len(raw_page) > safe_page and not raw_page[0].get("observation_id"):
+            # Preserve compatibility with simple adapters that ignore limit and
+            # return the complete result without primary-key fields.
+            return raw_page[:safe_max]
+        page = raw_page[:safe_page]
+        rows.extend(page)
+        last = page[-1]
+        stamp = last.get("observed_at")
+        observation_id = last.get("observation_id")
+        if not stamp or not observation_id:
+            # A real paged response must expose the cursor fields selected above.
+            break
+        next_cursor = (str(stamp), str(observation_id))
+        if next_cursor == cursor:
+            break
+        cursor = next_cursor
+        if len(page) < safe_page:
+            # A configured PostgREST cap may be lower than requested. Keep paging
+            # until an empty response rather than treating a short page as EOF.
+            continue
+    return rows[:safe_max]
 
 def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
     """Return source-local ranks, measured history and honest per-market aggregates."""
@@ -129,18 +176,36 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # remain useful for timelines and must not disappear from the dashboard.
     try:
         observation_select = (
-            "region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url,"
+            "observation_id,region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url,"
             + _IDENTITY_COLUMNS
         )
-        observations, observation_identity_available = _select_with_identity_fallback(
-            client, "public_trend_signal_observations", {
-                "select": observation_select,
-                "period_type": f"eq.{period_type}",
-                "order": "observed_at.desc",
-                "limit": "2000",
-            },
-            "region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url",
-        )
+        observation_params = {
+            "select": observation_select,
+            "period_type": f"eq.{period_type}",
+            "order": "observed_at.desc,observation_id.asc",
+        }
+        try:
+            observations = _select_bounded_pages(
+                client, "public_trend_signal_observations", observation_params,
+                max_rows=5000, page_size=1000,
+            )
+            observation_identity_available = True
+        except SupabaseRestError as exc:
+            # Provider error details are deliberately sanitized. This SELECT
+            # differs only by optional identity columns, so retry its legacy shape
+            # on a 400 and let any remaining error propagate unchanged.
+            if exc.status_code != 400:
+                raise
+            legacy_params = dict(observation_params)
+            legacy_params["select"] = ",".join(
+                column for column in observation_select.split(",")
+                if not column.startswith("canonical_topic_")
+            )
+            observations = _select_bounded_pages(
+                client, "public_trend_signal_observations", legacy_params,
+                max_rows=5000, page_size=1000,
+            )
+            observation_identity_available = False
         observations = observations or []
         observation_store_available = True
     except Exception as exc:
@@ -256,6 +321,27 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
                     and previous_score > 0 and current_label and current_label == previous_label):
                 item["growth_pct"] = round(((current_score - previous_score) / previous_score) * 100, 1)
 
+    observation_market_summary = {}
+    for observation in observations:
+        region = str(observation.get("region") or "").strip().upper()
+        if region not in REGIONS:
+            continue
+        topic = " ".join(str(observation.get("topic") or "").casefold().split())
+        source = str(observation.get("source_name") or "").strip()
+        bucket = observation_market_summary.setdefault(region, {
+            "observation_count": 0, "topics": set(), "sources": set(),
+            "latest_observed_at": None,
+        })
+        bucket["observation_count"] += 1
+        if topic:
+            bucket["topics"].add(topic)
+        if source:
+            bucket["sources"].add(source)
+        stamp = _parse_timestamp(observation.get("observed_at"))
+        latest = _parse_timestamp(bucket["latest_observed_at"])
+        if stamp and (latest is None or stamp > latest):
+            bucket["latest_observed_at"] = stamp.isoformat()
+
     market_summary = {}
     for region in REGIONS:
         market_items = [item for item in all_items if item["region"] == region]
@@ -289,6 +375,12 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "top_signal": market_items[0]["topic"] if market_items else None,
             "best_source_rank": min((int(item.get("rank_no") or 0) for item in market_items if item.get("rank_no") is not None), default=None),
         }
+    for region, history in observation_market_summary.items():
+        market = market_summary[region]
+        market["observation_count"] = history["observation_count"]
+        market["observation_topic_count"] = len(history["topics"])
+        market["observation_source_count"] = len(history["sources"])
+        market["latest_observed_at"] = history["latest_observed_at"]
     growth_available = any(item.get("growth_pct") is not None for item in all_items)
     # Cross-market overlap is an observed co-occurrence count, not a synthetic
     # global popularity score. Only topics present in >=2 distinct markets qualify.
@@ -431,6 +523,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "coverage_pct": coverage_pct,
         "observed_signal_count": observed_signal_count,
         "observed_source_count": observed_source_count,
+        "history_observation_count": sum(item["observation_count"] for item in observation_market_summary.values()),
+        "history_market_count": len(observation_market_summary),
         "cross_market_topic_count": len(cross_market_topics),
         "cross_language_topic_count": len(cross_language_topics),
         "coverage_status": "partial" if observed_market_count < len(REGIONS) else "configured_markets_observed",

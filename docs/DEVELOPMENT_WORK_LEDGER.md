@@ -1433,3 +1433,10 @@ This entry supersedes older dashboard Preview and integration-candidate status a
 - Vercel Preview is **READY** at [neural-network-fmr784g39-justinhblee-9540.vercel.app](https://neural-network-fmr784g39-justinhblee-9540.vercel.app), deployment `dpl_CRGQ7Jo2GbN1nyCNu7Yx1yxNYWbB`, built from app-source commit `4ff5020fdb85a3d45055ade78497d4f5c46c60a8`. The exact test head `f872a7a3...` adds a browser assertion and waits for the asynchronous global-region refresh after filter reset; no application source changed after the Preview source commit.
 - Backend/live-data boundary: existing hosted Global Intelligence API is reused. Live Supabase remains read-only; no live migrations, data writes, worker activation, or public publishing were performed. The persisted public trend tables remain unpopulated and live collector activation remains owner-gated; do not claim persistent live ingestion is complete.
 - No merge, main write, force-push, Production deployment, live Supabase mutation, worker activation, public upload, paid upgrade, or credential change.
+
+## NAVER DataLab opt-in flag regression coverage — 2026-12-14
+
+- PR #171: normalized the optional NAVER activation flag by trimming surrounding whitespace before case-insensitive comparison in both the direct adapter and Supabase-budget wrapper.
+- Added regression tests proving mixed-case, whitespace-padded `TRUE` reaches the durable budget guard in both entry points, while a rejected budget still prevents any provider HTTP request.
+- Code commit: `6a8bfaa5556c1bfb2e39098ec1487ad389ee4d7f`; regression tests: `495a94b0e5ef6bed8d8ee418d34f3c577729f1aa`.
+- Exact-head validation is pending; no NAVER request, credential/configuration change, live database write, worker activation, deployment, merge, or publishing was performed.

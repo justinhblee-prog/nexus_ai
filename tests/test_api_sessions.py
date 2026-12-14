@@ -54,28 +54,28 @@ class SignedSessionTests(unittest.TestCase):
 
         with patch.dict(os.environ, {
             "NEXUS_HOSTED_AUTH_ENABLED": "true",
-            "NEXUS_HOSTED_APP_URL": "https://nexus-stable.vercel.app",
+            "NEXUS_HOSTED_APP_URL": "https://nexus-stable.example.test",
         }):
             response = asyncio.run(self.api.enforce_local_origin_and_session(
                 self._request(
-                    "/signup", host="nexus-unique.vercel.app", scheme="https",
+                    "/signup", host="nexus-unique.example.test", scheme="https",
                     query_string=b"youtube=connected",
                 ),
                 next_response,
             ))
             canonical_response = asyncio.run(self.api.enforce_local_origin_and_session(
-                self._request("/signup", host="nexus-stable.vercel.app", scheme="https"),
+                self._request("/signup", host="nexus-stable.example.test", scheme="https"),
                 next_response,
             ))
             callback_response = asyncio.run(self.api.enforce_local_origin_and_session(
-                self._request("/api/hosted/youtube/callback", host="nexus-unique.vercel.app", scheme="https"),
+                self._request("/api/hosted/youtube/callback", host="nexus-unique.example.test", scheme="https"),
                 next_response,
             ))
 
         self.assertEqual(response.status_code, 307)
         self.assertEqual(
             response.headers["location"],
-            "https://nexus-stable.vercel.app/signup?youtube=connected",
+            "https://nexus-stable.example.test/signup?youtube=connected",
         )
         self.assertEqual(canonical_response.status_code, 204)
         self.assertEqual(callback_response.status_code, 204)
@@ -84,13 +84,13 @@ class SignedSessionTests(unittest.TestCase):
         async def next_response(_request):
             return Response(status_code=204)
 
-        for canonical in ("http://nexus-stable.vercel.app", "https://nexus-stable.vercel.app/path"):
+        for canonical in ("http://nexus-stable.example.test", "https://nexus-stable.example.test/path"):
             with patch.dict(os.environ, {
                 "NEXUS_HOSTED_AUTH_ENABLED": "true",
                 "NEXUS_HOSTED_APP_URL": canonical,
             }):
                 response = asyncio.run(self.api.enforce_local_origin_and_session(
-                    self._request("/signup", host="nexus-unique.vercel.app", scheme="https"),
+                    self._request("/signup", host="nexus-unique.example.test", scheme="https"),
                     next_response,
                 ))
                 self.assertEqual(response.status_code, 204)
@@ -1006,13 +1006,38 @@ class SignedSessionTests(unittest.TestCase):
 
 
 
+    def test_youtube_oauth_callback_rejects_cross_provider_state_before_google_exchange(self):
+        request = types.SimpleNamespace(headers={"x-request-id": "nexus-cross-provider-state"})
+        admin = Mock()
+        admin.consume_oauth_state.return_value = {
+            "user_id": "11111111-1111-4111-8111-111111111111",
+            "workspace_id": "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "provider": "tiktok",
+            "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
+            "return_uri": "https://app.example.test/signup",
+            "code_verifier": "SHOULD_NOT_BE_USED",
+        }
+
+        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin), \
+             patch.object(self.api, "GoogleOAuthConfig") as config_type:
+            with self.assertRaises(self.api.HTTPException) as raised:
+                self.api.hosted_youtube_callback(
+                    request, code="CROSS_PROVIDER_AUTH_CODE", state="CROSS_PROVIDER_STATE"
+                )
+
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(admin.consume_oauth_state.call_count, 1)
+        admin.list_account_user_memberships.assert_not_called()
+        config_type.from_env.assert_not_called()
+
     def test_youtube_oauth_callback_success_logs_only_safe_stage_metadata(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         connection_id = "22222222-2222-4222-8222-222222222222"
-        request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-safe-id"})
+        request = types.SimpleNamespace(headers={"x-request-id": "nexus-request-safe-id"})
         state_data = {
             "user_id": "11111111-1111-4111-8111-111111111111",
             "workspace_id": workspace_id,
+            "provider": "youtube",
             "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
             "return_uri": "https://app.example.test/signup",
             "code_verifier": "PKCE_VERIFIER_SENTINEL",
@@ -1056,7 +1081,7 @@ class SignedSessionTests(unittest.TestCase):
         log_text = "\\n".join(captured.output)
         self.assertIn("stage=complete", log_text)
         self.assertIn("channel_count=1", log_text)
-        self.assertIn("request_id=vercel-request-safe-id", log_text)
+        self.assertIn("request_id=nexus-request-safe-id", log_text)
         for secret in (
             "AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL",
             "ACCESS_TOKEN_SENTINEL", "REFRESH_TOKEN_SENTINEL",
@@ -1066,10 +1091,11 @@ class SignedSessionTests(unittest.TestCase):
 
     def test_youtube_oauth_callback_logs_failure_stage_without_exception_details(self):
         workspace_id = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-        request = types.SimpleNamespace(headers={"x-vercel-id": "vercel-request-failed-id"})
+        request = types.SimpleNamespace(headers={"x-request-id": "nexus-request-failed-id"})
         state_data = {
             "user_id": "11111111-1111-4111-8111-111111111111",
             "workspace_id": workspace_id,
+            "provider": "youtube",
             "redirect_uri": "https://api.example.test/api/hosted/youtube/callback",
             "return_uri": "https://app.example.test/signup",
             "code_verifier": "PKCE_VERIFIER_SENTINEL",
@@ -1099,7 +1125,7 @@ class SignedSessionTests(unittest.TestCase):
         log_text = "\\n".join(captured.output)
         self.assertIn("stage=exchange_google_code", log_text)
         self.assertIn("exception_type=GoogleOAuthError", log_text)
-        self.assertIn("request_id=vercel-request-failed-id", log_text)
+        self.assertIn("request_id=nexus-request-failed-id", log_text)
         for secret in ("AUTH_CODE_SENTINEL", "OAUTH_STATE_SENTINEL", "PKCE_VERIFIER_SENTINEL", "REFRESH_TOKEN_SENTINEL"):
             self.assertNotIn(secret, log_text)
 
