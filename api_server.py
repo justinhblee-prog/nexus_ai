@@ -1911,7 +1911,7 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
         # Studio settings are service_role-only. Delegated production review needs
         # only the minimal trend context, so retrieve it through a membership-
         # checked RPC rather than opening direct table SELECT to authenticated.
-        delegated_scope_context_available = mode != "delegated" or role in ("owner", "admin")
+        # This flag reports whether delegated scope context was actually loaded;\n        # required-mode and owner/admin access do not imply delegated context.\n        delegated_scope_context_available = False
         if mode == "delegated" and role == "editor" and job_ids:
             try:
                 context_rows = client.rpc("read_hosted_shorts_job_trend_context", {

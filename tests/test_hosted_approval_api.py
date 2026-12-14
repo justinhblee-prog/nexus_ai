@@ -286,7 +286,7 @@ class HostedApprovalApiTests(unittest.TestCase):
                 WORKSPACE_ID, self.request(method="GET")
             )
         self.assertTrue(result["items"][0]["can_review"])
-        self.assertFalse(result["delegated_review_context_available"])
+        self.assertFalse(result["delegated_review_context_available"])\n        self.assertEqual(result["approval_mode"], "required")
         queried_tables = [call.args[0] for call in client.select.call_args_list]
         self.assertNotIn("shorts_job_studio_settings", queried_tables)
 

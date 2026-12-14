@@ -1,3 +1,12 @@
+## NEXUS-APPROVAL-DELEGATED-CONTEXT-STATUS-FIX-20261214
+
+- **Status: IMPLEMENTED; CI rerun requested by branch commit.**
+- Fixed the production approval list's `delegated_review_context_available` flag: it now remains false unless delegated review context is actually fetched through the membership-checked RPC. Required-mode and owner/admin access no longer misreport delegated context as loaded.
+- Existing regression assertion exposed this semantic mismatch in CI; added an explicit required-mode assertion.
+- No database, migration, worker, provider, or deployment operation.
+
+---
+
 ## NEXUS-GLOBAL-MAP-RELATIONSHIP-ENDPOINT-EVIDENCE-GUARD-20261214
 
 - **Status: IMPLEMENTED — exact-head CI verified separately after commit.**

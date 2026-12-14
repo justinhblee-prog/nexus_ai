@@ -1,3 +1,12 @@
+## Approval queue delegated-context status — 2026-12-14
+
+- Corrected `delegated_review_context_available`: it now represents successfully loaded delegated scope context only, not general owner/admin access or required-mode queue access.
+- Regression coverage asserts required mode leaves delegated context unavailable while normal owner review remains permitted.
+- Previous CI run `49280015936` failed one regression assertion in this approval queue contract; a corrective commit is now being submitted for rerun.
+- No live DB writes, migrations, provider requests, worker activation, deployment, or merge.
+
+---
+
 ## Latest global map endpoint-evidence validation — 2026-12-14
 
 - PR #175 global diffusion map now verifies that the relationship's cited immutable evidence IDs themselves cover both endpoint markets. Separate, unrelated observations from the second market cannot complete a route.
