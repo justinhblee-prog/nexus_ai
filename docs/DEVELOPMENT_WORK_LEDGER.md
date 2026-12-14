@@ -1,3 +1,14 @@
+## NEXUS-MARKET-RELATIONSHIP-CONCURRENT-EVIDENCE-MUTATION-GUARD-20261214
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Corrected the relationship-evidence validation lock in `20261213180000_nexus_preserve_relationship_evidence.sql`: `FOR KEY SHARE` protected against deletion/key changes but did not block a concurrent non-key update to `region` or `observed_at`. The trigger now takes `FOR SHARE` on all referenced observations, which conflicts with the row lock used by those updates as well as deletes.
+- Updated the migration contract test to require `FOR SHARE` and explicitly reject regression to `FOR KEY SHARE`.
+- Commits: migration `429fda50139c85b305d8b18bfb191cc682654f3c`; regression test `b7b04439fee00db0eb8ec29d4b908524942132d1`.
+- No local test execution is claimed. Exact-head GitHub Actions must be checked; content-API commits have not reliably produced workflow runs in this branch.
+- No live Supabase migration/write, provider request, worker activation, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-GLOBAL-MAP-RELATIONSHIP-EVIDENCE-COUNT-I18N-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`, application/test head `f4423cf7b3358a058cd7ae13e49dea76c7c34d8c`.
