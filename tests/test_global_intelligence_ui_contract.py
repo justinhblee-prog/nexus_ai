@@ -1060,3 +1060,14 @@ def test_stale_naver_request_cannot_reenable_button_after_market_switch():
 
     assert "if (button.isConnected && currentRegion === region)" in source
     assert "if (button.isConnected) {\n          button.disabled = false;" not in source
+
+def test_map_country_selection_syncs_country_filter_and_clears_unconfigured_choice():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    load_start = source.index('const load = async (region = "", options = {})')
+    load_end = source.index('const fetchEvidence = async (trend)', load_start)
+    load_block = source[load_start:load_end]
+
+    assert "const countryFilter = root.querySelector('[data-filter=\"country\"]');" in load_block
+    assert "option.value === normalizedRegion" in load_block
+    assert ' ? normalizedRegion : "";' in load_block
+    assert load_block.index("countryFilter.value") < load_block.index("const requestId = ++requestSequence")
