@@ -1,3 +1,14 @@
+## NEXUS-STUDIO-PROJECT-IDENTIFIER-CANONICALIZATION-20261214
+
+- **Status: IMPLEMENTED — regression CI SUCCESS at code/test head `8647497f0092eca9e0a805d54415974fcde21885`.**
+- Hardened `studio_project._identifier`: project, track, clip, keyframe, and asset identifiers reject whitespace and ASCII control characters instead of accepting ambiguous padded or embedded-control identifiers.
+- Added tests for leading/trailing/internal whitespace, newline, tab, and DEL control characters.
+- Commits: implementation `ad82b1e39f5c22c3fa3e92eda0785c9ac551501c`; initial regression fixtures exposed incorrectly escaped test literals; corrected fixtures in `8647497f0092eca9e0a805d54415974fcde21885`.
+- CI run `49276431393` exposed four fixture failures (the test data contained literal backslash sequences, not actual whitespace/control characters). Corrected and reran. CI `49276630547`: change-scope SUCCESS; compile SUCCESS; full Python regression SUCCESS; benchmark dry-run SUCCESS; unrelated Windows/render/browser suites skipped.
+- No local test execution is claimed. No live database operation, deployment, merge, provider publication, worker activation, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## NEXUS-MARKET-RELATIONSHIP-WRITE-SECONDARY-OPT-IN-20261214
 
 - **Status: VERIFIED — exact PR #175 head `0d7c60c4e45abf844f796cac291c748123de50c2`; NEXUS UI/runtime validation SUCCESS.**
