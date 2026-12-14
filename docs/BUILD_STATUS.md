@@ -1,3 +1,14 @@
+## Latest Studio project JSON byte-limit hardening — 2026-12-14
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- The hosted Studio project save endpoint now enforces its 2 MiB limit against compact UTF-8 JSON bytes, not Python's `str(dict)` representation. This closes an undercount case where quote-heavy caption text could exceed the JSON limit while remaining below the Python representation limit.
+- Regression test constructs 600 valid caption cues: compact JSON is 2,439,029 bytes; Python representation is 1,243,875 bytes. Expected behavior is HTTP 413 before the Supabase RPC.
+- Commits: API `c1d6a9699d354fd5a13534ec42dd961a0b624fc3`; test `e2b70d6bfd50a77689058ebc38f237baeebe4a5f`; ledger `d4943a38bf8f1331d8f9bf5e7976e8ae453fd21f`.
+- Exact-head CI: **NOT VERIFIED** at documentation time; no local test execution is claimed. Verify GitHub Actions against the resulting branch tip.
+- No live database operation, worker activation, provider request/publication, deployment, merge, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Latest relationship evidence concurrency guard — 2026-12-14
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`; latest code/test commit: `b7b04439fee00db0eb8ec29d4b908524942132d1`.
