@@ -1,9 +1,20 @@
+import pathlib
 import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+WORKSPACE = ROOT / "workspace.html"
 
 from social_platforms import get_social_platform_catalog
 
 
 class SocialPlatformCatalogTests(unittest.TestCase):
+    def test_settings_ui_displays_missing_oauth_environment_variable_names(self):
+        workspace = WORKSPACE.read_text(encoding="utf-8")
+        self.assertIn("p.setup_missing", workspace)
+        self.assertIn("필요한 서버 환경변수", workspace)
+        self.assertIn("/^NEXUS_[A-Z0-9_]+$/", workspace)
+        self.assertNotIn("NEXUS_GOOGLE_OAUTH_CLIENT_SECRET=", workspace)
+
     def test_youtube_is_connectable_only_with_complete_server_oauth_configuration(self):
         env = {
             "NEXUS_GOOGLE_OAUTH_CLIENT_ID": "configured",
