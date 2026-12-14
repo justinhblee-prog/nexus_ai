@@ -671,7 +671,7 @@ class HostedTrendWorkerStorageTests(unittest.TestCase):
             nested.mkdir(parents=True)
             path = str(nested / "radar.db")
             ismount = lambda candidate: os.path.normpath(candidate) == os.path.normpath(mount)
-            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}, clear=True), \\
+            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}, clear=True), \
                  patch.object(os.path, "ismount", side_effect=ismount):
                 self.assertEqual(worker._require_persistent_storage(), path)
 
@@ -681,7 +681,7 @@ class HostedTrendWorkerStorageTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory) / "radar.db")
-            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}, clear=True), \\
+            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": path}, clear=True), \
                  patch.object(os.path, "ismount", side_effect=lambda candidate: os.path.normpath(candidate) == os.path.abspath(os.sep)):
                 with self.assertRaisesRegex(RuntimeError, "inside a mounted volume"):
                     worker._require_persistent_storage()
