@@ -1184,3 +1184,14 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - An earlier run exposed two stale UI-contract expectations after the expanded unsaved-project warning and write-in-progress guard. The assertions were updated to the intended behavior; the subsequent complete run passed all jobs.
 - **Vercel:** separate deployment status remains rate-limited; no deployment attempted.
 - **Safety:** no live DB/storage mutation, provider request/publication, worker activation, deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
+
+
+## NEXUS-PR175-EXACT-HEAD-CI-VERIFICATION-20261214
+
+- **Exact branch HEAD:** `926846f7155eeb9d5381cd0b3c9b1f2ac0776df9`; PR #175 remains OPEN / DRAFT / UNMERGED.
+- **GitHub Actions run:** `49202775735` (run #5540), `NEXUS UI and runtime validation`, push event, conclusion **SUCCESS** on the exact HEAD.
+- **validate:** PASS — Python regression suite, module compilation, browser JavaScript syntax, Docker Compose validation, Vercel runtime dependency smoke check, benchmark dry-run, and Playwright static-preview browser checks.
+- **render-integration:** PASS — production runtime image build and real MP4 render/inspection.
+- **Windows encrypted backup and isolated restore:** PASS — backup, verification, restore regression suite, and Windows ACL command availability.
+- This closes the previously pending docs-only exact-HEAD verification. It does not replace authenticated real-user Preview acceptance or device-side Windows GPU/TTS acceptance.
+- Vercel deployment remains blocked by the existing daily build-rate limit. No deployment retry, live Supabase migration/write, worker activation, provider publication, merge, main write, force-push, history rewrite, or paid upgrade was performed.
