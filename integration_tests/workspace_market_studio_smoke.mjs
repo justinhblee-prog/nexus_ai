@@ -161,6 +161,8 @@ try {
           { evidence_id: "11111111-1111-4111-8111-111111111111", region: "KR", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", recorded_at: "2026-12-02T00:00:00Z", timestamp_basis: "source_observed_at" },
           { evidence_id: "22222222-2222-4222-8222-222222222222", region: "US", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", recorded_at: "2026-12-02T01:00:00Z", timestamp_basis: "source_observed_at" }
         ]
+      }, {
+        topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2
       }],
       relationships: [{
         from_market: "KR", to_market: "US", kind: "source_link", status: "observed_relationship",
