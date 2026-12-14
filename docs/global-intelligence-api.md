@@ -148,3 +148,8 @@ The hosted collector currently writes `signal_record_created_at` because its RSS
 ### Time-series clock comparability
 
 Market daily observation counts retain their raw recorded volume, but day-over-day changes are emitted only when both adjacent days contain one identical recognized timestamp basis (`source_observed_at` or `signal_record_created_at`). If one day mixes clock bases, or the adjacent day uses a different basis, `day_over_day_change_pct` and `previous_day_observation_count` are null and `comparison_status` reports `mixed_or_missing_timestamp_basis` or `incomparable_timestamp_basis`. Each market time-series row includes `timestamp_basis`; the UI displays that basis and withholds the percentage. This prevents provider-observation chronology from being compared with NEXUS collection chronology.
+
+
+### Per-signal growth clock comparability
+
+Current hosted scan scores use the NEXUS record-time clock. A growth percentage is now calculated only from prior observations explicitly classified as `signal_record_created_at`; provider-observed history is still returned with its own `timestamp_basis` but is not used to calculate growth against a NEXUS scan timestamp. This prevents a metric comparison from selecting its prior sample using incomparable clocks.
