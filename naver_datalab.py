@@ -165,8 +165,25 @@ def fetch_naver_datalab_trends(
         ):
             raise NaverDataLabError("NAVER API HUB returned an invalid trend result")
         raw_keywords = result.get("keywords")
-        if not isinstance(raw_keywords, list) or len(raw_keywords) > NAVER_MAX_KEYWORDS_PER_GROUP:
+        if (
+            not isinstance(raw_keywords, list)
+            or len(raw_keywords) > NAVER_MAX_KEYWORDS_PER_GROUP
+            or any(
+                not isinstance(value, str)
+                or not value
+                or len(value) > 100
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)
+                for value in raw_keywords
+            )
+        ):
             raise NaverDataLabError("NAVER API HUB returned invalid keyword metadata")
+        raw_title = result.get("title", "")
+        if (
+            not isinstance(raw_title, str)
+            or len(raw_title) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in raw_title)
+        ):
+            raise NaverDataLabError("NAVER API HUB returned invalid trend title")
         points = []
         for point in result["data"]:
             if not isinstance(point, dict):
@@ -188,8 +205,8 @@ def fetch_naver_datalab_trends(
                 continue
             points.append({"period": period, "ratio": numeric_ratio})
         safe_results.append({
-            "title": str(result.get("title") or "")[:100],
-            "keywords": [v[:100] for v in raw_keywords if isinstance(v, str)][:20],
+            "title": raw_title,
+            "keywords": raw_keywords,
             "data": points,
             "metric_label": "NAVER Search Trend relative ratio",
             "normalization_scope": "each keyword group independently; peak=100",
