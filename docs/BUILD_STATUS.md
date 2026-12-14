@@ -1,3 +1,14 @@
+## Latest Studio project identifier validation — 2026-12-14
+
+- PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
+- Canonical project identifiers now reject whitespace and ASCII control characters, preventing ambiguous identifiers across project, track, clip, keyframe, and asset fields.
+- Added regression cases for padding, embedded spaces, newline, tab, and DEL. Initial CI correctly caught escaped fixture strings; fixtures were corrected.
+- Implementation commit `ad82b1e39f5c22c3fa3e92eda0785c9ac551501c`; final test commit `8647497f0092eca9e0a805d54415974fcde21885`.
+- GitHub CI run `49276630547`: full Python regression SUCCESS; compile SUCCESS; benchmark dry-run SUCCESS; unrelated Windows backup/restore, render integration, and browser checks skipped. No local test execution is claimed.
+- No live database operation, deployment, merge, provider publication, worker activation, main write, force-push/history rewrite, or paid upgrade.
+
+---
+
 ## Latest relationship-curation writer safety gate — 2026-12-14
 
 - PR #175 branch `fix/nexus-discussed-map-first-dashboard-20261211`.
