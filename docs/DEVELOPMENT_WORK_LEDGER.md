@@ -2459,3 +2459,12 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact head: `ee6848b84b3a0da6ed07c2b9371cf3953f13d681`; GitHub Actions run `49341422623`: `change-scope` SUCCESS and `validate` SUCCESS. Render integration and Windows backup/restore were skipped by change-scope because the change is limited to the NAVER adapter and its tests.
 - The prior exact-head run for `729bd688397626320f2ef78f7696e6da0549ed91` also passed `change-scope` and `validate` (run `49340085455`).
 - PR #175 remains OPEN / DRAFT / UNMERGED. No real NAVER provider request, budget reservation, live DB write, worker activation, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
+
+
+## MARKET-SCOPED-COLLECTOR-SOURCE-HEALTH-20261215
+
+- Fixed a cross-market data integrity defect in hosted trend persistence: stale-signal cleanup previously filtered by period and source display name only, so a successful same-named feed in one market could delete records belonging to another market. Cleanup now additionally requires the exact region.
+- Source health is now attributed by the explicit `(region, source_name)` pair from the local scan summary. A success for one region cannot authorize observation history writes or stale cleanup for another region with the same display name. Legacy/malformed summaries without region metadata fail closed.
+- Added regression coverage for shared source names across KR/US, region-filtered PostgREST cleanup, unsupported region input, and region-matched observation persistence. Updated worker capacity and URL-sanitization fixtures to include explicit market health.
+- Exact test run `49342453606` — `validate` SUCCESS; full regression suite: 1,369 tests, no failures (16 skipped). The earlier run `49342181851` exposed three fixtures that lacked explicit region metadata; fixtures were corrected to the real source-health contract and the exact-head run passed.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No live database write, worker activation, provider request/publication, Vercel deployment, merge, main write, force-push, history rewrite, or paid upgrade.
