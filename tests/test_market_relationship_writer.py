@@ -74,6 +74,9 @@ class MarketRelationshipWriterTests(unittest.TestCase):
             "https://user:secret@example.org/report",
             "https://example.org:99999/report",
             "https://example.org\\\\private",
+            "https://example.org/\\x00hidden",
+            "https://example.org/\\x7fhidden",
+            "https://example.org/" + ("x" * 2049),
         ):
             candidate = self.candidate()
             candidate["evidence_url"] = invalid_url
@@ -98,6 +101,8 @@ class MarketRelationshipWriterTests(unittest.TestCase):
             "https://project.supabase.com",
             "https://project.other.supabase.co",
             "https://project.supabase.co:8443",
+            "https://project.supabase.co/\\x00hidden",
+            "https://project.supabase.co/" + ("x" * 600),
         ):
             with self.subTest(base_url=value), self.assertRaises(ValueError):
                 MODULE.validate_supabase_base_url(value)
