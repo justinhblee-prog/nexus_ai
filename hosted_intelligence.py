@@ -89,7 +89,7 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     source_url = normalize_source_url(row.get("source_url") or row.get("url"), 2048)
     velocity = row.get("velocity_pct")
     try:
-        velocity = float(velocity) if velocity is not None else None
+        velocity = float(velocity) if velocity is not None and not isinstance(velocity, bool) else None
         if velocity is not None and not isfinite(velocity):
             velocity = None
     except (OverflowError, TypeError, ValueError):
