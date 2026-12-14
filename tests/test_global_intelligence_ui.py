@@ -890,6 +890,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'dictionaries.en[{key}]', self.i18n)
             self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
 
+    
+    def test_recorded_time_missing_fallback_uses_active_locale(self):
+        self.assertIn('if (!value) return tr("기록 시각 미제공");', self.js)
+        key = json.dumps("기록 시각 미제공", ensure_ascii=False)
+        self.assertIn(f'dictionaries.en[{key}]', self.i18n)
+        self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
+
 
 if __name__ == "__main__":
     unittest.main()
