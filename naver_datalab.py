@@ -165,7 +165,7 @@ def fetch_naver_datalab_trends(
         ):
             raise NaverDataLabError("NAVER API HUB returned an invalid trend result")
         raw_keywords = result.get("keywords")
-        if not isinstance(raw_keywords, list):
+        if not isinstance(raw_keywords, list) or len(raw_keywords) > NAVER_MAX_KEYWORDS_PER_GROUP:
             raise NaverDataLabError("NAVER API HUB returned invalid keyword metadata")
         points = []
         for point in result["data"]:
