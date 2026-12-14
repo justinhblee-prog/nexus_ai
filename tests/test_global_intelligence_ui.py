@@ -787,6 +787,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('신호 저장 시각 · 출처 관측 시각 미제공', self.js)
         self.assertIn('출처 관측 시각', self.i18n)
 
+    def test_map_routes_read_workspace_relationships_and_filter_by_selected_evidence(self):
+        self.assertIn('Array.isArray(data.relationships) ? data.relationships : []', self.js)
+        self.assertNotIn('Array.isArray(shared?.relationships)', self.js)
+        self.assertIn('evidenceIds.every((id) => selectedEvidenceIds.has(id))', self.js)
+        self.assertIn('selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)', self.js)
+
     def test_cross_market_panel_names_markets_missing_individual_source_evidence(self):
         self.assertIn("shared?.markets_without_source_evidence", self.js)
         self.assertIn("marketsWithoutEvidenceLabel", self.js)
