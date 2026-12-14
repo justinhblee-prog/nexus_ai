@@ -579,6 +579,8 @@
     const propagationPanel = root.querySelector("[data-propagation-panel]");
     const showPropagation = (trend) => {
       if (!propagationPanel || !trend) return;
+      // A trend switch replaces this panel; stop the previous replay before its DOM is detached.
+      propagationPanel.__nexusStopEvidenceReplay?.();
       const topic = String(trend.topic || "").trim();
       const marketCandidate = String(trend.country_code || trend.region || "").trim().toUpperCase();
       // Only ISO-3166 alpha-2 codes may drive map selection; free-form region labels are not coordinates.
@@ -743,6 +745,7 @@
           replayTimer = null;
           if (play) { play.textContent = tr("재생"); play.setAttribute("aria-pressed", "false"); }
         };
+        propagationPanel.__nexusStopEvidenceReplay = stopReplay;
         const renderEvidenceStep = (requestedIndex) => {
           const index = Math.max(0, Math.min(events.length - 1, Number(requestedIndex) || 0));
           const active = events[index];
