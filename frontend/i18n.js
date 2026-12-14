@@ -1168,4 +1168,12 @@
   dictionaries.ja["건 · 전파 경로 아님"] = "件・伝播経路ではありません";
   dictionaries.en["기록 시각 미제공"] = "Record timestamp unavailable";
   dictionaries.ja["기록 시각 미제공"] = "記録時刻は提供されていません";
+  dictionaries.ja["선택 국가 트렌드 단어 구름"] = "選択した市場のトレンドワードクラウド";
+  dictionaries.ja["전 세계 트렌드 단어 구름"] = "世界のトレンドワードクラウド";
+  dictionaries.ja["국가별 트렌드 단어"] = "国別トレンドワード";
+  dictionaries.ja["국가별 주요 단어"] = "国別の主要ワード";
+  dictionaries.ja["전 세계 주요 단어"] = "世界の主要ワード";
+  dictionaries.ja["단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."] = "単語を選択すると、関連するトレンドと国を確認できます。";
+  dictionaries.ja["글로벌 트렌드 인텔리전스 대시보드"] = "グローバルトレンド・インテリジェンスダッシュボード";
+  dictionaries.ja["과거 신호만"] = "過去のシグナルのみ";
 })();
