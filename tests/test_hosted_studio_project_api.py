@@ -476,5 +476,45 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         request.form.assert_not_awaited()
         admin_class.assert_not_called()
 
+    def test_asset_upload_rejects_existing_job_storage_quota_before_reading_file(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"asset_id": "existing", "size_bytes": 250 * 1024 * 1024}],
+        ]
+        request = self.request()
+        request.form = AsyncMock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 413)
+        request.form.assert_not_awaited()
+        admin_class.assert_not_called()
+
+    def test_asset_upload_rejects_file_that_would_exceed_job_storage_quota(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"asset_id": "existing", "size_bytes": 249 * 1024 * 1024}],
+        ]
+        admin = Mock()
+        upload = Mock()
+        upload.filename = "sample.mp4"
+        upload.content_type = "video/mp4"
+        upload.read = AsyncMock(return_value=bytes.fromhex("000000186674797069736f6d") + b"x" * (2 * 1024 * 1024))
+        upload.close = AsyncMock()
+        request = self.request()
+        request.form = AsyncMock(return_value={"file": upload})
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 413)
+        admin.upload_storage_object.assert_not_called()
+        upload.close.assert_awaited_once()
+
 if __name__ == "__main__":
     unittest.main()
