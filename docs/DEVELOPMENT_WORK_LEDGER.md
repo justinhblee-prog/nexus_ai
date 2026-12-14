@@ -2019,3 +2019,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - **Commits:** implementation `7b678064a96faa9006425663c9cead2acf84a349`; regression tests `94125fb11514229a85a9953bf2db61791c7ddd65`.
 - **Validation:** focused/exact-head CI not yet observed at ledger update time. Do not mark VERIFIED until the required exact-head workflows finish successfully.
 - **Safety:** no NAVER request, credential/configuration change, Supabase write, worker activation, deployment, merge, or publishing.
+
+## NEXUS-PR175-LOCAL-CALENDAR-NAVER-WINDOW-20261214
+
+- **Status: IMPLEMENTED_UNVERIFIED.** PR #175 continuation branch only.
+- **Finding:** the Global Intelligence NAVER DataLab button derived its 30-day request window with UTC ISO date strings. Around local midnight boundaries, this could shift the requested start/end calendar dates relative to the user's browser locale.
+- **Change:** build the end date and 29-day-earlier start date from local calendar components; this avoids UTC date rollover and elapsed-millisecond/DST boundary drift.
+- **Regression coverage:** added a UI contract test requiring local year/month/day construction and rejecting the previous toISOString() date path.
+- **Commits:** implementation 92f59096f944206856ea0edf4cd28f516ebbff26; test 9eb8d209b59e25cc2fa25f0edfcf5f83f91fbce3.
+- **Validation:** exact-HEAD workflow lookup has not yet returned runs for the test commit. Keep status UNVERIFIED until exact-HEAD CI passes.
+- **Safety:** no NAVER request, credential/configuration change, Supabase write/migration, worker activation, deployment, merge, or publishing.
