@@ -92,20 +92,24 @@
 
   function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence, mapRoot = root) {
     const trends = Array.isArray(data.trends) ? data.trends : [];
+    // Keep historical signals visible in the evidence list, but never count them as
+    // current market momentum or live map vocabulary.
+    const freshTrends = trends.filter((trend) => trend?.stale !== true);
     const selectedMarketTrends = selectedRegion
       ? trends.filter((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion)
       : [];
-    const selectedMarketMomentum = selectedMarketTrends.map((trend) => ({ ...trend, _velocity: signalCount(trend.velocity_pct) })).filter((trend) => trend._velocity !== null);
+    const selectedMarketFreshTrends = selectedMarketTrends.filter((trend) => trend?.stale !== true);
+    const selectedMarketMomentum = selectedMarketFreshTrends.map((trend) => ({ ...trend, _velocity: signalCount(trend.velocity_pct) })).filter((trend) => trend._velocity !== null);
     const selectedMarketRising = selectedMarketMomentum.filter((trend) => trend._velocity > 0).length;
     const selectedMarketFalling = selectedMarketMomentum.filter((trend) => trend._velocity < 0).length;
-    const selectedMarketSources = new Set(selectedMarketTrends.map((trend) => String(trend.source_name || trend.source || "").trim()).filter(Boolean)).size;
+    const selectedMarketSources = new Set(selectedMarketFreshTrends.map((trend) => String(trend.source_name || trend.source || "").trim()).filter(Boolean)).size;
     const selectedMarketCategories = new Map();
-    selectedMarketTrends.forEach((trend) => { const category = String(trend.category || "").trim() || tr("카테고리 미분류"); selectedMarketCategories.set(category, (selectedMarketCategories.get(category) || 0) + 1); });
+    selectedMarketFreshTrends.forEach((trend) => { const category = String(trend.category || "").trim() || tr("카테고리 미분류"); selectedMarketCategories.set(category, (selectedMarketCategories.get(category) || 0) + 1); });
     const selectedMarketLeadingCategory = [...selectedMarketCategories.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || tr("카테고리 미분류");
     const selectedMarketLeaders = selectedMarketMomentum.slice().sort((a, b) => Math.abs(b._velocity) - Math.abs(a._velocity)).slice(0, 3);
     const selectedMarketLeaderMax = Math.max(1, ...selectedMarketLeaders.map((trend) => Math.abs(trend._velocity)));
     const selectedMarketAnalysisMarkup = selectedRegion ? `<section class="ngi-market-analysis" aria-label="${esc(tr("시장 변화 분석"))}">
-      <div class="ngi-market-analysis-head"><strong>${esc(tr("시장 변화 분석"))}</strong><span>${esc(tr("변화율 측정"))} ${number(selectedMarketMomentum.length)} / ${number(selectedMarketTrends.length)}</span></div>
+      <div class="ngi-market-analysis-head"><strong>${esc(tr("시장 변화 분석"))}</strong><span>${esc(tr("변화율 측정"))} ${number(selectedMarketMomentum.length)} / ${number(selectedMarketFreshTrends.length)}</span></div>
       <div class="ngi-market-analysis-grid"><div><small>${esc(tr("상승 신호"))}</small><strong>${number(selectedMarketRising)}</strong></div><div><small>${esc(tr("하락 신호"))}</small><strong>${number(selectedMarketFalling)}</strong></div><div><small>${esc(tr("주요 카테고리"))}</small><strong>${esc(selectedMarketLeadingCategory)}</strong></div><div><small>${esc(tr("관측 출처 수"))}</small><strong>${number(selectedMarketSources)}</strong></div></div>
       <p>${esc(tr("변화율이 실제 제공된 신호만 집계합니다."))}</p>
       <div class="ngi-market-leaders"><strong>${esc(tr("시장 내 주요 변화 신호"))}</strong>${selectedMarketLeaders.length ? selectedMarketLeaders.map((trend) => { const width = Math.max(3, Math.min(100, Math.abs(trend._velocity) / selectedMarketLeaderMax * 100)); const direction = trend._velocity > 0 ? "is-rising" : trend._velocity < 0 ? "is-falling" : "is-flat"; const label = trend._velocity > 0 ? tr("상승") : trend._velocity < 0 ? tr("하락") : tr("유지"); return `<article class="${direction}"><div><strong>${esc(trend.topic || tr("제목 미확인"))}</strong><span>${esc(label)} · ${pct(trend._velocity)}</span></div><i><em style="width:${width.toFixed(1)}%"></em></i></article>`; }).join("") : `<span class="ngi-market-analysis-empty">${esc(tr("변화율 자료 미제공"))}</span>`}</div>
@@ -228,9 +232,9 @@
       const y = 18 + (90 - coordinates[1]) / 180 * 464;
       const status = country ? (country.coverage_status || "not_observed") : "not_configured";
       const knownName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || country?.name || code;
-      return { code, name: knownName, x, y, status, signals: signalCount(country?.signal_count), observations: signalCount(country?.observation_count) };
+      return { code, name: knownName, x, y, status, signals: signalCount(country?.fresh_signal_count), observations: signalCount(country?.observation_count) };
     });
-    const wordCloudItems = selectedRegion ? selectedMarketTrends : trends;
+    const wordCloudItems = selectedRegion ? selectedMarketFreshTrends : freshTrends;
     const globalWordStats = collectTrendWords(wordCloudItems).slice(0, 24);
     const placedWordBoxes = [];
     const globalWordMarkup = globalWordStats.map((word, index) => {
@@ -287,7 +291,7 @@
         <div class="ngi-map-detail-head"><span class="ngi-kicker">${esc(tr("시장 분석"))}</span><strong>${esc(selectedRegion ? (localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === selectedRegion)) || coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.name || selectedRegion) : tr('시장 선택 대기'))}</strong></div>
         <p class="ngi-map-detail-summary" data-map-summary>${esc(selectedRegion ? tr('선택 시장의 수집 현황을 불러왔습니다.') : tr('지도에서 국가를 선택하면 수집 상태와 해당 시장의 트렌드를 이 패널에서 확인할 수 있습니다.'))}</p>
         <div class="ngi-map-detail-metrics">
-          <div><small>${esc(tr("최신 신호"))}</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.signal_count ?? (selectedRegion ? selectedMarketTrends.length : null))}</strong></div>
+          <div><small>${esc(tr("최신 신호"))}</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.fresh_signal_count ?? (selectedRegion ? selectedMarketFreshTrends.length : null))}</strong></div>
           <div><small>${esc(tr("이력 관측"))}</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.observation_count)}</strong></div>
           <div><small>${esc(tr("수집 소스"))}</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.successful_source_count)}</strong></div>
         </div>
@@ -297,8 +301,8 @@
         ${selectedProviderStatusMarkup}
         ${selectedRegion ? `<section class="ngi-naver-panel" aria-label="${esc(tr("NAVER 검색 트렌드 비교"))}">
           <div class="ngi-naver-panel-head"><div><strong data-i18n="NAVER 검색 트렌드 비교">NAVER 검색 트렌드 비교</strong><small data-i18n="선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.">선택 국가에서 실제 관측된 상위 트렌드를 검색어로 비교합니다.</small></div>
-          <button type="button" class="ngi-naver-query" data-naver-datalab ${selectedMarketTrends.length ? "" : "disabled"} data-i18n="NAVER 데이터 조회">NAVER 데이터 조회</button></div>
-          <div class="ngi-naver-results" data-naver-results role="status" aria-live="polite"><span data-i18n="${selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."}">${esc(tr(selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."))}</span></div>
+          <button type="button" class="ngi-naver-query" data-naver-datalab ${selectedMarketFreshTrends.length ? "" : "disabled"} data-i18n="NAVER 데이터 조회">NAVER 데이터 조회</button></div>
+          <div class="ngi-naver-results" data-naver-results role="status" aria-live="polite"><span data-i18n="${selectedMarketFreshTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 최신 관측 트렌드가 없어 조회할 수 없습니다."}">${esc(tr(selectedMarketTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다."))}</span></div>
           <p class="ngi-disclaimer" data-i18n="NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다.">NAVER 상대지수는 키워드 그룹별 최고값을 100으로 정규화하며, 다른 플랫폼 지표와 직접 비교할 수 없습니다. 조회 결과는 저장되지 않습니다.</p>
         </section>` : ""}
         <div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || `<p>${esc(tr("선택 시장에서 반환된 트렌드 신호가 없습니다."))}</p>`) : `<p>${esc(tr("국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다."))}</p>`}</div>
@@ -488,7 +492,7 @@
       button.addEventListener("click", () => {
         const dashboard = button.closest(".ngi-shell") || root;
         const term = String(button.dataset.mapWord || "");
-        const wordSourceTrends = selectedRegion ? selectedMarketTrends : trends;
+        const wordSourceTrends = selectedRegion ? selectedMarketFreshTrends : freshTrends;
         const related = wordSourceTrends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));
         const marketCodes = [...new Set(related.map((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase()).filter(Boolean))];
         dashboard.querySelectorAll("[data-map-word]").forEach((node) => { const selected = node === button; node.classList.toggle("is-selected", selected); node.setAttribute("aria-pressed", String(selected)); });
