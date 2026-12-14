@@ -908,9 +908,13 @@ async function loadSocialAccounts(){
  const results=await Promise.allSettled([api(base+'/social/platforms'),api(base+'/social/connections'),api(base+'/channels')]);
  if(requestId!==socialAccountsRequestId||workspaceId!==active.workspace_id)return;
  const [platformResult,connectionResult,channelResult]=results;
- const platforms=platformResult.status==='fulfilled'?(platformResult.value.items||[]):null;
- const connections=connectionResult.status==='fulfilled'?(connectionResult.value.items||[]):null;
- const channels=channelResult.status==='fulfilled'?(channelResult.value.items||[]):null;
+ const readItems=(result)=>{
+  const items=result.status==='fulfilled'?result.value?.items:null;
+  return Array.isArray(items)?items.filter(item=>item&&typeof item==='object'&&!Array.isArray(item)):null;
+ };
+ const platforms=readItems(platformResult);
+ const connections=readItems(connectionResult);
+ const channels=readItems(channelResult);
  const labels=Object.fromEntries((platforms||[]).map(p=>[p.id,p.label]));
  if(platforms===null){platformNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'플랫폼 상태를 불러오지 못했습니다.'}))}
  else for(const p of platforms){
@@ -953,9 +957,9 @@ async function loadSocialAccounts(){
   button.textContent=(Number(p?.connected_account_count||0)>0?(provider==='youtube'?'YouTube':'TikTok')+' 계정 추가':(provider==='youtube'?'YouTube':'TikTok')+' 계정 연결하기');
  }
  const errors=[];
- if(platformResult.status==='rejected')errors.push('플랫폼 상태 조회 실패');
- if(connectionResult.status==='rejected')errors.push('연결 계정 조회 실패');
- if(channelResult.status==='rejected')errors.push('게시 채널 조회 실패');
+ if(platforms===null)errors.push('플랫폼 상태 조회 실패');
+ if(connections===null)errors.push('연결 계정 조회 실패');
+ if(channels===null)errors.push('게시 채널 조회 실패');
  notice.textContent=errors.length?'일부 계정 정보만 불러왔습니다. '+errors.join(' · '):'계정 및 채널 상태 동기화 완료 · '+new Date().toLocaleTimeString('ko-KR');
  notice.classList.toggle('error',errors.length>0);
 }
