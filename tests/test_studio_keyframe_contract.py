@@ -129,6 +129,21 @@ class StudioKeyframeContractTests(unittest.TestCase):
         with self.assertRaises(ProjectValidationError):
             validate_project_document(document)
 
+    def test_duplicate_keyframe_property_at_same_timestamp_is_rejected(self):
+        document = project()
+        document["tracks"][0]["clips"][0]["keyframes"] = [
+            {"id": "kf-a", "at_ms": 100, "property": "opacity", "value": 0.25},
+            {"id": "kf-b", "at_ms": 100, "property": "opacity", "value": 0.75},
+        ]
+        with self.assertRaisesRegex(ProjectValidationError, "duplicate_keyframe_property_timestamp"):
+            validate_project_document(document)
+
+        with self.assertRaisesRegex(ProjectValidationError, "duplicate_keyframe_property_timestamp"):
+            apply_timeline_command(document, {
+                "type": "keyframe_upsert", "track_id": "video-track", "clip_id": "clip-1",
+                "keyframe_id": "kf-b", "at_ms": 100, "property": "opacity", "value": 0.9,
+            })
+
     def test_keyframe_values_respect_property_specific_render_ranges(self):
         invalid_frames = (
             {"id": "kf-opacity-low", "at_ms": 10, "property": "opacity", "value": -0.01},
