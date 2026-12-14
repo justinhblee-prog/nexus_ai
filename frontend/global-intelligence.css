@@ -1374,3 +1374,8 @@
 #global-intelligence-root .ngi-detail-retry{border:1px solid #e0a1a8;border-radius:7px;padding:6px 12px;background:#3a1b25;color:#fff;cursor:pointer}
 #global-intelligence-root .ngi-detail-retry:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #global-intelligence-root .ngi-propagation-route:focus-visible{stroke:#fff;stroke-width:4;opacity:1;filter:drop-shadow(0 0 7px #b8f0ff);outline:none}
+
+/* Explicit empty state for verified cross-market relationships */
+.ngi-route-evidence-list.is-empty{border-style:dashed;border-color:rgba(126,164,190,.24);background:rgba(7,13,24,.58)}
+.ngi-route-evidence-list.is-empty p{margin:0;color:#d4e3f0;font-size:.86rem}
+.ngi-route-evidence-list.is-empty>small{color:#91a7bb;line-height:1.55}
