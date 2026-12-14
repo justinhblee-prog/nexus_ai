@@ -134,14 +134,6 @@ try {
   const radar = page.locator("#global-intelligence-root");
   await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
   if (!(await radar.innerText()).includes("NEXUS Global Radar Signal 인공지능")) throw new Error("Global Intelligence API signal did not render");
-  const evidenceRoutes = radar.locator(".ngi-propagation-route");
-  if (await evidenceRoutes.count() !== 2) throw new Error("Only explicitly evidenced market relationships should render as map routes");
-  const directedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="source_link"]');
-  const associatedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="documented_association"]');
-  if (await directedRoute.count() !== 1 || !(await directedRoute.getAttribute("marker-end"))) throw new Error("A source-linked relationship must show its direction marker");
-  if (await associatedRoute.count() !== 1 || await associatedRoute.getAttribute("marker-end")) throw new Error("A documented association must not imply direction");
-  if (await radar.locator(".ngi-propagation-particle animateMotion mpath").count() !== 2) throw new Error("Evidence-backed routes must carry animated map particles");
-  if (await radar.locator(".ngi-route-evidence-list .ngi-route-evidence").count() !== 2) throw new Error("Rendered map routes must expose their supporting relationship records");
   const mapBeforeKpis = await radar.locator(".ngi-market-map").evaluate(node =>
     Boolean(node.compareDocumentPosition(document.querySelector(".ngi-kpis")) & Node.DOCUMENT_POSITION_FOLLOWING)
   );
@@ -158,6 +150,14 @@ try {
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a word replaced the primary world map");
   }
+  const evidenceRoutes = radar.locator(".ngi-propagation-route");
+  if (await evidenceRoutes.count() !== 2) throw new Error("Only explicitly evidenced market relationships should render as map routes");
+  const directedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="source_link"]');
+  const associatedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="documented_association"]');
+  if (await directedRoute.count() !== 1 || !(await directedRoute.getAttribute("marker-end"))) throw new Error("A source-linked relationship must show its direction marker");
+  if (await associatedRoute.count() !== 1 || await associatedRoute.getAttribute("marker-end")) throw new Error("A documented association must not imply direction");
+  if (await radar.locator(".ngi-propagation-particle animateMotion mpath").count() !== 2) throw new Error("Evidence-backed routes must carry animated map particles");
+  if (await radar.locator(".ngi-route-evidence-list .ngi-route-evidence").count() !== 2) throw new Error("Rendered map routes must expose their supporting relationship records");
   await radar.locator("[data-gdelt-evidence]").click();
   await radar.locator(".ngi-gdelt-item").getByText("AI agents expand across markets").waitFor({ state: "visible", timeout: 10000 });
   if (newsEvidenceRequests.length !== 1) throw new Error("Selected-trend news evidence did not make exactly one explicit lookup request");
