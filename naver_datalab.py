@@ -154,7 +154,7 @@ def fetch_naver_datalab_trends(
         raise NaverDataLabError("NAVER API HUB returned an invalid response") from None
 
     results = body.get("results") if isinstance(body, dict) else None
-    if not isinstance(results, list) or len(results) > NAVER_MAX_RESPONSE_RESULTS:
+    if not isinstance(results, list) or len(results) > min(NAVER_MAX_RESPONSE_RESULTS, len(groups)):
         raise NaverDataLabError("NAVER API HUB response did not contain valid trend results")
     safe_results = []
     for result in results:
