@@ -287,12 +287,16 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
     def test_endpoint_requires_workspace_membership_and_returns_source_metrics(self):
         client = Mock()
         trend_data = {
-            "items": [{
-                "topic": "AI agents", "region": "KR", "matched_channel": "Technology",
-                "source_name": "Google News", "source_url": "https://example.test/story",
-                "source_score": 0, "source_score_label": "Google Trends index",
-                "source_rank": 2, "created_at": "2026-12-03T00:00:00Z",
-            }],
+            "items": [
+                None,
+                "malformed provider row",
+                {
+                    "topic": "AI agents", "region": "KR", "matched_channel": "Technology",
+                    "source_name": "Google News", "source_url": "https://example.test/story",
+                    "source_score": 0, "source_score_label": "Google Trends index",
+                    "source_rank": 2, "created_at": "2026-12-03T00:00:00Z",
+                },
+            ],
             "scan": {"status": "success", "item_count": 1},
             "fallback_scan": {"status": "partial", "successful_sources": 7, "failed_sources": 2},
             "fallback_scanned_regions": ["KR", "US"],
