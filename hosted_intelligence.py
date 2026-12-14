@@ -96,9 +96,12 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     except (OverflowError, TypeError, ValueError):
         velocity = None
     source_status = _text(row.get("source_status"), 32)
+    # A null provider flag means "not supplied", not an explicit fresh result.
+    # Fall back to source status so failed/partial rows cannot become fresh by
+    # serializing an absent boolean as JSON null.
     stale = (
         _provider_stale(row["stale"])
-        if "stale" in row
+        if row.get("stale") is not None
         else bool(source_status and source_status.casefold() != "success")
     )
     normalized = {
