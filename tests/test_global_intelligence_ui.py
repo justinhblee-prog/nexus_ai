@@ -850,6 +850,25 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('url.username || url.password', self.js)
 
 
+    def test_trend_explorer_toolbar_and_empty_states_use_locale_dictionary(self):
+        required = (
+            "글로벌 신호 변화", "글로벌 관측 추이",
+            "실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.",
+            "일 관측 이력", "이력 대기 중", "콘텐츠 카테고리 분포",
+            "카테고리별 신호 분포", "상위", "개 카테고리",
+            "출처 기반 트렌드 탐색", "수집된 트렌드 신호", "개 신호",
+            "국가", "전체 국가", "카테고리", "전체 카테고리", "필터 초기화",
+            "표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.",
+            "조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.",
+            "국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.",
+        )
+        for copy in required:
+            self.assertIn(f'tr("{copy}")', self.js)
+            key = json.dumps(copy, ensure_ascii=False)
+            self.assertIn(f'dictionaries.en[{key}]', self.i18n)
+            self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
+
+
 if __name__ == "__main__":
     unittest.main()
 
