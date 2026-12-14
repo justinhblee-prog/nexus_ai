@@ -701,6 +701,14 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         ]
         successful_source_count = sum(details.get("status") == "success" for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
+        unknown_source_count = len(region_health) - successful_source_count - failed_source_count
+        source_health_status = (
+            "unknown" if not region_health else
+            "degraded" if successful_source_count and failed_source_count else
+            "unavailable" if failed_source_count and not successful_source_count else
+            "incomplete" if unknown_source_count else
+            "healthy"
+        )
         fresh_signal_count = sum(
             item.get("source_status") == "success" and not bool(item.get("stale"))
             for item in market_items
@@ -720,6 +728,8 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "configured_source_count": len(region_health),
             "successful_source_count": successful_source_count,
             "failed_source_count": failed_source_count,
+            "unknown_source_count": unknown_source_count,
+            "source_health_status": source_health_status,
             "coverage_status": coverage_status,
             "sources": sources,
             "growth_signal_count": sum(item.get("growth_pct") is not None for item in market_items),
