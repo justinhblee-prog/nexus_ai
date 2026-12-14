@@ -24,8 +24,8 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
             },
         }],
         [
-            {"observation_id": "obs-kr-ai-001", "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
-            {"observation_id": "obs-us-ai-001", "region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00"},
+            {"observation_id": "obs-kr-ai-001", "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00", "timestamp_basis": "source_observed_at"},
+            {"observation_id": "obs-us-ai-001", "region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00", "timestamp_basis": "source_observed_at"},
         ],
     ]
 
@@ -97,9 +97,9 @@ def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
             {"observation_id": "obs-2", "region": "KR", "topic": "AI agent",
              "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z"},
             {"observation_id": "obs-3", "region": "KR", "topic": "robotics",
-             "source_name": "KR Feed", "observed_at": "2026-12-09T11:00:00Z"},
+             "source_name": "KR Feed", "observed_at": "2026-12-09T11:00:00Z", "timestamp_basis": "source_observed_at"},
             {"observation_id": "obs-4", "region": "KR", "topic": "robotics",
-             "source_name": "KR Feed", "observed_at": "2026-12-09T12:00:00Z"},
+             "source_name": "KR Feed", "observed_at": "2026-12-09T12:00:00Z", "timestamp_basis": "source_observed_at"},
         ],
     ]
 
@@ -539,7 +539,7 @@ def test_same_title_articles_keep_separate_source_url_history():
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR News",
              "source_url": "https://news.example.kr/story-a", "source_score": 100,
-             "source_score_label": "mentions", "observed_at": "2026-12-09T08:00:00Z"},
+             "source_score_label": "mentions", "observed_at": "2026-12-09T08:00:00Z", "timestamp_basis": "source_observed_at"},
             {"region": "KR", "topic": "AI agents", "source_name": "KR News",
              "source_url": "https://news.example.kr/story-b", "source_score": 60,
              "source_score_label": "mentions", "observed_at": "2026-12-09T08:01:00Z"},
@@ -576,13 +576,13 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
         [{"status": "success", "completed_at": "2026-12-09T12:02:00Z", "source_summary": {}}],
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
-             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T08:00:00Z"},
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T08:00:00Z", "timestamp_basis": "source_observed_at"},
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
-             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T11:00:00Z"},
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T11:00:00Z", "timestamp_basis": "source_observed_at"},
             {"region": "US", "topic": "AI agents", "source_name": "US Feed",
-             "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z"},
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z", "timestamp_basis": "source_observed_at"},
             {"region": "US", "topic": "AI agents", "source_name": "US Feed",
-             "source_url": "https://example.com/a", "observed_at": "2026-12-09T12:00:00Z"},
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T12:00:00Z", "timestamp_basis": "source_observed_at"},
         ],
     ]
 
@@ -829,11 +829,11 @@ def test_cross_language_evidence_uses_latest_matching_source_observation():
         [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
         [
             {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
-             "source_url": "https://example.kr/a", "observed_at": "2026-12-10T09:00:00Z"},
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-10T09:00:00Z", "timestamp_basis": "source_observed_at"},
             {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
-             "source_url": "https://example.kr/a", "observed_at": "2026-12-10T11:30:00Z"},
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-10T11:30:00Z", "timestamp_basis": "source_observed_at"},
             {"region": "US", "topic": "AI agent", "source_name": "",
-             "source_url": "https://example.com/a", "observed_at": "2026-12-10T10:30:00Z"},
+             "source_url": "https://example.com/a", "observed_at": "2026-12-10T10:30:00Z", "timestamp_basis": "source_observed_at"},
         ],
     ]
 
