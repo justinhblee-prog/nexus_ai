@@ -306,17 +306,31 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // The four approved reference themes are selectable in the workspace header and persist through preferences.
-  const themePicker = page.locator("#header-theme");
-  const themeNames = await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
-  if (!(await themePicker.isVisible()) ||
-      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"])) {
-    throw new Error("Workspace header must expose exactly the four approved reference themes");
+  // The four approved product layouts are selectable; the NEXUS visual system stays fixed.
+  const layoutPicker = page.locator("#header-layout");
+  const layoutNames = await layoutPicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+  if (!(await layoutPicker.isVisible()) ||
+      JSON.stringify(layoutNames) !== JSON.stringify(["intelligence", "creator", "global", "operations"])) {
+    throw new Error("Workspace header must expose exactly the four approved product layouts");
   }
-  await themePicker.selectOption("pinterest");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  await themePicker.selectOption("spotify");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
+  await layoutPicker.selectOption("global");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "global");
+  await layoutPicker.selectOption("intelligence");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
+  const fixedThemeBaseline = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+    panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
+    inset: getComputedStyle(document.documentElement).getPropertyValue("--inset").trim(),
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+  }));
+  if (fixedThemeBaseline.theme !== "nexus" ||
+      fixedThemeBaseline.background !== "#050811" ||
+      fixedThemeBaseline.panel !== "#0b101d" ||
+      fixedThemeBaseline.inset !== "#060a14" ||
+      fixedThemeBaseline.accent !== "#4d8dff") {
+    throw new Error("Workspace did not enforce the approved fixed NEXUS dark theme: " + JSON.stringify(fixedThemeBaseline));
+  }
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
