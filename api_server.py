@@ -1253,7 +1253,13 @@ def hosted_studio_asset_upload_complete(
             raise HTTPException(status_code=413, detail="Uploaded Studio media size is invalid or incomplete")
         if actual_type != media_type:
             raise HTTPException(status_code=415, detail="Uploaded Studio media type does not match its ticket")
-        signature = admin.read_storage_object_prefix(storage_key, 16)
+        uploaded_bytes = admin.download_storage_object(storage_key)
+        if len(uploaded_bytes) != actual_size:
+            raise HTTPException(status_code=413, detail="Uploaded Studio media size could not be confirmed")
+        actual_checksum = hashlib.sha256(uploaded_bytes).hexdigest()
+        if not hmac.compare_digest(actual_checksum, req.checksum_sha256.lower()):
+            raise HTTPException(status_code=422, detail="Uploaded Studio media checksum does not match")
+        signature = uploaded_bytes[:16]
         valid_signature = (
             media_type == "video/mp4" and len(signature) >= 8 and signature[4:8] == b"ftyp"
             or media_type == "image/png" and signature.startswith(b"\x89PNG\r\n\x1a\n")
