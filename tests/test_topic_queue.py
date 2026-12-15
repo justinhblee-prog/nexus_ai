@@ -392,7 +392,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.execute(
                 """INSERT INTO trend_recommendations
                    (period_type, region, rank_no, source_rank, is_global_top10, topic, matched_channel, source_name)
-                   VALUES ('daily', 'KR', 1, 1, 0, 'durable radar topic', 'Future Leak', 'Google News KR')"""
+                   VALUES ('daily', 'KR', 1, 1, 0, 'AI technology trend', 'Future Leak', 'Google News KR')"""
             )
             db.commit()
         finally:
@@ -411,12 +411,12 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(row["source"], "daily_radar")
         self.assertEqual(row["status"], "pending")
         claimed = self.api.claim_next_topic()
-        self.assertEqual(claimed["topic"], "durable radar topic")
+        self.assertEqual(claimed["topic"], "AI technology trend")
         self.assertTrue(self.api.finish_topic(claimed["id"], claimed["lease_token"]))
         db = self.api.get_db()
         try:
             produced = db.execute(
-                "SELECT topic FROM auto_produced_topics WHERE topic='durable radar topic'"
+                "SELECT topic FROM auto_produced_topics WHERE topic='AI technology trend'"
             ).fetchone()
         finally:
             db.close()
