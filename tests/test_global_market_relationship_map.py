@@ -22,3 +22,11 @@ def test_global_map_draws_only_explicit_evidence_backed_relationships():
     assert "evidenceMatchesSelectedTrend" in js
     assert 'relationship?.status === "observed_relationship"' in js
     assert ".ngi-propagation-route" in css
+
+def test_country_selection_keeps_world_map_mounted_and_updates_only_detail_panel():
+    js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'load(code, { preserveMap: true })' in js
+    assert 'if (preserveMap) {\n          updateMapDetail(data, region);\n          return data;' in js
+    assert 'detail?.setAttribute("aria-busy", "true")' in js
+    assert 'root.innerHTML = \'<div class="ngi-loading ngi-loading-state"' in js
+    assert 'detail?.removeAttribute("aria-busy")' in js
