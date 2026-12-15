@@ -407,9 +407,17 @@ try {
   if (!englishLoadingText.includes("Loading data for the selected country…")) {
     throw new Error("Country loading status did not switch to English: " + JSON.stringify({ englishLoadingProbe, englishLoadingText }));
   }
+  const englishMapLabels = await radar.locator(".ngi-map-label").allTextContents();
+  if (englishMapLabels.join(" | ") !== "Americas | Europe · Africa | Asia Pacific") {
+    throw new Error("Global map region labels did not switch to English: " + JSON.stringify(englishMapLabels));
+  }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ja"));
   if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("選択した国のデータを読み込み中…")) {
     throw new Error("Country loading status did not switch to Japanese");
+  }
+  const japaneseMapLabels = await radar.locator(".ngi-map-label").allTextContents();
+  if (japaneseMapLabels.join(" | ") !== "南北アメリカ | ヨーロッパ・アフリカ | アジア太平洋") {
+    throw new Error("Global map region labels did not switch to Japanese: " + JSON.stringify(japaneseMapLabels));
   }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ko"));
   await page.waitForFunction(() => {
