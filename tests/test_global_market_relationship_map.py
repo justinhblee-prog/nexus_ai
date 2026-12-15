@@ -44,3 +44,14 @@ def test_global_map_accessible_region_label_is_localized_for_english_and_japanes
     assert 'dictionaries.ja["Interactive world market map"]="世界市場マップ"' in i18n
     assert 'aria-label="Interactive world market map"' in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
+
+
+def test_global_map_headings_and_regions_are_localized_for_supported_locales():
+    i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    assert 'dictionaries.en["GLOBAL MARKET MAP"]="GLOBAL MARKET MAP"' in i18n
+    assert 'dictionaries.ja["GLOBAL MARKET MAP"]="グローバル市場マップ"' in i18n
+    assert 'dictionaries.en["MARKET INTELLIGENCE"]="MARKET INTELLIGENCE"' in i18n
+    assert 'dictionaries.ja["MARKET INTELLIGENCE"]="市場インテリジェンス"' in i18n
+    assert 'dictionaries.ja["AMERICAS"]="南北アメリカ"' in i18n
+    assert 'dictionaries.ja["EUROPE / AFRICA"]="ヨーロッパ／アフリカ"' in i18n
+    assert 'dictionaries.ja["ASIA PACIFIC"]="アジア太平洋"' in i18n
