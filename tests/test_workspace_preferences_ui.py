@@ -31,10 +31,10 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn(':root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
-        self.assertIn("A · 왼쪽 사이드바", self.html)
-        self.assertIn("B · 상단 내비게이션", self.html)
-        self.assertIn("C · 컴팩트 아이콘 레일", self.html)
-        self.assertIn("D · 오른쪽 사이드바", self.html)
+        self.assertIn("A · Intelligence · 왼쪽 사이드바", self.html)
+        self.assertIn("B · Creator · 상단 내비게이션", self.html)
+        self.assertIn("C · Global Analytics · 컴팩트 아이콘 레일", self.html)
+        self.assertIn("D · Executive · 오른쪽 사이드바", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
         self.assertIn("/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */", self.html)
