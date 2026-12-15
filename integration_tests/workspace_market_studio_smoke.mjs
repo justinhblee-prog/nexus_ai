@@ -222,6 +222,57 @@ try {
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
+  const fixedThemeBaseline = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+    panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+    metricColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").length,
+    dashboardColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").length
+  }));
+  if (fixedThemeBaseline.theme !== "nexus" || fixedThemeBaseline.background !== "#050811" ||
+      fixedThemeBaseline.panel !== "#0b101d" || fixedThemeBaseline.accent !== "#4d8dff" ||
+      fixedThemeBaseline.metricColumns !== 4 || fixedThemeBaseline.dashboardColumns !== 2) {
+    throw new Error("Workspace did not enforce the approved NEXUS theme and dashboard hierarchy: " + JSON.stringify(fixedThemeBaseline));
+  }
+  if (await page.locator("#header-theme, #accent-preset, #accent-color, #card-style, #density, #font-family, #chart-style").count()) {
+    throw new Error("Unapproved visual palette or appearance controls are still exposed");
+  }
+  for (const [layout, expected] of [
+    ["creator", "top"], ["global", "rail"], ["operations", "right"], ["intelligence", "left"]
+  ]) {
+    await page.locator("#header-layout").selectOption(layout);
+    const state = await page.evaluate(() => {
+      const sidebar = document.querySelector(".sidebar").getBoundingClientRect();
+      const main = document.querySelector(".main").getBoundingClientRect();
+      return {
+        theme: document.documentElement.dataset.theme,
+        background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+        panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
+        accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+        metricColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").length,
+        dashboardColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").length,
+        sidebar: { x: sidebar.x, y: sidebar.y, width: sidebar.width, height: sidebar.height },
+        main: { x: main.x, y: main.y }
+      };
+    });
+    if (state.theme !== "nexus" || state.background !== "#050811" || state.panel !== "#0b101d" ||
+        state.accent !== "#4d8dff" || state.metricColumns !== 4 || state.dashboardColumns !== 2) {
+      throw new Error("Navigation placement changed the approved theme or content hierarchy (" + layout + "): " + JSON.stringify(state));
+    }
+    if (expected === "top" && !(state.sidebar.y <= 1 && state.main.y > state.sidebar.y + 40)) {
+      throw new Error("Top navigation placement did not move the menu above the workspace: " + JSON.stringify(state));
+    }
+    if (expected === "rail" && !(state.sidebar.width < 110 && state.main.x > state.sidebar.x + state.sidebar.width)) {
+      throw new Error("Compact icon rail placement was not applied: " + JSON.stringify(state));
+    }
+    if (expected === "right" && !(state.sidebar.x > state.main.x && state.sidebar.x + state.sidebar.width >= 1360)) {
+      throw new Error("Right sidebar placement was not applied: " + JSON.stringify(state));
+    }
+    if (expected === "left" && !(state.sidebar.x <= 1 && state.main.x > state.sidebar.x + state.sidebar.width)) {
+      throw new Error("Left sidebar placement was not applied: " + JSON.stringify(state));
+    }
+  }
   await radar.locator('[data-map-country="CA"] title').first().waitFor({ state: "attached" });
   const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
