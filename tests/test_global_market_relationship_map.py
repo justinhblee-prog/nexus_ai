@@ -37,3 +37,10 @@ def test_country_selection_filters_discovery_cards_without_replacing_map():
     assert 'card.dataset.country === region' in js
     assert 'countryFilter.value = region' in js
     assert 'load(code, { preserveMap: true })' in js
+
+def test_global_map_accessible_region_label_is_localized_for_english_and_japanese():
+    i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    assert 'dictionaries.en["Interactive world market map"]="Interactive world market map"' in i18n
+    assert 'dictionaries.ja["Interactive world market map"]="世界市場マップ"' in i18n
+    assert 'aria-label="Interactive world market map"' in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
