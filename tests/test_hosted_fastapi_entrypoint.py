@@ -48,6 +48,20 @@ class HostedFastApiEntrypointTests(unittest.TestCase):
         self.assertIn('state_data.get("provider") != "youtube"', callback)
         self.assertLess(callback.index('state_data.get("provider") != "youtube"'), callback.index("GoogleOAuthConfig.from_env()"))
 
+    def test_youtube_connect_route_is_owner_admin_only_and_uses_one_time_pkce_state(self):
+        api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        route_start = api.index('@app.post("/api/hosted/workspaces/{workspace_id}/youtube/connect")')
+        route_end = api.index('\n\n@app.post("/api/hosted/workspaces/{workspace_id}/tiktok/connect")', route_start)
+        route = api[route_start:route_end]
+        self.assertIn('item.get("role") in {"owner", "admin"}', route)
+        self.assertIn('user["user_id"]', route)
+        self.assertIn('state, state_hash = create_oauth_state()', route)
+        self.assertIn('verifier, challenge = create_pkce_pair()', route)
+        self.assertIn('admin.store_oauth_state(', route)
+        self.assertIn('state_hash, user["user_id"], workspace_id, config.redirect_uri', route)
+        self.assertIn('return {"authorization_url": config.authorization_url(state, challenge)}', route)
+        self.assertNotIn("NEXUS_GOOGLE_OAUTH_CLIENT_SECRET", route)
+
     def test_hosted_and_legacy_ui_routes_resolve_files_independent_of_process_cwd(self):
         with patch.dict(os.environ, {"NEXUS_HOSTED_AUTH_ENABLED": "true"}):
             import api_server
