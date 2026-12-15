@@ -1,3 +1,15 @@
+## Creator Studio audio mix and revision-write lock verification — 2026-12-15
+
+- Added a real MP4 audio-mix regression proving generated voice audio and an existing timeline music track are both present in the rendered output, using independent 440 Hz and 880 Hz tone checks.
+- Hardened the Studio editor while a revisioned project save is pending: caption switching, ASR, subtitle import, dubbing, and cue mutations are guarded against concurrent edits.
+- Updated the caption-switch contract assertion to reflect the pending-write guard after the first exact-head validation exposed a stale test expectation.
+- Exact verified head: `8a5686aba89d529a4ae68f7826e662b9d8454ec8`; GitHub Actions run `49435647909`: SUCCESS.
+- Regression suite: 1,379 tests passed; 18 skipped. Runtime dependency smoke, module compilation, and safe 30-output benchmark passed.
+- Production runtime image build and real MP4 render/inspection: SUCCESS; render integration suite: 6 tests passed, including voice/music coexistence and existing keyframe/render checks. NVENC fallback to libx264 was exercised.
+- No production deploy, merge, live DB mutation, worker activation, or provider upload/post.
+
+---
+
 ## YouTube-only publishing surface and exact-head render verification — 2026-12-15
 
 - TikTok Creator Inbox is hidden from the workspace and its automatic loader is no longer invoked; the current visible publishing surface remains YouTube-only.
