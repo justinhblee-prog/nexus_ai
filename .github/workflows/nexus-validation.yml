@@ -25,6 +25,7 @@ on:
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
       - integration/nexus-studio-vercel-api-20261210
+      - feat/shorts-audience-trend-discovery-20261215
 
 permissions:
   contents: read
