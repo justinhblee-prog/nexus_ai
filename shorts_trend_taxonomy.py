@@ -91,6 +91,24 @@ _CATEGORY_TERMS = {
         "気持ちいい", "すっきり",
         "癒やし動画", "リアクション", "気持ちいい動画",
     ),
+    "family_parenting": (
+        "parenting", "parenthood", "newborn", "baby care", "toddler", "kids activities",
+        "family vlog", "pregnancy", "parenting tips",
+        "육아", "육아 브이로그", "신생아", "아기 돌보기", "아이 놀이", "가족 브이로그", "임신", "육아 팁",
+        "子育て", "育児", "新生児", "赤ちゃんのお世話", "子どもの遊び", "家族Vlog", "妊娠", "育児のコツ",
+    ),
+    "business_finance": (
+        "personal finance", "budgeting", "saving money", "investing basics", "small business",
+        "entrepreneurship", "side hustle", "career advice", "job interview", "resume tips",
+        "재테크", "가계부", "절약", "저축", "투자 기초", "소상공인", "창업", "부업", "취업 팁", "면접 준비", "이력서",
+        "家計管理", "節約", "貯金", "投資の基礎", "個人事業", "起業", "副業", "キャリア相談", "面接対策", "履歴書",
+    ),
+    "automotive": (
+        "car review", "car maintenance", " 자동차", "cars", "motorcycle", "motorbike",
+        "electric vehicle", "ev review", "driving tips", "car detailing",
+        "자동차", "차량 리뷰", "자동차 정비", "오토바이", "전기차", "운전 팁", "세차",
+        "車レビュー", "車の整備", "自動車", "バイク", "電気自動車", "運転のコツ", "洗車",
+    ),
 }
 
 _PUBLIC_INTEREST_TERMS = (
@@ -113,6 +131,9 @@ _LABELS = {
     "knowledge_discovery": "Knowledge & Discovery",
     "people_culture": "People & Culture",
     "products_shopping": "Products & Shopping",
+    "family_parenting": "Family & Parenting",
+    "business_finance": "Business & Finance",
+    "automotive": "Automotive",
     "public_interest": "Public Interest",
     "unclassified": "Unclassified",
 }
