@@ -1,3 +1,16 @@
+## NEXUS-SHORTS-INTEREST-UI-APPROVAL-HANDOFF-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding 1 — taxonomy display gap:** backend classification already emitted `family_parenting`, `business_finance`, and `automotive`, but Global Intelligence's category label map and locale dictionaries did not include them. Added visible Korean labels and English/Japanese translations.
+- **Finding 2 — first-stage approval category loss:** the Global Intelligence selection callback sent `trend.category` (provider-native category) to `/trend-approvals`, while the Shorts audience taxonomy is `trend.content_category`. The approved Studio context could therefore lose the normalized audience category. The handoff now prefers `content_category`, falls back to provider `category`, and retains the normalized category in the approved Studio brief.
+- **Regression coverage:** added UI assertions for the three taxonomy labels and EN/JA dictionary coverage, plus the first-stage approval → approved Studio brief handoff category contract.
+- **Exact code/test HEAD:** `674bec7469fc62455fcf6d21d22456e2b1faf9ea`.
+- **Exact-head CI:** NEXUS validation run `49601062319` — **SUCCESS**, 1,330 Python tests and frontend syntax; NEXUS UI/runtime run `49601073572` — **SUCCESS**; Graphify validation run `49601073607` — **SUCCESS**. Windows backup/restore and render-integration jobs were skipped by workflow conditions; they were not rerun.
+- **Vercel:** no deployment was triggered. The branch's previous Preview remains stale and Vercel has a build-rate-limit check; final deployment remains deferred until integrated frontend/backend acceptance.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-SHORTS-RADAR-API-EVIDENCE-CONTRACT-20261216
 
 - **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
