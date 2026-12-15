@@ -1196,6 +1196,10 @@
       }
     });
     document.addEventListener("nexus:localechange", () => {
+      root.querySelectorAll("h3[data-i18n], .ngi-kicker[data-i18n], .ngi-disclaimer[data-i18n]").forEach((node) => {
+        const sourceText = node.dataset.i18n || "";
+        if (sourceText) node.textContent = window.NEXUS_I18N?.translate?.(sourceText) || sourceText;
+      });
       root.querySelectorAll("[data-i18n-aria-label]").forEach((node) => {
         const sourceLabel = node.dataset.i18nAriaLabel || "";
         if (sourceLabel) node.setAttribute("aria-label", window.NEXUS_I18N?.translate?.(sourceLabel) || sourceLabel);
