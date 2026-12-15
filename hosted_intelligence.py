@@ -10,6 +10,8 @@ from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Iterable
 
+from shorts_trend_taxonomy import classify_shorts_topic
+
 
 def _number(value: Any) -> float | None:
     if isinstance(value, bool):
@@ -122,6 +124,13 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "velocity_pct": velocity,
         "observed_at": _provider_timestamp(row.get("observed_at")),
     }
+    # Topic interest classification is not proof of Shorts popularity. Only
+    # verified video-performance evidence can open the recommendation gate.
+    has_video_evidence = (
+        row.get("video_performance_evidence") is True
+        and any(row.get(key) is not None for key in ("views", "view_count", "average_view_duration_seconds", "retention_rate"))
+    )
+    normalized.update(classify_shorts_topic(topic, has_video_performance_evidence=has_video_evidence))
     # Import lazily to keep the URL normalizer usable by the identity module itself.
     from trend_identity import normalize_topic_identity
     identity = normalize_topic_identity(row)
