@@ -1180,3 +1180,8 @@ def test_commercially_restricted_sources_are_explicitly_excluded_and_localized()
         assert f'tr("{label}")' in source
         assert f'dictionaries.en["{label}"]' in locale
         assert f'dictionaries.ja["{label}"]' in locale
+
+def test_naver_lookup_uses_only_fresh_successful_selected_market_topics():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert '.filter((item) => String(item.country_code || item.region || "").toUpperCase() === region && isFreshSignal(item))' in source
+
