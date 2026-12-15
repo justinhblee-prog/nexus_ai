@@ -89,12 +89,12 @@ jobs:
         run: python scripts/benchmark_nexus_daily_batch.py
 
       - name: Install Playwright browser automation
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Verify real browser interactions in the static preview
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         run: |
           python -m http.server 4173 > /tmp/nexus-preview-http.log 2>&1 &
           SERVER_PID=$!
