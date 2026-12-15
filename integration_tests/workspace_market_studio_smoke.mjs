@@ -17,6 +17,10 @@ let studioAssets = [{
 }];
 let studioProjectSaved = null;
 let studioAssetDeleteCount = 0;
+let holdNextStudioProjectSave = false;
+let releaseStudioProjectSave = null;
+let studioProjectSaveStartedResolve = null;
+const studioProjectSaveStarted = new Promise(resolve => { studioProjectSaveStartedResolve = resolve; });
 let youtubeConnectRequestCount = 0;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
@@ -89,6 +93,11 @@ try {
     if (path.endsWith("/studio-project") && request.method() === "GET") return json({ project: studioProjectSaved ? structuredClone(studioProjectSaved) : null });
     if (path.endsWith("/studio-project") && request.method() === "PUT") {
       const body = request.postDataJSON();
+      if (holdNextStudioProjectSave) {
+        holdNextStudioProjectSave = false;
+        studioProjectSaveStartedResolve?.();
+        await new Promise(resolve => { releaseStudioProjectSave = resolve; });
+      }
       studioProjectSaved = { ...body.project, revision: Number(body.expected_revision || 0) + 1 };
       return json({ saved: true, revision: studioProjectSaved.revision, project: studioProjectSaved });
     }
@@ -735,6 +744,42 @@ try {
       studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
     throw new Error("Deleting the last timeline clip did not clean up its private media object and revisioned project");
   }
+
+  // A pending revisioned save must make the editor inert and reject any second edit
+  // until the server returns the committed revision.
+  await page.locator("#studio-cue-add").click();
+  const cuesBeforePendingSave = await page.locator("#studio-cue-rows tr[data-cue-id]").count();
+  holdNextStudioProjectSave = true;
+  const pendingProjectSaveResponse = page.waitForResponse(response =>
+    response.url().endsWith("/studio-project") && response.request().method() === "PUT"
+  );
+  await page.locator("#studio-project-save").click();
+  await studioProjectSaveStarted;
+  const pendingWriteState = await page.locator("#studio-timeline-panel").evaluate(panel => ({
+    inert: panel.inert,
+    busy: panel.getAttribute("aria-busy")
+  }));
+  if (!pendingWriteState.inert || pendingWriteState.busy !== "true") {
+    throw new Error("Studio editor remained interactive while a revisioned project save was pending: " + JSON.stringify(pendingWriteState));
+  }
+  await page.evaluate(() => document.querySelector("#studio-cue-add")?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const cuesDuringPendingSave = await page.locator("#studio-cue-rows tr[data-cue-id]").count();
+  if (cuesDuringPendingSave !== cuesBeforePendingSave) {
+    throw new Error("A second cue edit mutated the in-memory project before the save revision returned");
+  }
+  if (typeof releaseStudioProjectSave !== "function") throw new Error("Pending Studio save release hook was not installed");
+  releaseStudioProjectSave();
+  const pendingSaveResponse = await pendingProjectSaveResponse;
+  if (!pendingSaveResponse.ok()) throw new Error("Revisioned Studio project save failed after editor lock release");
+  await page.waitForFunction(() => {
+    const panel = document.querySelector("#studio-timeline-panel");
+    return panel && !panel.inert && !panel.hasAttribute("aria-busy") &&
+      document.querySelector("#studio-project-revision")?.textContent.includes("REV 6");
+  });
+  if (studioProjectSaved?.revision !== 6) {
+    throw new Error("Studio editor did not resume with the committed revision after save completion");
+  }
+
   const viewportChecks = [];
   for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
