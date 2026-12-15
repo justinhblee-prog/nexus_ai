@@ -1558,3 +1558,26 @@ def test_market_source_health_distinguishes_unknown_and_unavailable_sources():
     assert by_region["JP"]["source_health_status"] == "unavailable"
     assert by_region["JP"]["coverage_status"] == "source_failed"
     assert by_region["JP"]["configured_source_count"] == 1
+
+
+def test_zero_provider_rank_is_used_for_source_local_percentile_ordering():
+    client = Mock()
+    client.select.side_effect = [
+        [
+            {"region": "KR", "topic": "Zero rank", "source_name": "Provider",
+             "source_url": "https://provider.example/zero", "source_rank": 0, "rank_no": 5},
+            {"region": "KR", "topic": "Rank one", "source_name": "Provider",
+             "source_url": "https://provider.example/one", "source_rank": 1, "rank_no": 1},
+        ],
+        [{"status": "success", "completed_at": "2026-12-15T00:00:00Z",
+          "source_summary": {"Provider": {"status": "success", "region": "KR"}}}],
+        [],
+    ]
+
+    result = read_shared_trends(client)
+    percentiles = {
+        item["topic"]: item["source_rank_percentile"]
+        for item in result["items"]
+    }
+
+    assert percentiles == {"Zero rank": 100.0, "Rank one": 0.0}
