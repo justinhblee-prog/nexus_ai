@@ -63,8 +63,10 @@ _CATEGORY_TERMS = {
     "entertainment": (
         "meme", "funny", "comedy", "prank", "challenge", "dance", "viral trend",
         "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전", "asmr", "에이에스엠알",
+        "satisfying", "oddly satisfying", "daily routine",
         "힐링 영상", "만족 영상", "리액션", "반응 영상",
         "ミーム", "面白い", "お笑い", "ドッキリ", "チャレンジ", "ダンス", "流行", "ASMR",
+        "気持ちいい", "すっきり",
         "癒やし動画", "リアクション", "気持ちいい動画",
     ),
 }
