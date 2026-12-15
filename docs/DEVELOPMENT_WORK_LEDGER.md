@@ -2512,3 +2512,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - The failure is isolated to the map relationship-selection assertion, not Playwright installation. The assertion now includes selected word, actual route count, and propagation panel text to expose why the selected trend does not resolve the two fixture relationships.
 - Diagnostic test commit: `ab87aaea6e79f6f07fb213c61236a86d80a30039`. Awaiting exact-head browser rerun; do not mark map relationship browser acceptance VERIFIED until the diagnostic run and route assertions pass.
 - No production behavior, live provider/data, Supabase, worker activation, deployment, or publishing changed. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## GLOBAL-MAP-WORD-CLOUD-FRESHNESS-ROOT-CAUSE-20261215
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head browser CI pending.** Follow-up run `49425417494` confirmed that the earlier route-count failure was caused by the lower market keyword cloud selecting a generic `current` token from a non-fresh row; that selection had no matching fresh trend, so the evidence panel correctly rendered no routes. This was not a relationship-evidence renderer defect.
+- Production fix: `frontend/global-intelligence.js` now builds the lower market word cloud from `freshTrends` / `selectedMarketFreshTrends`, matching the freshness gate already used by the primary global map. Previously it used raw `trends` / `selectedMarketTrends`, allowing unknown, failed, and stale rows into the secondary word cloud.
+- Regression extension: `integration_tests/hosted_global_intelligence_smoke.mjs` now checks that the unknown/failed/stale adversarial tokens are absent from BOTH the primary map word cloud and the lower market word cloud. The existing selected-word route assertions remain in place to prove that a selected fresh keyword resolves the two explicitly evidenced relationships.
+- Production fix commit: `97939207ea0b0829f37280d98e019080cdb02016`; browser regression commit: `b62e83731b3e920731bf539d9146c7445c91dce6`. Latest exact-head run lookup returned no workflow run at the time of this ledger update; do not mark verified until the new browser CI is observed.
+- The diagnostic run `49425417494` completed with failure only in `hosted_global_intelligence_smoke.mjs:196`; UI, OAuth return, Studio workspace and responsive flows earlier in that same job passed. Root-cause log showed selected word `current`, route count 0, and the empty evidence panel.
+- No live provider, Supabase, worker, publishing, deployment, merge, or paid-plan operation occurred. PR #175 remains OPEN / DRAFT / UNMERGED.
