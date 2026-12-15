@@ -348,3 +348,8 @@ class StudioTimelineUiContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_tiktok_creator_inbox_is_hidden_and_not_loaded_in_youtube_only_release(self):
+        self.assertIn('id="tiktok-inbox-panel" hidden', self.workspace)
+        self.assertNotIn("void loadTikTokInboxVariants();", self.workspace)
+        self.assertIn("TikTok is intentionally dormant: the current product surface is YouTube-only.", self.workspace)
