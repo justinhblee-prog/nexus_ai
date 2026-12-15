@@ -44,6 +44,7 @@ on:
       - fix/youtube-counter-size-bound-20261215
       - fix/global-intelligence-locale-completeness-20261216
       - feat/shorts-sports-after-map-localization-20261216
+      - feat/shorts-sports-after-map-localization-20261216
       - feat/shorts-interest-depth-after-map-localization-20261216
 
 permissions:
