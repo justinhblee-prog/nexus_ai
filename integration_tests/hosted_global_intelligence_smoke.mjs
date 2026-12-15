@@ -344,6 +344,9 @@ try {
   if (await radar.locator('.ngi-country-shape[data-map-country="RU"].is-selected').count() !== 1) {
     throw new Error("An older configured-market response overrode the unconfigured country selection");
   }
+  if (await radar.locator('[data-filter="country"]').inputValue() !== "") {
+    throw new Error("Selecting an unconfigured country left the previous configured trend-list country filter active");
+  }
   if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes(new Intl.DisplayNames(["ko"], { type: "region" }).of("RU"))) {
     throw new Error("The unconfigured country name was not shown in the persistent right-side panel");
   }
