@@ -2584,3 +2584,14 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Source-local history identity, timestamp-basis migration contracts, relationship evidence retention, selected-market filtering, and timestamp-basis UI states are included in the regression suite.
 - Exact-head GitHub Actions run `49433093139`: `change-scope` SUCCESS; `validate` SUCCESS; **1,376 tests passed**. Browser run `49433047262` also passed selected-trend evidence and mobile market-layout interactions. These are repository/browser-fixture validations only; no live migration was applied.
 - Live Supabase migration history and schema remain unchanged. Seven pending migrations still require source/version reconciliation, a restorable backup, and an approved rollout window. Trend worker remains disabled; no provider calls or publication.
+
+
+## YOUTUBE-ONLY-WORKSPACE-PUBLISHING-SURFACE-20261215
+
+- **Status: VERIFIED — static contracts, full Python regression, and real browser preview SUCCESS.**
+- The current workspace now exposes only YouTube account/platform/channel choices. API-returned TikTok platform rows, connections, channels, publishing targets, and platform variants are filtered from visible UI lists; production channel dropdown and platform target choices are YouTube-only.
+- TikTok Creator Inbox and account-connect control remain hidden and are not loaded. UI-originated social connection flow accepts YouTube only. Backend/provider integration code remains dormant and unchanged; no TikTok provider approval or external action was performed.
+- Browser fixtures deliberately return both YouTube and TikTok platforms, connections, and channels. The smoke test verifies that only YouTube is visible in settings, Studio, publishing, channel selection, and platform target lists.
+- Exact browser run `49434429493`: browser JavaScript validation SUCCESS; real browser interactions SUCCESS; desktop/mobile screenshots uploaded.
+- Exact Python regression run `49434610612` at `12ad79a81dee575541f3ce836c061329efdc8ab5`: module compilation SUCCESS; full regression suite SUCCESS; safe 30-output benchmark dry run SUCCESS (`publishing_performed=false`).
+- No real account connection, provider OAuth, upload, publication, production deployment, or paid service was invoked. PR #175 remains OPEN / DRAFT / UNMERGED.
