@@ -140,14 +140,19 @@ try {
   await page.locator("#header-locale").selectOption("ko");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   await koreanLocaleSave;
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-  await page.locator("#header-theme").selectOption("apple");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
-  const savedThemeResponse = await themeSaveResponse;
-  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
-  if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  const dashboardTheme = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+    panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
+    inset: getComputedStyle(document.documentElement).getPropertyValue("--inset").trim(),
+    layoutOptions: [...document.querySelectorAll("#header-layout option")].map(option => option.value)
+  }));
+  if (dashboardTheme.theme !== "nexus" || dashboardTheme.background.toLowerCase() !== "#050811" ||
+      dashboardTheme.panel.toLowerCase() !== "#0b101d" || dashboardTheme.inset.toLowerCase() !== "#060a14" ||
+      JSON.stringify(dashboardTheme.layoutOptions) !== JSON.stringify(["intelligence", "creator", "global", "operations"])) {
+    throw new Error("NEXUS fixed palette or four workspace modes were not applied: " + JSON.stringify(dashboardTheme));
+  }
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
