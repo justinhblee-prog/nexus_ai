@@ -1370,6 +1370,12 @@ dictionaries.en["데이터 불러오는 중…"] = "Loading data…";
   dictionaries.ja["전체 검증 상태"] = "すべての検証状態";
   dictionaries.en["전체 관심 분야"] = "All audience interests";
   dictionaries.ja["전체 관심 분야"] = "すべての視聴者関心分野";
+dictionaries.en["가족·육아"] = "Family & Parenting";
+dictionaries.ja["가족·육아"] = "家族・子育て";
+dictionaries.en["비즈니스·금융"] = "Business & Finance";
+dictionaries.ja["비즈니스·금융"] = "ビジネス・金融";
+dictionaries.en["자동차"] = "Automotive";
+dictionaries.ja["자동차"] = "自動車";
 })();
 
 // Locale-aware count units and Korean-source map accessibility labels.
