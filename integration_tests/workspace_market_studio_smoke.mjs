@@ -258,7 +258,7 @@ try {
     buffer: Buffer.from("000000186674797069736f6d", "hex")
   });
   await page.locator("#studio-media-upload").click();
-  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("미디어 보관함에 비공개 파일을 저장"));
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("타임라인과 비공개 보관함에 저장"));
   if (!studioAssetUploadSeen || await page.locator(".studio-media-bin-item").count() !== 1) {
     throw new Error("Private media upload was not listed in the Studio media bin");
   }
