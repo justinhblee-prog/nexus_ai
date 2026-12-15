@@ -10,7 +10,7 @@ _TIMESTAMP = re.compile(
 )
 
 
-_VTT_SHORT_TIMESTAMP = re.compile(r"^(?P<m>[0-5]\\d):(?P<s>[0-5]\\d)\\.(?P<ms>\\d{3})$")
+_VTT_SHORT_TIMESTAMP = re.compile(r"^(?P<m>[0-5]\d):(?P<s>[0-5]\d)\.(?P<ms>\d{3})$")
 
 
 class SubtitleFormatError(ValueError):
