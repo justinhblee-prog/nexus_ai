@@ -71,11 +71,12 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     if not isinstance(source_summary, dict):
         source_summary = {}
     successful_source_markets = {
-        (str(details.get("region") or "").strip().upper(), name)
+        (str(details.get("region") or "").strip().upper(), name.strip())
         for name, details in source_summary.items()
-        if isinstance(name, str)
+        if isinstance(name, str) and name.strip()
         and scan_row and scan_row["status"] in ("success", "partial")
-        and isinstance(details, dict) and details.get("status") == "success"
+        and isinstance(details, dict)
+        and str(details.get("status") or "").strip().lower() == "success"
         and str(details.get("region") or "").strip().upper() in OBSERVATION_REGIONS
     }
     observed_at = (scan_row["completed_at"] if scan_row else None)
