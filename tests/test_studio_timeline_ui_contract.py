@@ -111,7 +111,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
             "async function uploadStudioAssetDirect(file,workspaceId,jobId,onProgress)",
             "studio-assets/upload-ticket",
             "studio-assets/'+encodeURIComponent(ticket.asset_id)+'/complete",
-            "x-signature:ticket.token",
+            "'x-signature':ticket.token",
             "chunkSize:6*1024*1024",
             "retryDelays:[0,1000,3000,5000,10000]",
             "uploadStudioAssetDirect(dubFile,workspaceId,jobId",
