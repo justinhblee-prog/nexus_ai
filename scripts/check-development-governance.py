@@ -149,6 +149,7 @@ def main() -> None:
         "feat/shorts-interest-filters-20261215",
         "fix/shorts-public-interest-queue-gate-20261215",
         "feat/shorts-interest-discovery-coverage-20261215",
+        "fix/youtube-shorts-metric-integrity-20261215",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
