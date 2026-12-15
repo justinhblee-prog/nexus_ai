@@ -423,6 +423,51 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                 ],
             )
 
+    def test_persist_period_normalizes_source_health_metadata_before_history_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    period_type TEXT, status TEXT, started_at TEXT, completed_at TEXT,
+                    item_count INTEGER, successful_sources INTEGER, failed_sources INTEGER,
+                    source_summary_json TEXT
+                );
+            """)
+            conn.execute(
+                "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                ("daily", "KR", 1, "Topic", "Shared Feed", "https://example.test",
+                 10, "source points", None, None, "source rank", "2026-12-03T00:00:00"),
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-03T00:00:00", "2026-12-03T00:01:00",
+                 1, 1, 0, json.dumps({
+                     " Shared Feed ": {"region": " kr ", "status": " SUCCESS "},
+                 })),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 1)
+            observations = admin.insert_public_trend_observations.call_args.args[0]
+            self.assertEqual([row["source_name"] for row in observations], ["Shared Feed"])
+            self.assertEqual([row["region"] for row in observations], ["KR"])
+            admin.delete_stale_public_trend_signals.assert_called_once_with(
+                "daily", "KR", "Shared Feed", "2026-12-03T00:00:00"
+            )
+
     def test_persist_period_keeps_current_signals_when_history_table_is_not_deployed(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "radar.db"
