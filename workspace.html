@@ -1294,7 +1294,7 @@ function renderStudioMediaBin(){
  const rows=studioMediaAssets.filter(asset=>!query||[asset.asset_id,asset.asset_kind,asset.media_type].some(value=>String(value||'').toLowerCase().includes(query)));
  root.innerHTML=rows.map(asset=>{
   const kind=asset.asset_kind==='image'?'이미지':asset.asset_kind==='source_video'?'동영상':asset.asset_kind==='audio'?'오디오':'미디어';
-  const size=Number.isFinite(Number(asset.size_bytes))?new Intl.NumberFormat('ko-KR').format(Number(asset.size_bytes))+' bytes':'크기 미확인';
+  const size=Number.isFinite(Number(asset.size_bytes))?new Intl.NumberFormat(({ko:'ko-KR',en:'en-US',ja:'ja-JP'}[window.NEXUS_I18N?.getLocale?.()||'ko']||'ko-KR')).format(Number(asset.size_bytes))+' bytes':'크기 미확인';
   return '<article class="studio-media-bin-item" data-bin-asset="'+esc(asset.asset_id)+'"><div><strong>'+kind+'</strong><small>'+esc(asset.media_type||'유형 미확인')+' · '+size+'</small><small>'+esc(String(asset.asset_id||''))+'</small></div><div class="studio-media-bin-actions"><button class="btn" type="button" data-bin-preview>미리보기</button><button class="btn" type="button" data-bin-delete '+(activeStudioProjectEditable?'':'disabled')+'>삭제</button></div></article>';
  }).join('')||'<p class="muted">'+(query?'검색 결과가 없습니다.':'업로드된 미디어가 없습니다.')+'</p>';
 }
