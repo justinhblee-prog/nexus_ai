@@ -4753,6 +4753,11 @@ def auto_produce_top_trends(count=3):
     for trend in top_rows:
         if queued_count >= count:
             break
+        source_name = str(trend.get("source_name") or "")
+        # YouTube mostPopular supplies popular short-duration videos, not verified
+        # Shorts. Keep these as discovery evidence until the video format is proven.
+        if source_name.casefold().startswith("youtube mostpopular"):
+            continue
         topic = trend["topic"]
         classification = classify_shorts_topic(topic)
         # Auto-discovery may enqueue only recognizable audience-interest topics.
