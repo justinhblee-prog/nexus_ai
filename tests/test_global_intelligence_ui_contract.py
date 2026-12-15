@@ -1185,3 +1185,16 @@ def test_naver_lookup_uses_only_fresh_successful_selected_market_topics():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     assert '.filter((item) => String(item.country_code || item.region || "").toUpperCase() === region && isFreshSignal(item))' in source
 
+def test_propagation_detail_labels_are_localized_in_all_supported_locales():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    for label in (
+        "선택 트렌드", "다중 시장 공통 관측", "단일 시장 관측",
+        "관측 신호 · 최초 발원 확정 아님", "혼합 시간 기준 · 관측 시각 비교 불가",
+        "시장 간 매칭 기준", "출처 미확인", "시간상 가장 이른 출처 관측",
+        "이 시장의 첫 출처 관측", "추가 출처 관측",
+    ):
+        assert f'tr("{label}")' in source
+        assert f'dictionaries.en["{label}"]' in locale
+        assert f'dictionaries.ja["{label}"]' in locale
+
