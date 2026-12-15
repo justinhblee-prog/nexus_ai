@@ -87,7 +87,7 @@ def _contains_term(text: str, term: str) -> bool:
     return term in text
 
 
-def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = False) -> dict[str, Any]:
+def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = False,\n                          video_format_verified: bool = False) -> dict[str, Any]:
     """Return a cautious category and a recommendation gate for one topic."""
     text = str(topic or "").strip().casefold()
     if not text:
@@ -109,14 +109,18 @@ def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = 
         status = "review_required"
         eligible = False
         reason = "콘텐츠 성격을 확인할 근거가 부족함"
-    elif has_video_performance_evidence:
+    elif has_video_performance_evidence and video_format_verified:
         status = "performance_evidence_available"
         eligible = True
-        reason = "영상 성과 근거 확인됨"
+        reason = "Shorts 형식과 영상 성과 근거 확인됨"
+    elif has_video_performance_evidence:
+        status = "short_form_candidate_format_unverified"
+        eligible = False
+        reason = "짧은 영상의 성과는 확인됐지만 Shorts 형식 검증이 필요함"
     else:
         status = "candidate_requires_video_evidence"
         eligible = False
-        reason = "관심 주제 후보이며 실제 Shorts 인기도 확인이 필요함"
+        reason = "관심 주제 후보이며 실제 영상 성과 확인이 필요함"
 
     return {
         "content_category": category,
@@ -125,4 +129,5 @@ def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = 
         "shorts_recommendation_eligible": eligible,
         "shorts_recommendation_reason": reason,
         "video_performance_evidence": bool(has_video_performance_evidence),
+        "video_format_verified": bool(video_format_verified),
     }
