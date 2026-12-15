@@ -144,6 +144,8 @@ def main() -> None:
         "feat/nexus-global-intelligence-command-center-20261208",
         # Explicit integration base for the consolidated runtime + studio delivery stack.
         "integration/nexus-combined-runtime-studio-20261210",
+        # Explicit Studio subtitle-format follow-up stack base.
+        "fix/nexus-discussed-map-first-dashboard-20261211",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

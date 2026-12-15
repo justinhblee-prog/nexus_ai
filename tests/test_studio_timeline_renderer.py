@@ -148,7 +148,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
         code = source.read_text(encoding="utf-8")
         self.assertIn('str(track.get("language")).replace("_", "-").split("-")[0].lower() != target_audio_language', code)
         self.assertIn('str(language).replace("_", "-").split("-")[0].lower() != target_caption_language', code)
-        self.assertIn('str(caption_language or "").replace("_", "-").split("-")[0].lower()', code)
+        self.assertIn('str(caption_language or project.get("render_language") or "ko").replace("_", "-").split("-")[0].lower()', code)
 
     def test_timeline_render_falls_back_to_only_saved_caption_language(self):
         from unittest.mock import patch
@@ -511,19 +511,26 @@ class StudioTimelineRendererTests(unittest.TestCase):
             try:
                 self.assertIsNotNone(rendered.audio)
                 self.assertAlmostEqual(rendered.duration, 1.4, delta=0.18)
-                audio = rendered.audio.to_soundarray(fps=sample_rate)
-                mono = audio.mean(axis=1) if audio.ndim > 1 else audio
-                start, end = round(sample_rate * 0.2), round(sample_rate * 1.0)
-                segment = mono[start:end]
-                spectrum = np.abs(np.fft.rfft(segment * np.hanning(len(segment))))
-                frequencies = np.fft.rfftfreq(len(segment), d=1 / sample_rate)
+                # MoviePy decodes the AAC output at its native rate. Sampling
+                # below that rate through AudioFileClip can alias the signal to
+                # near-zero; analyze at the decoded rate instead.
+                analysis_rate = int(rendered.audio.fps or sample_rate)
+                audio = rendered.audio.to_soundarray(fps=analysis_rate)
+                channels = [audio[:, index] for index in range(audio.shape[1])] if audio.ndim > 1 else [audio]
+                start, end = round(analysis_rate * 0.2), round(analysis_rate * 1.0)
+                frequencies = np.fft.rfftfreq(end - start, d=1 / analysis_rate)
 
                 def tone_energy(target):
                     band = (frequencies >= target - 12) & (frequencies <= target + 12)
-                    return float(spectrum[band].max())
+                    energies = []
+                    for channel in channels:
+                        segment = channel[start:end]
+                        spectrum = np.abs(np.fft.rfft(segment * np.hanning(len(segment))))
+                        energies.append(float(spectrum[band].max()))
+                    return max(energies, default=0.0)
 
-                self.assertGreater(tone_energy(440), 10)
-                self.assertGreater(tone_energy(880), 10)
+                self.assertGreater(tone_energy(880), 10, "timeline music tone is missing from rendered audio")
+                self.assertGreater(tone_energy(440), 10, "generated voice tone is missing from rendered audio")
             finally:
                 rendered.close()
 
