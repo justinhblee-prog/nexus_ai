@@ -37,6 +37,9 @@ def parse_iso8601_duration(value: Any) -> int | None:
     match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value)
     if not match or not any(part is not None for part in match.groups()):
         return None
+    # Bound untrusted component length before int() to avoid pathological conversions.
+    if any(part is not None and len(part) > 6 for part in match.groups()):
+        return None
     days, hours, minutes, seconds = (int(part or 0) for part in match.groups())
     return days * 86400 + hours * 3600 + minutes * 60 + seconds
 
