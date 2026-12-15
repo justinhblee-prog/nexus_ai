@@ -249,7 +249,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_header_exposes_four_navigation_placements_and_reference_theme_selector(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('id="header-layout"', workspace)
-        self.assertIn('aria-label="내비게이션 배치"', workspace)
+        self.assertIn('aria-label="빠른 레이아웃 전환"', workspace)
         layout = re.search(r'<select id="header-layout".*?</select>', workspace, re.S)
         self.assertIsNotNone(layout)
         self.assertEqual(re.findall(r'<option value="([^"]+)"', layout.group(0)),
