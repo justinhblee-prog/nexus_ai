@@ -159,13 +159,14 @@ try {
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
   const dashboardBox = await radar.boundingBox();
   const mapBox = await radar.locator(".ngi-market-map").boundingBox();
-  const crossMarketBox = await radar.locator('[aria-label="Cross-market observed trends"]').boundingBox();
+  const crossMarketBox = await radar.locator('[aria-label="국가 간 공통 관측 트렌드"]').boundingBox();
   if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.9) throw new Error("PC world map must occupy at least 90% of the Global Intelligence canvas width");
   if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
   if (!(await radar.locator('[aria-label="Cross-market observed trends"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
-  if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
-  if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
-  if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
+  if (!(await radar.locator('[aria-label="카테고리별 신호 분포"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
+  if (!(await radar.locator('[aria-label="날짜별 전체 시장 관측 건수"]').innerText()).includes("관측")) throw new Error("Observation timeline did not render its measured state");
+  const germany = radar.locator('.ngi-country-shape[data-map-country="DE"]');
+  if (await germany.count() !== 1 || !(await germany.getAttribute("class")).includes("is-not_observed")) throw new Error("Unobserved Germany market was not represented on the world map");
 
   await radar.locator("[data-open-operations]").click();
   await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
