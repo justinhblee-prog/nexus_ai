@@ -1396,7 +1396,7 @@ $('studio-media-upload').onclick=async()=>{
   await new Promise((resolve,reject)=>{
    const upload=new window.tus.Upload(file,{
     endpoint:ticket.upload_endpoint,
-    headers:{apikey:cfg.publishable_key,authorization:'Bearer '+session.access_token,'x-signature':ticket.token},
+    headers:{apikey:cfg.publishable_key,'x-signature':ticket.token},
     metadata:{bucketName:ticket.bucket,objectName:ticket.storage_key,contentType:file.type,cacheControl:'3600'},
     chunkSize:6*1024*1024,
     retryDelays:[0,1000,3000,5000,10000],
