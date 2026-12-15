@@ -113,13 +113,23 @@ def _contains_term(text: str, term: str) -> bool:
     return term in text
 
 
+def _contains_public_interest_term(text: str) -> bool:
+    """Avoid treating common figurative Korean wording as a crime/news topic."""
+    for term in _PUBLIC_INTEREST_TERMS:
+        if term == "살인" and re.search(r"살인적(?:인)?", text):
+            continue
+        if _contains_term(text, term):
+            return True
+    return False
+
+
 def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = False,
                           video_format_verified: bool = False) -> dict[str, Any]:
     """Return a cautious category and a recommendation gate for one topic."""
     text = str(topic or "").strip().casefold()
     if not text:
         category = "unclassified"
-    elif any(_contains_term(text, term) for term in _PUBLIC_INTEREST_TERMS):
+    elif _contains_public_interest_term(text):
         category = "public_interest"
     else:
         category = next(
