@@ -405,7 +405,13 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         ranked = sorted(
             group,
             key=lambda item: (
-                int(item.get("source_rank") or item.get("rank_no") or 10**9),
+                int(
+                    item.get("source_rank")
+                    if item.get("source_rank") is not None
+                    else item.get("rank_no")
+                    if item.get("rank_no") is not None
+                    else 10**9
+                ),
                 str(item.get("topic") or "").casefold(),
             ),
         )
@@ -415,7 +421,10 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         # cannot manufacture different percentiles for equally ranked topics.
         position = 0
         while position < len(ranked):
-            rank = int(ranked[position].get("source_rank") or ranked[position].get("rank_no") or 10**9)
+            rank_value = ranked[position].get("source_rank")
+            if rank_value is None:
+                rank_value = ranked[position].get("rank_no")
+            rank = int(rank_value if rank_value is not None else 10**9)
             end = position + 1
             while end < len(ranked):
                 next_rank = int(ranked[end].get("source_rank") or ranked[end].get("rank_no") or 10**9)
