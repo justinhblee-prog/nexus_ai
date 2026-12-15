@@ -1,3 +1,15 @@
+## NEXUS-STUDIO-MEDIA-BIN-MULTILINGUAL-20261216
+
+- **Status: IMPLEMENTED — exact-head CI pending.** PR #190, branch `feat/studio-private-media-bin-20261215`, current code/test HEAD `10278ee32fb4843a5150df326cb2e5f43ce045ab`.
+- Added English and Japanese translations for Studio media-bin labels, empty/loading/error states, preview and delete copy. Existing Korean remains the source locale; the locale observer translates dynamic media-bin content after rendering.
+- File-size number formatting now follows the selected KO/EN/JA locale.
+- Added regression assertions for English/Japanese translation registration and locale-sensitive number formatting in `tests/test_workspace_studio_media_bin_ui.py`.
+- Prior private-media API/UI contract, access scoping, signed-preview and delete-lifecycle checks remain in the same PR.
+- Exact-head NEXUS validation, UI/runtime browser checks, and Graphify were triggered for this SHA; all three were still in progress at ledger update time. No pass is claimed until the exact-head runs finish.
+- No live Supabase mutation, worker activation, media upload to a hosted account, provider publication, merge, production deployment, paid upgrade, or Cloudflare deployment.
+
+---
+
 ## NEXUS-STUDIO-TTS-WAVEFORM-NUMERIC-TYPE-VALIDATION-20261214
 
 - **Status: VERIFIED — exact PR #174 HEAD CI passed (2026-12-15).** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`, HEAD `3049d26e5317706f10afce623572b156a4272cbe`.
