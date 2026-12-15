@@ -41,6 +41,50 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             with self.subTest(topic=topic):
                 self.assertEqual(classify_shorts_topic(topic)["content_category"], expected)
 
+    def test_everyday_creator_interest_topics_are_classified(self):
+        cases = {
+            "ASMR relaxing sounds": "entertainment",
+            "Oddly satisfying cleaning": "entertainment",
+            "Home organization and room makeover": "travel_lifestyle",
+            "Desk setup and daily routine": "travel_lifestyle",
+            "DIY home improvement life hacks": "travel_lifestyle",
+            "Study tips and productivity": "knowledge_discovery",
+            "Programming tutorial": "knowledge_discovery",
+            "정리정돈 청소 루틴": "travel_lifestyle",
+            "셀프 인테리어 생활 꿀팁": "travel_lifestyle",
+            "공부법과 생산성 팁": "knowledge_discovery",
+            "ASMR 癒やし動画": "entertainment",
+            "収納と部屋づくり": "travel_lifestyle",
+            "暮らしの知恵とライフハック": "travel_lifestyle",
+            "プログラミング チュートリアル": "knowledge_discovery",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_fitness_parenting_and_pet_topics_are_classified(self):
+        cases = {
+            "Home workout and yoga routine": "sports_gaming",
+            "Pilates fitness tips": "sports_gaming",
+            "운동 루틴과 필라테스": "sports_gaming",
+            "筋トレとヨガのルーティン": "sports_gaming",
+            "Parenting tips and baby care": "travel_lifestyle",
+            "육아 브이로그와 아기 돌보기": "travel_lifestyle",
+            "子育てと赤ちゃんのお世話": "travel_lifestyle",
+            "Pet care for puppies": "animals_nature",
+            "반려동물 케어와 강아지": "animals_nature",
+            "ペットケアと子犬": "animals_nature",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_public_interest_violence_and_disaster_are_excluded(self):
         for topic in (
             "Murder investigation", "Mass shooting update", "Crime report",

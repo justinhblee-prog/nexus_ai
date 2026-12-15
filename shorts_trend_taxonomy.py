@@ -11,9 +11,9 @@ from typing import Any
 # Conservative multilingual terms. Unknown or ambiguous phrases remain reviewable.
 _CATEGORY_TERMS = {
     "animals_nature": (
-        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal",
-        "동물", "고양이", "강아지", "반려견", "반려묘", "야생동물", "자연",
-        "猫", "犬", "子犬", "子猫", "動物", "野生動物", "自然",
+        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal", "pet", "pets", "pet care",
+        "동물", "고양이", "강아지", "반려견", "반려묘", "반려동물", "야생동물", "자연",
+        "猫", "犬", "子犬", "子猫", "動物", "ペット", "野生動物", "自然",
     ),
     "food_cooking": (
         "recipe", "cooking", "food", "먹방", "요리", "레시피", "맛집", "디저트",
@@ -32,19 +32,24 @@ _CATEGORY_TERMS = {
         "人工知能", "生成AI", "チャットGPT", "ロボット", "テクノロジー", "スマートフォン",
     ),
     "travel_lifestyle": (
-        "travel", " 여행", "여행", "hotel", "cafe", "lifestyle", "일상", "브이로그",
-        "캠핑", "인테리어", "집꾸미기",
+        "travel", "여행", "hotel", "cafe", "lifestyle", "daily life", "vlog", "camping", "interior",
+        "home organization", "room makeover", "desk setup", "cleaning routine", "diy", "life hacks", "home improvement", "parenting", "baby care",
+        "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "셀프 인테리어", "생활 꿀팁", "살림 노하우", "육아", "육아템", "아기 돌보기",
         "旅行", "旅", "ホテル", "カフェ", "ライフスタイル", "日常", "Vlog", "キャンプ", "インテリア",
+        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "暮らしの知恵", "ライフハック", "DIY", "育児", "子育て", "赤ちゃん",
     ),
     "sports_gaming": (
-        "football", "basketball", "baseball", "soccer", "gaming", "game",
-        "esports", "스포츠", "축구", "야구", "농구", "게임", "이스포츠",
-        "スポーツ", "サッカー", "野球", "バスケ", "ゲーム", "eスポーツ",
+        "football", "basketball", "baseball", "soccer", "gaming", "game", "fitness", "workout", "gym", "yoga", "pilates", "running", "home workout",
+        "esports", "스포츠", "축구", "야구", "농구", "게임", "이스포츠", "운동", "헬스", "요가", "필라테스", "러닝",
+        "スポーツ", "サッカー", "野球", "バスケ", "ゲーム", "eスポーツ", "筋トレ", "フィットネス", "ヨガ", "ピラティス", "ランニング",
     ),
     "knowledge_discovery": (
         "science", "space", "history", "fact", "discovery", "experiment",
-        "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견",
-        "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見",
+        "study", "study tips", "productivity", "programming", "coding", "tutorial", "how to",
+        "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견", "공부법", "공부 팁", "생산성",
+        "언어 학습", "코딩 강좌", "사용법", "튜토리얼",
+        "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見", "勉強法", "学習", "生産性",
+        "語学学習", "プログラミング", "使い方", "チュートリアル",
     ),
     "people_culture": (
         "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
@@ -58,8 +63,12 @@ _CATEGORY_TERMS = {
     ),
     "entertainment": (
         "meme", "funny", "comedy", "prank", "challenge", "dance", "viral trend",
-        "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전",
-        "ミーム", "面白い", "お笑い", "ドッキリ", "チャレンジ", "ダンス", "流行",
+        "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전", "asmr", "에이에스엠알",
+        "satisfying", "oddly satisfying", "daily routine",
+        "힐링 영상", "만족 영상", "리액션", "반응 영상",
+        "ミーム", "面白い", "お笑い", "ドッキリ", "チャレンジ", "ダンス", "流行", "ASMR",
+        "気持ちいい", "すっきり",
+        "癒やし動画", "リアクション", "気持ちいい動画",
     ),
 }
 
