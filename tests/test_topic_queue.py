@@ -576,5 +576,33 @@ class DurableTopicQueueTests(unittest.TestCase):
             self.assertEqual(handle.read(), "")
 
 
+    def test_queue_claim_rejects_non_positive_or_boolean_lease(self):
+        self.api.enqueue_topic("lease validation", source="test")
+        for value in (0, -1, True):
+            with self.subTest(lease_seconds=value):
+                with self.assertRaisesRegex(ValueError, "lease_seconds must be a positive integer"):
+                    self.api.claim_next_topic(lease_seconds=value)
+        self.assertEqual(self._rows()[0]["status"], "pending")
+
+    def test_daily_schedule_rejects_invalid_lease_attempts_and_key(self):
+        cases = [
+            ({"schedule_key": ""}, "schedule_key must be a non-empty string"),
+            ({"schedule_key": "bad-lease", "lease_seconds": 0}, "lease_seconds must be a positive integer"),
+            ({"schedule_key": "bad-attempts", "max_attempts": 0}, "max_attempts must be a positive integer"),
+            ({"schedule_key": "bool-lease", "lease_seconds": True}, "lease_seconds must be a positive integer"),
+            ({"schedule_key": "bool-attempts", "max_attempts": True}, "max_attempts must be a positive integer"),
+        ]
+        for kwargs, message in cases:
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaisesRegex(ValueError, message):
+                    self.api.claim_daily_schedule(**kwargs)
+        db = self.api.get_db()
+        try:
+            count = db.execute("SELECT COUNT(*) FROM scheduler_runs").fetchone()[0]
+        finally:
+            db.close()
+        self.assertEqual(count, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
