@@ -46,6 +46,9 @@ def test_navigation_layouts_only_change_navigation_placement():
         ":root[data-layout] .card{background:var(--panel);border:1px solid var(--line);border-radius:16px",
         ":root[data-layout] .metric{padding:16px;border:1px solid var(--line)",
         ":root[data-layout] .item{padding:10px;border:1px solid var(--line)",
+        ":root[data-layout] .btn{padding:9px 12px;border:1px solid var(--line)",
+        ":root[data-layout] .two{grid-template-columns:1.25fr .75fr}",
+        ":root[data-layout] .statline{border-color:var(--line)}",
         ":root[data-layout] #metrics{grid-template-columns:repeat(4",
         ":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)",
     ):
