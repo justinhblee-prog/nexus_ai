@@ -5104,6 +5104,8 @@ def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | N
 
 def claim_next_topic(lease_seconds: int = 900):
     """Atomically claim one pending or expired lease so concurrent workers cannot double-run it."""
+    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or lease_seconds < 1:
+        raise ValueError("lease_seconds must be a positive integer")
     now = int(time.time())
     db = get_db()
     try:
@@ -5358,6 +5360,12 @@ def watch_topics_loop(worker_id: int = 1):
 
 def claim_daily_schedule(schedule_key: str, lease_seconds: int = 21600, max_attempts: int = 3):
     """Persistently claim one daily production run and return its fencing token."""
+    if not isinstance(schedule_key, str) or not schedule_key.strip():
+        raise ValueError("schedule_key must be a non-empty string")
+    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or lease_seconds < 1:
+        raise ValueError("lease_seconds must be a positive integer")
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
     now = int(time.time())
     stamp = datetime.now().isoformat(timespec="seconds")
     lease_token = secrets.token_urlsafe(24)
