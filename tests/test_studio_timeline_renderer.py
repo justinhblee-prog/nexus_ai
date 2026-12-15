@@ -110,6 +110,15 @@ class StudioTimelineRendererTests(unittest.TestCase):
             bounds = draw.textbbox((0, 0), line, font=_font("en", 58), stroke_width=2)
             self.assertLessEqual(bounds[2] - bounds[0], 420)
 
+    def test_font_selection_normalizes_underscore_locale_tags(self):
+        from unittest.mock import patch
+        from studio_timeline_renderer import _font
+
+        with patch("studio_timeline_renderer.glob.glob", return_value=["/fonts/NotoSansCJK.ttc"]) as paths, \\
+             patch("PIL.ImageFont.truetype", return_value=object()):
+            _font("ja_JP", 24)
+        self.assertTrue(any("NotoSansCJK" in call.args[0] for call in paths.call_args_list))
+
     def test_regional_language_tags_match_base_render_language(self):
         source = Path(__file__).resolve().parents[1] / "studio_timeline_renderer.py"
         code = source.read_text(encoding="utf-8")
