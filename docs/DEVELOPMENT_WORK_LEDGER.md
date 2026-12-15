@@ -1595,3 +1595,9 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Removed dynamic numeric text passed to the static translation lookup; dynamic counts now translate the unit separately.
 - Added regression coverage for locale-aware count composition, replay summaries, map accessibility labels, and relationship evidence labels. Static translation literal coverage is verified against both English and Japanese dictionaries.
 - PR #195 contains these changes. Exact-head NEXUS validation is in progress after the first run exposed five outdated test expectations; the tests were updated to assert the new localized contract.
+
+## Shorts audience-interest taxonomy expansion — 2026-12-16
+
+- Expanded interest-first Shorts classification with tennis, volleyball, badminton, table tennis, golf, swimming, surfing, skateboarding, skiing, snowboarding, cycling, motorsport, Formula 1, Minecraft, Roblox, Fortnite, gameplay, and speedruns.
+- Added Korean and Japanese equivalents and regression tests across English, Korean, and Japanese topics.
+- Recognized topics remain candidates until real video-performance evidence and verified Shorts format are available. Unknown topics remain review-required; public-interest violence/disaster topics remain excluded from ordinary Shorts recommendations.
