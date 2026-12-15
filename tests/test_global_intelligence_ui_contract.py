@@ -1097,7 +1097,7 @@ def test_stale_naver_request_cannot_reenable_button_after_market_switch():
 def test_map_country_selection_syncs_country_filter_and_clears_unconfigured_choice():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     load_start = source.index('const load = async (region = "", options = {})')
-    load_end = source.index('const fetchEvidence = async (trend)', load_start)
+    load_end = source.index('root.addEventListener("click", async (event) => {', load_start)
     load_block = source[load_start:load_end]
 
     assert "const countryFilter = root.querySelector('[data-filter=\"country\"]');" in load_block
@@ -1108,7 +1108,7 @@ def test_map_country_selection_syncs_country_filter_and_clears_unconfigured_choi
 def test_country_refresh_preserves_map_and_updates_only_adjacent_intelligence_panels():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     load_start = source.index('const load = async (region = "", options = {})')
-    load_end = source.index('const fetchEvidence = async (trend)', load_start)
+    load_end = source.index('root.addEventListener("click", async (event) => {', load_start)
     load_block = source[load_start:load_end]
     refresh_start = load_block.index("} else {", load_block.index("const initialLoad"))
     refresh_end = load_block.index("        return data;", refresh_start)
@@ -1138,8 +1138,8 @@ def test_global_map_evidence_and_timeline_copy_has_english_and_japanese_translat
         "시간순 재생은 전파 경로를 뜻하지 않습니다.",
     )
     for source in required:
-        assert f'dictionaries.en[{source!r}]' in i18n
-        assert f'dictionaries.ja[{source!r}]' in i18n
+        assert f'dictionaries.en["{source}"]' in i18n
+        assert f'dictionaries.ja["{source}"]' in i18n
 
 
 def test_global_intelligence_section_accessible_names_follow_active_locale():
@@ -1237,7 +1237,7 @@ def test_global_intelligence_map_pipeline_and_market_cards_use_locale_copy():
 def test_initial_trend_propagation_panel_uses_locale_translations():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     panel_start = source.index("const trendPropagationPanel =")
-    panel_end = source.index("\\n    const intelligencePanels =", panel_start)
+    panel_end = source.index("\n    const intelligencePanels =", panel_start)
     panel = source[panel_start:panel_end]
 
     for phrase in (
