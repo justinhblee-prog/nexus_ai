@@ -138,7 +138,10 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     # verified video-performance evidence can open the recommendation gate.
     has_video_evidence = (
         row.get("video_performance_evidence") is True
-        and any(row.get(key) is not None for key in ("views", "view_count", "average_view_duration_seconds", "retention_rate"))
+        and any(
+            _number(row.get(key)) is not None
+            for key in ("views", "view_count", "average_view_duration_seconds", "retention_rate")
+        )
     )
     normalized.update(classify_shorts_topic(
         topic,

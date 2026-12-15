@@ -259,5 +259,19 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertFalse(item["shorts_recommendation_eligible"])
 
 
+    def test_malformed_video_metrics_cannot_open_the_shorts_evidence_gate(self):
+        for metric in ("unknown", True, -1, float("nan"), float("inf")):
+            with self.subTest(metric=metric):
+                item = normalize_trend({
+                    "topic": "K-pop dance challenge",
+                    "video_performance_evidence": True,
+                    "video_format_verified": True,
+                    "views": metric,
+                })
+                self.assertFalse(item["video_performance_evidence"])
+                self.assertFalse(item["shorts_recommendation_eligible"])
+
+
+
 if __name__ == "__main__":
     unittest.main()
