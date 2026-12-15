@@ -3,6 +3,7 @@ name: NEXUS UI and runtime validation
 on:
   pull_request:
     branches:
+      - "integration/nexus-combined-runtime-studio-20261210"
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
@@ -15,6 +16,7 @@ on:
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "fix/nexus-vercel-runtime-trend-recovery-20261210"
+      - "feat/studio-caption-runtime-hardening-forwardport-20261215"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -25,6 +27,7 @@ on:
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "integration/nexus-studio-vercel-api-20261210"
+      - "feat/studio-caption-runtime-hardening-forwardport-20261215"
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -56,7 +59,7 @@ jobs:
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
       - name: Compile application modules
-        run: python -m compileall -q studio_project.py hosted_auth.py supabase_rest.py supabase_admin.py youtube_oauth.py token_vault.py hosted_worker.py hosted_upload_worker.py hosted_trend_worker.py hosted_trend_store.py api_server.py app.py streamlit_auth.py audit_log.py video_qa.py upload_safety.py review_workflow.py script_templates.py production_plan.py platform_adaptation.py local_ollama.py procedural_visuals.py trend_radar.py video_maker.py video_encoding.py yt_uploader.py
+        run: python -m compileall -q studio_project.py hosted_auth.py supabase_rest.py supabase_admin.py youtube_oauth.py token_vault.py hosted_worker.py hosted_upload_worker.py hosted_trend_worker.py hosted_trend_store.py api_server.py app.py streamlit_auth.py audit_log.py video_qa.py upload_safety.py review_workflow.py script_templates.py production_plan.py platform_adaptation.py local_ollama.py procedural_visuals.py trend_radar.py subtitle_formats.py video_maker.py video_encoding.py yt_uploader.py
       - name: Validate browser studio JavaScript syntax
         run: |
           python -c "from pathlib import Path; import re; html=Path('index.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-studio.js').write_text(scripts[-1], encoding='utf-8'); signup=Path('signup.html').read_text(encoding='utf-8'); modules=re.findall(r'<script type=\"module\">(.*?)</script>', signup, re.S); assert modules; Path('/tmp/nexus-signup.mjs').write_text(modules[-1], encoding='utf-8')"
