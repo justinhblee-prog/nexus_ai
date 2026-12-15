@@ -608,7 +608,6 @@ class HostedStudioProjectApiTests(unittest.TestCase):
     def test_signed_upload_ticket_checks_editor_job_and_job_quota(self):
         client = Mock()
         client.select.side_effect = [
-            [{"role": "editor"}],
             [{"job_id": str(JOB_ID), "stage": "queued"}],
             [{"asset_id": "existing", "size_bytes": 1024}],
         ]
@@ -645,7 +644,6 @@ class HostedStudioProjectApiTests(unittest.TestCase):
     def test_signed_upload_completion_verifies_storage_metadata_and_signature(self):
         client = Mock()
         client.select.side_effect = [
-            [{"role": "editor"}],
             [{"job_id": str(JOB_ID), "stage": "queued"}],
             [],
         ]
