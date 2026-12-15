@@ -87,7 +87,8 @@ def _contains_term(text: str, term: str) -> bool:
     return term in text
 
 
-def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = False,\n                          video_format_verified: bool = False) -> dict[str, Any]:
+def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = False,
+                          video_format_verified: bool = False) -> dict[str, Any]:
     """Return a cautious category and a recommendation gate for one topic."""
     text = str(topic or "").strip().casefold()
     if not text:
