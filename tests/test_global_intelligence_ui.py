@@ -332,6 +332,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('url.searchParams.set("region", region)', self.js)
         self.assertIn('render(detached, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence, root)', self.js)
         self.assertIn("onRegionSelect?.(countryFilter.value)", self.js)
+        self.assertIn("root.__nexusApplyTrendFilters = applyFilters", self.js)
+        self.assertIn("root.__nexusApplyTrendFilters?.()", self.js)
         self.assertIn("selectedRegion", self.js)
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
         self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
