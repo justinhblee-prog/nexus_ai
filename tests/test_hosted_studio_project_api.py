@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from starlette.requests import Request
 from supabase_rest import SupabaseRestError
+from supabase_admin import SupabaseAdminError
 
 USER_ID = "11111111-1111-4111-8111-111111111111"
 WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
@@ -693,6 +694,45 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 415)
         client.rpc.assert_not_called()
         admin.delete_storage_object.assert_called_once()
+
+
+    def test_signed_upload_completion_cleans_object_when_storage_verification_service_fails(self):
+        asset_ticket_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        expected_key = f"{WORKSPACE_ID}/{JOB_ID}/{asset_ticket_id.hex}-source.mp4"
+        for failed_step in ("metadata", "signature"):
+            with self.subTest(failed_step=failed_step):
+                client = Mock()
+                client.select.side_effect = [
+                    [{"job_id": str(JOB_ID), "stage": "queued"}],
+                    [],
+                ]
+                admin = Mock()
+                admin.get_storage_object_info.return_value = {
+                    "size_bytes": 44, "media_type": "video/mp4"
+                }
+                if failed_step == "metadata":
+                    admin.get_storage_object_info.side_effect = SupabaseAdminError(
+                        "Storage metadata temporarily unavailable", 502
+                    )
+                else:
+                    admin.read_storage_object_prefix.side_effect = SupabaseAdminError(
+                        "Storage signature read temporarily unavailable", 502
+                    )
+                request = self.request()
+                req = self.api.HostedStudioAssetUploadCompleteReq(
+                    media_type="video/mp4", size_bytes=44, checksum_sha256="c" * 64
+                )
+                with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                    with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                        with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                            with self.assertRaises(HTTPException) as raised:
+                                self.api.hosted_studio_asset_upload_complete(
+                                    WORKSPACE_ID, JOB_ID, asset_ticket_id, req, request
+                                )
+                self.assertEqual(raised.exception.status_code, 502)
+                admin.delete_storage_object.assert_called_once_with(expected_key)
+                client.rpc.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
