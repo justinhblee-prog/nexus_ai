@@ -10,8 +10,8 @@ Returns cached discovery records only. A read request never triggers external fe
 - `items[]`: source-attributed topic records
   - `region`, `source_name`, `source_url`
   - `source_rank`: position within that source's own feed
-  - `source_score` and `source_score_label`: present only when the source provides a native score (currently Hacker News points)
-  - `est_views`, `avg_cat_views`, `growth_pct`, `viral_score`: null until a comparable verified source exists
+  - `source_score` and `source_score_label`: present only when the source provides a native metric (Hacker News points or YouTube public view counts when the optional adapter is enabled)
+  - `views`, `likes`, `comments`, `duration_seconds`, `views_per_hour_since_publish`, and `engagement_rate`: present only when returned by the optional YouTube adapter\n  - `est_views`, `avg_cat_views`, `growth_pct`, `viral_score`: null until a comparable verified source exists
   - `source_status`, `source_error`, `source_is_stale`: status from the latest scan for the requested period
 - `scan`: last scan timestamp, status, item count, and per-source result summary
 - `data_status`: `not_scanned`, `fresh`, `partial`, or `stale`
@@ -56,7 +56,7 @@ The YouTube adapter is disabled by default and requires both
 `NEXUS_YOUTUBE_DATA_API_KEY`. It is read-only, on-demand, bounded to a configurable
 market list and at most 20 markets per snapshot (default 10), and does not persist
 video rows or enable scheduled collection. The configured API key must have YouTube
-Data API v3 access; provider quota and terms must be reviewed before enabling it.
+Data API v3 access; provider quota and terms must be reviewed before enabling it. Local automated queueing now skips public-interest incident topics and unclassified headlines; recognizable interest-category candidates may enter the existing approval-gated workflow, but their Shorts popularity is not asserted.
 
 Current baseline public discovery sources remain Google News RSS, Google Trends
 RSS, BBC News, and Hacker News. The optional adapter adds real public video
