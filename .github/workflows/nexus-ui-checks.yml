@@ -83,8 +83,7 @@ jobs:
           node --check /tmp/nexus-workspace.js
           node --check frontend/global-intelligence.js
           node --check frontend/i18n.js
-      - name: Run regression tests
-        run: python -m unittest discover -s tests -v
+      # The NEXUS validation workflow owns the full Python unit-test suite.
       - name: Verify safe 30-output benchmark dry run
         run: python scripts/benchmark_nexus_daily_batch.py
 
