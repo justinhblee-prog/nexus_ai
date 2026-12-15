@@ -107,26 +107,27 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertNotIn('"private.workspace_preferences"', self.rest)
 
 
-    def test_header_theme_switcher_persists_four_reference_theme_choices(self):
-        self.assertIn('id="header-theme"', self.html)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', self.html)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", self.html)
-        self.assertIn("$('header-theme').onchange=async()=>", self.html)
+    def test_header_uses_fixed_nexus_theme_and_four_product_layouts(self):
+        self.assertNotIn('id="header-theme"', self.html)
+        self.assertIn('id="header-layout"', self.html)
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn('value="' + layout + '"', self.html)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", self.html)
+        self.assertIn("fixedVisualSettings={theme:'nexus',accent:'#4d8dff'", self.html)
         self.assertIn("await persistWorkspaceSettings()", self.html)
-        self.assertNotIn('data-visual-theme="', self.html)
 
-    def test_visual_theme_persistence_is_backward_compatible_with_existing_db_enum(self):
-        self.assertIn("themeStorageMap={spotify:'navy',pinterest:'light',runwayml:'black',apple:'charcoal'}", self.html)
-        self.assertIn("themeNameFromStored", self.html)
+    def test_legacy_visual_theme_values_are_normalized_to_fixed_nexus_theme(self):
+        self.assertIn("themeStorageMap={nexus:'navy'}", self.html)
+        self.assertIn("themeNameFromStored=()=> 'nexus'", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
-        self.assertIn('theme:themeNameFromStored(result.settings.theme)', self.html)
+        self.assertIn("...fixedVisualSettings", self.html)
         self.assertIn('pattern="^(black|charcoal|navy|light)$"', self.api)
 
-    def test_brand_themes_preserve_nexus_typography_and_selected_accent(self):
-        self.assertIn("const themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
+    def test_fixed_nexus_brand_preserves_typography_and_accent(self):
+        self.assertIn("fixedVisualSettings={theme:'nexus',accent:'#4d8dff'", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
-        self.assertIn("document.documentElement.style.setProperty('--accent',settings.accent||'#1ed760')", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent','#4d8dff')", self.html)
+        self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
 
     def test_workspace_refresh_ignores_out_of_order_responses(self):
@@ -218,15 +219,13 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("].map(x=>'<div class=\"statline\"><span>'+x[0]+'</span><b>'+fmt(x[1])+'</b></div>')", self.html)
         self.assertNotIn("Number(x[1]||0).toLocaleString('ko-KR'", self.html)
 
-    def test_legacy_custom_accent_controls_are_hidden_and_header_theme_switcher_is_active(self):
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", self.html)
+    def test_legacy_visual_controls_are_hidden_and_nexus_theme_is_fixed(self):
+        self.assertIn('class="settings-grid appearance-customization" hidden', self.html)
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', self.html)
-        self.assertNotIn(":root[data-layout] .visual-theme-setting", self.html)
         self.assertNotIn('data-visual-theme="', self.html)
-        self.assertIn('id="header-theme"', self.html)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", self.html)
-
+        self.assertNotIn('id="header-theme"', self.html)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", self.html)
 
 if __name__ == "__main__":
     unittest.main()
