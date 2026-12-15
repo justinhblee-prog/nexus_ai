@@ -40,16 +40,28 @@ Normalized trend rows expose `content_category`, `content_category_label`,
 `shorts_recommendation_reason`, and `video_performance_evidence`.
 A search, RSS, or news trend is only a discovery candidate, never proof of Shorts
 viewership. It remains `candidate_requires_video_evidence` and ineligible until
-actual video-performance evidence is attached. The recommendation gate requires
-an explicit video-evidence flag and at least one actual video metric. Missing
-views, retention, engagement, and velocity remain unknown; they are never inferred
-from search traffic, news-feed rank, or Hacker News points.
+actual video-performance evidence is attached. The optional YouTube adapter can
+collect public view, like, comment, duration, and publish-time data from each
+configured market’s `mostPopular` chart. It filters to videos no longer than 180
+seconds and reports views per hour since publication as an age-normalized average,
+not measured growth velocity. The chart does not identify whether a video was
+published as a YouTube Short; these rows are therefore marked
+`short_form_candidate_format_unverified` and remain ineligible for automatic
+Shorts recommendations. Only a separate verified Shorts-format signal plus actual
+video metrics can open the recommendation gate. Missing retention, shares, and
+other unavailable metrics remain unknown; they are never inferred from views.
 
-Current public discovery sources are Google News RSS, Google Trends RSS, BBC News,
-and Hacker News. This source set does not itself provide global Shorts video
-performance. The classification is a safety and relevance filter, not a substitute
-for the planned country-aware YouTube Shorts video discovery and performance
-measurement integration.
+The YouTube adapter is disabled by default and requires both
+`NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED=true` and a server-only
+`NEXUS_YOUTUBE_DATA_API_KEY`. It is read-only, on-demand, bounded to a configurable
+market list and at most 20 markets per snapshot (default 10), and does not persist
+video rows or enable scheduled collection. The configured API key must have YouTube
+Data API v3 access; provider quota and terms must be reviewed before enabling it.
+
+Current baseline public discovery sources remain Google News RSS, Google Trends
+RSS, BBC News, and Hacker News. The optional adapter adds real public video
+performance observations but does not yet establish a globally complete Shorts
+ranking, audience retention, share counts, or verified Shorts-only inventory.
 
 ## Analytics
 
