@@ -1,0 +1,53 @@
+import unittest
+
+from shorts_trend_taxonomy import classify_shorts_topic
+
+
+class ShortsTrendTaxonomyTests(unittest.TestCase):
+    def test_interest_categories_cover_common_shorts_topics(self):
+        cases = {
+            "Funny cat compilation": "animals_nature",
+            "Easy Korean recipe": "food_cooking",
+            "Skincare routine": "beauty_fashion",
+            "New AI robot": "technology_ai",
+            "Tokyo travel vlog": "travel_lifestyle",
+            "World Cup football highlights": "sports_gaming",
+            "Amazing space science fact": "knowledge_discovery",
+            "K-pop singer concert": "people_culture",
+            "Unboxing product review": "products_shopping",
+            "Funny dance challenge meme": "entertainment",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_public_interest_violence_and_disaster_are_excluded(self):
+        for topic in ("Murder investigation", "Mass shooting update", "Crime report", "살인 사건", "범죄 뉴스", "지진 재난 속보"):
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], "public_interest")
+                self.assertEqual(result["shorts_recommendation_status"], "excluded_public_interest")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_unknown_topics_require_review_instead_of_guessing(self):
+        result = classify_shorts_topic("Unfamiliar emerging phrase")
+        self.assertEqual(result["content_category"], "unclassified")
+        self.assertEqual(result["shorts_recommendation_status"], "review_required")
+        self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_video_performance_evidence_is_required_for_recommendation_gate(self):
+        candidate = classify_shorts_topic("K-pop dance challenge", has_video_performance_evidence=True)
+        self.assertEqual(candidate["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertFalse(candidate["shorts_recommendation_eligible"])
+        verified = classify_shorts_topic(
+            "K-pop dance challenge", has_video_performance_evidence=True, video_format_verified=True,
+        )
+        self.assertEqual(verified["shorts_recommendation_status"], "performance_evidence_available")
+        self.assertTrue(verified["shorts_recommendation_eligible"])
+
+
+if __name__ == "__main__":
+    unittest.main()
