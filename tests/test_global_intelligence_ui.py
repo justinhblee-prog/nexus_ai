@@ -77,7 +77,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('cross_market_topics', self.api)
 
     def test_category_distribution_is_empty_when_source_aggregate_is_absent(self):
-        self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}">', self.js)
+        self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}" data-i18n-aria-label="카테고리별 신호 분포">', self.js)
         self.assertIn('const categoryRows = categories.slice(0, 8).map', self.js)
 
 
