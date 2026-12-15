@@ -1012,6 +1012,21 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 
 
+    def test_new_shorts_interest_categories_are_rendered_and_localized(self):
+        for category_id, korean_label in (
+            ("family_parenting", "가족·육아"),
+            ("business_finance", "비즈니스·금융"),
+            ("automotive", "자동차"),
+        ):
+            with self.subTest(category=category_id):
+                self.assertIn(f'{category_id}: "{korean_label}"', self.js)
+                self.assertIn(korean_label, self.i18n)
+        dictionaries = parse_locale_dictionaries(self.i18n)
+        for korean_label in ("가족·육아", "비즈니스·금융", "자동차"):
+            with self.subTest(label=korean_label):
+                self.assertIn(korean_label, dictionaries["en"])
+                self.assertIn(korean_label, dictionaries["ja"])
+
     def test_dynamic_dashboard_accessible_labels_follow_locale_changes(self):
         self.assertIn('data-i18n-aria-label="국가 간 공통 관측 트렌드"', self.js)
         self.assertIn('data-i18n-aria-label="날짜별 전체 시장 관측 건수"', self.js)
