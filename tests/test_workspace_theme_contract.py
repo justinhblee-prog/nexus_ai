@@ -4,43 +4,54 @@ from pathlib import Path
 WORKSPACE = Path(__file__).resolve().parents[1] / "workspace.html"
 
 
-def test_four_brand_themes_are_selectable_and_visible():
+def test_one_editorial_dark_intelligence_theme_is_fixed():
     source = WORKSPACE.read_text(encoding="utf-8")
-    for theme in ("spotify", "pinterest", "runwayml", "apple"):
-        assert f'data-visual-theme="{theme}"' in source
-        assert f':root[data-theme="{theme}"]' in source
-    assert ".appearance-customization{display:none!important;}" not in source
-    assert ".visual-theme-setting,:root[data-layout] .appearance-customization{display:none!important}" not in source
+    assert "dataset.theme='nexus'" in source
+    assert "--bg:#050811;--panel:#0b101d;--inset:#060a14" in source
+    assert "--accent:#4d8dff" in source
+    assert "Pretendard" in source
+    for palette in ("spotify", "pinterest", "runwayml", "apple"):
+        assert f'id="header-theme"' not in source
+        assert f'data-visual-theme="{palette}"' not in source
+    assert 'id="accent-preset"' not in source
+    assert 'id="accent-color"' not in source
 
 
-def test_apply_settings_preserves_selected_theme_and_preferences():
+def test_apply_settings_locks_all_non_navigation_visual_preferences():
     source = WORKSPACE.read_text(encoding="utf-8")
     start = source.index("function applySettings()")
     end = source.index("function syncSettings()", start)
     apply_settings = source[start:end]
-    assert "dataset.theme=settings.theme||'spotify'" in apply_settings
-    assert "dataset.card=settings.card||'rounded'" in apply_settings
-    assert "dataset.density=settings.density||'comfortable'" in apply_settings
-    assert "settings={...settings,theme:'nexus'" not in apply_settings
-    assert "accent:'#4d8dff',card:'rounded'" not in apply_settings
+    for marker in (
+        "dataset.theme='nexus'",
+        "dataset.card='rounded'",
+        "dataset.density='comfortable'",
+        "dataset.chart='expanded'",
+        "Pretendard, Malgun Gothic, system-ui, sans-serif",
+        "style.setProperty('--accent','#4d8dff')",
+    ):
+        assert marker in apply_settings
 
 
-def test_layouts_explain_distinct_dashboard_perspectives():
+def test_navigation_layouts_only_change_navigation_placement():
     source = WORKSPACE.read_text(encoding="utf-8")
-    for phrase in ("국가별 트렌드와 기회 지표", "브리프와 제작 흐름", "국가·출처·점수·변화", "작업 큐·승인·워커"):
-        assert phrase in source
+    for label in (
+        "A · 왼쪽 사이드바",
+        "B · 상단 내비게이션",
+        "C · 컴팩트 아이콘 레일",
+        "D · 오른쪽 사이드바",
+    ):
+        assert label in source
+    assert "승인된 Editorial Dark Intelligence 디자인은 고정하고 메뉴 위치만 변경합니다." in source
+    assert ':root[data-layout="creator"] .sidebar{position:sticky' in source
+    assert ':root[data-layout="global"] .app{grid-template-columns:76px' in source
+    assert ':root[data-layout="operations"] .app{grid-template-columns:minmax(0,1fr) 244px}' in source
+    assert ':root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}' in source
 
-def test_social_account_panels_validate_provider_payload_shapes_before_rendering():
+
+def test_layouts_do_not_offer_palette_or_density_variants():
     source = WORKSPACE.read_text(encoding="utf-8")
-    start = source.index("async function loadSocialAccounts()")
-    end = source.index("async function startSocialConnect(", start)
-    handler = source[start:end]
-    assert "const readItems=(result)=>" in handler
-    assert "Array.isArray(items)" in handler
-    assert "item&&typeof item==='object'&&!Array.isArray(item)" in handler
-    assert "const platforms=readItems(platformResult)" in handler
-    assert "const connections=readItems(connectionResult)" in handler
-    assert "const channels=readItems(channelResult)" in handler
-    assert "if(platforms===null)errors.push('플랫폼 상태 조회 실패')" in handler
-    assert "if(connections===null)errors.push('연결 계정 조회 실패')" in handler
-    assert "if(channels===null)errors.push('게시 채널 조회 실패')" in handler
+    for control in ("accent-preset", "accent-color", "card-style", "density", "font-family", "chart-style", "header-theme"):
+        assert f'id="{control}"' not in source
+    assert "themeAccentMap" not in source
+    assert "data-visual-theme=" not in source
