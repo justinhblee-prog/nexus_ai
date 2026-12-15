@@ -42,15 +42,21 @@ def parse_iso8601_duration(value: Any) -> int | None:
 
 
 def _nonnegative_int(value: Any) -> int | None:
-    """Parse provider counters without truncating floats or coercing booleans."""
+    """Parse bounded unsigned provider counters without coercion or huge-int failures."""
+    max_counter = (1 << 64) - 1
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
-        return value if value >= 0 else None
+        return value if 0 <= value <= max_counter else None
     if isinstance(value, str):
         normalized = value.strip()
-        if re.fullmatch(r"[0-9]+", normalized):
-            return int(normalized)
+        if not re.fullmatch(r"[0-9]{1,20}", normalized):
+            return None
+        try:
+            parsed = int(normalized)
+        except (ValueError, OverflowError):
+            return None
+        return parsed if parsed <= max_counter else None
     return None
 
 
