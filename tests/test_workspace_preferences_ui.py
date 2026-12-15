@@ -31,10 +31,10 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn(':root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)', self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
-        self.assertIn("A · 왼쪽 메뉴", self.html)
-        self.assertIn("B · 상단 메뉴", self.html)
-        self.assertIn("C · 아이콘 메뉴", self.html)
-        self.assertIn("D · 오른쪽 메뉴", self.html)
+        for label in ("A · Intelligence", "B · Creator", "C · Global Analytics", "D · Executive"):
+            self.assertIn(label, self.html)
+        self.assertNotIn('id="header-theme"', self.html)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", self.html)
 
     def test_all_navigation_layouts_preserve_identical_content_hierarchy_and_brand_tokens(self):
         self.assertIn("/* Layout-only enforcement: navigation presets preserve the selected brand theme and content hierarchy. */", self.html)
@@ -43,8 +43,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn(":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr) minmax(270px,.8fr)}", self.html)
         self.assertIn(':root[data-layout="operations"] .main{grid-column:1;grid-row:1}', self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
-        self.assertIn("const defaultSettings={locale:'ko',layout:'intelligence',theme:'spotify',accent:'#1ed760'", self.html)
-
+        self.assertIn("fixedVisualSettings={theme:'nexus',accent:'#4d8dff'", self.html)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", self.html)
 
     def test_korean_english_japanese_ui_locale_is_available_and_persisted(self):
         self.assertIn('<script src="/frontend/i18n.js"></script>', self.html)
@@ -79,7 +79,7 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
-        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html)
+        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,...fixedVisualSettings}", self.html)
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,theme:themeStorageMap[snapshot.theme]||'navy'})", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
