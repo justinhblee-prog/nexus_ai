@@ -1,0 +1,116 @@
+import unittest
+
+from shorts_trend_taxonomy import classify_shorts_topic
+
+
+class ShortsTrendTaxonomyTests(unittest.TestCase):
+    def test_interest_categories_cover_common_shorts_topics(self):
+        cases = {
+            "Funny cat compilation": "animals_nature",
+            "Easy Korean recipe": "food_cooking",
+            "Skincare routine": "beauty_fashion",
+            "New AI robot": "technology_ai",
+            "Tokyo travel vlog": "travel_lifestyle",
+            "World Cup football highlights": "sports_gaming",
+            "Amazing space science fact": "knowledge_discovery",
+            "K-pop singer concert": "people_culture",
+            "Unboxing product review": "products_shopping",
+            "Funny dance challenge meme": "entertainment",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_korean_and_japanese_topics_are_classified(self):
+        cases = {
+            "귀여운 고양이 영상": "animals_nature",
+            "간단한 요리 레시피": "food_cooking",
+            "봄 메이크업 추천": "beauty_fashion",
+            "生成AI 로봇 신기술": "technology_ai",
+            "東京旅行おすすめカフェ": "travel_lifestyle",
+            "プロ野球ハイライト": "sports_gaming",
+            "宇宙の科学雑学": "knowledge_discovery",
+            "人気アイドル音楽": "people_culture",
+            "商品レビューと開封": "products_shopping",
+            "面白いダンスチャレンジ": "entertainment",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                self.assertEqual(classify_shorts_topic(topic)["content_category"], expected)
+
+    def test_everyday_creator_interest_topics_are_classified(self):
+        cases = {
+            "ASMR relaxing sounds": "entertainment",
+            "Oddly satisfying cleaning": "entertainment",
+            "Home organization and room makeover": "travel_lifestyle",
+            "Desk setup and daily routine": "travel_lifestyle",
+            "Study tips and productivity": "knowledge_discovery",
+            "Programming tutorial": "knowledge_discovery",
+            "Beginner crochet and handmade crafts": "knowledge_discovery",
+            "DIY woodworking tutorial": "knowledge_discovery",
+            "Beginner watercolor painting": "knowledge_discovery",
+            "Photography tips and photo editing": "knowledge_discovery",
+            "Guitar practice tutorial": "knowledge_discovery",
+            "사진 촬영과 편집 팁": "knowledge_discovery",
+            "피아노 연습 강좌": "knowledge_discovery",
+            "水彩画とスケッチの描き方": "knowledge_discovery",
+            "写真撮影と編集のコツ": "knowledge_discovery",
+            "Pilates workout routine": "travel_lifestyle",
+            "Indoor plant care and gardening": "travel_lifestyle",
+            "정리정돈 청소 루틴": "travel_lifestyle",
+            "홈트 필라테스 스트레칭": "travel_lifestyle",
+            "뜨개질 수공예 만들기": "knowledge_discovery",
+            "ガーデニングと植物の育て方": "travel_lifestyle",
+            "ヨガと筋トレのルーティン": "travel_lifestyle",
+            "編み物と手作り工作": "knowledge_discovery",
+            "공부법과 생산성 팁": "knowledge_discovery",
+            "ASMR 癒やし動画": "entertainment",
+            "収納と部屋づくり": "travel_lifestyle",
+            "プログラミング チュートリアル": "knowledge_discovery",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_public_interest_violence_and_disaster_are_excluded(self):
+        for topic in (
+            "Murder investigation", "Mass shooting update", "Crime report",
+            "살인 사건", "범죄 뉴스", "지진 재난 속보", "殺人事件", "地震速報",
+        ):
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], "public_interest")
+                self.assertEqual(result["shorts_recommendation_status"], "excluded_public_interest")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_figurative_korean_salin_expression_is_not_a_crime_topic(self):
+        result = classify_shorts_topic("살인적인 운동 루틴")
+        self.assertEqual(result["content_category"], "travel_lifestyle")
+        self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+        self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_unknown_topics_require_review_instead_of_guessing(self):
+        result = classify_shorts_topic("Unfamiliar emerging phrase")
+        self.assertEqual(result["content_category"], "unclassified")
+        self.assertEqual(result["shorts_recommendation_status"], "review_required")
+        self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_video_performance_evidence_is_required_for_recommendation_gate(self):
+        candidate = classify_shorts_topic("K-pop dance challenge", has_video_performance_evidence=True)
+        self.assertEqual(candidate["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertFalse(candidate["shorts_recommendation_eligible"])
+        verified = classify_shorts_topic(
+            "K-pop dance challenge", has_video_performance_evidence=True, video_format_verified=True,
+        )
+        self.assertEqual(verified["shorts_recommendation_status"], "performance_evidence_available")
+        self.assertTrue(verified["shorts_recommendation_eligible"])
+
+
+if __name__ == "__main__":
+    unittest.main()

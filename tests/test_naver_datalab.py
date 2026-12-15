@@ -1,5 +1,6 @@
 import os
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import Mock, patch
 
 import requests
@@ -23,6 +24,98 @@ class NaverDataLabAdapterTests(unittest.TestCase):
         with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "false"}):
             with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "disabled"):
                 naver_datalab.fetch_naver_datalab_trends(self.groups, start_date="2026-12-01", end_date="2026-12-08")
+
+    def test_enabled_flag_is_whitespace_and_case_insensitive(self):
+        for enabled_value in (" true ", " TRUE ", "1", " yes ", "ON"):
+            with self.subTest(enabled_value=enabled_value), patch.dict(
+                os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": enabled_value}
+            ):
+                session = Mock()
+                response = Mock(status_code=200)
+                response.json.return_value = {"results": []}
+                session.post.return_value = response
+                result = naver_datalab.fetch_naver_datalab_trends(
+                    self.groups,
+                    start_date="2026-12-01",
+                    end_date="2026-12-08",
+                    budget_guard=Mock(return_value=True),
+                    session=session,
+                )
+                self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
+                session.post.assert_called_once()
+
+    def test_supabase_budget_wrapper_uses_same_normalized_enabled_flag(self):
+        for enabled_value in (" true ", " TRUE ", "1", " yes ", "ON"):
+            with self.subTest(enabled_value=enabled_value), patch.dict(
+                os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": enabled_value}
+            ):
+                session = Mock()
+                response = Mock(status_code=200)
+                response.json.return_value = {"results": []}
+                session.post.return_value = response
+                admin = Mock()
+                admin.reserve_naver_search_trend_request.return_value = True
+                naver_datalab.fetch_naver_datalab_trends_with_supabase_budget(
+                    self.groups,
+                    start_date="2026-12-01",
+                    end_date="2026-12-08",
+                    session=session,
+                    admin_client=admin,
+                )
+                admin.reserve_naver_search_trend_request.assert_called_once()
+                session.post.assert_called_once()
+
+    def test_rejects_future_and_overlong_ranges_before_budget_or_network(self):
+        cases = (
+            ("2026-12-01", "2099-01-01"),
+            ("2020-01-01", "2021-01-02"),
+        )
+        for start_date, end_date in cases:
+            with self.subTest(start_date=start_date, end_date=end_date):
+                session = Mock()
+                guard = Mock(return_value=True)
+                with self.assertRaisesRegex(ValueError, "at most 366 calendar days"):
+                    naver_datalab.fetch_naver_datalab_trends(
+                        self.groups,
+                        start_date=start_date,
+                        end_date=end_date,
+                        budget_guard=guard,
+                        session=session,
+                    )
+                guard.assert_not_called()
+                session.post.assert_not_called()
+
+    def test_accepts_only_one_day_utc_rollover_for_local_calendar_end_date(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"results": []}
+        session.post.return_value = response
+        with patch.object(naver_datalab, "datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+            result = naver_datalab.fetch_naver_datalab_trends(
+                self.groups,
+                start_date="2026-12-01",
+                end_date="2026-12-15",
+                budget_guard=Mock(return_value=True),
+                session=session,
+            )
+        self.assertEqual(result["results"], [])
+        session.post.assert_called_once()
+
+        session.reset_mock()
+        guard = Mock(return_value=True)
+        with patch.object(naver_datalab, "datetime") as clock:
+            clock.now.return_value = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+            with self.assertRaisesRegex(ValueError, "at most 366 calendar days"):
+                naver_datalab.fetch_naver_datalab_trends(
+                    self.groups,
+                    start_date="2026-12-01",
+                    end_date="2026-12-16",
+                    budget_guard=guard,
+                    session=session,
+                )
+        guard.assert_not_called()
+        session.post.assert_not_called()
 
     def test_requires_durable_budget_guard_before_network_call(self):
         session = Mock()
@@ -119,6 +212,38 @@ class NaverDataLabAdapterTests(unittest.TestCase):
             )
         session.post.assert_not_called()
 
+    def test_provider_redirect_is_rejected_without_following_or_forwarding_credentials(self):
+        session = Mock()
+        response = Mock(status_code=302)
+        response.headers = {"Location": "https://attacker.example/collect"}
+        session.post.return_value = response
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "unexpected redirect"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=Mock(return_value=True), session=session,
+            )
+        self.assertEqual(session.post.call_args.kwargs["allow_redirects"], False)
+        session.get.assert_not_called()
+        session.request.assert_not_called()
+    def test_rejects_more_provider_result_groups_than_requested(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "results": [
+                {"title": "AI", "keywords": ["AI"], "data": []},
+                {"title": "unexpected", "keywords": ["unexpected"], "data": []},
+            ]
+        }
+        session.post.return_value = response
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "valid trend results"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups,
+                start_date="2026-12-01",
+                end_date="2026-12-08",
+                budget_guard=Mock(return_value=True),
+                session=session,
+            )
+
     def test_budget_exhaustion_prevents_provider_call(self):
         session = Mock()
         with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
@@ -214,6 +339,64 @@ class NaverDataLabAdapterTests(unittest.TestCase):
             naver_datalab.fetch_naver_datalab_trends(
                 self.groups, start_date="2026-12-01", end_date="2026-12-08",
                 time_unit="hour", budget_guard=lambda *_: True,
+            )
+
+
+
+    def test_rejects_non_string_or_control_character_group_names_and_keywords(self):
+        invalid_groups = (
+            [{"groupName": {"name": "AI"}, "keywords": ["AI"]}],
+            [{"groupName": "AI" * 51, "keywords": ["AI"]}],
+            [{"groupName": "AI\x00hidden", "keywords": ["AI"]}],
+            [{"groupName": "AI", "keywords": ["AI\x7fhidden"]}],
+        )
+        for groups in invalid_groups:
+            with self.subTest(groups=groups):
+                session = Mock()
+                guard = Mock(return_value=True)
+                with self.assertRaises(ValueError):
+                    naver_datalab.fetch_naver_datalab_trends(
+                        groups, start_date="2026-12-01", end_date="2026-12-08",
+                        budget_guard=guard, session=session,
+                    )
+                guard.assert_not_called()
+                session.post.assert_not_called()
+
+    def test_rejects_malformed_provider_keyword_and_title_metadata(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        session.post.return_value = response
+        invalid_results = (
+            {"title": "AI", "keywords": ["AI", None], "data": []},
+            {"title": "AI", "keywords": ["A\x00I"], "data": []},
+            {"title": "AI" * 51, "keywords": ["AI"], "data": []},
+            {"title": "AI\x7f", "keywords": ["AI"], "data": []},
+        )
+        for row in invalid_results:
+            with self.subTest(row=row):
+                response.json.return_value = {"results": [row]}
+                with self.assertRaises(naver_datalab.NaverDataLabError):
+                    naver_datalab.fetch_naver_datalab_trends(
+                        self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                        budget_guard=lambda *_: True, session=session,
+                    )
+
+
+    def test_rejects_provider_keyword_metadata_over_limit(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "results": [{
+                "title": "AI",
+                "keywords": ["keyword"] * (naver_datalab.NAVER_MAX_KEYWORDS_PER_GROUP + 1),
+                "data": [],
+            }]
+        }
+        session.post.return_value = response
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "keyword metadata"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True, session=session,
             )
 
 

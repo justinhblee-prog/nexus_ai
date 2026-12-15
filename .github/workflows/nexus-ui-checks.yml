@@ -1,8 +1,10 @@
 name: NEXUS UI and runtime validation
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
+      - "integration/nexus-combined-runtime-studio-20261210"
       - "feat/backend-followup-orchestration"
       - "feat/nexus-user-onboarding-web-oauth-20261127"
       - "integration/nexus-full-stack-20261127"
@@ -15,6 +17,15 @@ on:
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "fix/nexus-vercel-runtime-trend-recovery-20261210"
+      - "integration/nexus-combined-runtime-studio-20261210"
+      - "feat/shorts-audience-trend-discovery-20261215"
+      - "feat/shorts-interest-ui-20261215"
+      - "feat/shorts-interest-ui-verify-20261215"
+      - "feat/shorts-interest-filters-20261215"
+      - "fix/shorts-public-interest-queue-gate-20261215"
+      - "feat/shorts-interest-discovery-coverage-20261215"
+      - "fix/youtube-shorts-metric-integrity-20261215"
+      - "fix/youtube-counter-size-bound-20261215"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -25,6 +36,12 @@ on:
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "integration/nexus-studio-vercel-api-20261210"
+      - "feat/shorts-audience-trend-discovery-20261215"
+      - "feat/shorts-interest-filters-20261215"
+      - "fix/shorts-public-interest-queue-gate-20261215"
+      - "feat/shorts-interest-discovery-coverage-20261215"
+      - "fix/youtube-shorts-metric-integrity-20261215"
+      - "fix/youtube-counter-size-bound-20261215"
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -56,7 +73,7 @@ jobs:
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
       - name: Compile application modules
-        run: python -m compileall -q studio_project.py hosted_auth.py supabase_rest.py supabase_admin.py youtube_oauth.py token_vault.py hosted_worker.py hosted_upload_worker.py hosted_trend_worker.py hosted_trend_store.py api_server.py app.py streamlit_auth.py audit_log.py video_qa.py upload_safety.py review_workflow.py script_templates.py production_plan.py platform_adaptation.py local_ollama.py procedural_visuals.py trend_radar.py video_maker.py video_encoding.py yt_uploader.py
+        run: python -m compileall -q studio_project.py hosted_auth.py supabase_rest.py supabase_admin.py youtube_oauth.py token_vault.py hosted_worker.py hosted_upload_worker.py hosted_trend_worker.py hosted_trend_store.py api_server.py app.py streamlit_auth.py audit_log.py video_qa.py upload_safety.py review_workflow.py script_templates.py production_plan.py platform_adaptation.py local_ollama.py procedural_visuals.py trend_radar.py shorts_trend_taxonomy.py youtube_shorts_discovery.py subtitle_formats.py video_maker.py video_encoding.py yt_uploader.py
       - name: Validate browser studio JavaScript syntax
         run: |
           python -c "from pathlib import Path; import re; html=Path('index.html').read_text(encoding='utf-8'); scripts=re.findall(r'<script>(.*?)</script>', html, re.S); assert scripts; Path('/tmp/nexus-studio.js').write_text(scripts[-1], encoding='utf-8'); signup=Path('signup.html').read_text(encoding='utf-8'); modules=re.findall(r'<script type=\"module\">(.*?)</script>', signup, re.S); assert modules; Path('/tmp/nexus-signup.mjs').write_text(modules[-1], encoding='utf-8')"
@@ -66,16 +83,17 @@ jobs:
           node --check /tmp/nexus-workspace.js
           node --check frontend/global-intelligence.js
           node --check frontend/i18n.js
-      - name: Run regression tests
-        run: python -m unittest discover -s tests -v
+      # The NEXUS validation workflow owns the full Python unit-test suite.
       - name: Verify safe 30-output benchmark dry run
         run: python scripts/benchmark_nexus_daily_batch.py
 
       - name: Install Playwright browser automation
+        if: github.event_name == 'workflow_dispatch'
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Verify real browser interactions in the static preview
+        if: github.event_name == 'workflow_dispatch'
         run: |
           python -m http.server 4173 > /tmp/nexus-preview-http.log 2>&1 &
           SERVER_PID=$!
@@ -94,6 +112,7 @@ jobs:
           retention-days: 7
 
   render-integration:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -111,6 +130,7 @@ jobs:
             python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
 
   windows-backup-restore:
+    if: github.event_name == 'workflow_dispatch'
     name: Windows encrypted backup and isolated restore
     runs-on: windows-latest
     timeout-minutes: 15

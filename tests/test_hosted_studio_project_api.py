@@ -198,6 +198,42 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 409)
 
 
+    def test_asset_list_is_scoped_to_verified_workspace_and_job(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [
+                {"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                 "asset_kind": "source_video", "media_type": "video/mp4",
+                 "size_bytes": "1024", "created_at": "2026-12-15T00:00:00Z"},
+                {"asset_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                 "asset_kind": "image", "media_type": "image/png",
+                 "size_bytes": "-8", "created_at": "2026-12-14T00:00:00Z"},
+            ],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer") as member:
+                result = self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        member.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        self.assertEqual([row["size_bytes"] for row in result["assets"]], [1024, 0])
+        self.assertEqual(client.select.call_args_list[0].args[0], "shorts_jobs")
+        asset_table, filters = client.select.call_args_list[1].args
+        self.assertEqual(asset_table, "shorts_assets")
+        self.assertEqual(filters["workspace_id"], f"eq.{WORKSPACE_ID}")
+        self.assertEqual(filters["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
+        self.assertEqual(filters["deleted_at"], "is.null")
+        self.assertEqual(filters["limit"], "32")
+
+    def test_asset_list_hides_assets_when_job_is_outside_workspace(self):
+        client = Mock()
+        client.select.return_value = []
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        self.assertEqual(raised.exception.status_code, 404)
+        self.assertEqual(client.select.call_count, 1)
+
     def test_asset_upload_uses_server_side_private_storage_after_editor_and_stage_checks(self):
         client = Mock()
         client.select.side_effect = [
@@ -254,6 +290,60 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         admin.upload_storage_object.assert_called_once()
         admin.delete_asset.assert_called_once_with(admin.upload_storage_object.call_args.args[0])
         admin.delete_storage_object.assert_called_once_with(admin.upload_storage_object.call_args.args[0])
+        upload.close.assert_awaited_once()
+
+    def test_asset_upload_cleans_storage_after_unexpected_registration_failure(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        client.rpc.side_effect = RuntimeError("sensitive provider detail")
+        admin = Mock()
+        upload = Mock()
+        upload.filename = "sample.mp4"
+        upload.content_type = "video/mp4"
+        upload.read = AsyncMock(return_value=bytes.fromhex("000000186674797069736f6d") + b"x" * 32)
+        upload.close = AsyncMock()
+        request = self.request()
+        request.form = AsyncMock(return_value={"file": upload})
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 502)
+        self.assertEqual(raised.exception.detail, "Studio media upload could not be stored")
+        storage_key = admin.upload_storage_object.call_args.args[0]
+        admin.delete_asset.assert_called_once_with(storage_key)
+        admin.delete_storage_object.assert_called_once_with(storage_key)
+        upload.close.assert_awaited_once()
+
+    def test_asset_upload_attempts_object_cleanup_when_metadata_cleanup_fails(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        client.rpc.side_effect = RuntimeError("registration transport failure")
+        admin = Mock()
+        admin.delete_asset.side_effect = RuntimeError("metadata cleanup unavailable")
+        upload = Mock()
+        upload.filename = "sample.mp4"
+        upload.content_type = "video/mp4"
+        upload.read = AsyncMock(return_value=bytes.fromhex("000000186674797069736f6d") + b"x" * 32)
+        upload.close = AsyncMock()
+        request = self.request()
+        request.form = AsyncMock(return_value={"file": upload})
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 502)
+        storage_key = admin.upload_storage_object.call_args.args[0]
+        admin.delete_asset.assert_called_once_with(storage_key)
+        admin.delete_storage_object.assert_called_once_with(storage_key)
         upload.close.assert_awaited_once()
 
     def test_asset_upload_rejects_viewer_before_reading_or_storage(self):

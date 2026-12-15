@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import os
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Callable
 
 import requests
@@ -34,17 +34,28 @@ def _validate_groups(keyword_groups: list[dict]) -> list[dict]:
     for group in keyword_groups:
         if not isinstance(group, dict):
             raise ValueError("each keyword group must be an object")
-        name = str(group.get("groupName") or "").strip()
+        raw_name = group.get("groupName")
+        name = raw_name.strip() if isinstance(raw_name, str) else ""
         keywords = group.get("keywords")
-        if not name or not isinstance(keywords, list) or not 1 <= len(keywords) <= NAVER_MAX_KEYWORDS_PER_GROUP:
-            raise ValueError("each group requires a name and 1 to 20 keywords")
+        if (
+            not name
+            or len(name) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in name)
+            or not isinstance(keywords, list)
+            or not 1 <= len(keywords) <= NAVER_MAX_KEYWORDS_PER_GROUP
+        ):
+            raise ValueError("each group requires a clean name of at most 100 characters and 1 to 20 keywords")
         clean_keywords = []
         for keyword in keywords:
-            value = str(keyword).strip() if isinstance(keyword, str) else ""
-            if not value or len(value) > 100:
-                raise ValueError("keywords must be non-empty strings of at most 100 characters")
+            value = keyword.strip() if isinstance(keyword, str) else ""
+            if (
+                not value
+                or len(value) > 100
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)
+            ):
+                raise ValueError("keywords must be clean, non-empty strings of at most 100 characters")
             clean_keywords.append(value)
-        normalized.append({"groupName": name[:100], "keywords": clean_keywords})
+        normalized.append({"groupName": name, "keywords": clean_keywords})
     return normalized
 
 
@@ -63,7 +74,7 @@ def fetch_naver_datalab_trends(
     request budget. It must atomically reserve one request in durable shared
     storage and return False when the budget is exhausted.
     """
-    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").lower() != "true":
+    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").strip().lower() not in {"true", "1", "yes", "on"}:
         raise NaverDataLabError("NAVER DataLab adapter is disabled")
     client_id = os.getenv("NEXUS_NAVER_DATALAB_CLIENT_ID", "").strip()
     client_secret = os.getenv("NEXUS_NAVER_DATALAB_CLIENT_SECRET", "").strip()
@@ -77,8 +88,16 @@ def fetch_naver_datalab_trends(
         end = date.fromisoformat(end_date)
     except (TypeError, ValueError) as exc:
         raise ValueError("dates must use YYYY-MM-DD") from exc
-    if start.isoformat() != start_date or end.isoformat() != end_date or start < date(2016, 1, 1) or end < start:
-        raise ValueError("invalid NAVER Search Trend date range")
+    today = datetime.now(timezone.utc).date()
+    if (
+        start.isoformat() != start_date
+        or end.isoformat() != end_date
+        or start < date(2016, 1, 1)
+        or end < start
+        or end > today + timedelta(days=1)
+        or (end - start).days > 365
+    ):
+        raise ValueError("NAVER Search Trend date range must be valid, non-future, and at most 366 calendar days")
     if time_unit not in {"date", "week", "month"}:
         raise ValueError("time_unit must be date, week, or month")
 
@@ -115,7 +134,11 @@ def fetch_naver_datalab_trends(
             headers=headers,
             json=payload,
             timeout=NAVER_REQUEST_TIMEOUT,
+            allow_redirects=False,
         )
+        # The API key is carried in custom headers; never forward it to a redirect target.
+        if 300 <= response.status_code < 400:
+            raise NaverDataLabError("NAVER API HUB returned an unexpected redirect")
         if response.status_code == 429:
             raise NaverDataLabError("NAVER API HUB rate limit reached")
         response.raise_for_status()
@@ -131,7 +154,7 @@ def fetch_naver_datalab_trends(
         raise NaverDataLabError("NAVER API HUB returned an invalid response") from None
 
     results = body.get("results") if isinstance(body, dict) else None
-    if not isinstance(results, list) or len(results) > NAVER_MAX_RESPONSE_RESULTS:
+    if not isinstance(results, list) or len(results) > min(NAVER_MAX_RESPONSE_RESULTS, len(groups)):
         raise NaverDataLabError("NAVER API HUB response did not contain valid trend results")
     safe_results = []
     for result in results:
@@ -142,8 +165,25 @@ def fetch_naver_datalab_trends(
         ):
             raise NaverDataLabError("NAVER API HUB returned an invalid trend result")
         raw_keywords = result.get("keywords")
-        if not isinstance(raw_keywords, list):
+        if (
+            not isinstance(raw_keywords, list)
+            or len(raw_keywords) > NAVER_MAX_KEYWORDS_PER_GROUP
+            or any(
+                not isinstance(value, str)
+                or not value
+                or len(value) > 100
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)
+                for value in raw_keywords
+            )
+        ):
             raise NaverDataLabError("NAVER API HUB returned invalid keyword metadata")
+        raw_title = result.get("title", "")
+        if (
+            not isinstance(raw_title, str)
+            or len(raw_title) > 100
+            or any(ord(char) < 32 or ord(char) == 127 for char in raw_title)
+        ):
+            raise NaverDataLabError("NAVER API HUB returned invalid trend title")
         points = []
         for point in result["data"]:
             if not isinstance(point, dict):
@@ -165,8 +205,8 @@ def fetch_naver_datalab_trends(
                 continue
             points.append({"period": period, "ratio": numeric_ratio})
         safe_results.append({
-            "title": str(result.get("title") or "")[:100],
-            "keywords": [v[:100] for v in raw_keywords if isinstance(v, str)][:20],
+            "title": raw_title,
+            "keywords": raw_keywords,
             "data": points,
             "metric_label": "NAVER Search Trend relative ratio",
             "normalization_scope": "each keyword group independently; peak=100",
@@ -192,7 +232,7 @@ def fetch_naver_datalab_trends_with_supabase_budget(
     admin_client=None,
 ) -> dict:
     """Use the server-only Supabase service client as the durable budget guard."""
-    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").lower() != "true":
+    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "").strip().lower() not in {"true", "1", "yes", "on"}:
         raise NaverDataLabError("NAVER DataLab adapter is disabled")
     def reserve(month: str, budget: int) -> bool:
         nonlocal admin_client

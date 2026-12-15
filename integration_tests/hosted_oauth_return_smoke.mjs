@@ -306,17 +306,31 @@ try {
   failSocialConnections = false;
   await page.locator("#refresh-accounts").click();
   await page.waitForFunction(() => document.querySelector("#account-notice")?.textContent.includes("동기화 완료"));
-  // The four approved reference themes are selectable in the workspace header and persist through preferences.
-  const themePicker = page.locator("#header-theme");
-  const themeNames = await themePicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
-  if (!(await themePicker.isVisible()) ||
-      JSON.stringify(themeNames) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"])) {
-    throw new Error("Workspace header must expose exactly the four approved reference themes");
+  // The four approved product layouts are selectable; the NEXUS visual system stays fixed.
+  const layoutPicker = page.locator("#header-layout");
+  const layoutNames = await layoutPicker.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+  if (!(await layoutPicker.isVisible()) ||
+      JSON.stringify(layoutNames) !== JSON.stringify(["intelligence", "creator", "global", "operations"])) {
+    throw new Error("Workspace header must expose exactly the four approved product layouts");
   }
-  await themePicker.selectOption("pinterest");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  await themePicker.selectOption("spotify");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "spotify");
+  await layoutPicker.selectOption("global");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "global");
+  await layoutPicker.selectOption("intelligence");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
+  const fixedThemeBaseline = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+    panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
+    inset: getComputedStyle(document.documentElement).getPropertyValue("--inset").trim(),
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+  }));
+  if (fixedThemeBaseline.theme !== "nexus" ||
+      fixedThemeBaseline.background !== "#050811" ||
+      fixedThemeBaseline.panel !== "#0b101d" ||
+      fixedThemeBaseline.inset !== "#060a14" ||
+      fixedThemeBaseline.accent !== "#4d8dff") {
+    throw new Error("Workspace did not enforce the approved fixed NEXUS dark theme: " + JSON.stringify(fixedThemeBaseline));
+  }
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),
     hasHandler: typeof document.querySelector("#save-settings")?.onclick === "function",
@@ -334,7 +348,7 @@ try {
   const preferenceResponse = await preferenceResponsePromise;
   if (!preferenceResponse.ok()) throw new Error("Workspace preferences API returned " + preferenceResponse.status());
   const expectedPreferences = {
-    theme: "spotify", accent: "#1ed760", density: "comfortable",
+    theme: "nexus", accent: "#4d8dff", density: "comfortable",
     card: "rounded", font: "pretendard", chart: "expanded"
   };
   const activeTheme = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -526,21 +540,13 @@ try {
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
-    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
-    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
-      const control = document.querySelector(selector);
-      return control && getComputedStyle(control.closest(".setting")).display !== "none";
-    })
+    appearanceControlsHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
+    layoutPickerVisible: getComputedStyle(document.querySelector("#header-layout")).display !== "none"
   }));
-  if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
-      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
-      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
-    throw new Error("NEXUS must keep four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "nexus" || fixedThemeState.headerThemeCount !== 0 ||
+      !fixedThemeState.appearanceControlsHidden || !fixedThemeState.layoutPickerVisible) {
+    throw new Error("NEXUS must keep a fixed dark visual system and expose product layouts: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -592,24 +598,16 @@ try {
   await page.locator('[data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
-    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
-    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
-      const control = document.querySelector(selector);
-      return control && getComputedStyle(control.closest(".setting")).display !== "none";
-    }),
+    appearanceControlsHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
+    layoutPickerVisible: getComputedStyle(document.querySelector("#header-layout")).display !== "none",
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
-      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
-      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
+  if (mobileFixedTheme.theme !== "nexus" || mobileFixedTheme.headerThemeCount !== 0 ||
+      !mobileFixedTheme.appearanceControlsHidden || !mobileFixedTheme.layoutPickerVisible ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must expose four approved reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must keep the fixed dark theme and product layouts without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
@@ -649,19 +647,19 @@ try {
     const metrics = await page.evaluate(() => {
       const main = document.querySelector(".main");
       const map = document.querySelector("#global-intelligence-root .ngi-map-frame");
-      const theme = document.querySelector("#header-theme");
+      const layoutPicker = document.querySelector("#header-layout");
       return {
         viewport: window.innerWidth,
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
         main: main?.getBoundingClientRect().width || 0,
         map: map?.getBoundingClientRect().width || 0,
-        themeRight: theme?.getBoundingClientRect().right || 0
+        layoutPickerRight: layoutPicker?.getBoundingClientRect().right || 0
       };
     });
     responsiveWidthResults.push({ width, ...metrics });
     if (metrics.document > metrics.viewport + 2 || metrics.body > metrics.viewport + 2 ||
-        metrics.map > metrics.main + 2 || metrics.themeRight > metrics.viewport + 2) {
+        metrics.map > metrics.main + 2 || metrics.layoutPickerRight > metrics.viewport + 2) {
       throw new Error("NEXUS foldable/tablet layout overflow at " + width + "px: " + JSON.stringify(responsiveWidthResults));
     }
   }

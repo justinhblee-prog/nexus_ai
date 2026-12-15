@@ -1,3 +1,44 @@
+## NEXUS-PR187-EXACT-HEAD-RECONCILIATION-20261216
+
+- **Status: VERIFIED.** PR #187 branch `feat/map-first-dashboard-forwardport-20261215`, current branch HEAD `05cc5255690afce8c23ab7513c34f6c1fec50851`.
+- Reconciled the earlier figurative Korean term-guard code/test HEAD `2064176347a2c33e1489d235b0a1b36edb6218af` against the current PR head. The exact code/test SHA has all four required workflows **SUCCESS**: NEXUS validation, NEXUS UI/runtime, Graphify, and isolated Supabase migration validation.
+- The current PR head also has all four workflows **SUCCESS**: NEXUS validation, NEXUS UI/runtime, Graphify, and isolated Supabase migration validation.
+- No additional Windows backup/browser reruns were initiated; no duplicate classifier or YouTube counter changes were made.
+- **Preview:** Vercel deployment `dpl_8FEgwCuFbgrDFbjNAVNAu5gUQdYW` is READY at `https://neural-network-git-feat-map-first-dashb-b8ea65-justinhblee-9540.vercel.app`, but it serves commit `8bab10a4741981a8929c5f28e52b3d81759530f2`, which is six commits behind current PR HEAD `09e69f8bca4c957247ea6c991717097f1c73c564`. It is an older visual-review snapshot, not exact-HEAD acceptance. Its last-30-minute Preview runtime query returned no warning/error/fatal records. The free deployment quota rejection and unrelated Cloudflare Workers Builds failure are not code-test failures. No retry, paid upgrade, or Cloudflare deployment was attempted.
+- **Next acceptance:** authenticated Studio save/reload and private-media lifecycle; reproduce the reported authenticated Global Intelligence HTTP 400 on a current Preview; separately approved live Supabase migration/worker activation; user-device local speech/GPU acceptance; private-only YouTube E2E with explicit authorization. Human approval remains mandatory before publishing.
+- **Safety:** Draft/Open/Unmerged; no merge, main write, force-push, history rewrite, live DB mutation, worker activation, provider upload/publication, Production deployment, or paid upgrade.
+
+---
+
+## NEXUS-SHORTS-FIGURATIVE-KOREAN-TERM-GUARD-20261216
+
+- **Status: VERIFIED — code/test exact-head CI passed; ledger-only follow-up is documentation-only.** PR #187, branch `feat/map-first-dashboard-forwardport-20261215`, code/test HEAD `2064176347a2c33e1489d235b0a1b36edb6218af`.
+- **Finding:** the public-interest keyword matcher treated the figurative Korean expression “살인적인” (for example, “살인적인 운동 루틴”) as a crime topic because it matched the substring “살인”.
+- **Change:** added a narrow exception for the established figurative form `살인적(?:인)?`; literal crime terms continue to be excluded. Added a regression asserting “살인적인 운동 루틴” classifies as `travel_lifestyle` and remains a candidate requiring video-performance evidence.
+- **Write set:** `shorts_trend_taxonomy.py`; `tests/test_shorts_trend_taxonomy.py`.
+- **Commits:** implementation `08b8e6b62eca84b8ae38a6fd86e9777b8b4f12ec`; regression test / current HEAD `2064176347a2c33e1489d235b0a1b36edb6218af`.
+- **Verification:** exact-head checks started in run IDs `49576127816` (Python/frontend syntax), `49576128197` (NEXUS validation/UI runtime), `49576127791` (Windows code-only Graphify), and `49576127840` (local Supabase migration validation). Final exact code/test SHA results: Python tests, NEXUS validation, frontend syntax, and Windows code-only Graphify all **SUCCESS**. Render integration and Windows backup/restore were **SKIPPED** by workflow conditions, not failed. Local Supabase migration replay remained in progress at last check and is unrelated to this classifier-only write set. The subsequent ledger-only commit does not alter application or test files.
+- **Safety:** no merge, base change, live DB mutation, worker activation, provider upload/publication, Preview retry, Production deployment, paid upgrade, force-push, or history rewrite. Next safe action: inspect exact-head CI and correct any regression before proceeding.
+- **Last updated:** 2026-12-16 KST.
+
+---
+
+## Authoritative NEXUS integration status — 2026-12-15 — PR #187 exact HEAD
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; active integration PR #187, branch `feat/map-first-dashboard-forwardport-20261215`, exact HEAD `0b393c44819395831c221029a91bad908696b7c0`. PR remains Draft / Open / Unmerged / mergeable. No main write or merge.
+- Exact-HEAD required CI all **SUCCESS**:
+  - NEXUS validation: run `49559638284` (Python tests and frontend syntax).
+  - NEXUS UI/runtime: run `49559638422` (browser/static preview validation, encrypted Windows backup and isolated restore, production runtime image + real render integration).
+  - Supabase local migration validation: run `49559638615` (isolated migration replay and lint).
+  - Graphify: run `49559644484`.
+- Integrated product tracks on #187: map-first global intelligence with evidence-backed country relationships; interest-first Shorts discovery for everyday audience interests; public-interest/crime/disaster exclusion from ordinary Shorts approval; private Studio media-bin list/upload/signed preview/timeline insertion/delete protections; subtitle WebVTT short timestamp handling; NVENC runtime probe with CPU fallback; localized Studio media-bin messages for KO/EN/JA.
+- The YouTube Shorts provider-counter hardening from PR #184/#185 is already present in #187's `youtube_shorts_discovery.py` and its tests; do not duplicate-forward-port it. The latest PR #185 implementation matches the integrated branch file.
+- Vercel branch Preview: latest READY deployment found is commit `2fdcda31e0c20ab891f248caf0d41fc5cddff9a6`; it is three commits behind this exact HEAD. No deployment record exists for `0b393c44819395831c221029a91bad908696b7c0`. Do not present that older Preview as validation of current HEAD. Avoid additional deployment attempts until the final release candidate is ready; no Production deployment.
+- Remaining owner/device acceptance: authenticated hosted Studio save/reload and private-media lifecycle; reproduce the previously reported authenticated Global Intelligence HTTP 400 against a current exact-HEAD Preview; owner approval and safe rollout of any pending live Supabase migrations; separately authorized trend-worker activation and real trend persistence; Windows/Ollama/WhisperX/Qwen3-TTS device acceptance; explicitly authorized private-only YouTube end-to-end test. Google OAuth setup is already complete. Human approval remains mandatory before any public publishing.
+- Safety: no live Supabase mutation, worker activation, credentials/Auth/ACL change, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment.
+
+---
+
 ## NEXUS-STUDIO-TTS-WAVEFORM-NUMERIC-TYPE-VALIDATION-20261214
 
 - **Status: VERIFIED — exact PR #174 HEAD CI passed (2026-12-15).** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`, HEAD `3049d26e5317706f10afce623572b156a4272cbe`.

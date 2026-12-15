@@ -9,6 +9,8 @@ let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
 let preferencesSaveBody = null;
+let studioAssetUploaded = false;
+let studioAssetUploadSeen = false;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
   { region: "US", topic: "US Robotics Trend", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, history: [] },
@@ -38,9 +40,29 @@ try {
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
+    if (path.endsWith("/studio-project") && request.method() === "GET") return json({ project: null });
+    if (path.endsWith("/studio-project") && request.method() === "PUT") {
+      const body = request.postDataJSON();
+      return json({ project: { ...body.project, revision: Number(body.expected_revision || 0) + 1 } });
+    }
+    if (path.endsWith("/studio-assets") && request.method() === "GET") return json({ assets: studioAssetUploaded ? [{
+      asset_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", asset_kind: "source_video",
+      media_type: "video/mp4", size_bytes: 44, created_at: "2026-12-15T00:00:00Z"
+    }] : [] });
+    if (path.endsWith("/studio-assets") && request.method() === "POST") {
+      studioAssetUploadSeen = true;
+      studioAssetUploaded = true;
+      return json({ asset: { asset_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", asset_kind: "source_video", media_type: "video/mp4", size_bytes: 44 } });
+    }
+    if (path.endsWith("/studio-assets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signed-url") && request.method() === "GET") {
+      return json({ url: "https://signed.example.test/private/sample.mp4", media_type: "video/mp4" });
+    }
+    if (path.endsWith("/studio-assets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa") && request.method() === "DELETE") {
+      return route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "Asset is still referenced by the Studio timeline" }) });
+    }
     if (path.endsWith("/jobs") && request.method() === "POST") {
       createJobBody = request.postDataJSON();
-      return json({ job: { job_id: "job-trend-context-1" }, idempotent_replay: false });
+      return json({ job: { job_id: "job-trend-context-1", stage: "queued" }, idempotent_replay: false });
     }
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
@@ -140,27 +162,36 @@ try {
   await page.locator("#header-locale").selectOption("ko");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   await koreanLocaleSave;
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-  await page.locator("#header-theme").selectOption("apple");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
-  const savedThemeResponse = await themeSaveResponse;
-  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
-  if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  const dashboardTheme = await page.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+    panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
+    inset: getComputedStyle(document.documentElement).getPropertyValue("--inset").trim(),
+    layoutOptions: [...document.querySelectorAll("#header-layout option")].map(option => option.value)
+  }));
+  if (dashboardTheme.theme !== "nexus" || dashboardTheme.background.toLowerCase() !== "#050811" ||
+      dashboardTheme.panel.toLowerCase() !== "#0b101d" || dashboardTheme.inset.toLowerCase() !== "#060a14" ||
+      JSON.stringify(dashboardTheme.layoutOptions) !== JSON.stringify(["intelligence", "creator", "global", "operations"])) {
+    throw new Error("NEXUS fixed palette or four workspace modes were not applied: " + JSON.stringify(dashboardTheme));
+  }
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
   const dashboardBox = await radar.boundingBox();
   const mapBox = await radar.locator(".ngi-market-map").boundingBox();
-  const crossMarketBox = await radar.locator('[aria-label="Cross market topics"]').boundingBox();
+  const crossMarketBox = await radar.locator('.ngi-cross-market').boundingBox();
   if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.9) throw new Error("PC world map must occupy at least 90% of the Global Intelligence canvas width");
   if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
-  if (!(await radar.locator('[aria-label="Cross market topics"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
-  if (!(await radar.locator('[aria-label="Category intelligence"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
-  if (!(await radar.locator('[aria-label="Global observation timeline"]').innerText()).includes("실제 관측 이력이 쌓이면")) throw new Error("Empty observation history was not presented honestly");
-  if (!(await radar.locator('[aria-label="Country coverage"]').innerText()).includes("독일")) throw new Error("Unobserved market coverage did not render");
+  if (!(await radar.locator('.ngi-cross-market').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
+  if (!(await radar.locator(".ngi-category-grid").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
+  const timelinePanel = radar.locator(".ngi-timeline");
+  if (await timelinePanel.count() !== 1 || !(await timelinePanel.innerText()).match(/관측|observation/i)) {
+    throw new Error("Observation timeline did not render its measured state");
+  }
+  const germany = radar.locator('.ngi-country-shape[data-map-country="DE"]');
+  if (await germany.count() !== 1 || !(await germany.getAttribute("class")).includes("is-not_observed")) throw new Error("Unobserved Germany market was not represented on the world map");
 
   await radar.locator("[data-open-operations]").click();
   await page.waitForFunction(() => document.querySelector("#view-operations")?.classList.contains("active"));
@@ -225,6 +256,34 @@ try {
       createJobBody.studio_settings.trend_context.source_score !== 82 ||
       createJobBody.studio_settings.trend_context.source_rank !== 1) {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
+  }
+
+  await page.locator("#studio-media-file").setInputFiles({
+    name: "sample.mp4", mimeType: "video/mp4",
+    buffer: Buffer.from("000000186674797069736f6d", "hex")
+  });
+  await page.locator("#studio-media-upload").click();
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("REV 2 저장 완료"));
+  if (!studioAssetUploadSeen || await page.locator(".studio-bin-item").count() !== 1) {
+    throw new Error("Private media upload was not saved and listed in the Studio media bin");
+  }
+  const mediaSearch = page.locator("#studio-media-bin-search");
+  await mediaSearch.fill("not-a-real-media-id");
+  await page.waitForFunction(() => document.querySelector("#studio-media-bin-items")?.textContent.includes("검색 결과가 없습니다."));
+  if (await page.locator(".studio-bin-item").count() !== 0) {
+    throw new Error("Studio media-bin search did not filter out non-matching assets");
+  }
+  await mediaSearch.fill("");
+  await page.waitForFunction(() => document.querySelectorAll(".studio-bin-item").length === 1);
+  await page.locator("[data-bin-preview]").click();
+  await page.locator("#studio-media-preview video").waitFor({ state: "visible" });
+  if (!(await page.locator("#studio-media-preview video").getAttribute("src")).startsWith("https://signed.example.test/")) {
+    throw new Error("Media bin preview did not use the signed private asset URL");
+  }
+  await page.locator("[data-bin-delete]").click();
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("타임라인에서 사용 중"));
+  if (await page.locator(".studio-bin-item").count() !== 1) {
+    throw new Error("Studio allowed a timeline-referenced asset to disappear from the private media bin");
   }
 
   const viewportChecks = [];
