@@ -230,6 +230,8 @@ try {
     // Computed grid tracks may contain spaces inside minmax()/fit-content(); count
     // only top-level whitespace-separated tracks instead of splitting every space.
     const countGridTracks = value => {
+      const repeat = value.trim().match(/^repeat\(\s*(\d+)\s*,/);
+      if (repeat) return Number(repeat[1]);
       let depth = 0;
       let tracks = 0;
       let inTrack = false;
@@ -271,13 +273,29 @@ try {
     const state = await page.evaluate(() => {
       const sidebar = document.querySelector(".sidebar").getBoundingClientRect();
       const main = document.querySelector(".main").getBoundingClientRect();
+      const countGridTracks = value => {
+        const repeat = value.trim().match(/^repeat\(\s*(\d+)\s*,/);
+        if (repeat) return Number(repeat[1]);
+        let depth = 0, tracks = 0, inTrack = false;
+        for (const character of value.trim()) {
+          if (/\s/.test(character) && depth === 0) {
+            if (inTrack) tracks += 1;
+            inTrack = false;
+            continue;
+          }
+          if (character === "(") depth += 1;
+          else if (character === ")") depth = Math.max(0, depth - 1);
+          inTrack = true;
+        }
+        return tracks + (inTrack ? 1 : 0);
+      };
       return {
         theme: document.documentElement.dataset.theme,
         background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
         panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
         accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
-        metricColumns: (() => { const value = getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns; let depth = 0, tracks = 0, inTrack = false; for (const character of value.trim()) { if (/\s/.test(character) && depth === 0) { if (inTrack) tracks += 1; inTrack = false; continue; } if (character === "(") depth += 1; else if (character === ")") depth = Math.max(0, depth - 1); inTrack = true; } return tracks + (inTrack ? 1 : 0); })(),
-        dashboardColumns: (() => { const value = getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns; let depth = 0, tracks = 0, inTrack = false; for (const character of value.trim()) { if (/\s/.test(character) && depth === 0) { if (inTrack) tracks += 1; inTrack = false; continue; } if (character === "(") depth += 1; else if (character === ")") depth = Math.max(0, depth - 1); inTrack = true; } return tracks + (inTrack ? 1 : 0); })(),
+        metricColumns: countGridTracks(getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns),
+        dashboardColumns: countGridTracks(getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns),
         eyebrowColor: getComputedStyle(document.querySelector(".top .eyebrow")).color,
         eyebrowFont: getComputedStyle(document.querySelector(".top .eyebrow")).fontFamily,
         sidebar: { x: sidebar.x, y: sidebar.y, width: sidebar.width, height: sidebar.height },
