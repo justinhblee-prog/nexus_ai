@@ -266,7 +266,7 @@
     }).join("");
     const marketWordSource = selectedRegion ? selectedMarketFreshTrends : freshTrends;
     const marketWordStats = collectTrendWords(marketWordSource).slice(0, 8);
-    const marketWordMarkup = marketWordStats.length ? marketWordStats.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" title="${esc(word.term)} · ${number(word.count)}개 관측">${esc(word.term)} <small>${number(word.count)}</small></button>`).join("") : `<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>`;
+    const marketWordMarkup = marketWordStats.length ? marketWordStats.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" title="${esc(word.term)} · ${number(word.count)} ${esc(tr("개 관측"))}">${esc(word.term)} <small>${number(word.count)}</small></button>`).join("") : `<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>`;
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
       const market = coverageByRegion.get(country.code);
       const rawStatus = market ? (market.coverage_status || "not_observed") : "not_configured";
@@ -279,7 +279,7 @@
       return `<path class="ngi-country-shape is-${esc(status)}${selected ? " is-selected" : ""}" d="${country.d}" data-map-country="${esc(country.code)}" role="button" tabindex="0" aria-pressed="${selected}" aria-label="${esc(name)}"><title>${esc(name)}</title></path>`;
     }).join("");
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="${esc(tr("세계 시장 지도"))}">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>${esc(tr("글로벌 트렌드 확산 지도"))}</h3><p class="ngi-disclaimer">${esc(tr("국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."))}</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}${esc(tr("개 국가 경계"))} · ${number(mapPoints.length)}${esc(tr("개 수집 대상 시장"))}</span></div>
+      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("GLOBAL MARKET MAP"))}</span><h3>${esc(tr("글로벌 트렌드 확산 지도"))}</h3><p class="ngi-disclaimer">${esc(tr("국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."))}</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}${esc(tr("개 국가 경계"))} · ${number(mapPoints.length)}${esc(tr("개 수집 대상 시장"))}</span></div>
       <div class="ngi-map-layout"><div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="${esc(tr("세계 시장 지도"))}">
         <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient><marker id="ngi-map-route-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#63d9ff"/></marker></defs>
         <rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
@@ -339,7 +339,7 @@
     }).join("");
     const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="${esc(tr("전체 작업 진행 현황"))}">
       <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("작업 진행 관리"))}</span><h3>${esc(tr("전체 작업 진행 현황"))}</h3><p class="ngi-disclaimer">${esc(tr("워크스페이스 작업 API와 승인 목록 기준"))}</p></div><span>${number(overview.job_count ?? jobs.length)}${esc(tr("개 작업"))}</span></div>
-      <div class="ngi-pipeline-flow">${pipelineStages.map(([key,label,count,slug],index)=>`<div class="ngi-pipeline-stage stage-${slug}"><small>${key}</small><strong>${number(count)}</strong><span>${label}</span></div>${index<3?'<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>':''}`).join("")}</div>
+      <div class="ngi-pipeline-flow">${pipelineStages.map(([key,label,count,slug],index)=>`<div class="ngi-pipeline-stage stage-${slug}"><small>${esc(key)}</small><strong>${number(count)}</strong><span>${esc(label)}</span></div>${index<3?'<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>':''}`).join("")}</div>
       <div class="ngi-pipeline-footer"><span>${esc(tr("수집·제작 실패"))} <b>${number(failedJobs)}</b></span><span>${esc(tr("검수 대기"))} <b>${number(pendingReview)}</b></span><span>${esc(tr("승인 요청"))} <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>${esc(tr("승인·전결 관리"))} ↗</button></div>
       <div class="ngi-pipeline-recent">${recentJobs || `<p class="ngi-empty">${esc(tr("연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요."))}</p>`}</div>
     </section>`;
