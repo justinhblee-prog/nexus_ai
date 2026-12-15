@@ -618,8 +618,43 @@
       root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
       if (typeof onSelect === "function") onSelect(trend);
     };
-    const load = async (region = "") => {
-      root.innerHTML = '<div class="ngi-loading ngi-loading-state" role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label">글로벌 트렌드 데이터를 불러오는 중…</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
+    const updateMapDetail = (data, region) => {
+      const detail = root.querySelector("[data-map-detail]");
+      if (!detail) return;
+      const market = (data.country_coverage || []).find((item) => String(item.region || "").toUpperCase() === region);
+      const trends = (Array.isArray(data.trends) ? data.trends : []).filter(
+        (trend) => String(trend.country_code || trend.region || "").trim().toUpperCase() === region
+      );
+      const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === region);
+      const heading = detail.querySelector(".ngi-map-detail-head strong");
+      const summary = detail.querySelector("[data-map-summary]");
+      const metrics = detail.querySelector(".ngi-map-detail-metrics");
+      const trendList = detail.querySelector(".ngi-map-detail-trends");
+      if (heading) heading.textContent = market?.name || country?.name || region;
+      if (summary) summary.textContent = market
+        ? coverageLabel(market.coverage_status)
+        : "설정된 수집 대상 시장입니다. 아직 관측 데이터가 반환되지 않았습니다.";
+      if (metrics) metrics.innerHTML = `<div><small>최신 신호</small><strong>${number(market?.signal_count ?? (trends.length ? trends.length : null))}</strong></div><div><small>이력 관측</small><strong>${number(market?.observation_count)}</strong></div><div><small>수집 소스</small><strong>${number(market?.successful_source_count)}</strong></div>`;
+      if (trendList) trendList.innerHTML = trends.length
+        ? trends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || "제목 미확인")}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${pct(trend.velocity_pct)}</span></article>`).join("")
+        : "<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>";
+      detail.removeAttribute("aria-busy");
+    };
+    const load = async (region = "", options = {}) => {
+      const preserveMap = options.preserveMap === true;
+      if (preserveMap) {
+        const detail = root.querySelector("[data-map-detail]");
+        const summary = detail?.querySelector("[data-map-summary]");
+        if (summary) summary.textContent = `${region} 시장 데이터를 불러오는 중…`;
+        detail?.setAttribute("aria-busy", "true");
+        root.querySelectorAll(".ngi-country-shape, .ngi-map-point").forEach((item) => {
+          const selected = item.dataset.mapCountry === region;
+          item.classList.toggle("is-selected", selected);
+          if (item.classList.contains("ngi-country-shape")) item.setAttribute("aria-pressed", String(selected));
+        });
+      } else {
+        root.innerHTML = '<div class="ngi-loading ngi-loading-state" role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label">글로벌 트렌드 데이터를 불러오는 중…</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>';
+      }
       try {
         const url = new URL(baseUrl, window.location.origin);
         if (region) url.searchParams.set("region", region);
@@ -649,6 +684,10 @@
           data = await response.json();
         }
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
+        if (preserveMap) {
+          updateMapDetail(data, region);
+          return data;
+        }
         render(root, data, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), async (trend) => {
           const evidenceUrl = new URL(baseUrl + "/news-evidence", window.location.origin);
           evidenceUrl.searchParams.set("query", String(trend?.topic || ""));
@@ -700,7 +739,7 @@
               }
               return;
             }
-            load(code);
+            load(code, { preserveMap: true });
           };
           point.addEventListener("click", selectCountry);
           point.addEventListener("keydown", (event) => {
@@ -709,8 +748,15 @@
         });
         return data;
       } catch (error) {
-        root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
-        root.querySelector("[data-retry]")?.addEventListener("click", () => load(region));
+        if (preserveMap) {
+          const detail = root.querySelector("[data-map-detail]");
+          const summary = detail?.querySelector("[data-map-summary]");
+          if (summary) summary.textContent = "시장 데이터를 불러오지 못했습니다. " + String(error?.message || "잠시 후 다시 시도해 주세요.");
+          detail?.removeAttribute("aria-busy");
+        } else {
+          root.innerHTML = '<div class="ngi-error" role="alert"><strong>트렌드 데이터를 불러오지 못했습니다.</strong><p>' + esc(error.message) + '</p><button type="button" data-retry>다시 시도</button></div>';
+          root.querySelector("[data-retry]")?.addEventListener("click", () => load(region));
+        }
         throw error;
       }
     };
