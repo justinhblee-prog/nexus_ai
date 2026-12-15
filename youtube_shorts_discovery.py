@@ -13,6 +13,8 @@ from typing import Any
 
 import requests
 
+from shorts_trend_taxonomy import classify_shorts_topic
+
 API_URL = "https://www.googleapis.com/youtube/v3/videos"
 REQUEST_TIMEOUT = 8
 MAX_RESULTS = 50
@@ -141,7 +143,13 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             round((likes + comments) / views, 6)
             if views > 0 and likes is not None and comments is not None else None
         )
+        classification = classify_shorts_topic(
+            title,
+            has_video_performance_evidence=True,
+            video_format_verified=False,
+        )
         items.append({
+            **classification,
             "region": market,
             "topic": title,
             "source_name": "YouTube mostPopular",
