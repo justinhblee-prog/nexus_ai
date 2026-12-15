@@ -12,6 +12,7 @@ class YouTubeShortsDiscoveryTests(unittest.TestCase):
         self.assertEqual(discovery.parse_iso8601_duration("PT3M"), 180)
         self.assertIsNone(discovery.parse_iso8601_duration("P"))
         self.assertIsNone(discovery.parse_iso8601_duration("not-a-duration"))
+        self.assertIsNone(discovery.parse_iso8601_duration("PT" + "9" * 5000 + "S"))
 
     def test_fetch_filters_long_videos_and_emits_real_video_metrics(self):
         payload = {"items": [
