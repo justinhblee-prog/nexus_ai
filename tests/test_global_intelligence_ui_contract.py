@@ -98,3 +98,24 @@ def test_country_detail_filters_trends_to_selected_market_only():
     assert 'String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion' in source
     assert "selectedMarketTrends.slice(0, 4)" in source
     assert "selectedMarketTrends.length : null" in source
+
+
+def test_shorts_interest_category_and_evidence_gate_are_visible_on_trend_cards():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    translations = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    assert 'class="ngi-interest-meta"' in source
+    assert 'class="ngi-interest-category"' in source
+    assert 'class="ngi-interest-status"' in source
+    assert 'class="ngi-interest-reason"' in source
+    assert 'trend.content_category || "unclassified"' in source
+    assert 'trend.shorts_recommendation_status || "review_required"' in source
+    assert ".ngi-interest-category" in styles
+    assert ".ngi-interest-status" in styles
+    for label in (
+        "동물·자연", "음식·요리", "기술·AI", "공익·사건",
+        "영상 성과 확인 필요", "Shorts 형식 확인 필요",
+        "일반 Shorts 소재 제외", "분류 검토 필요",
+    ):
+        assert label in translations

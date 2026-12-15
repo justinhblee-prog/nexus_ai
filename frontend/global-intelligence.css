@@ -933,3 +933,9 @@
 .ngi-map-detail-trends article strong{font-size:12px;overflow-wrap:anywhere}
 .ngi-map-detail-trends article span,.ngi-map-detail-trends p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
 @media(max-width:760px){.ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr)}.ngi-market-map .ngi-map-frame,.ngi-market-map .ngi-world-map{min-height:240px}.ngi-market-map .ngi-map-detail{min-height:180px}}
+
+.ngi-interest-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ngi-interest-category,.ngi-interest-status{display:inline-flex;align-items:center;min-height:22px;padding:3px 8px;border:1px solid var(--line,#263c5d);border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.01em}
+.ngi-interest-category{color:var(--accent,#8baeff);background:rgba(91,145,255,.09)}
+.ngi-interest-status{color:var(--muted,#a5b1c5);background:rgba(255,255,255,.035)}
+.ngi-interest-reason{font-size:11px;line-height:1.45;color:var(--muted,#a5b1c5)}

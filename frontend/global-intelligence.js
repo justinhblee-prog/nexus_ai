@@ -29,6 +29,19 @@
       return url.href;
     } catch { return ""; }
   };
+  const shortsInterestCategoryLabel = (category) => ({
+    entertainment: "엔터테인먼트", animals_nature: "동물·자연", food_cooking: "음식·요리",
+    beauty_fashion: "뷰티·패션", technology_ai: "기술·AI", travel_lifestyle: "여행·라이프스타일",
+    sports_gaming: "스포츠·게임", knowledge_discovery: "지식·발견", people_culture: "인물·문화",
+    products_shopping: "제품·쇼핑", public_interest: "공익·사건", unclassified: "관심 분야 미분류"
+  })[category] || "관심 분야 미분류";
+  const shortsEvidenceStatusLabel = (status) => ({
+    candidate_requires_video_evidence: "영상 성과 확인 필요",
+    short_form_candidate_format_unverified: "Shorts 형식 확인 필요",
+    performance_evidence_available: "Shorts 추천 검토 가능",
+    excluded_public_interest: "일반 Shorts 소재 제외",
+    review_required: "분류 검토 필요"
+  })[status] || "분류 검토 필요";
   const coverageLabel = (status) => ({
     observed: "최신 신호 관측", stale_only: "과거 신호만 있음 · 최신 수집 확인 필요", scanned_no_signals: "수집 완료 · 신호 없음",
     source_failed: "소스 수집 실패", not_observed: "수집 대상 · 아직 미관측", not_configured: "수집 대상 미설정"
@@ -124,6 +137,8 @@
       return `<article class="ngi-trend" data-index="${index}">
         <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "GLOBAL")}</span><span class="ngi-source">${esc(trend.source || "Unknown source")}</span></div>
         <h3>${esc(trend.topic || "Untitled trend")}</h3>
+        <div class="ngi-interest-meta"><span class="ngi-interest-category">${esc(shortsInterestCategoryLabel(trend.content_category || "unclassified"))}</span><span class="ngi-interest-status">${esc(shortsEvidenceStatusLabel(trend.shorts_recommendation_status || "review_required"))}</span></div>
+        <p class="ngi-interest-reason">${esc(trend.shorts_recommendation_reason || "관심 분야와 영상 성과 근거를 확인해야 합니다.")}</p>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
         <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "source score")} · rank ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
         <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="1차 승인 요청: ${esc(trend.topic || "트렌드")}">1차 승인 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
