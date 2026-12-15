@@ -383,6 +383,7 @@ try {
     }
   }
   await radar.locator('[data-map-country="CA"] title').first().waitFor({ state: "attached" });
+  await page.locator("#header-layout").selectOption("intelligence");
   const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
