@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 import uuid
 from typing import Mapping
@@ -107,6 +108,7 @@ def _verified_amr_entries(value):
             and 1 <= len(method) <= 64
             and isinstance(timestamp, (int, float))
             and not isinstance(timestamp, bool)
+            and (not isinstance(timestamp, float) or math.isfinite(timestamp))
         ):
             entries.append({"method": method, "timestamp": int(timestamp)})
     return entries
