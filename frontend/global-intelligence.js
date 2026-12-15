@@ -531,6 +531,7 @@
       resetFilters.hidden = !country && !category;
       filterEmpty.hidden = trends.length === 0 || visible > 0;
     };
+    root.__nexusApplyTrendFilters = applyFilters;
     countryFilter.addEventListener("change", () => { applyFilters(); onRegionSelect?.(countryFilter.value); });
     categoryFilter.addEventListener("change", applyFilters);
     resetFilters.addEventListener("click", () => {
@@ -941,6 +942,7 @@
       if (countryFilter) {
         countryFilter.value = [...countryFilter.options].some((option) => option.value === normalizedRegion)
           ? normalizedRegion : "";
+        root.__nexusApplyTrendFilters?.();
       }
       const requestId = ++requestSequence;
       const existingDetail = root.querySelector("[data-map-detail]");
@@ -994,7 +996,10 @@
                 // This branch bypasses load() because no API market is configured;
                 // still clear the independent trend-list filter to avoid stale selection.
                 const countryFilter = root.querySelector('[data-filter="country"]');
-                if (countryFilter) countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : "";
+                if (countryFilter) {
+                  countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : "";
+                  root.__nexusApplyTrendFilters?.();
+                }
                 root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
                 root.querySelectorAll(".ngi-map-point").forEach((marker) => { const selected = marker.dataset.mapCountry === code; marker.classList.toggle("is-selected", selected); marker.setAttribute("aria-pressed", String(selected)); });
                 root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
