@@ -193,7 +193,7 @@ try {
     throw new Error("Selecting a word replaced the primary world map");
   }
   const evidenceRoutes = radar.locator(".ngi-propagation-route");
-  if (await evidenceRoutes.count() !== 2) throw new Error("Only explicitly evidenced market relationships should render as map routes");
+  if (await evidenceRoutes.count() !== 2) throw new Error(`Only explicitly evidenced market relationships should render as map routes (selected word: ${selectedWord}; route count: ${await evidenceRoutes.count()}; propagation panel: ${(await radar.locator("[data-propagation-panel]").innerText()).slice(0, 1200)})`);
   const directedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="source_link"]');
   const associatedRoute = radar.locator('.ngi-propagation-route[data-relationship-kind="documented_association"]');
   if (await directedRoute.count() !== 1 || !(await directedRoute.getAttribute("marker-end"))) throw new Error("A source-linked relationship must show its direction marker");
