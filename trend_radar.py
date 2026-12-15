@@ -597,7 +597,6 @@ def scan_global_trends(period_type="daily"):
             failed_sources = 0
             source_summary = {}
             now = datetime.now().isoformat(timespec="seconds")
-            persist_identity_candidates(conn, identity_candidates, now)
             for region, source_name, source_url, items, error in source_results:
                 # A valid empty RSS response is a successful observation, not a source failure.
                 # Keep "no signals" distinct from transport, HTTP, or parse errors.
@@ -662,7 +661,7 @@ def scan_global_trends(period_type="daily"):
                         successful_sources += int(success)
                         failed_sources += int(not success)
     
-                market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
+            market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
             identity_candidates = build_cross_language_candidates(all_items, market_languages, period_type=period_type)
             persist_identity_candidates(conn, identity_candidates, now)
 
