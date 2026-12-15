@@ -1187,4 +1187,8 @@
   dictionaries.en["시간"] = "h"; dictionaries.ja["시간"] = "時間";
   dictionaries.en["시장 간 매칭 기준"] = "Cross-market matching method"; dictionaries.ja["시장 간 매칭 기준"] = "市場間の照合基準";
   dictionaries.en["의미 기반 주제 군집이나 전파 인과관계가 아닙니다."] = "This is not a semantic topic cluster or evidence of propagation causality."; dictionaries.ja["의미 기반 주제 군집이나 전파 인과관계가 아닙니다."] = "これは意味に基づくトピック群や伝播の因果関係を示すものではありません。";
+  dictionaries.en["출처 연결"] = "Source link"; dictionaries.ja["출처 연결"] = "情報源リンク";
+  dictionaries.en["개 근거"] = " evidence"; dictionaries.ja["개 근거"] = "件の根拠";
+  dictionaries.en["문서화된 연관 관계"] = "Documented relationship"; dictionaries.ja["문서화된 연관 관계"] = "文書化された関連";
+  dictionaries.en["전체"] = "All markets"; dictionaries.ja["전체"] = "全市場";
 })();
