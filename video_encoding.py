@@ -43,6 +43,29 @@ def _available_encoders(ffmpeg_binary=None, runner=subprocess.run):
     return names
 
 
+def _nvenc_runtime_available(ffmpeg_binary=None, runner=subprocess.run):
+    """Check that NVENC can actually encode, not merely that FFmpeg was compiled with it."""
+    binary = resolve_ffmpeg_binary(ffmpeg_binary)
+    if not binary:
+        return False
+    try:
+        result = runner(
+            [
+                binary, "-hide_banner", "-loglevel", "error",
+                "-f", "lavfi", "-i", "color=c=black:s=16x16:d=0.04",
+                "-frames:v", "1", "-an", "-c:v", "h264_nvenc",
+                "-f", "null", "-",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
 def select_video_encoder(mode=None, ffmpeg_binary=None, runner=subprocess.run):
     requested = (mode or os.getenv("NEXUS_VIDEO_ENCODER", "auto")).strip().lower()
     if requested not in _ALLOWED:
@@ -54,7 +77,9 @@ def select_video_encoder(mode=None, ffmpeg_binary=None, runner=subprocess.run):
         if "h264_nvenc" not in available:
             raise RuntimeError("NVIDIA NVENC was requested but FFmpeg does not expose h264_nvenc")
         return "h264_nvenc"
-    return "h264_nvenc" if "h264_nvenc" in available else "libx264"
+    if "h264_nvenc" in available and _nvenc_runtime_available(ffmpeg_binary, runner):
+        return "h264_nvenc"
+    return "libx264"
 
 
 def write_video_with_fallback(video, output_path, fps=24, logger=None, mode=None):
