@@ -1249,3 +1249,13 @@ def test_initial_trend_propagation_panel_uses_locale_translations():
     ):
         assert f'tr("{phrase}")' in panel
 
+def test_locale_change_refreshes_dynamic_map_wordcloud_and_propagation_copy():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locale_handler = source[source.index('document.addEventListener("nexus:localechange"'):]
+
+    assert 'render(detached, currentData, selectTrend, pipeline, currentRegion' in locale_handler
+    assert 'const nextWordCloud = detached.querySelector("[data-map-word-cloud]")' in locale_handler
+    assert 'const nextPropagationPanel = detached.querySelector("[data-propagation-panel]")' in locale_handler
+    assert 'if (nextWordCloud && liveWordCloud) liveWordCloud.replaceWith(nextWordCloud);' in locale_handler
+    assert 'if (nextPropagationPanel && livePropagationPanel) livePropagationPanel.replaceWith(nextPropagationPanel);' in locale_handler
+
