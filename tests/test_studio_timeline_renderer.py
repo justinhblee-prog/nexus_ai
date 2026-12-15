@@ -525,8 +525,8 @@ class StudioTimelineRendererTests(unittest.TestCase):
                         energies.append(float(spectrum[band].max()))
                     return max(energies, default=0.0)
 
-                self.assertGreater(tone_energy(440), 10)
-                self.assertGreater(tone_energy(880), 10)
+                self.assertGreater(tone_energy(880), 10, "timeline music tone is missing from rendered audio")
+                self.assertGreater(tone_energy(440), 10, "generated voice tone is missing from rendered audio")
             finally:
                 rendered.close()
 
