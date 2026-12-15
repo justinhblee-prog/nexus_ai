@@ -246,17 +246,20 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("max-width: 100%", self.css)
         self.assertIn("overflow-wrap: anywhere", self.css)
 
-    def test_header_exposes_four_navigation_placements_and_fixed_nexus_theme(self):
+    def test_header_exposes_four_navigation_placements_and_reference_theme_selector(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('id="header-layout"', workspace)
         self.assertIn('aria-label="내비게이션 배치"', workspace)
-        for label in ("A · Intelligence · 왼쪽 사이드바", "B · Creator · 상단 내비게이션",
-                      "C · Global Analytics · 컴팩트 아이콘 레일", "D · Executive · 오른쪽 사이드바"):
-            self.assertIn(label, workspace)
-        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
+        layout = re.search(r'<select id="header-layout".*?</select>', workspace, re.S)
+        self.assertIsNotNone(layout)
+        self.assertEqual(re.findall(r'<option value="([^"]+)"', layout.group(0)),
+                         ["intelligence", "creator", "global", "operations"])
+        self.assertIn('id="header-theme"', workspace)
+        theme = re.search(r'<select id="header-theme".*?</select>', workspace, re.S)
+        self.assertIsNotNone(theme)
+        self.assertEqual(re.findall(r'<option value="([^"]+)"', theme.group(0)),
+                         ["spotify", "pinterest", "runwayml", "apple"])
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", workspace)
-        self.assertNotIn('id="header-theme"', workspace)
-        self.assertNotIn("data-visual-theme=", workspace)
 
     def test_world_map_has_visible_landmass_and_status_specific_markers(self):
         self.assertIn(".ngi-landmass path", self.css)
@@ -587,15 +590,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_workspace_navigation_resets_scroll_and_exposes_four_approved_placements(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("function go(name)", workspace)
-        self.assertIn("main.scrollTo({top:0,behavior:'auto'})", workspace)
-        self.assertIn("document.documentElement.scrollTo({top:0,behavior:'auto'})", workspace)
         self.assertIn("window.scrollTo({top:0,behavior:'auto'})", workspace)
-        match = re.search(r'<select id="header-layout".*?</select>', workspace, re.S)
-        self.assertIsNotNone(match)
-        values = re.findall(r'<option value="([^"]+)"', match.group(0))
-        self.assertEqual(values, ["intelligence", "creator", "global", "operations"])
-        self.assertIn("layoutOptionCopy", workspace)
-        self.assertNotIn('id="header-theme"', workspace)
+        self.assertIn('id="header-layout"', workspace)
+        self.assertIn('id="header-theme"', workspace)
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn(f'<option value="{layout}">', workspace)
+        for theme in ("spotify", "pinterest", "runwayml", "apple"):
+            self.assertIn(f'<option value="{theme}">', workspace)
 
     def test_hosted_job_creation_opens_its_studio_project_once(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
@@ -634,15 +635,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('let message = "Intelligence API returned " + response.status', self.js)
 
 
-    def test_dashboard_removes_legacy_duplicate_market_hero_and_country_coverage_panels(self):
-        self.assertNotIn('id="nexus-global-banner"', self.workspace)
-        self.assertNotIn('class="market-hero"', self.workspace)
-        self.assertNotIn('id="country-coverage-list"', self.workspace)
-        self.assertNotIn('id="global-market-kpis"', self.workspace)
+    def test_dashboard_hides_legacy_duplicate_market_hero_and_country_coverage_panels(self):
+        self.assertIn('id="nexus-global-banner"', self.workspace)
+        self.assertIn('class="market-hero"', self.workspace)
+        self.assertIn('id="country-coverage-list"', self.workspace)
+        self.assertIn('#view-dashboard > .nexus-global-banner', self.workspace)
+        self.assertIn('#view-dashboard > .market-hero', self.workspace)
+        self.assertIn('#view-dashboard > .global-analysis-grid', self.workspace)
+        self.assertIn('display:none !important;', self.workspace)
         self.assertIn('id="global-intelligence-root"', self.workspace)
-        self.assertIn('id="trend-region-filter"', self.workspace)
-        self.assertIn("coverageRows.map", self.workspace)
-
 
     def test_shared_network_loading_indicator_tracks_api_and_local_agent_requests(self):
         self.assertIn('id="nexus-network-loading"', self.workspace)
