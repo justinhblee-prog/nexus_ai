@@ -1587,3 +1587,12 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Added regression tests for invalid sample values and invalid sample rates; existing KO/EN/JA built-in voice behavior remains unchanged.
 - Code commit: `a2ff6e8ec45f90031ca60a596f73361685b25cfc`; tests: `92bddd23b0c14130c40788c1ee0c14637544e5ca`.
 - Exact-head CI pending. No model download, GPU invocation, local device acceptance claim, credential/configuration change, deployment, merge, or provider publishing.
+
+## Shorts audience-interest taxonomy expansion — 2026-12-16
+
+- Continued the map-first Global Intelligence / Shorts discovery track from PR #187 without changing the existing approval or evidence gates.
+- PR #192 (feat/shorts-sports-interest-expansion-20261216) broadens multilingual sports and gaming recognition: tennis, volleyball, badminton, table tennis, golf, swimming, surfing, skateboarding, skiing, snowboarding, cycling, motorsport, Formula 1, Minecraft, Roblox, Fortnite, gameplay, and speedruns. English, Korean, and Japanese regression cases were added.
+- PR #193 (feat/shorts-interest-depth-sports-games-20261216), stacked on PR #192, adds running, athletics, boxing, martial arts, wrestling, fishing, chess, board games, and puzzle games with KO/JA test cases.
+- The taxonomy remains classification-only. A recognized topic is not declared popular or recommendation-eligible until real video-performance evidence exists and the video format is verified as Shorts. Unknown topics remain review-required; public-interest violence/disaster topics remain excluded from ordinary Shorts recommendations.
+- PR #192 Graphify validation completed SUCCESS on initial exact head 63ce352fc81b6ce8ee6590c3a0ab2a097f0debcc. PR #193 Graphify validation was still running at the latest check; full NEXUS Python/UI validation has not been reported as passed for these stacked topic branches.
+- Both PRs remain Draft/Open/Unmerged. No provider activation, live DB write/migration, worker activation, upload/publication, merge, production deployment, paid upgrade, or Cloudflare deployment was performed.
