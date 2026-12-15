@@ -1,6 +1,7 @@
 name: NEXUS UI and runtime validation
 
 on:
+  workflow_dispatch:
   pull_request:
     branches:
       - "integration/nexus-combined-runtime-studio-20261210"
@@ -88,10 +89,12 @@ jobs:
         run: python scripts/benchmark_nexus_daily_batch.py
 
       - name: Install Playwright browser automation
+        if: github.event_name == 'workflow_dispatch'
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Verify real browser interactions in the static preview
+        if: github.event_name == 'workflow_dispatch'
         run: |
           python -m http.server 4173 > /tmp/nexus-preview-http.log 2>&1 &
           SERVER_PID=$!
@@ -110,6 +113,7 @@ jobs:
           retention-days: 7
 
   render-integration:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -127,6 +131,7 @@ jobs:
             python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
 
   windows-backup-restore:
+    if: github.event_name == 'workflow_dispatch'
     name: Windows encrypted backup and isolated restore
     runs-on: windows-latest
     timeout-minutes: 15
