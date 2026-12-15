@@ -72,12 +72,13 @@ def select_video_encoder(mode=None, ffmpeg_binary=None, runner=subprocess.run):
         raise ValueError("NEXUS_VIDEO_ENCODER must be auto, libx264, or h264_nvenc")
     if requested == "libx264":
         return "libx264"
-    available = _available_encoders(ffmpeg_binary=ffmpeg_binary, runner=runner)
+    binary = resolve_ffmpeg_binary(ffmpeg_binary)
+    available = _available_encoders(ffmpeg_binary=binary, runner=runner)
     if requested == "h264_nvenc":
         if "h264_nvenc" not in available:
             raise RuntimeError("NVIDIA NVENC was requested but FFmpeg does not expose h264_nvenc")
         return "h264_nvenc"
-    if "h264_nvenc" in available and _nvenc_runtime_available(ffmpeg_binary, runner):
+    if "h264_nvenc" in available and _nvenc_runtime_available(binary, runner):
         return "h264_nvenc"
     return "libx264"
 
