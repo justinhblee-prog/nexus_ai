@@ -198,6 +198,42 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 409)
 
 
+    def test_asset_list_is_scoped_to_verified_workspace_and_job(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [
+                {"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                 "asset_kind": "source_video", "media_type": "video/mp4",
+                 "size_bytes": "1024", "created_at": "2026-12-15T00:00:00Z"},
+                {"asset_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                 "asset_kind": "image", "media_type": "image/png",
+                 "size_bytes": "-8", "created_at": "2026-12-14T00:00:00Z"},
+            ],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer") as member:
+                result = self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        member.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        self.assertEqual([row["size_bytes"] for row in result["assets"]], [1024, 0])
+        self.assertEqual(client.select.call_args_list[0].args[0], "shorts_jobs")
+        asset_table, filters = client.select.call_args_list[1].args
+        self.assertEqual(asset_table, "shorts_assets")
+        self.assertEqual(filters["workspace_id"], f"eq.{WORKSPACE_ID}")
+        self.assertEqual(filters["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
+        self.assertEqual(filters["deleted_at"], "is.null")
+        self.assertEqual(filters["limit"], "32")
+
+    def test_asset_list_hides_assets_when_job_is_outside_workspace(self):
+        client = Mock()
+        client.select.return_value = []
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        self.assertEqual(raised.exception.status_code, 404)
+        self.assertEqual(client.select.call_count, 1)
+
     def test_asset_upload_uses_server_side_private_storage_after_editor_and_stage_checks(self):
         client = Mock()
         client.select.side_effect = [
