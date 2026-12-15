@@ -334,7 +334,7 @@ try {
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
   const englishLayoutLabels = await page.locator("#header-layout option").allTextContents();
-  if (englishLayoutLabels.join("|") !== "A · Left sidebar|B · Top navigation|C · Compact icon rail|D · Right sidebar" ||
+  if (englishLayoutLabels.join("|") !== "A · Intelligence · Left sidebar|B · Creator · Top navigation|C · Global Analytics · Compact icon rail|D · Executive · Right sidebar" ||
       !(await page.locator("#layout-preview-note").innerText()).includes("Full menu in a vertical sidebar")) {
     throw new Error("English locale did not translate navigation placement controls: " + englishLayoutLabels.join("|"));
   }
@@ -416,7 +416,7 @@ try {
   await page.locator("#header-locale").selectOption("ja");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ja");
   const japaneseLayoutLabels = await page.locator("#header-layout option").allTextContents();
-  if (japaneseLayoutLabels.join("|") !== "A · 左サイドバー|B · 上部ナビゲーション|C · コンパクトアイコンレール|D · 右サイドバー" ||
+  if (japaneseLayoutLabels.join("|") !== "A · インテリジェンス · 左サイドバー|B · クリエイター · 上部ナビゲーション|C · グローバル分析 · コンパクトアイコンレール|D · エグゼクティブ · 右サイドバー" ||
       !(await page.locator("#layout-preview-note").innerText()).includes("メニューを縦に表示")) {
     throw new Error("Japanese locale did not translate navigation placement controls: " + japaneseLayoutLabels.join("|"));
   }
@@ -497,7 +497,7 @@ try {
     throw new Error("Workspace preference persistence did not retain the approved visual tokens: " + JSON.stringify(preferencesSaveBody));
   }
   const finalLayoutLabels = await page.locator("#header-layout option").allTextContents();
-  if (finalLayoutLabels.join("|") !== "A · 왼쪽 사이드바|B · 상단 내비게이션|C · 컴팩트 아이콘 레일|D · 오른쪽 사이드바") {
+  if (finalLayoutLabels.join("|") !== "A · Intelligence · 왼쪽 사이드바|B · Creator · 상단 내비게이션|C · Global Analytics · 컴팩트 아이콘 레일|D · Executive · 오른쪽 사이드바") {
     throw new Error("Korean navigation placement labels were not restored after locale changes: " + finalLayoutLabels.join("|"));
   }
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
