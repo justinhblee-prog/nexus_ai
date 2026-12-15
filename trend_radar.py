@@ -674,7 +674,7 @@ def scan_global_trends(period_type="daily"):
                         (period_type, source_name),
                     )
             for item in all_items:
-                reason = f"[{item['region']}] {item['source_name']} source order #{item['source_rank']}"
+                reason = item.get("ai_reason") or f"[{item["region"]}] {item["source_name"]} source order #{item["source_rank"]}"
                 conn.execute(
                     """INSERT INTO trend_recommendations
                     (period_type, region, rank_no, source_rank, is_global_top10, topic,
