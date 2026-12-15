@@ -1,0 +1,153 @@
+"""Interest-first taxonomy for Shorts discovery.
+
+This classifier labels topics; it never claims that a search/news signal proves
+Shorts popularity. Video-performance evidence is required for recommendation.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+# Conservative multilingual terms. Unknown or ambiguous phrases remain reviewable.
+_CATEGORY_TERMS = {
+    "animals_nature": (
+        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal",
+        "동물", "고양이", "강아지", "반려견", "반려묘", "야생동물", "자연",
+        "猫", "犬", "子犬", "子猫", "動物", "野生動物", "自然",
+    ),
+    "food_cooking": (
+        "recipe", "cooking", "food", "먹방", "요리", "레시피", "맛집", "디저트",
+        "커피", "라면", "김밥", "치킨", "베이킹",
+        "料理", "レシピ", "グルメ", "食べ物", "スイーツ", "コーヒー", "ラーメン",
+    ),
+    "beauty_fashion": (
+        "makeup", "beauty", "skincare", "fashion", "outfit", "hairstyle",
+        "메이크업", "뷰티", "화장품", "패션", "코디", "헤어스타일",
+        "メイク", "美容", "スキンケア", "ファッション", "コーデ", "ヘアスタイル",
+    ),
+    "technology_ai": (
+        "artificial intelligence", " ai ", "chatgpt", "gpt", "robot", "robotics",
+        "technology", "tech gadget", "smartphone", "인공지능", "챗지피티", "로봇",
+        "신기술", "스마트폰", "테크",
+        "人工知能", "生成AI", "チャットGPT", "ロボット", "テクノロジー", "スマートフォン",
+    ),
+    "travel_lifestyle": (
+        "travel", "여행", "hotel", "cafe", "lifestyle", "daily life", "vlog", "camping", "interior",
+        "home organization", "room makeover", "desk setup", "cleaning routine",
+        "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "운동 루틴",
+        "旅行", "旅", "ホテル", "カフェ", "ライフスタイル", "日常", "Vlog", "キャンプ", "インテリア",
+        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン",
+    ),
+    "sports_gaming": (
+        "football", "basketball", "baseball", "soccer", "gaming", "game",
+        "esports", "스포츠", "축구", "야구", "농구", "게임", "이스포츠",
+        "スポーツ", "サッカー", "野球", "バスケ", "ゲーム", "eスポーツ",
+    ),
+    "knowledge_discovery": (
+        "science", "space", "history", "fact", "discovery", "experiment",
+        "study", "study tips", "productivity", "programming", "coding", "tutorial", "how to",
+        "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견", "공부법", "공부 팁", "생산성",
+        "언어 학습", "코딩 강좌", "사용법", "튜토리얼",
+        "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見", "勉強法", "学習", "生産性",
+        "語学学習", "プログラミング", "使い方", "チュートリアル",
+    ),
+    "people_culture": (
+        "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
+        "아이돌", "가수", "배우", "음악", "케이팝", "문화",
+        "芸能人", "アイドル", "歌手", "俳優", "音楽", "K-POP", "文化", "コンサート",
+    ),
+    "products_shopping": (
+        "product review", "unboxing", "shopping", "deal", "gadget review",
+        "제품 리뷰", "언박싱", "쇼핑", "가성비", "추천템", "구매",
+        "商品レビュー", "開封", "買い物", "ショッピング", "おすすめ商品", "購入",
+    ),
+    "entertainment": (
+        "meme", "funny", "comedy", "prank", "challenge", "dance", "viral trend",
+        "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전", "asmr", "에이에스엠알",
+        "satisfying", "oddly satisfying", "daily routine",
+        "힐링 영상", "만족 영상", "리액션", "반응 영상",
+        "ミーム", "面白い", "お笑い", "ドッキリ", "チャレンジ", "ダンス", "流行", "ASMR",
+        "気持ちいい", "すっきり",
+        "癒やし動画", "リアクション", "気持ちいい動画",
+    ),
+}
+
+_PUBLIC_INTEREST_TERMS = (
+    "murder", "homicide", "killed", "killings", "mass shooting", "terror attack",
+    "war crime", "crime", "criminal", "assault", "rape", "kidnapping", "bombing", "fatal crash",
+    "earthquake", "tsunami", "disaster", "breaking news", "election results",
+    "살인", "살해", "총격", "테러", "전쟁 범죄", "범죄", "폭행", "성폭력", "납치",
+    "폭탄", "사망 사고", "지진", "쓰나미", "재난", "속보", "선거 결과",
+    "殺人", "殺害", "銃撃", "テロ", "犯罪", "暴行", "誘拐", "爆発", "地震", "津波", "災害", "速報", "選挙結果",
+)
+
+_LABELS = {
+    "entertainment": "Entertainment",
+    "animals_nature": "Animals & Nature",
+    "food_cooking": "Food & Cooking",
+    "beauty_fashion": "Beauty & Fashion",
+    "technology_ai": "Technology & AI",
+    "travel_lifestyle": "Travel & Lifestyle",
+    "sports_gaming": "Sports & Gaming",
+    "knowledge_discovery": "Knowledge & Discovery",
+    "people_culture": "People & Culture",
+    "products_shopping": "Products & Shopping",
+    "public_interest": "Public Interest",
+    "unclassified": "Unclassified",
+}
+
+
+def _contains_term(text: str, term: str) -> bool:
+    term = term.casefold().strip()
+    if not term:
+        return False
+    if re.fullmatch(r"[a-z0-9 ]+", term):
+        return re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text) is not None
+    return term in text
+
+
+def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = False,
+                          video_format_verified: bool = False) -> dict[str, Any]:
+    """Return a cautious category and a recommendation gate for one topic."""
+    text = str(topic or "").strip().casefold()
+    if not text:
+        category = "unclassified"
+    elif any(_contains_term(text, term) for term in _PUBLIC_INTEREST_TERMS):
+        category = "public_interest"
+    else:
+        category = next(
+            (name for name, terms in _CATEGORY_TERMS.items()
+             if any(_contains_term(text, term) for term in terms)),
+            "unclassified",
+        )
+
+    if category == "public_interest":
+        status = "excluded_public_interest"
+        eligible = False
+        reason = "공익·사건성 이슈로 일반 Shorts 소재 추천에서 제외"
+    elif category == "unclassified":
+        status = "review_required"
+        eligible = False
+        reason = "콘텐츠 성격을 확인할 근거가 부족함"
+    elif has_video_performance_evidence and video_format_verified:
+        status = "performance_evidence_available"
+        eligible = True
+        reason = "Shorts 형식과 영상 성과 근거 확인됨"
+    elif has_video_performance_evidence:
+        status = "short_form_candidate_format_unverified"
+        eligible = False
+        reason = "짧은 영상의 성과는 확인됐지만 Shorts 형식 검증이 필요함"
+    else:
+        status = "candidate_requires_video_evidence"
+        eligible = False
+        reason = "관심 주제 후보이며 실제 영상 성과 확인이 필요함"
+
+    return {
+        "content_category": category,
+        "content_category_label": _LABELS[category],
+        "shorts_recommendation_status": status,
+        "shorts_recommendation_eligible": eligible,
+        "shorts_recommendation_reason": reason,
+        "video_performance_evidence": bool(has_video_performance_evidence),
+        "video_format_verified": bool(video_format_verified),
+    }
