@@ -359,7 +359,7 @@
         const url = safeUrl(entry.source_url);
         const label = [entry.region, entry.source_name || "출처 미확인"].filter(Boolean).join(" · ");
         const timestampBasisLabel = entry.timestamp_basis === "source_observed_at"
-          ? tr("출처 관측 시각") : "신호 저장 시각 · 출처 관측 시각 미제공";
+          ? tr("출처 관측 시각") : tr("신호 저장 시각 · 출처 관측 시각 미제공");
         const timestampLabel = recordedTimeLabel(entry.recorded_at);
         const evidenceId = typeof entry.evidence_id === "string" && entry.evidence_id.trim() ? entry.evidence_id.trim() : "";
         const evidenceIdMarkup = evidenceId ? `<small title="Immutable observation evidence identifier">ID: ${esc(evidenceId)}</small>` : "";
