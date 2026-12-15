@@ -1,3 +1,16 @@
+## NEXUS-PLAYWRIGHT-LOCALE-SCOPE-STUDIO-MEDIA-SEARCH-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Audience-interest expansion:** added the dedicated `movies_anime_tv` category for film, anime, TV/drama and streaming topics across English, Korean and Japanese; added localized Korean/English/Japanese UI labels and regression coverage.
+- **Browser verification was enabled on pull requests** (previously Playwright ran only on manual dispatch). The first run exposed two real defects: the locale-count dictionary assignments sat outside the `i18n.js` module closure, and Studio media-bin search/refresh controls stayed disabled after selecting a project.
+- **Fixes:** moved the locale dictionary closure to the end of the module; added a scope regression test; enable media-bin search/refresh only when a valid Studio project/workspace is selected and disable them when no project is selected; added a UI contract regression test.
+- **Exact code/test HEAD:** `8dd0bed7f1b52d967755b69cfe301fe988eb547f`.
+- **Exact-head CI:** NEXUS validation run `49662759369` — **SUCCESS**, 1,333 Python tests and frontend syntax; NEXUS UI/runtime run `49662768885` — **SUCCESS**, all four Playwright browser suites passed (`ui_smoke`, hosted OAuth return, workspace/Studio lifecycle, and hosted Global Intelligence map); Graphify run `49662769103` — **SUCCESS**. Desktop/mobile screenshot artifact: `16936023700`.
+- **Not claimed:** render-integration and Windows encrypted backup/restore jobs were skipped by workflow conditions; they were not run in this validation.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-SHORTS-MOVIES-ANIME-TV-INTEREST-TAXONOMY-20261216
 
 - **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
