@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from audit_log import _redact_string_value
 from hosted_intelligence import normalize_source_url
 from shorts_trend_taxonomy import classify_shorts_topic
+from youtube_shorts_discovery import fetch_market_shorts, youtube_shorts_discovery_enabled
 from trend_identity_candidates import (
     build_cross_language_candidates, list_identity_candidates,
     persist_identity_candidates, review_identity_candidate as _review_identity_candidate,
@@ -364,6 +365,55 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "history": [],
             "created_at": now.isoformat(),
         })
+
+    # Optional public YouTube video-performance evidence. Disabled unless both
+    # the explicit feature flag and server-side API key are configured.
+    if youtube_shorts_discovery_enabled():
+        configured = os.getenv(
+            "NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS",
+            "KR,US,JP,GB,CA,AU,DE,FR,SG,IN",
+        )
+        requested_markets = [code.strip().upper() for code in configured.split(",") if code.strip()]
+        market_limit = 10
+        try:
+            market_limit = max(1, min(int(os.getenv("NEXUS_YOUTUBE_SHORTS_MARKETS_PER_SCAN", "10")), 20))
+        except (TypeError, ValueError):
+            pass
+        known_markets = {region for region, *_ in MARKET_REGIONS}
+        selected_markets = [code for code in dict.fromkeys(requested_markets) if code in known_markets][:market_limit]
+        with ThreadPoolExecutor(max_workers=min(5, max(1, len(selected_markets)))) as executor:
+            futures = {code: executor.submit(fetch_market_shorts, code) for code in selected_markets}
+            for code, future in futures.items():
+                source_name = f"YouTube mostPopular {code}"
+                try:
+                    video_rows, video_error = future.result()
+                except Exception as exc:
+                    video_rows, video_error = [], type(exc).__name__
+                source_summary[source_name] = {
+                    "status": "success" if video_error is None else "failed",
+                    "region": code,
+                    "source_url": "https://www.youtube.com/feed/trending",
+                    "item_count": len(video_rows),
+                    "error": video_error,
+                }
+                for video in video_rows:
+                    topic = str(video.get("topic") or "").strip()
+                    if not topic:
+                        continue
+                    video.update(classify_shorts_topic(
+                        topic,
+                        has_video_performance_evidence=True,
+                        video_format_verified=False,
+                    ))
+                    video.update({
+                        "rank_no": video.get("source_rank"),
+                        "source": video.get("source_name"),
+                        "category": video.get("content_category"),
+                        "ai_reason": video.get("shorts_recommendation_reason"),
+                        "history": [],
+                        "created_at": now.isoformat(),
+                    })
+                    items.append(video)
 
     market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
     identity_candidates = build_cross_language_candidates(items, market_languages, period_type=period_type)
