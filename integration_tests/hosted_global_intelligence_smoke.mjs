@@ -6,6 +6,7 @@ const workspaceId = "wsp_22222222-2222-4222-8222-222222222222";
 const approvalRequests = [];
 const jobRequests = [];
 const newsEvidenceRequests = [];
+const naverRequests = [];
 let intelligenceFetches = 0;
 let failDelayedUSIntelligence = false;
 let failNextKRIntelligence = false;
@@ -16,6 +17,7 @@ const intelligence = {
   regions: [{ country_code: "KR", trend_count: 2 }],
   country_coverage: [{ country_code: "KR", trend_count: 2 }],
   gdelt_evidence_enabled: true,
+  naver_datalab_enabled: true,
   cross_market_topics: [{
     topic: "NEXUS Global Radar Signal 인공지능",
     market_count: 2,
@@ -132,6 +134,16 @@ try {
     if (path.endsWith("/jobs")) return json({ items: [] });
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trends")) return json({ items: [] });
+    if (path.endsWith("/naver-datalab") && request.method() === "POST") {
+      naverRequests.push(request.postDataJSON());
+      return json({
+        provider: "NAVER DataLab Search Trend",
+        storage_policy: "ephemeral_only_no_persistence_or_cache",
+        results: [{ title: "NEXUS Global Radar Signal 인공지능", keywords: ["NEXUS Global Radar Signal 인공지능"], data: [
+          { period: "2026-12-01", ratio: 42 }, { period: "2026-12-02", ratio: 100 }
+        ] }]
+      });
+    }
     if (path.endsWith("/news-evidence")) {
       newsEvidenceRequests.push({ url: request.url(), authorization: request.headers().authorization });
       return json({ provider: "GDELT DOC 2.0", persisted: false, causal_propagation_claimed: false, items: [{ title: "AI agents expand across markets", source_country: "United States", language: "English", seen_at: "20261213T120000Z", source_url: "https://example.test/ai-agents-story" }] });
@@ -282,6 +294,30 @@ try {
       selectedMarkers: [...document.querySelectorAll(".ngi-map-point.is-selected")].map(point => point.getAttribute("data-map-country"))
     }));
     throw new Error("Selected-country word cloud did not refresh in the right-side detail: " + JSON.stringify(diagnostic));
+  }
+
+  // NAVER is an explicit user action only: selecting a market must not call it.
+  if (naverRequests.length !== 0) throw new Error("Selecting a country triggered an automatic NAVER request");
+  const naverResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/naver-datalab"));
+  await radar.locator("[data-naver-datalab]").click();
+  await naverResponse;
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root [data-naver-results]")?.innerText.includes("42.0"));
+  if (naverRequests.length !== 1) throw new Error("NAVER on-demand lookup should make exactly one provider request");
+  const naverPayload = naverRequests[0];
+  if (!Array.isArray(naverPayload.keyword_groups) || naverPayload.keyword_groups.length !== 1 ||
+      naverPayload.keyword_groups[0].keywords[0] !== "NEXUS Global Radar Signal 인공지능") {
+    throw new Error("NAVER lookup did not derive query groups solely from selected-market observed trends");
+  }
+  const naverStart = new Date(naverPayload.start_date + "T00:00:00");
+  const naverEnd = new Date(naverPayload.end_date + "T00:00:00");
+  if (Math.round((naverEnd - naverStart) / 86400000) !== 29 || naverPayload.time_unit !== "date") {
+    throw new Error("NAVER lookup did not request the trailing 30 local calendar days");
+  }
+  if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
+    throw new Error("NAVER lookup replaced the persistent world map");
+  }
+  if (!(await radar.locator("[data-naver-results]").innerText()).includes("각 검색어 그룹의 최고 관심도를 100")) {
+    throw new Error("NAVER result did not disclose its per-group relative-index normalization");
   }
 
   // Selecting a country outside the configured collector markets must keep the map
