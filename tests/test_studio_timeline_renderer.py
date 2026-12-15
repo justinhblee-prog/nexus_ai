@@ -511,10 +511,14 @@ class StudioTimelineRendererTests(unittest.TestCase):
             try:
                 self.assertIsNotNone(rendered.audio)
                 self.assertAlmostEqual(rendered.duration, 1.4, delta=0.18)
-                audio = rendered.audio.to_soundarray(fps=sample_rate)
+                # MoviePy decodes the AAC output at its native rate. Sampling
+                # below that rate through AudioFileClip can alias the signal to
+                # near-zero; analyze at the decoded rate instead.
+                analysis_rate = int(rendered.audio.fps or sample_rate)
+                audio = rendered.audio.to_soundarray(fps=analysis_rate)
                 channels = [audio[:, index] for index in range(audio.shape[1])] if audio.ndim > 1 else [audio]
-                start, end = round(sample_rate * 0.2), round(sample_rate * 1.0)
-                frequencies = np.fft.rfftfreq(end - start, d=1 / sample_rate)
+                start, end = round(analysis_rate * 0.2), round(analysis_rate * 1.0)
+                frequencies = np.fft.rfftfreq(end - start, d=1 / analysis_rate)
 
                 def tone_energy(target):
                     band = (frequencies >= target - 12) & (frequencies <= target + 12)
