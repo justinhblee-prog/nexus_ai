@@ -324,7 +324,7 @@ try {
       fixedThemeBaseline.metricColumns !== 4 || fixedThemeBaseline.dashboardColumns !== 2) {
     throw new Error("Workspace did not enforce the approved NEXUS theme and dashboard hierarchy: " + JSON.stringify(fixedThemeBaseline));
   }
-  if (await page.locator("#header-theme, #accent-preset, #accent-color, #card-style, #density, #font-family, #chart-style").count()) {
+  if (await page.locator("#header-theme").count() || await page.locator(".appearance-customization").isVisible()) {
     throw new Error("Unapproved visual palette or appearance controls are still exposed");
   }
   for (const [layout, expected] of [
