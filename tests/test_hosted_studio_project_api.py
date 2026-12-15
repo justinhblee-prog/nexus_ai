@@ -5,6 +5,7 @@ import os
 import sys
 import types
 import unittest
+import hashlib
 from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID
 
@@ -650,12 +651,14 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         ]
         client.rpc.return_value = {"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
         admin = Mock()
-        admin.get_storage_object_info.return_value = {"size_bytes": 44, "media_type": "video/mp4"}
-        admin.read_storage_object_prefix.return_value = bytes.fromhex("000000186674797069736f6d")
+        uploaded_bytes = bytes.fromhex("000000186674797069736f6d") + b"verified-media-payload"
+        admin.get_storage_object_info.return_value = {"size_bytes": len(uploaded_bytes), "media_type": "video/mp4"}
+        admin.download_storage_object.return_value = uploaded_bytes
         request = self.request()
         asset_ticket_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
         req = self.api.HostedStudioAssetUploadCompleteReq(
-            media_type="video/mp4", size_bytes=44, checksum_sha256="a" * 64
+            media_type="video/mp4", size_bytes=len(uploaded_bytes),
+            checksum_sha256=hashlib.sha256(uploaded_bytes).hexdigest()
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
@@ -668,7 +671,34 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         client.rpc.assert_called_once()
         self.assertEqual(client.rpc.call_args.args[0], "register_hosted_studio_asset")
         self.assertEqual(client.rpc.call_args.args[1]["p_checksum_sha256"], "a" * 64)
+        admin.download_storage_object.assert_called_once()
         admin.delete_storage_object.assert_not_called()
+
+    def test_signed_upload_completion_rejects_and_cleans_checksum_mismatch(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        admin = Mock()
+        uploaded_bytes = bytes.fromhex("000000186674797069736f6d") + b"actual-content"
+        admin.get_storage_object_info.return_value = {"size_bytes": len(uploaded_bytes), "media_type": "video/mp4"}
+        admin.download_storage_object.return_value = uploaded_bytes
+        request = self.request()
+        asset_ticket_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        req = self.api.HostedStudioAssetUploadCompleteReq(
+            media_type="video/mp4", size_bytes=len(uploaded_bytes), checksum_sha256="a" * 64
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_studio_asset_upload_complete(
+                            WORKSPACE_ID, JOB_ID, asset_ticket_id, req, request
+                        )
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+        admin.delete_storage_object.assert_called_once()
 
     def test_signed_upload_completion_removes_media_with_invalid_signature(self):
         client = Mock()
