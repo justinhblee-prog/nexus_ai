@@ -540,21 +540,13 @@ try {
   await page.locator('[data-view="settings"]').click();
   const fixedThemeState = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
-    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
-    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
-      const control = document.querySelector(selector);
-      return control && getComputedStyle(control.closest(".setting")).display !== "none";
-    })
+    appearanceControlsHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
+    layoutPickerVisible: getComputedStyle(document.querySelector("#header-layout")).display !== "none"
   }));
-  if (fixedThemeState.theme !== "spotify" || fixedThemeState.visualThemeCount !== 0 ||
-      fixedThemeState.themeCount !== 0 || fixedThemeState.headerThemeCount !== 1 ||
-      JSON.stringify(fixedThemeState.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !fixedThemeState.customAccentControlsHidden || !fixedThemeState.remainingAppearanceControlsVisible) {
-    throw new Error("NEXUS must keep four approved reference themes in the header across menu positions: " + JSON.stringify(fixedThemeState));
+  if (fixedThemeState.theme !== "nexus" || fixedThemeState.headerThemeCount !== 0 ||
+      !fixedThemeState.appearanceControlsHidden || !fixedThemeState.layoutPickerVisible) {
+    throw new Error("NEXUS must keep a fixed dark visual system and expose product layouts: " + JSON.stringify(fixedThemeState));
   }
 
   await page.evaluate(() => {
@@ -606,24 +598,16 @@ try {
   await page.locator('[data-view="settings"]').click();
   const mobileFixedTheme = await page.evaluate(() => ({
     theme: document.documentElement.dataset.theme,
-    visualThemeCount: document.querySelectorAll(".visual-theme-setting").length,
-    themeCount: document.querySelectorAll(".visual-theme-choice").length,
     headerThemeCount: document.querySelectorAll("#header-theme").length,
-    headerThemeOptions: [...document.querySelectorAll("#header-theme option")].map(option => option.value),
-    customAccentControlsHidden: getComputedStyle(document.querySelector("#accent-preset").closest(".setting")).display === "none" && getComputedStyle(document.querySelector("#accent-color").closest(".setting")).display === "none",
-    remainingAppearanceControlsVisible: ["#card-style", "#density", "#font-family", "#chart-style"].every(selector => {
-      const control = document.querySelector(selector);
-      return control && getComputedStyle(control.closest(".setting")).display !== "none";
-    }),
+    appearanceControlsHidden: getComputedStyle(document.querySelector(".appearance-customization")).display === "none",
+    layoutPickerVisible: getComputedStyle(document.querySelector("#header-layout")).display !== "none",
     width: document.documentElement.scrollWidth,
     viewport: window.innerWidth
   }));
-  if (mobileFixedTheme.theme !== "spotify" || mobileFixedTheme.visualThemeCount !== 0 ||
-      mobileFixedTheme.themeCount !== 0 || mobileFixedTheme.headerThemeCount !== 1 ||
-      JSON.stringify(mobileFixedTheme.headerThemeOptions) !== JSON.stringify(["spotify", "pinterest", "runwayml", "apple"]) ||
-      !mobileFixedTheme.customAccentControlsHidden || !mobileFixedTheme.remainingAppearanceControlsVisible ||
+  if (mobileFixedTheme.theme !== "nexus" || mobileFixedTheme.headerThemeCount !== 0 ||
+      !mobileFixedTheme.appearanceControlsHidden || !mobileFixedTheme.layoutPickerVisible ||
       mobileFixedTheme.width > mobileFixedTheme.viewport + 2) {
-    throw new Error("NEXUS mobile release must expose four approved reference themes without overflow: " + JSON.stringify(mobileFixedTheme));
+    throw new Error("NEXUS mobile release must keep the fixed dark theme and product layouts without overflow: " + JSON.stringify(mobileFixedTheme));
   }
   await page.locator('[data-view="operations"]').click();
   const mobileOperations = await page.evaluate(() => ({
@@ -663,19 +647,19 @@ try {
     const metrics = await page.evaluate(() => {
       const main = document.querySelector(".main");
       const map = document.querySelector("#global-intelligence-root .ngi-map-frame");
-      const theme = document.querySelector("#header-theme");
+      const layoutPicker = document.querySelector("#header-layout");
       return {
         viewport: window.innerWidth,
         document: document.documentElement.scrollWidth,
         body: document.body.scrollWidth,
         main: main?.getBoundingClientRect().width || 0,
         map: map?.getBoundingClientRect().width || 0,
-        themeRight: theme?.getBoundingClientRect().right || 0
+        layoutPickerRight: layoutPicker?.getBoundingClientRect().right || 0
       };
     });
     responsiveWidthResults.push({ width, ...metrics });
     if (metrics.document > metrics.viewport + 2 || metrics.body > metrics.viewport + 2 ||
-        metrics.map > metrics.main + 2 || metrics.themeRight > metrics.viewport + 2) {
+        metrics.map > metrics.main + 2 || metrics.layoutPickerRight > metrics.viewport + 2) {
       throw new Error("NEXUS foldable/tablet layout overflow at " + width + "px: " + JSON.stringify(responsiveWidthResults));
     }
   }
