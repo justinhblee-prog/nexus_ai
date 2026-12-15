@@ -1256,8 +1256,8 @@ def hosted_studio_asset_upload_complete(
         signature = admin.read_storage_object_prefix(storage_key, 16)
         valid_signature = (
             media_type == "video/mp4" and len(signature) >= 8 and signature[4:8] == b"ftyp"
-            or media_type == "image/png" and signature.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
-            or media_type == "image/jpeg" and signature.startswith(b"\\xff\\xd8\\xff")
+            or media_type == "image/png" and signature.startswith(b"\x89PNG\r\n\x1a\n")
+            or media_type == "image/jpeg" and signature.startswith(b"\xff\xd8\xff")
             or media_type == "audio/mpeg" and (
                 signature.startswith(b"ID3") or (len(signature) > 1 and signature[0] == 0xFF and signature[1] & 0xE0 == 0xE0)
             )
