@@ -222,12 +222,18 @@ class HostedIntelligenceTests(unittest.TestCase):
         without_metric = normalize_trend({
             "topic": "K-pop dance challenge", "video_performance_evidence": True,
         })
-        with_metric = normalize_trend({
+        with_metric_unverified = normalize_trend({
             "topic": "K-pop dance challenge", "video_performance_evidence": True,
-            "views": 120000,
+            "views": 120000, "video_format": "short_duration_candidate",
+        })
+        with_verified_metric = normalize_trend({
+            "topic": "K-pop dance challenge", "video_performance_evidence": True,
+            "video_format_verified": True, "views": 120000,
         })
         self.assertFalse(without_metric["shorts_recommendation_eligible"])
-        self.assertTrue(with_metric["shorts_recommendation_eligible"])
+        self.assertFalse(with_metric_unverified["shorts_recommendation_eligible"])
+        self.assertEqual(with_metric_unverified["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertTrue(with_verified_metric["shorts_recommendation_eligible"])
 
 
 if __name__ == "__main__":
