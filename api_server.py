@@ -5907,13 +5907,94 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
         trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        # Directional map routes are read only from the dedicated evidence table.
+        # Exact-title overlap and observation chronology never create relationships.
+        relationships = []
+        try:
+            relationship_query = {
+                "select": "from_region,to_region,relationship_kind,relationship_status,evidence_observation_ids,evidence_url",
+                "order": "created_at.desc",
+                "limit": "100",
+            }
+            if selected_region:
+                # Apply the selected-market filter before the 100-row cap so older
+                # but relevant evidence is not hidden by unrelated recent markets.
+                relationship_query["or"] = (
+                    f"(from_region.eq.{selected_region},to_region.eq.{selected_region})"
+                )
+            relationship_rows = client.select(
+                "public_trend_market_relationships", relationship_query
+            ) or []
+            if not isinstance(relationship_rows, list):
+                relationship_rows = []
+            for relationship in relationship_rows:
+                if not isinstance(relationship, dict):
+                    continue
+                from_market = str(relationship.get("from_region") or "").strip().upper()
+                to_market = str(relationship.get("to_region") or "").strip().upper()
+                kind = str(relationship.get("relationship_kind") or "").strip()
+                status = str(relationship.get("relationship_status") or "").strip()
+                raw_evidence_ids = relationship.get("evidence_observation_ids")
+                evidence_ids = []
+                if isinstance(raw_evidence_ids, list) and 2 <= len(raw_evidence_ids) <= 20:
+                    try:
+                        # PostgREST should return canonical UUID strings for the
+                        # uuid[] column. Reject malformed, duplicate, or oversized
+                        # evidence lists rather than forwarding unverifiable IDs.
+                        evidence_ids = [str(UUID(value)) for value in raw_evidence_ids]
+                        if (len(set(evidence_ids)) != len(evidence_ids)
+                                or any(str(UUID(value)) != value.lower() for value in raw_evidence_ids)):
+                            evidence_ids = []
+                    except (TypeError, ValueError, AttributeError):
+                        evidence_ids = []
+                evidence_url = str(relationship.get("evidence_url") or "")
+                try:
+                    parsed_evidence_url = urlparse(evidence_url)
+                    _ = parsed_evidence_url.port  # Reject malformed port numbers.
+                    safe_evidence_url = (
+                        len(evidence_url) <= 2048
+                        and evidence_url == evidence_url.strip()
+                        and parsed_evidence_url.scheme.lower() == "https"
+                        and bool(parsed_evidence_url.hostname)
+                        and parsed_evidence_url.username is None
+                        and parsed_evidence_url.password is None
+                        and chr(92) not in evidence_url
+                        and not any(
+                            char.isspace() or ord(char) < 0x20 or ord(char) == 0x7f
+                            for char in evidence_url
+                        )
+                    )
+                except ValueError:
+                    safe_evidence_url = False
+                if selected_region and selected_region not in {from_market, to_market}:
+                    continue
+                if (from_market in configured_regions and to_market in configured_regions
+                        and from_market != to_market
+                        and kind in ("source_link", "documented_association")
+                        and status == "observed_relationship"
+                        and len(evidence_ids) >= 2
+                        and safe_evidence_url):
+                    relationships.append({
+                        "from_market": from_market,
+                        "to_market": to_market,
+                        "kind": kind,
+                        "status": status,
+                        "evidence_ids": evidence_ids,
+                        "evidence_url": evidence_url,
+                    })
+        except SupabaseRestError as exc:
+            # The additive migration may not yet be installed in hosted Supabase.
+            # Keep the dashboard available, but fail closed with no directional arcs.
+            if exc.status_code != 404:
+                raise
         items = trend_data.get("items") or []
         rows = [{
             **item,
             "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
-            "observed_at": item.get("created_at"),
+            "observed_at": item.get("observed_at"),
+            "created_at": None,
         } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
@@ -5924,6 +6005,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["global_summary"] = trend_data.get("global_summary") or {}
         snapshot["market_summary"] = trend_data.get("market_summary") or {}
         snapshot["cross_market_topics"] = trend_data.get("cross_market_topics") or []
+        snapshot["relationships"] = relationships
         snapshot["cross_language_topics"] = trend_data.get("cross_language_topics") or []
         snapshot["identity_candidates"] = trend_data.get("identity_candidates") or []
         snapshot["identity_candidate_count"] = int(trend_data.get("identity_candidate_count") or 0)
