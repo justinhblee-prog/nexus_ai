@@ -177,9 +177,13 @@ try {
   const mapWords = radar.locator(".ngi-map-word");
   if (!(await mapWords.count())) throw new Error("Global trend word cloud did not render from collected trend records");
   const renderedMapWords = (await mapWords.allTextContents()).join(" ").toLocaleUpperCase("en");
+  const renderedMarketWords = (await radar.locator(".ngi-market-word").allTextContents()).join(" ").toLocaleUpperCase("en");
   for (const excludedSignalToken of ["ORBITALMANGO", "SILVERPINE", "COPPERBADGER"]) {
     if (renderedMapWords.includes(excludedSignalToken)) {
-      throw new Error("Unknown, failed, or stale source-health row leaked into current map metrics: " + excludedSignalToken);
+      throw new Error("Unknown, failed, or stale source-health row leaked into global map metrics: " + excludedSignalToken);
+    }
+    if (renderedMarketWords.includes(excludedSignalToken)) {
+      throw new Error("Unknown, failed, or stale source-health row leaked into market word cloud: " + excludedSignalToken);
     }
   }
   await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.smokeIdentity = "preserve-world-map"; });
