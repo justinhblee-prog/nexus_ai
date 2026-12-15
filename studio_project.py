@@ -169,7 +169,13 @@ def validate_project_document(document: Any) -> dict[str, Any]:
             rate = clip.get("rate", 1.0)
             if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0.05 <= rate <= 16:
                 raise ProjectValidationError("clip_rate_out_of_range")
-            timeline_end = timeline_start + round((source_out - source_in) / rate)
+            # Bound the timeline operands before division. A hostile JSON integer
+            # can be too large to convert to float even though the desired result
+            # is simply an out-of-range clip (HTTP 422), not an OverflowError.
+            source_span = source_out - source_in
+            if timeline_start > MAX_PROJECT_DURATION_MS or source_span > MAX_PROJECT_DURATION_MS * rate:
+                raise ProjectValidationError("clip_exceeds_project_duration")
+            timeline_end = timeline_start + round(source_span / rate)
             if timeline_end > MAX_PROJECT_DURATION_MS or (duration and timeline_end > duration):
                 raise ProjectValidationError("clip_exceeds_project_duration")
             keyframes = clip.get("keyframes", [])
