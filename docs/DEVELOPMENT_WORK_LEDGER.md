@@ -1,3 +1,15 @@
+## NEXUS-SHORTS-MOVIES-ANIME-TV-INTEREST-TAXONOMY-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding:** the interest-first Shorts taxonomy covered sports, gaming, food, beauty, family, finance and other creator topics, but did not separately classify movies, anime, television and streaming fandom. These are mainstream viewer-interest topics and were falling into unclassified/review-required.
+- **Change:** added the `movies_anime_tv` audience category with English, Korean and Japanese topic terms; added Korean UI label `영화·애니·TV` and EN/JA translations; integrated the category into the Global Intelligence interest label map.
+- **Regression coverage:** seven English/Korean/Japanese topic examples assert the normalized category and preserve the evidence gate (candidate only; no recommendation eligibility without verified video performance and Shorts format). UI tests assert label and locale coverage.
+- **Exact code/test HEAD:** `69cb4fdac4ba99ea91890aa105874c4e92f307a1`.
+- **Exact-head CI:** NEXUS validation run `49661426566` — **SUCCESS**, 1,331 Python tests and frontend syntax; NEXUS UI/runtime run `49661432109` — **SUCCESS**; Graphify validation run `49661432310` — **SUCCESS**. Browser interaction, render integration, and Windows backup/restore steps were skipped by workflow conditions; they are not claimed as passed.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-SHORTS-INTEREST-UI-APPROVAL-HANDOFF-20261216
 
 - **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
