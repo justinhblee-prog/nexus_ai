@@ -250,8 +250,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('id="header-layout"', workspace)
         self.assertIn('aria-label="내비게이션 배치"', workspace)
-        for label in ("A · 왼쪽 사이드바", "B · 상단 내비게이션",
-                      "C · 컴팩트 아이콘 레일", "D · 오른쪽 사이드바"):
+        for label in ("A · Intelligence · 왼쪽 사이드바", "B · Creator · 상단 내비게이션",
+                      "C · Global Analytics · 컴팩트 아이콘 레일", "D · Executive · 오른쪽 사이드바"):
             self.assertIn(label, workspace)
         self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", workspace)
