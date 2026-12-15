@@ -117,5 +117,26 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertEqual(item["source_rank"], 7)
 
 
+    def test_short_form_performance_is_preserved_but_unverified_format_is_not_recommended(self):
+        item = normalize_trend({
+            "topic": "Funny cat video", "views": 120000, "likes": 6000,
+            "comments": 300, "duration_seconds": 42,
+            "video_performance_evidence": True,
+            "video_format": "short_duration_candidate",
+            "video_format_verified": False,
+        })
+        self.assertEqual(item["views"], 120000)
+        self.assertEqual(item["duration_seconds"], 42)
+        self.assertEqual(item["content_category"], "animals_nature")
+        self.assertEqual(item["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertFalse(item["shorts_recommendation_eligible"])
+
+    def test_crime_topics_are_not_eligible_for_ordinary_shorts_recommendations(self):
+        item = normalize_trend({"topic": "Murder investigation", "source_name": "Google News"})
+        self.assertEqual(item["content_category"], "public_interest")
+        self.assertEqual(item["shorts_recommendation_status"], "excluded_public_interest")
+        self.assertFalse(item["shorts_recommendation_eligible"])
+
+
 if __name__ == "__main__":
     unittest.main()
