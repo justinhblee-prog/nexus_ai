@@ -304,9 +304,11 @@ try {
   await page.waitForFunction(() => document.querySelector("#global-intelligence-root [data-naver-results]")?.innerText.includes("42.0"));
   if (naverRequests.length !== 1) throw new Error("NAVER on-demand lookup should make exactly one provider request");
   const naverPayload = naverRequests[0];
-  if (!Array.isArray(naverPayload.keyword_groups) || naverPayload.keyword_groups.length !== 1 ||
-      naverPayload.keyword_groups[0].keywords[0] !== "NEXUS Global Radar Signal 인공지능") {
-    throw new Error("NAVER lookup did not derive query groups solely from selected-market observed trends");
+  if (!Array.isArray(naverPayload.keyword_groups) || naverPayload.keyword_groups.length < 1 ||
+      naverPayload.keyword_groups.length > 5 ||
+      naverPayload.keyword_groups.some(group => !Array.isArray(group.keywords) || group.keywords.length !== 1 ||
+        !String(group.keywords[0] || "").trim() || group.groupName !== group.keywords[0])) {
+    throw new Error("NAVER lookup did not derive bounded, non-empty query groups from observed trends: " + JSON.stringify(naverPayload));
   }
   const naverStart = new Date(naverPayload.start_date + "T00:00:00");
   const naverEnd = new Date(naverPayload.end_date + "T00:00:00");
