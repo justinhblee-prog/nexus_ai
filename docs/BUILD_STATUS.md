@@ -1,3 +1,13 @@
+## NAVER provider feature-gate UI and country lookup hardening — 2026-12-15
+
+- The selected-country NAVER action is now disabled unless both the provider feature gate is explicitly enabled and the selected market has fresh observed trend terms. This prevents a misleading enabled control from sending a request to an adapter that is disabled by default.
+- Added a regression assertion for the fail-closed feature-gate state.
+- Browser integration verified the opt-in path separately: country selection causes no automatic provider call; explicit user action makes one bounded request using observed market terms, daily granularity, and the trailing 30 local calendar days; map remains mounted and results disclose per-group relative-index normalization.
+- Exact verified head: `96ce40fe018e85c8d434bc0b8c3a69d8f52a9d3a`; GitHub Actions run `49439250681`: SUCCESS. Browser smoke for the on-demand NAVER flow: run `49438888796`: SUCCESS.
+- No real NAVER credentials/provider request was used. The provider remains disabled by default, and no production deploy, merge, live DB mutation, worker activation, or provider upload/post occurred.
+
+---
+
 ## Global Intelligence NAVER on-demand country lookup browser verification — 2026-12-15
 
 - Extended the hosted global-intelligence browser smoke with a mocked NAVER DataLab endpoint. Selecting a country alone is asserted to make zero NAVER requests; clicking the selected-country NAVER action makes exactly one request.
