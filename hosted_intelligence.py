@@ -130,7 +130,11 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         row.get("video_performance_evidence") is True
         and any(row.get(key) is not None for key in ("views", "view_count", "average_view_duration_seconds", "retention_rate"))
     )
-    normalized.update(classify_shorts_topic(topic, has_video_performance_evidence=has_video_evidence))
+    normalized.update(classify_shorts_topic(
+        topic,
+        has_video_performance_evidence=has_video_evidence,
+        video_format_verified=row.get("video_format_verified") is True,
+    ))
     # Import lazily to keep the URL normalizer usable by the identity module itself.
     from trend_identity import normalize_topic_identity
     identity = normalize_topic_identity(row)
