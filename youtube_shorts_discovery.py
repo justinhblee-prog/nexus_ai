@@ -95,7 +95,8 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         stats = row.get("statistics") if isinstance(row.get("statistics"), dict) else {}
         duration = parse_iso8601_duration(details.get("duration"))
         title = str(snippet.get("title") or "").strip()[:240]
-        if not video_id or not title or duration is None or duration <= 0 or duration > MAX_SHORT_SECONDS:
+        if (not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", video_id) or not title
+                or duration is None or duration <= 0 or duration > MAX_SHORT_SECONDS):
             continue
         if snippet.get("liveBroadcastContent") not in (None, "", "none"):
             continue
