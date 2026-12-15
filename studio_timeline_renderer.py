@@ -249,18 +249,49 @@ def _apply_visual_keyframes(clip, clip_doc: dict, width: int, height: int, durat
     if not keyframes:
         return clip
 
+    from bisect import bisect_right
     import numpy as np
     from PIL import Image
     from moviepy import VideoClip
 
+    # Prepare each property curve once. Render callbacks run for every video
+    # frame (and again for masks); sorting the full keyframe list per callback
+    # made long edits with many keyframes needlessly expensive.
+    curves = {}
+    for prop in ("scale_x", "scale_y", "opacity", "position_x", "position_y", "rotation"):
+        frames = sorted(
+            (frame for frame in keyframes if frame.get("property") == prop),
+            key=lambda frame: int(frame.get("at_ms") or 0),
+        )
+        curves[prop] = (
+            [int(frame.get("at_ms") or 0) for frame in frames],
+            [float(frame.get("value", 0.0)) for frame in frames],
+        )
+
+    def value_at(prop: str, time_ms: float, default: float) -> float:
+        times, values = curves[prop]
+        if not times:
+            return default
+        right = bisect_right(times, time_ms)
+        left = right - 1
+        if left < 0:
+            return default
+        if right >= len(times):
+            return values[left]
+        span = times[right] - times[left]
+        if span <= 0:
+            return values[right]
+        ratio = (time_ms - times[left]) / span
+        return values[left] + (values[right] - values[left]) * ratio
+
     def compose_frame(t: float, want_mask: bool = False):
         local_ms = max(0.0, min(float(t), max(0.0, duration - 0.000001))) * 1000
-        scale_x = max(0.01, min(20.0, _keyframe_value(keyframes, "scale_x", local_ms, 1.0)))
-        scale_y = max(0.01, min(20.0, _keyframe_value(keyframes, "scale_y", local_ms, 1.0)))
-        opacity = max(0.0, min(1.0, _keyframe_value(keyframes, "opacity", local_ms, 1.0)))
-        offset_x = _keyframe_value(keyframes, "position_x", local_ms, 0.0)
-        offset_y = _keyframe_value(keyframes, "position_y", local_ms, 0.0)
-        rotation = _keyframe_value(keyframes, "rotation", local_ms, 0.0)
+        scale_x = max(0.01, min(20.0, value_at("scale_x", local_ms, 1.0)))
+        scale_y = max(0.01, min(20.0, value_at("scale_y", local_ms, 1.0)))
+        opacity = max(0.0, min(1.0, value_at("opacity", local_ms, 1.0)))
+        offset_x = value_at("position_x", local_ms, 0.0)
+        offset_y = value_at("position_y", local_ms, 0.0)
+        rotation = value_at("rotation", local_ms, 0.0)
         frame_time = min(max(0.0, float(t)), max(0.0, duration - 0.000001))
         frame = Image.fromarray(np.asarray(clip.get_frame(frame_time)).astype("uint8")).convert("RGBA")
         canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
