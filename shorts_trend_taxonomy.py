@@ -1,4 +1,4 @@
-"""Interest-first taxonomy for Shorts discovery.
+"Interest-first taxonomy for Shorts discovery.
 
 This classifier labels topics; it never claims that a search/news signal proves
 Shorts popularity. Video-performance evidence is required for recommendation.
@@ -8,49 +8,58 @@ from __future__ import annotations
 import re
 from typing import Any
 
-# Ordered from specific categories to broad categories. Keep terms conservative:
-# ambiguous topics remain unclassified instead of receiving a fabricated label.
+# Conservative multilingual terms. Unknown or ambiguous phrases remain reviewable.
 _CATEGORY_TERMS = {
     "animals_nature": (
         "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal",
         "동물", "고양이", "강아지", "반려견", "반려묘", "야생동물", "자연",
+        "猫", "犬", "子犬", "子猫", "動物", "野生動物", "自然",
     ),
     "food_cooking": (
         "recipe", "cooking", "food", "먹방", "요리", "레시피", "맛집", "디저트",
         "커피", "라면", "김밥", "치킨", "베이킹",
+        "料理", "レシピ", "グルメ", "食べ物", "スイーツ", "コーヒー", "ラーメン",
     ),
     "beauty_fashion": (
         "makeup", "beauty", "skincare", "fashion", "outfit", "hairstyle",
         "메이크업", "뷰티", "화장품", "패션", "코디", "헤어스타일",
+        "メイク", "美容", "スキンケア", "ファッション", "コーデ", "ヘアスタイル",
     ),
     "technology_ai": (
         "artificial intelligence", " ai ", "chatgpt", "gpt", "robot", "robotics",
         "technology", "tech gadget", "smartphone", "인공지능", "챗지피티", "로봇",
         "신기술", "스마트폰", "테크",
+        "人工知能", "生成AI", "チャットGPT", "ロボット", "テクノロジー", "スマートフォン",
     ),
     "travel_lifestyle": (
         "travel", " 여행", "여행", "hotel", "cafe", "lifestyle", "일상", "브이로그",
         "캠핑", "인테리어", "집꾸미기",
+        "旅行", "旅", "ホテル", "カフェ", "ライフスタイル", "日常", "Vlog", "キャンプ", "インテリア",
     ),
     "sports_gaming": (
         "football", "basketball", "baseball", "soccer", "gaming", "game",
         "esports", "스포츠", "축구", "야구", "농구", "게임", "이스포츠",
+        "スポーツ", "サッカー", "野球", "バスケ", "ゲーム", "eスポーツ",
     ),
     "knowledge_discovery": (
         "science", "space", "history", "fact", "discovery", "experiment",
         "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견",
+        "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見",
     ),
     "people_culture": (
         "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
         "아이돌", "가수", "배우", "음악", "케이팝", "문화",
+        "芸能人", "アイドル", "歌手", "俳優", "音楽", "K-POP", "文化", "コンサート",
     ),
     "products_shopping": (
         "product review", "unboxing", "shopping", "deal", "gadget review",
         "제품 리뷰", "언박싱", "쇼핑", "가성비", "추천템", "구매",
+        "商品レビュー", "開封", "買い物", "ショッピング", "おすすめ商品", "購入",
     ),
     "entertainment": (
         "meme", "funny", "comedy", "prank", "challenge", "dance", "viral trend",
         "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전",
+        "ミーム", "面白い", "お笑い", "ドッキリ", "チャレンジ", "ダンス", "流行",
     ),
 }
 
@@ -60,6 +69,7 @@ _PUBLIC_INTEREST_TERMS = (
     "earthquake", "tsunami", "disaster", "breaking news", "election results",
     "살인", "살해", "총격", "테러", "전쟁 범죄", "범죄", "폭행", "성폭력", "납치",
     "폭탄", "사망 사고", "지진", "쓰나미", "재난", "속보", "선거 결과",
+    "殺人", "殺害", "銃撃", "テロ", "犯罪", "暴行", "誘拐", "爆発", "地震", "津波", "災害", "速報", "選挙結果",
 )
 
 _LABELS = {
