@@ -31,7 +31,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn("동일 출처 성장", self.html)
 
     def test_dashboard_discloses_worker_activation_and_missing_live_scan(self):
-        self.assertNotIn('id="market-operational-status"', self.html)
+        self.assertIn('id="market-operational-status"', self.html)
+        self.assertIn('#view-dashboard > .market-hero', self.html)
+        self.assertIn('display:none !important;', self.html)
         self.assertIn("worker_activation", self.api)
         self.assertIn("fallback_scan", self.js)
         self.assertIn("source_summary", self.js)
@@ -79,8 +81,9 @@ class NexusMarketIntelligenceUiTests(unittest.TestCase):
         self.assertIn('cross_market_topics', self.js)
         self.assertIn('market_timeseries', self.js)
         self.assertIn('market_evidence', self.js)
-        self.assertNotIn('id="country-coverage-list"', self.html)
-
+        self.assertIn('id="country-coverage-list"', self.html)
+        self.assertIn('#view-dashboard > .global-analysis-grid', self.html)
+        self.assertIn('display:none !important;', self.html)
 
     def test_dashboard_is_map_first_and_word_cloud_follows_selected_market(self):
         self.assertIn("const wordCloudItems = selectedRegion ? selectedMarketFreshTrends : freshTrends;", self.js)
