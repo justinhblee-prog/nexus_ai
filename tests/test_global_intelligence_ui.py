@@ -584,17 +584,18 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("DEMO 샘플 미리보기에서는 주제 저장이 비활성화됩니다.", workspace)
 
 
-    def test_workspace_navigation_resets_scroll_and_exposes_only_four_approved_themes(self):
+    def test_workspace_navigation_resets_scroll_and_exposes_four_approved_placements(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn("function go(name)", workspace)
         self.assertIn("main.scrollTo({top:0,behavior:'auto'})", workspace)
         self.assertIn("document.documentElement.scrollTo({top:0,behavior:'auto'})", workspace)
         self.assertIn("window.scrollTo({top:0,behavior:'auto'})", workspace)
-        match = re.search(r'<select id="header-theme".*?</select>', workspace, re.S)
+        match = re.search(r'<select id="header-layout".*?</select>', workspace, re.S)
         self.assertIsNotNone(match)
         values = re.findall(r'<option value="([^"]+)"', match.group(0))
-        self.assertEqual(values, ["spotify", "pinterest", "runwayml", "apple"])
-        self.assertNotIn("aurora", workspace.lower())
+        self.assertEqual(values, ["intelligence", "creator", "global", "operations"])
+        self.assertIn("layoutOptionCopy", workspace)
+        self.assertNotIn('id="header-theme"', workspace)
 
     def test_hosted_job_creation_opens_its_studio_project_once(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
