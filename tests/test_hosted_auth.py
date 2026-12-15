@@ -29,8 +29,17 @@ class HostedAuthConfigTests(unittest.TestCase):
     def test_disabled_or_missing_configuration_fails_closed(self):
         with self.assertRaises(HostedAuthConfigurationError):
             public_auth_config({"NEXUS_HOSTED_AUTH_ENABLED": "false"})
-        with self.assertRaises(HostedAuthConfigurationError):
-            public_auth_config({**ENV, "NEXUS_SUPABASE_URL": "http://example.test"})
+        for invalid_url in (
+            "http://example.test",
+            "https://",
+            "https://user:password@example.test",
+            "https://example.test/auth/v1",
+            "https://example.test?token=secret",
+            "https://example.test#fragment",
+            "https://example.test:invalid",
+        ):
+            with self.subTest(url=invalid_url), self.assertRaises(HostedAuthConfigurationError):
+                public_auth_config({**ENV, "NEXUS_SUPABASE_URL": invalid_url})
         with self.assertRaises(HostedAuthConfigurationError):
             public_auth_config({**ENV, "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_secret_do_not_expose"})
         legacy_service_role = "header." + base64.urlsafe_b64encode(
