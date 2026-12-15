@@ -507,6 +507,12 @@ try {
       metricBorderTop: getComputedStyle(document.querySelector(".metric")).borderTop,
       itemPadding: getComputedStyle(document.querySelector(".item")).padding,
       eyebrowColor: getComputedStyle(document.querySelector(".top .eyebrow")).color,
+      buttonRadius: getComputedStyle(document.querySelector(".top .btn")).borderRadius,
+      buttonPadding: getComputedStyle(document.querySelector(".top .btn")).padding,
+      twoColumns: getComputedStyle(document.querySelector(".two")).gridTemplateColumns,
+      statlineBorder: getComputedStyle(document.querySelector(".statline")).borderBottomColor,
+      pillBorder: getComputedStyle(document.querySelector(".pill")).border,
+      dashboardFirstCardMinHeight: getComputedStyle(document.querySelector("#dashboard-main>article:first-child")).minHeight,
       sidebarRect: (() => { const r=document.querySelector(".sidebar").getBoundingClientRect(); return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]; })()
     }));
     if (!visualProfile.background || !visualProfile.shellColumns || visualProfile.shellColumns === "none") {
@@ -529,6 +535,12 @@ try {
       new Set(snapshots.map(value => value.metricBorderTop)).size !== 1 ||
       new Set(snapshots.map(value => value.itemPadding)).size !== 1 ||
       new Set(snapshots.map(value => value.eyebrowColor)).size !== 1 ||
+      new Set(snapshots.map(value => value.buttonRadius)).size !== 1 ||
+      new Set(snapshots.map(value => value.buttonPadding)).size !== 1 ||
+      new Set(snapshots.map(value => value.twoColumns)).size !== 1 ||
+      new Set(snapshots.map(value => value.statlineBorder)).size !== 1 ||
+      new Set(snapshots.map(value => value.pillBorder)).size !== 1 ||
+      new Set(snapshots.map(value => value.dashboardFirstCardMinHeight)).size !== 1 ||
       new Set(snapshots.map(value => JSON.stringify(value.sidebarRect))).size !== 4 ||
       new Set(snapshots.map(value => value.shellColumns)).size !== 4) {
     throw new Error("NEXUS layouts must keep the same theme/content grid and only change navigation position: " +
