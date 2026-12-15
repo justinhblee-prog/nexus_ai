@@ -1186,4 +1186,5 @@
   dictionaries.en["분"] = "min"; dictionaries.ja["분"] = "分";
   dictionaries.en["시간"] = "h"; dictionaries.ja["시간"] = "時間";
   dictionaries.en["시장 간 매칭 기준"] = "Cross-market matching method"; dictionaries.ja["시장 간 매칭 기준"] = "市場間の照合基準";
+  dictionaries.en["의미 기반 주제 군집이나 전파 인과관계가 아닙니다."] = "This is not a semantic topic cluster or evidence of propagation causality."; dictionaries.ja["의미 기반 주제 군집이나 전파 인과관계가 아닙니다."] = "これは意味に基づくトピック群や伝播の因果関係を示すものではありません。";
 })();
