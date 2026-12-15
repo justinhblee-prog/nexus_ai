@@ -83,8 +83,12 @@ class YouTubeShortsDiscoveryTests(unittest.TestCase):
     def test_metric_counters_reject_values_that_would_be_coerced_or_truncated(self):
         self.assertEqual(discovery._nonnegative_int("7200"), 7200)
         self.assertEqual(discovery._nonnegative_int(7200), 7200)
-        for malformed in (True, False, 12.5, "12.5", "-1", "1e3", "", None):
-            with self.subTest(value=malformed):
+        self.assertEqual(discovery._nonnegative_int(str((1 << 64) - 1)), (1 << 64) - 1)
+        for malformed in (
+            True, False, 12.5, "12.5", "-1", "1e3", "", None,
+            1 << 64, str(1 << 64), "9" * 5000,
+        ):
+            with self.subTest(value=repr(malformed)[:32]):
                 self.assertIsNone(discovery._nonnegative_int(malformed))
 
     def test_invalid_market_and_missing_api_key_fail_closed(self):
