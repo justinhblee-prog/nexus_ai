@@ -325,6 +325,17 @@
   activeLocale=['ko','en','ja'].includes(locale)?locale:'ko';
   document.documentElement.lang=activeLocale;
   apply(document.body||document);
+  // Native <select>/<option> rendering can bypass text-node mutation in some browsers.
+  const layoutLabels={
+   intelligence:"A · Intelligence · 왼쪽 사이드바",
+   creator:"B · Creator · 상단 내비게이션",
+   global:"C · Global Analytics · 아이콘 레일",
+   operations:"D · Executive · 오른쪽 사이드바"
+  };
+  document.querySelectorAll('#header-layout option').forEach(option=>{
+   const source=layoutLabels[option.value];
+   if(source)option.textContent=activeLocale==='ko'?source:(dictionaries[activeLocale]?.[source]||source);
+  });
   document.dispatchEvent(new CustomEvent('nexus:localechange',{detail:{locale:activeLocale}}));
   return activeLocale;
  }
