@@ -1,8 +1,8 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy, json
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 from urllib.parse import urlparse
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,8 +40,20 @@ from platform_delivery_state import advance_delivery_session, new_delivery_sessi
 from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
-from hosted_trend_store import read_shared_trends
+from hosted_trend_store import merge_fallback_cross_market_topics, read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
+from shorts_trend_taxonomy import classify_shorts_topic
+
+SUPPORTED_STUDIO_CAPTION_LANGUAGES = frozenset({"ko-KR", "en-US", "ja-JP"})
+SUPPORTED_STUDIO_VOICE_PROFILES = frozenset({
+    "ko-KR-SunHiNeural",
+    "ko-KR-InJoonNeural",
+    "ko-KR-HyunsuMultilingualNeural",
+    "en-US-JennyNeural",
+    "en-US-GuyNeural",
+    "ja-JP-NanamiNeural",
+    "ja-JP-KeitaNeural",
+})
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
@@ -60,6 +72,14 @@ from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVault
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
+
+
+class NaverDataLabTrendRequest(BaseModel):
+    """Bounded, on-demand NAVER Search Trend query; ratios remain ephemeral."""
+    keyword_groups: list[dict] = Field(min_length=1, max_length=5)
+    start_date: date
+    end_date: date
+    time_unit: str = "date"
 
 
 class OAuthCallbackLogFilter(logging.Filter):
@@ -613,7 +633,7 @@ def hosted_update_workspace_member_role(
     req: WorkspaceMemberRoleUpdateReq,
     request: Request,
 ):
-    """Allow only the current owner to promote or change a non-owner member role."""
+    """Allow only the workspace owner to change roles of non-owner members."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
@@ -621,16 +641,18 @@ def hosted_update_workspace_member_role(
         raise HTTPException(status_code=400, detail="The current owner role cannot be changed here")
     try:
         own_role = _require_workspace_member(client, workspace_id, user_id)
-        if own_role not in ("owner", "admin"):
-            raise HTTPException(status_code=403, detail="Workspace owner or admin permission required")
+        if own_role != "owner":
+            raise HTTPException(status_code=403, detail="Workspace owner permission required")
         target = client.select("workspace_members", {
-            "select": "user_id",
+            "select": "user_id,role",
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{member_id}",
             "limit": "1",
         }) or []
         if not target:
             raise HTTPException(status_code=404, detail="Workspace member not found")
+        if target[0].get("role") == "owner":
+            raise HTTPException(status_code=403, detail="Workspace ownership can only be changed through ownership transfer")
         updated = client.update("workspace_members", {
             "workspace_id": f"eq.{workspace_id}",
             "user_id": f"eq.{member_id}",
@@ -1001,6 +1023,23 @@ class HostedStudioProjectSaveReq(BaseModel):
         extra = "forbid"
 
 
+class HostedStudioAssetUploadTicketReq(BaseModel):
+    media_type: str
+    size_bytes: int = Field(gt=0, le=50 * 1024 * 1024)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedStudioAssetUploadCompleteReq(BaseModel):
+    media_type: str
+    size_bytes: int = Field(gt=0, le=50 * 1024 * 1024)
+    checksum_sha256: str = Field(min_length=64, max_length=64)
+
+    class Config:
+        extra = "forbid"
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
 def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request):
     """Load the versioned editor document through a membership-checked SQL RPC."""
@@ -1025,7 +1064,7 @@ def hosted_studio_project_save(
         project = validate_project_document(req.project)
     except ProjectValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if len(str(project).encode("utf-8")) > 2 * 1024 * 1024:
+    if len(json.dumps(project, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > 2 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Studio project exceeds the 2 MiB limit")
     client = _hosted_rest_client(request)
     try:
@@ -1076,6 +1115,211 @@ def hosted_studio_project_command(
         raise
     except SupabaseRestError as exc:
         _hosted_studio_rpc_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/upload-ticket")
+def hosted_studio_asset_upload_ticket(
+    workspace_id: str, job_id: UUID, req: HostedStudioAssetUploadTicketReq, request: Request
+):
+    """Authorize one private resumable upload without sending media bytes through Vercel."""
+    _validate_workspace_id(workspace_id)
+    media_types = {
+        "video/mp4": ("source_video", "mp4"),
+        "image/png": ("image", "png"),
+        "image/jpeg": ("image", "jpg"),
+        "audio/mpeg": ("audio", "mp3"),
+        "audio/wav": ("audio", "wav"),
+        "audio/x-wav": ("audio", "wav"),
+    }
+    media = media_types.get(req.media_type.lower().strip())
+    if not media:
+        raise HTTPException(status_code=415, detail="Only MP4, PNG, JPEG, MP3, and WAV assets are supported")
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        if str(jobs[0].get("stage") or "") != "queued":
+            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
+        existing_assets = client.select("shorts_assets", {
+            "select": "asset_id,size_bytes",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "limit": "33",
+        }) or []
+        if len(existing_assets) >= 32:
+            raise HTTPException(status_code=409, detail="A Studio job can contain at most 32 source assets")
+        existing_bytes = sum(max(0, int(row.get("size_bytes") or 0)) for row in existing_assets)
+        if existing_bytes + req.size_bytes > 250 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+    asset_id = uuid4()
+    asset_kind, extension = media
+    storage_key = f"{workspace_id}/{job_id}/{asset_id.hex}-source.{extension}"
+    try:
+        signed = SupabaseAdminRestClient().create_signed_upload_url(storage_key)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Studio upload permission could not be created") from exc
+    return {
+        "asset_id": str(asset_id),
+        "storage_key": storage_key,
+        "bucket": "nexus-shorts",
+        "token": signed["token"],
+        "upload_endpoint": signed["upload_endpoint"],
+        "expires_in_seconds": 7200,
+        "asset_kind": asset_kind,
+    }
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/complete")
+def hosted_studio_asset_upload_complete(
+    workspace_id: str, job_id: UUID, asset_id: UUID,
+    req: HostedStudioAssetUploadCompleteReq, request: Request,
+):
+    """Verify a direct Storage upload, then register its metadata atomically."""
+    _validate_workspace_id(workspace_id)
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", req.checksum_sha256):
+        raise HTTPException(status_code=422, detail="Studio media checksum must be a SHA-256 hex digest")
+    media_types = {
+        "video/mp4": ("source_video", "mp4"),
+        "image/png": ("image", "png"),
+        "image/jpeg": ("image", "jpg"),
+        "audio/mpeg": ("audio", "mp3"),
+        "audio/wav": ("audio", "wav"),
+        "audio/x-wav": ("audio", "wav"),
+    }
+    media_type = req.media_type.lower().strip()
+    media = media_types.get(media_type)
+    if not media:
+        raise HTTPException(status_code=415, detail="Unsupported Studio media type")
+    asset_kind, extension = media
+    storage_key = f"{workspace_id}/{job_id}/{asset_id.hex}-source.{extension}"
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        if str(jobs[0].get("stage") or "") != "queued":
+            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
+        existing = client.select("shorts_assets", {
+            "select": "asset_id,asset_kind,media_type,size_bytes",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"eq.{storage_key}",
+            "deleted_at": "is.null",
+            "limit": "1",
+        }) or []
+        if existing:
+            row = existing[0]
+            return {"asset": {
+                "asset_id": str(row["asset_id"]),
+                "asset_kind": str(row.get("asset_kind") or asset_kind),
+                "media_type": str(row.get("media_type") or media_type),
+                "size_bytes": max(0, int(row.get("size_bytes") or 0)),
+            }}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+    admin = SupabaseAdminRestClient()
+    try:
+        info = admin.get_storage_object_info(storage_key)
+        actual_size = int(info.get("size_bytes") or 0)
+        actual_type = str(info.get("media_type") or "").lower()
+        if actual_size <= 0 or actual_size > 50 * 1024 * 1024 or actual_size != req.size_bytes:
+            raise HTTPException(status_code=413, detail="Uploaded Studio media size is invalid or incomplete")
+        if actual_type != media_type:
+            raise HTTPException(status_code=415, detail="Uploaded Studio media type does not match its ticket")
+        uploaded_bytes = admin.download_storage_object(storage_key)
+        if len(uploaded_bytes) != actual_size:
+            raise HTTPException(status_code=413, detail="Uploaded Studio media size could not be confirmed")
+        actual_checksum = hashlib.sha256(uploaded_bytes).hexdigest()
+        if not hmac.compare_digest(actual_checksum, req.checksum_sha256.lower()):
+            raise HTTPException(status_code=422, detail="Uploaded Studio media checksum does not match")
+        signature = uploaded_bytes[:16]
+        valid_signature = (
+            media_type == "video/mp4" and len(signature) >= 8 and signature[4:8] == b"ftyp"
+            or media_type == "image/png" and signature.startswith(b"\x89PNG\r\n\x1a\n")
+            or media_type == "image/jpeg" and signature.startswith(b"\xff\xd8\xff")
+            or media_type == "audio/mpeg" and (
+                signature.startswith(b"ID3") or (len(signature) > 1 and signature[0] == 0xFF and signature[1] & 0xE0 == 0xE0)
+            )
+            or media_type in {"audio/wav", "audio/x-wav"} and len(signature) >= 12
+                and signature[:4] == b"RIFF" and signature[8:12] == b"WAVE"
+        )
+        if not valid_signature:
+            raise HTTPException(status_code=415, detail="Media content does not match its declared file type")
+        registered = client.rpc("register_hosted_studio_asset", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_asset_kind": asset_kind,
+            "p_storage_key": storage_key,
+            "p_media_type": media_type,
+            "p_size_bytes": actual_size,
+            "p_checksum_sha256": req.checksum_sha256.lower(),
+        })
+        if not isinstance(registered, dict) or not registered.get("asset_id"):
+            raise HTTPException(status_code=502, detail="Studio media metadata could not be confirmed")
+        return {"asset": {
+            "asset_id": registered["asset_id"],
+            "asset_kind": asset_kind,
+            "media_type": media_type,
+            "size_bytes": actual_size,
+        }}
+    except HTTPException:
+        try:
+            admin.delete_storage_object(storage_key)
+        except Exception:
+            logger.warning("Could not clean up rejected direct Studio upload for job %s", job_id)
+        raise
+    except SupabaseRestError as exc:
+        try:
+            admin.delete_storage_object(storage_key)
+        except Exception:
+            logger.warning("Could not clean up unregistered direct Studio upload for job %s", job_id)
+        if exc.status_code == 409:
+            raise HTTPException(status_code=409, detail="Studio job is no longer editable") from exc
+        if exc.status_code == 403:
+            raise HTTPException(status_code=403, detail="Studio media could not be registered for this workspace") from exc
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="Uploaded Studio media was not found") from exc
+        if exc.status_code == 415:
+            try:
+                admin.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up invalid direct Studio upload for job %s", job_id)
+            raise HTTPException(status_code=415, detail="Uploaded Studio media signature is invalid") from exc
+        # A completed TUS upload may already exist even when Storage metadata
+        # or signature verification is temporarily unavailable. Remove only the
+        # exact ticket-scoped object so failed verification cannot leave orphans.
+        try:
+            admin.delete_storage_object(storage_key)
+        except Exception:
+            logger.warning("Could not clean up unverified direct Studio upload for job %s", job_id)
+        raise HTTPException(status_code=502, detail="Uploaded Studio media could not be verified") from exc
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
@@ -1205,6 +1449,51 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
     finally:
         if upload is not None and hasattr(upload, "close"):
             await upload.close()
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
+def hosted_studio_asset_list(workspace_id: str, job_id: UUID, request: Request):
+    """List only non-deleted private assets owned by this workspace job."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        rows = client.select("shorts_assets", {
+            "select": "asset_id,asset_kind,media_type,size_bytes,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "order": "created_at.desc",
+            "limit": "32",
+        }) or []
+        assets = []
+        for row in rows:
+            if not row.get("asset_id"):
+                continue
+            try:
+                size_bytes = max(0, int(row.get("size_bytes") or 0))
+            except (TypeError, ValueError, OverflowError):
+                size_bytes = 0
+            assets.append({
+                "asset_id": str(row.get("asset_id")),
+                "asset_kind": str(row.get("asset_kind") or ""),
+                "media_type": str(row.get("media_type") or ""),
+                "size_bytes": size_bytes,
+                "created_at": row.get("created_at"),
+            })
+        return {"assets": assets}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/signed-url")
@@ -1658,21 +1947,41 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
         }) or []
         can_review_all = member_role in ("owner", "admin")
         policy_rows = client.select("workspace_approval_policies", {
-            "select": "trend_approval_mode",
+            "select": "trend_approval_mode,prevent_self_approval",
             "workspace_id": f"eq.{workspace_id}",
             "limit": "1",
         }) or []
         delegated_mode = bool(policy_rows and policy_rows[0].get("trend_approval_mode") == "delegated")
+        prevent_self_approval = (
+            policy_rows[0].get("prevent_self_approval", True) if policy_rows else True
+        )
         delegations = []
+        active_delegator_ids = set()
         if not can_review_all and delegated_mode:
             delegations = client.select("workspace_approval_delegations", {
-                "select": "scope,expires_at,revoked_at",
+                "select": "scope,expires_at,revoked_at,delegator_user_id",
                 "workspace_id": f"eq.{workspace_id}",
                 "delegate_user_id": f"eq.{user_id}",
                 "revoked_at": "is.null",
                 "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
                 "limit": "100",
             }) or []
+            delegator_ids = sorted({
+                str(row.get("delegator_user_id") or "")
+                for row in delegations
+                if row.get("delegator_user_id")
+            })
+            if delegator_ids:
+                active_delegators = client.select("workspace_members", {
+                    "select": "user_id,role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": "in.(" + ",".join(delegator_ids) + ")",
+                    "role": "in.(owner,admin)",
+                    "limit": "100",
+                }) or []
+                active_delegator_ids = {
+                    str(row.get("user_id") or "") for row in active_delegators
+                }
         now = datetime.now(timezone.utc)
         for item in rows:
             can_review = can_review_all
@@ -1680,6 +1989,8 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
                 region = str(item.get("region") or "GLOBAL").upper()
                 category = str(item.get("category") or "").casefold()
                 for delegation in delegations:
+                    if str(delegation.get("delegator_user_id") or "") not in active_delegator_ids:
+                        continue
                     scope = delegation.get("scope") or {}
                     if not isinstance(scope, dict):
                         continue
@@ -1699,7 +2010,11 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
                         continue
                     can_review = True
                     break
-            item["can_review"] = can_review
+            item["can_review"] = (
+                can_review
+                and item.get("status") == "pending"
+                and not (prevent_self_approval and str(item.get("requested_by")) == str(user_id))
+            )
         return {"items": rows, "count": len(rows)}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
@@ -1825,17 +2140,12 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "100",
         }) or []
-        settings = client.select("shorts_job_studio_settings", {
-            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "100",
-        }) or []
+        settings_by_job = {}
         variants = client.select("shorts_job_platform_variants", {
             "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "500",
         }) or []
-        settings_by_job = {str(row["job_id"]): row.get("settings") or {} for row in settings}
         variants_by_job = {}
         for row in variants:
             variants_by_job.setdefault(str(row["job_id"]), []).append(row)
@@ -1844,6 +2154,32 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "select": "production_approval_mode", "workspace_id": f"eq.{workspace_id}", "limit": "1",
         }) or []
         mode = policy_rows[0].get("production_approval_mode", "required") if policy_rows else "required"
+        # Studio settings are service_role-only. Delegated production review needs
+        # only the minimal trend context, so retrieve it through a membership-
+        # checked RPC rather than opening direct table SELECT to authenticated.
+        # This flag reports whether delegated scope context was actually loaded;
+        # required-mode and owner/admin access do not imply delegated context.
+        delegated_scope_context_available = False
+        if mode == "delegated" and role == "editor" and job_ids:
+            try:
+                context_rows = client.rpc("read_hosted_shorts_job_trend_context", {
+                    "p_workspace_id": workspace_id,
+                    "p_job_ids": job_ids,
+                }) or []
+                if not isinstance(context_rows, list):
+                    raise HTTPException(status_code=502, detail="위임 승인 범위 정보를 확인할 수 없습니다.")
+                settings_by_job = {
+                    str(row["job_id"]): {"trend_context": row.get("trend_context") or {}}
+                    for row in context_rows
+                    if isinstance(row, dict) and row.get("job_id")
+                }
+                delegated_scope_context_available = True
+            except SupabaseRestError as exc:
+                if exc.status_code != 404:
+                    raise
+                # The additive RPC migration is not deployed yet. Keep delegated
+                # approval fail-closed while preserving owner/admin queue access.
+                delegated_scope_context_available = False
         items = []
         for approval in approvals:
             job = jobs_by_id.get(str(approval["job_id"]))
@@ -1861,11 +2197,16 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
                 "category": str(context.get("category") or ""),
             }
             can_review = role in ("owner", "admin")
-            if not can_review and mode == "delegated":
+            if not can_review and mode == "delegated" and delegated_scope_context_available:
                 can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
             items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
                           and str(approval.get("requested_by")) != str(user_id)})
-        return {"items": items, "count": len(items), "approval_mode": mode}
+        return {
+            "items": items,
+            "count": len(items),
+            "approval_mode": mode,
+            "delegated_review_context_available": delegated_scope_context_available,
+        }
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="제작 시작 승인 마이그레이션이 적용되지 않았습니다.") from exc
@@ -2269,6 +2610,9 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         stored_budget = max(0, 100 - len(fallback_items))
         result["items"] = stored_items[:stored_budget] + fallback_items
         result["fallback_regions"] = sorted({item.get("region") for item in fallback_items})
+        result["cross_market_topics"] = merge_fallback_cross_market_topics(
+            result.get("cross_market_topics"), fallback_items
+        )
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         _hosted_refresh_display_summary(result)
         return result
@@ -2740,7 +3084,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if set(studio_settings) - allowed_settings:
                 raise HTTPException(status_code=422, detail="Unsupported Studio setting")
             voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
-            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+            if not isinstance(voice_profile, str) or voice_profile not in SUPPORTED_STUDIO_VOICE_PROFILES:
                 raise HTTPException(status_code=422, detail="Unsupported voice profile")
             voice_rate = studio_settings.get("voice_rate", 12)
             voice_pitch = studio_settings.get("voice_pitch", 2)
@@ -2752,8 +3096,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if caption_style not in {"nexus", "minimal", "high_contrast"}:
                 raise HTTPException(status_code=422, detail="Unsupported caption style")
             caption_language = studio_settings.get("caption_language", "ko-KR")
-            if caption_language != "ko-KR":
-                raise HTTPException(status_code=422, detail="Only Korean captions are currently supported")
+            if not isinstance(caption_language, str) or caption_language not in SUPPORTED_STUDIO_CAPTION_LANGUAGES:
+                raise HTTPException(status_code=422, detail="Caption language must be ko-KR, en-US, or ja-JP")
             scene_plan = studio_settings.get("scene_plan", [])
             if not isinstance(scene_plan, list) or len(scene_plan) > 8 or any(
                 not isinstance(scene, str) or len(scene) > 500 for scene in scene_plan
@@ -4262,6 +4606,8 @@ def hosted_approve_job(job_id: UUID, request: Request):
             raise HTTPException(status_code=404, detail="Job not found")
         if result.get("error") == "not_reviewable":
             raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be approved")
+        if not isinstance(result.get("job"), dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
         return {
             "job": result.get("job"),
             "variant_status_sync": result.get("variant_status_sync", "complete"),
@@ -4288,6 +4634,8 @@ def hosted_reject_job(job_id: UUID, request: Request):
             raise HTTPException(status_code=404, detail="Job not found")
         if result.get("error") == "not_reviewable":
             raise HTTPException(status_code=409, detail="Only jobs awaiting final review can be rejected")
+        if not isinstance(result.get("job"), dict):
+            raise HTTPException(status_code=502, detail="Review result could not be confirmed")
         return {
             "job": result.get("job"),
             "variant_status_sync": result.get("variant_status_sync", "complete"),
@@ -4684,6 +5032,12 @@ def auto_produce_top_trends(count=3):
             break
         topic = trend["topic"]
         channel = trend["matched_channel"]
+        classification = classify_shorts_topic(topic)
+        # Automated queueing is limited to recognizable audience-interest themes.
+        # Public-interest incidents and ambiguous news headlines remain visible for
+        # analysis but never become default Shorts production candidates.
+        if classification["content_category"] == "public_interest":
+            continue
         if topic in produced or topic in queued:
             continue
         if channel not in channels:
@@ -4754,6 +5108,8 @@ def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | N
 
 def claim_next_topic(lease_seconds: int = 900):
     """Atomically claim one pending or expired lease so concurrent workers cannot double-run it."""
+    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or lease_seconds < 1:
+        raise ValueError("lease_seconds must be a positive integer")
     now = int(time.time())
     db = get_db()
     try:
@@ -5008,6 +5364,12 @@ def watch_topics_loop(worker_id: int = 1):
 
 def claim_daily_schedule(schedule_key: str, lease_seconds: int = 21600, max_attempts: int = 3):
     """Persistently claim one daily production run and return its fencing token."""
+    if not isinstance(schedule_key, str) or not schedule_key.strip():
+        raise ValueError("schedule_key must be a non-empty string")
+    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or lease_seconds < 1:
+        raise ValueError("lease_seconds must be a positive integer")
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
     now = int(time.time())
     stamp = datetime.now().isoformat(timespec="seconds")
     lease_token = secrets.token_urlsafe(24)
@@ -5311,6 +5673,7 @@ def get_radar(period: str = "daily"):
     source_health = trend_radar.get_source_health()
     source_summary = (scan or {}).get("source_summary") or {}
     for row in rows:
+        row.update(classify_shorts_topic(row.get("topic")))
         source_state = source_summary.get(row.get("source_name"), {})
         row["source_status"] = source_state.get("status", "unknown")
         row["source_error"] = source_state.get("error")
@@ -5882,6 +6245,84 @@ def hosted_workspace_gdelt_news_evidence(
         _hosted_rest_error(exc)
 
 
+@app.post("/api/hosted/workspaces/{workspace_id}/intelligence/naver-datalab")
+def hosted_workspace_naver_datalab_trends(
+    workspace_id: str, request: Request, payload: NaverDataLabTrendRequest
+):
+    """Run an explicitly enabled NAVER query for a verified workspace member.
+
+    Provider ratios are returned only to the caller and are never persisted or cached.
+    A durable service-role monthly budget reservation must succeed before any request.
+    """
+    _validate_workspace_id(workspace_id)
+    if os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        raise HTTPException(status_code=404, detail="NAVER DataLab lookup is disabled")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        from naver_datalab import NaverDataLabError, fetch_naver_datalab_trends_with_supabase_budget
+        try:
+            return fetch_naver_datalab_trends_with_supabase_budget(
+                payload.keyword_groups,
+                start_date=payload.start_date.isoformat(),
+                end_date=payload.end_date.isoformat(),
+                time_unit=payload.time_unit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except NaverDataLabError as exc:
+            message = str(exc)
+            if "disabled" in message.lower():
+                raise HTTPException(status_code=404, detail="NAVER DataLab lookup is disabled") from exc
+            if "credentials" in message.lower():
+                raise HTTPException(status_code=503, detail="NAVER API HUB credentials are not configured") from exc
+            raise HTTPException(status_code=503, detail="NAVER DataLab request could not be completed safely") from exc
+        except Exception as exc:
+            # In particular, a missing/unavailable durable budget RPC fails closed.
+            raise HTTPException(status_code=503, detail="NAVER monthly request budget is unavailable") from exc
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+_HOSTED_TREND_SNAPSHOT_CACHE = {}
+_HOSTED_TREND_SNAPSHOT_CACHE_LOCK = threading.Lock()
+_HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20
+_HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES = 256
+
+
+def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily") -> dict:
+    """Reuse a workspace-scoped public trend snapshot across its country-panel requests.
+
+    The caller must verify the requesting user's workspace membership first.
+    Even though the returned trend rows are public/shared, keep cache entries
+    workspace-scoped so a future workspace-specific fallback cannot cross tenants.
+    Expired entries are pruned on access to keep the process-local cache bounded.
+    """
+    now = time.monotonic()
+    cache_key = (str(workspace_id), str(period))
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        expired = [
+            key for key, value in _HOSTED_TREND_SNAPSHOT_CACHE.items()
+            if now - value[0] >= _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS
+        ]
+        for key in expired:
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(key, None)
+        cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(cache_key)
+        if cached:
+            # Dict insertion order provides a small process-local LRU policy.
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(cache_key, None)
+            _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = cached
+            return copy.deepcopy(cached[1])
+    result = hosted_workspace_trends(workspace_id, request, period=period)
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(result))
+        while len(_HOSTED_TREND_SNAPSHOT_CACHE) > _HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES:
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(next(iter(_HOSTED_TREND_SNAPSHOT_CACHE)), None)
+    return result
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
@@ -5906,7 +6347,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         # Use the same membership-checked trend reader as the workspace Trends
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
-        trend_data = hosted_workspace_trends(workspace_id, request, period="daily")
+        trend_data = _cached_hosted_workspace_trends(workspace_id, request, period="daily")
         # Directional map routes are read only from the dedicated evidence table.
         # Exact-title overlap and observation chronology never create relationships.
         relationships = []
@@ -5993,9 +6434,13 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             "category": item.get("category") or item.get("matched_channel") or "",
             "country_code": item.get("region"),
             "velocity_pct": item.get("growth_pct"),
+            # A row's created_at is when NEXUS stored the signal, not when
+            # the provider observed it. Keep it out of normalize_trend's
+            # observed_at fallback so the API never invents source chronology.
             "observed_at": item.get("observed_at"),
             "created_at": None,
-        } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
+        } for item in items if isinstance(item, dict)
+            and (not selected_region or str(item.get("region") or "").strip().upper() == selected_region)]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
         snapshot["scan"] = trend_data.get("scan") or {}
@@ -6016,6 +6461,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         snapshot["gdelt_evidence_enabled"] = os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        # Expose only the feature gate; credential and budget readiness are checked at request time.
+        snapshot["naver_datalab_enabled"] = os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return snapshot
     except HTTPException:
         raise
