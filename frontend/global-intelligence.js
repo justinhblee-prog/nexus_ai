@@ -989,6 +989,10 @@
                 const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
                 requestSequence += 1;
                 currentRegion = code; currentData = null;
+                // This branch bypasses load() because no API market is configured;
+                // still clear the independent trend-list filter to avoid stale selection.
+                const countryFilter = root.querySelector('[data-filter="country"]');
+                if (countryFilter) countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : "";
                 root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
                 root.querySelectorAll(".ngi-map-point").forEach((marker) => { const selected = marker.dataset.mapCountry === code; marker.classList.toggle("is-selected", selected); marker.setAttribute("aria-pressed", String(selected)); });
                 root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
