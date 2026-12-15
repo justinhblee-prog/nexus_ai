@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from audit_log import _redact_string_value
 from hosted_intelligence import normalize_source_url
+from shorts_trend_taxonomy import classify_shorts_topic
 from trend_identity_candidates import (
     build_cross_language_candidates, list_identity_candidates,
     persist_identity_candidates, review_identity_candidate as _review_identity_candidate,
@@ -321,6 +322,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                 "rank_no": rank,
                 "source_rank": rank,
                 "topic": topic,
+                **classify_shorts_topic(topic),
                 "source_name": source_name,
                 "source_url": normalize_source_url(source_url) or None,
                 "source_score": source_score,
@@ -349,6 +351,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "rank_no": rank,
             "source_rank": rank,
             "topic": topic,
+            **classify_shorts_topic(topic),
             "source_name": source_name,
             "source_url": normalize_source_url(source_url) or None,
             "source_score": source_score,
@@ -408,7 +411,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     cross_market_topics.sort(key=lambda row: (-row["market_count"], -row["source_count"], row["topic"].casefold()))
     category_buckets = {}
     for item in items:
-        category = str(item.get("matched_channel") or "Unclassified")
+        category = str(item.get("content_category_label") or "Unclassified")
         bucket = category_buckets.setdefault(category, {"regions": set(), "sources": set(), "signal_count": 0})
         bucket["signal_count"] += 1
         bucket["regions"].add(item["region"])
@@ -535,6 +538,7 @@ def scan_global_trends(period_type="daily"):
                     "is_global_top10": 0,
                     "topic": topic,
                     "matched_channel": match_ch(topic),
+                    **classify_shorts_topic(topic),
                     "source_name": source_name,
                     "source_url": url or source_url,
                     "source_score": source_score,
