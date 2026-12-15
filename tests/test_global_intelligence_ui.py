@@ -7,6 +7,20 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def parse_locale_dictionaries(content):
+    dictionary_line = next(
+        line for line in content.splitlines()
+        if line.strip().startswith("const dictionaries=")
+    )
+    dictionaries = json.loads(dictionary_line.strip().split("=", 1)[1].rstrip(";"))
+    assignment_pattern = re.compile(
+        r'dictionaries\\.(en|ja)\\[("(?:\\\\.|[^"\\\\])*")\\]\\s*=\\s*("(?:\\\\.|[^"\\\\])*")\\s*;'
+    )
+    for match in assignment_pattern.finditer(content):
+        dictionaries[match.group(1)][json.loads(match.group(2))] = json.loads(match.group(3))
+    return dictionaries
+
+
 class GlobalIntelligenceUiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -38,11 +52,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             for match in re.finditer(r'\btr\("((?:\\.|[^"\\])*)"\)', self.js)
         }
         self.assertGreater(len(sources), 0)
-        dictionary_line = next(
-            line for line in self.i18n.splitlines()
-            if line.strip().startswith("const dictionaries=")
-        )
-        dictionaries = json.loads(dictionary_line.strip().split("=", 1)[1].rstrip(";"))
+        dictionaries = parse_locale_dictionaries(self.i18n)
         for source in sorted(sources):
             with self.subTest(source=source):
                 self.assertIn(source, dictionaries["en"])
@@ -50,8 +60,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_global_intelligence_map_copy_has_english_and_japanese_translations(self):
         dictionary = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-        dictionary_line = next(line for line in dictionary.splitlines() if line.strip().startswith("const dictionaries="))
-        dictionaries = json.loads(dictionary_line.strip().split("=", 1)[1].rstrip(";"))
+        dictionaries = parse_locale_dictionaries(dictionary)
         for source in ("아메리카", "유럽·아프리카", "아시아·태평양", "선택 국가 트렌드 단어 구름",
                        "전 세계 트렌드 단어 구름", "국가별 트렌드 단어", "국가별 주요 단어",
                        "전 세계 주요 단어", "단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다.",
