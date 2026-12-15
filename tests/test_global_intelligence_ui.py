@@ -975,6 +975,19 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
 
 
+
+    def test_dynamic_count_labels_use_locale_aware_units(self):
+        self.assertIn('const countLabel = (value, unitKey)', self.js)
+        self.assertIn('activeLocale() === "en" ? " " : ""', self.js)
+        self.assertNotRegex(self.js, r'\\btr\\(\`')
+        self.assertIn('countLabel(point.observation_count, "개 관측")', self.js)
+        self.assertIn('countLabel(rows.length, "개 시장")', self.js)
+        self.assertIn('tr("글로벌 시장 지도")', self.js)
+        self.assertIn('tr("동일 주제가 관측된 시장")', self.js)
+        self.assertIn('tr("시간순 출처 관측")', self.js)
+        self.assertNotIn('Markets with the same observed topic', self.js)
+        self.assertNotIn('Chronological source observations', self.js)
+
     def test_global_and_market_word_clouds_only_use_fresh_successful_trends(self):
         # Both map vocabulary layers must share the same freshness filter.
         self.assertIn("const freshTrends = trends.filter(isFreshSignal);", self.js)
