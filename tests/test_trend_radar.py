@@ -248,9 +248,10 @@ class TrendRadarSmokeTests(unittest.TestCase):
                     "NEXUS_YOUTUBE_DATA_API_KEY": "test-key",
                     "NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS": "US",
                     "NEXUS_YOUTUBE_SHORTS_MARKETS_PER_SCAN": "1",
-                }), patch.object(trend_radar, "RSS_FEEDS", feeds),
-                     patch.object(trend_radar, "_fetch_hn", return_value=([], None)),
-                     patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)),
+                }), \
+                     patch.object(trend_radar, "RSS_FEEDS", feeds), \
+                     patch.object(trend_radar, "_fetch_hn", return_value=([], None)), \
+                     patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)), \
                      patch.object(trend_radar, "fetch_market_shorts", return_value=(videos, None)) as fetch:
                     items = trend_radar.scan_global_trends("daily")
                 connection = trend_radar.init_radar_db()
