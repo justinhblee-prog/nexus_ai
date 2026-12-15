@@ -1426,7 +1426,7 @@ async function persistWorkspaceSettings(){const requestId=++settingsSaveRequestI
 
 $('layout').onchange=()=>{layout=$('layout').value;settings.layout=layout;applySettings()};document.querySelectorAll('[data-layout-choice]').forEach(b=>b.onclick=()=>{$('layout').value=b.dataset.layoutChoice;layout=b.dataset.layoutChoice;settings.layout=layout;applySettings()});
 $('header-layout').onchange=async()=>{layout=$('header-layout').value;settings.layout=layout;applySettings();await persistWorkspaceSettings();syncSettings()};
-$('header-locale').onchange=async()=>{settings.locale=window.NEXUS_I18N?window.NEXUS_I18N.setLocale($('header-locale').value):$('header-locale').value;cacheWorkspaceSettings();await persistWorkspaceSettings()};
+$('header-locale').onchange=async()=>{settings.locale=window.NEXUS_I18N?window.NEXUS_I18N.setLocale($('header-locale').value):$('header-locale').value;applySettings();cacheWorkspaceSettings();await persistWorkspaceSettings()};
 
 
 $('save-settings').onclick=async()=>{readSettingsControls();applySettings();await persistWorkspaceSettings()};
