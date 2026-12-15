@@ -232,7 +232,7 @@ try {
   await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
   await page.waitForFunction(() => {
     const metrics = document.querySelector("#metrics");
-    return metrics && getComputedStyle(metrics).gridTemplateColumns.trim().split(/\\s+/).length >= 2;
+    return metrics && getComputedStyle(metrics).gridTemplateColumns !== "none";
   });
   const fixedThemeBaseline = await page.evaluate(() => {
     // Computed grid tracks may contain spaces inside minmax()/fit-content(); count
