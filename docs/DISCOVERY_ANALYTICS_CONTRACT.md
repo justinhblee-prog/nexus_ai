@@ -25,6 +25,31 @@ Explicitly starts a scan and returns the actual fetched item count and source-le
 
 Automatic production selects fresh, successful source rows using source-local order and a balanced region rotation. It does not combine Hacker News points with RSS order or fabricate a global viral ranking.
 
+## Interest-first Shorts discovery
+
+Discovery candidates use these audience-interest categories: Entertainment, Animals & Nature,
+Food & Cooking, Beauty & Fashion, Technology & AI, Travel & Lifestyle, Sports & Gaming,
+Knowledge & Discovery, People & Culture, and Products & Shopping. Crime, violent incidents,
+and disaster headlines are marked as public-interest signals and excluded from ordinary
+Shorts production queueing. Unknown topics remain reviewable rather than being guessed.
+
+The optional YouTube adapter reads the regional `mostPopular` chart from YouTube Data API v3.
+As documented by YouTube, this chart currently covers trending music, movies, and gaming;
+it is not a general-interest or Shorts-specific chart. It therefore supplements discovery
+for those verticals and does not satisfy broad audience-interest coverage on its own.
+It retains videos up to 180 seconds and records provider-returned views, likes, comments,
+duration, publish time, average views per hour since publication, and engagement rate.
+Average views per hour is not measured growth velocity. The API does not certify that these
+videos are YouTube Shorts, so they remain `short_form_candidate_format_unverified` and are
+not eligible for automatic Shorts recommendations. Actual verified Shorts-format evidence
+is required to open that gate. Retention and share counts remain unknown when unavailable.
+
+The adapter is disabled by default. Enabling requires both
+`NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED=true` and a server-side
+`NEXUS_YOUTUBE_DATA_API_KEY`. Requests are read-only, on-demand, restricted to a configured
+market allowlist, and capped at 20 markets per scan (default 10). No video rows are persisted.
+Review API quota and YouTube API Services terms before enabling it.
+
 ## Analytics
 
 ### GET /api/analytics/summary

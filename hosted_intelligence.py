@@ -9,6 +9,8 @@ from collections import Counter
 from math import isfinite
 from typing import Any, Iterable
 
+from shorts_trend_taxonomy import classify_shorts_topic
+
 
 def _number(value: Any) -> float | None:
     if isinstance(value, bool):
@@ -62,6 +64,16 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         velocity = None
     normalized = {
         "topic": topic,
+        "views": _number(row.get("views") if row.get("views") is not None else row.get("view_count")),
+        "likes": _number(row.get("likes")),
+        "comments": _number(row.get("comments")),
+        "duration_seconds": _number(row.get("duration_seconds")),
+        "video_age_hours": _number(row.get("video_age_hours")),
+        "views_per_hour_since_publish": _number(row.get("views_per_hour_since_publish")),
+        "engagement_rate": _number(row.get("engagement_rate")),
+        "published_at": _text(row.get("published_at"), 48),
+        "video_format": _text(row.get("video_format"), 48),
+        "video_format_verified": row.get("video_format_verified") is True,
         "country_code": _text(row.get("country_code") or row.get("region"), 8).upper(),
         "category": _text(row.get("category"), 80),
         "language": _text(row.get("language"), 16),
@@ -83,6 +95,11 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     identity = normalize_topic_identity(row)
     if identity:
         normalized.update(identity)
+    normalized.update(classify_shorts_topic(
+        topic,
+        has_video_performance_evidence=row.get("video_performance_evidence") is True,
+        video_format_verified=row.get("video_format_verified") is True,
+    ))
     return normalized
 
 
