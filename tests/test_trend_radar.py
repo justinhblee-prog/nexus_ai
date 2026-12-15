@@ -270,7 +270,7 @@ class TrendRadarSmokeTests(unittest.TestCase):
             finally:
                 trend_radar.DB_PATH = previous_path
         fetch.assert_called_once_with("US")
-        self.assertEqual(len([item for item in items if item["source_name"] == "YouTube mostPopular"]), 2)
+        self.assertEqual(len([item for item in items if item["source_name"].startswith("YouTube mostPopular")]), 2)
         self.assertEqual([(row[0], row[1]) for row in stored], [
             ("Funny cat video", "animals_nature"),
             ("Murder investigation update", "public_interest"),
