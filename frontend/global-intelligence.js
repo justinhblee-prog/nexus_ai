@@ -1206,10 +1206,16 @@
         render(detached, currentData, selectTrend, pipeline, currentRegion, () => {}, async () => ({ items: [] }));
         const nextDetail = detached.querySelector("[data-map-detail]");
         const liveDetail = root.querySelector("[data-map-detail]");
+        const nextWordCloud = detached.querySelector("[data-map-word-cloud]");
+        const liveWordCloud = root.querySelector("[data-map-word-cloud]");
+        const nextPropagationPanel = detached.querySelector("[data-propagation-panel]");
+        const livePropagationPanel = root.querySelector("[data-propagation-panel]");
         if (nextDetail && liveDetail) {
           liveDetail.replaceWith(nextDetail);
           window.NEXUS_I18N?.apply(nextDetail);
         }
+        if (nextWordCloud && liveWordCloud) liveWordCloud.replaceWith(nextWordCloud);
+        if (nextPropagationPanel && livePropagationPanel) livePropagationPanel.replaceWith(nextPropagationPanel);
       } else if (currentRegion) {
         const heading = root.querySelector(".ngi-map-detail-head strong");
         const label = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === currentRegion));
