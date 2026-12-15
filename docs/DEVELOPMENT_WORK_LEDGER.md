@@ -2562,3 +2562,15 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact-head GitHub Actions run `49430298818`: change-scope SUCCESS; application compile SUCCESS; **1,376 regression tests SUCCESS** (17 skipped); safe 30-output benchmark dry run SUCCESS. Render integration and Windows backup/restore were skipped by change-scope because this batch only changes the collector persistence logic and tests; neither unrelated suite was rerun.
 - No collector activation, live Supabase writes, provider collection, migration, publishing, deployment, merge, or paid infrastructure.
 - PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## WORKSPACE-FIXED-NEXUS-THEME-AND-FOUR-NAVIGATION-PLACEMENTS-20261215
+
+- **Status: VERIFIED — Python regression validation and real browser validation SUCCESS.**
+- Removed the unapproved Spotify/Pinterest/RunwayML/Apple palette selector and retired palette CSS. The workspace now always enforces the approved Editorial Dark Intelligence visual system (`#050811` background, `#0B101D` cards, `#060A14` inset, Pretendard, `#4D8DFF` accent); legacy saved appearance preferences are normalized to the fixed tokens.
+- Kept four navigation-only placements while retaining the NEXUS mode names: Intelligence / left sidebar, Creator / top navigation, Global Analytics / compact icon rail, Executive / right sidebar. Switching placements preserves dashboard content hierarchy, component spacing, typography, colors, and card treatment.
+- Added Korean, English, and Japanese translations for all four placement labels and descriptions. Dynamic descriptions use an accessible `role=status` / `aria-live=polite` region.
+- Added static contract tests and browser assertions for fixed theme tokens, removed appearance controls, desktop four-position geometry, unchanged content grids/component styles, locale-specific labels, and mobile overflow.
+- Exact-head Python regression run `49433093139` at `93003b5f3971b999a7c8757ac5d454ef699c0189`: `change-scope` SUCCESS; `validate` SUCCESS.
+- Exact-code browser run `49433047262` at `aa07ef` ancestor: browser interactions SUCCESS, including four menu positions, fixed appearance persistence, all eight workspace views, KO/EN/JA layout labels, and mobile no-overflow; desktop/mobile screenshots uploaded as artifact `16829637342`.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No merge, main write, production deployment, live DB mutation, worker activation, provider upload, publishing, or paid upgrade.
