@@ -145,6 +145,7 @@ def main() -> None:
         "feat/nexus-global-intelligence-command-center-20261208",
         # Explicit stacked base for audience-interest UI built on the taxonomy/API PR.
         "feat/shorts-audience-trend-discovery-20261215",
+        "feat/shorts-interest-ui-verify-20261215",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

@@ -119,3 +119,17 @@ def test_shorts_interest_category_and_evidence_gate_are_visible_on_trend_cards()
         "일반 Shorts 소재 제외", "분류 검토 필요",
     ):
         assert label in translations
+
+
+def test_trend_cards_filter_by_audience_interest_and_shorts_evidence_state():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'data-filter="interest"' in source
+    assert 'data-filter="shorts"' in source
+    assert 'item.content_category || "unclassified"' in source
+    assert 'item.shorts_recommendation_status || "review_required"' in source
+    assert 'interestFilter.addEventListener("change", applyFilters)' in source
+    assert 'shortsFilter.addEventListener("change", applyFilters)' in source
+    assert 'interestFilter.value = ""' in source
+    assert 'shortsFilter.value = ""' in source
+    for label in ("전체 관심 분야", "전체 검증 상태", "필터 초기화"):
+        assert label in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")

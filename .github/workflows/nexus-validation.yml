@@ -17,6 +17,7 @@ on:
       - integration/nexus-combined-runtime-studio-20261210
       - feat/shorts-audience-trend-discovery-20261215
       - feat/shorts-interest-ui-20261215
+      - feat/shorts-interest-ui-verify-20261215
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -29,6 +30,7 @@ on:
       - fix/nexus-backend-zero-source-rank-20261203
       - integration/nexus-studio-vercel-api-20261210
       - feat/shorts-audience-trend-discovery-20261215
+      - feat/shorts-interest-filters-20261215
 
 permissions:
   contents: read

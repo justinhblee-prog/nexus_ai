@@ -18,6 +18,7 @@ on:
       - "integration/nexus-combined-runtime-studio-20261210"
       - "feat/shorts-audience-trend-discovery-20261215"
       - "feat/shorts-interest-ui-20261215"
+      - "feat/shorts-interest-ui-verify-20261215"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -29,6 +30,7 @@ on:
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "integration/nexus-studio-vercel-api-20261210"
       - "feat/shorts-audience-trend-discovery-20261215"
+      - "feat/shorts-interest-filters-20261215"
 jobs:
   validate:
     runs-on: ubuntu-latest
