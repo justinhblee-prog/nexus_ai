@@ -221,7 +221,14 @@ def _require_persistent_storage() -> str:
         raise RuntimeError("Hosted trend worker requires an absolute NEXUS_TREND_RADAR_DB_PATH on a mounted persistent volume.")
     database_path = os.path.abspath(configured_path)
     parent = os.path.dirname(database_path)
-    if not os.path.isdir(parent) or not _has_persistent_mount_ancestor(parent):
+    # Resolve the database target as well as its parent. A symlink located on a
+    # mounted volume must not redirect SQLite into ephemeral container storage.
+    resolved_parent = os.path.dirname(os.path.realpath(database_path))
+    if (
+        not os.path.isdir(parent)
+        or not os.path.isdir(resolved_parent)
+        or not _has_persistent_mount_ancestor(resolved_parent)
+    ):
         raise RuntimeError("Hosted trend worker storage path is not inside a mounted volume; refusing ephemeral container storage.")
     if not os.access(parent, os.W_OK | os.X_OK):
         raise RuntimeError("Hosted trend worker persistent volume is not writable by the worker user.")
