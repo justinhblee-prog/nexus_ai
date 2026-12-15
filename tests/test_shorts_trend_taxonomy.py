@@ -39,9 +39,14 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
         self.assertFalse(result["shorts_recommendation_eligible"])
 
     def test_video_performance_evidence_is_required_for_recommendation_gate(self):
-        result = classify_shorts_topic("K-pop dance challenge", has_video_performance_evidence=True)
-        self.assertEqual(result["shorts_recommendation_status"], "performance_evidence_available")
-        self.assertTrue(result["shorts_recommendation_eligible"])
+        candidate = classify_shorts_topic("K-pop dance challenge", has_video_performance_evidence=True)
+        self.assertEqual(candidate["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertFalse(candidate["shorts_recommendation_eligible"])
+        verified = classify_shorts_topic(
+            "K-pop dance challenge", has_video_performance_evidence=True, video_format_verified=True,
+        )
+        self.assertEqual(verified["shorts_recommendation_status"], "performance_evidence_available")
+        self.assertTrue(verified["shorts_recommendation_eligible"])
 
 
 if __name__ == "__main__":
