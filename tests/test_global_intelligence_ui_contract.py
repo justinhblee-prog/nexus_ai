@@ -1259,3 +1259,13 @@ def test_locale_change_refreshes_dynamic_map_wordcloud_and_propagation_copy():
     assert 'if (nextWordCloud && liveWordCloud) liveWordCloud.replaceWith(nextWordCloud);' in locale_handler
     assert 'if (nextPropagationPanel && livePropagationPanel) livePropagationPanel.replaceWith(nextPropagationPanel);' in locale_handler
 
+
+def test_unconfigured_map_country_clears_stale_trend_country_filter():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+
+    unconfigured_branch = source.index('if (!configuredMarkets.has(code))')
+    branch_end = source.index('return;\n              }', unconfigured_branch)
+    branch = source[unconfigured_branch:branch_end]
+
+    assert 'const countryFilter = root.querySelector(\'[data-filter="country"]\')' in branch
+    assert 'countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : ""' in branch
