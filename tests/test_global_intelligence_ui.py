@@ -69,6 +69,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(source, dictionaries["en"])
             self.assertIn(source, dictionaries["ja"])
 
+    def test_public_interest_trends_cannot_request_shorts_approval(self):
+        self.assertIn('const shortsExcluded = trend.content_category === "public_interest"', self.js)
+        self.assertIn('|| trend.shorts_recommendation_status === "excluded_public_interest";', self.js)
+        self.assertIn('const actionLabel = shortsExcluded', self.js)
+        self.assertIn('${shortsExcluded ? "disabled" : ""}', self.js)
+        self.assertIn('shortsEvidenceStatusLabel("excluded_public_interest")', self.js)
+
     def test_dashboard_renders_real_global_observation_timeline(self):
         self.assertIn('Array.isArray(data.global_timeseries)', self.js)
         self.assertIn('글로벌 신호 변화', self.js)
