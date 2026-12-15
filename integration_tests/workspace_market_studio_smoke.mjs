@@ -70,9 +70,18 @@ try {
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
-    if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
-    if (path.endsWith("/social/platforms")) return json({ items: [{ id: "youtube", label: "YouTube", status: "ready", connectable: true, connected_account_count: 0 }, { id: "tiktok", label: "TikTok", status: "ready", connectable: true, connected_account_count: 0 }] });
-    if (path.endsWith("/social/connections")) return json({ items: [] });
+    if (path.endsWith("/channels")) return json({ items: [
+      { channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true },
+      { channel_id: "44444444-4444-4444-8444-444444444444", platform: "tiktok", display_name: "Dormant TikTok Channel", is_active: true }
+    ] });
+    if (path.endsWith("/social/platforms")) return json({ items: [
+      { id: "youtube", label: "YouTube", status: "ready", connectable: true, connected_account_count: 1 },
+      { id: "tiktok", label: "TikTok", status: "ready", connectable: true, connected_account_count: 1 }
+    ] });
+    if (path.endsWith("/social/connections")) return json({ items: [
+      { connection_id: "youtube-connection", provider: "youtube", status: "connected", display_name: "NEXUS QA Channel" },
+      { connection_id: "tiktok-connection", provider: "tiktok", status: "connected", display_name: "Dormant TikTok Account" }
+    ] });
     if (path.endsWith("/jobs") && request.method() === "POST") {
       createJobBody = request.postDataJSON();
       return json({ job: { job_id: "job-trend-context-1", stage: "queued" }, idempotent_replay: false });
@@ -770,7 +779,17 @@ try {
   await page.locator('[data-view="settings"]').click();
   await page.waitForFunction(() => document.querySelector("#view-settings")?.classList.contains("active"));
   await page.locator("#connect-youtube").waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelectorAll("#social-platforms article").length === 1);
   if (await page.locator("#connect-tiktok").isVisible()) throw new Error("TikTok connection UI must remain hidden until provider approval");
+  if (await page.locator("#social-platforms").innerText().then(text => /TikTok/i.test(text)) ||
+      await page.locator("#connections").innerText().then(text => /TikTok/i.test(text)) ||
+      await page.locator("#social-channels").innerText().then(text => /TikTok/i.test(text)) ||
+      await page.locator("#publishing-channels").innerText().then(text => /TikTok/i.test(text)) ||
+      await page.locator("#platform-targets").innerText().then(text => /TikTok/i.test(text)) ||
+      await page.locator("#channel option").count() !== 1) {
+    throw new Error("A dormant TikTok account or channel leaked into the YouTube-only workspace surface");
+  }
+  if (!(await page.locator("#tiktok-inbox-panel").isHidden())) throw new Error("TikTok Creator Inbox must remain hidden");
   await page.locator("#connect-youtube").click();
   await page.waitForURL("https://accounts.google.com/**");
   if (youtubeConnectRequestCount !== 1) throw new Error("YouTube account connect did not call the authenticated OAuth start endpoint");
