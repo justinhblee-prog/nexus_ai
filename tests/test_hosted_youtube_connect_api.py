@@ -4,6 +4,7 @@ import sys
 import types
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
@@ -111,6 +112,16 @@ class HostedYouTubeConnectApiTests(unittest.TestCase):
             config_factory.from_env.return_value = config
             result = self.api.hosted_youtube_connect(WORKSPACE_ID, self.request())
         self.assertEqual(result["authorization_url"], config.authorization_url.return_value)
+
+
+    def test_workspace_connect_button_calls_matching_hosted_youtube_route(self):
+        workspace = (Path(__file__).resolve().parents[1] / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn("$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'))", workspace)
+        self.assertIn("'/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/'+encodeURIComponent(provider)+'/connect'", workspace)
+        self.assertIn("if(provider!=='youtube'||!['owner','admin'].includes(active.member_role))", workspace)
+        self.assertIn("target.protocol!=='https:'||!allowed.includes(target.hostname)||target.username||target.password", workspace)
+        self.assertIn("['accounts.google.com']", workspace)
+        self.assertIn("button.removeAttribute('aria-busy')", workspace)
 
 
 if __name__ == "__main__":
