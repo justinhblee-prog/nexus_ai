@@ -222,16 +222,36 @@ try {
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
-  const fixedThemeBaseline = await page.evaluate(() => ({
-    theme: document.documentElement.dataset.theme,
-    background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
-    panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
-    accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
-    metricColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").length,
-    dashboardColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").length,
-    eyebrowColor: getComputedStyle(document.querySelector(".top .eyebrow")).color,
-    eyebrowFont: getComputedStyle(document.querySelector(".top .eyebrow")).fontFamily
-  }));
+  const fixedThemeBaseline = await page.evaluate(() => {
+    // Computed grid tracks may contain spaces inside minmax()/fit-content(); count
+    // only top-level whitespace-separated tracks instead of splitting every space.
+    const countGridTracks = value => {
+      let depth = 0;
+      let tracks = 0;
+      let inTrack = false;
+      for (const character of value.trim()) {
+        if (/\\s/.test(character) && depth === 0) {
+          if (inTrack) tracks += 1;
+          inTrack = false;
+          continue;
+        }
+        if (character === "(") depth += 1;
+        else if (character === ")") depth = Math.max(0, depth - 1);
+        inTrack = true;
+      }
+      return tracks + (inTrack ? 1 : 0);
+    };
+    return {
+      theme: document.documentElement.dataset.theme,
+      background: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+      panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      metricColumns: countGridTracks(getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns),
+      dashboardColumns: countGridTracks(getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns),
+      eyebrowColor: getComputedStyle(document.querySelector(".top .eyebrow")).color,
+      eyebrowFont: getComputedStyle(document.querySelector(".top .eyebrow")).fontFamily
+    };
+  });
   if (fixedThemeBaseline.theme !== "nexus" || fixedThemeBaseline.background !== "#050811" ||
       fixedThemeBaseline.panel !== "#0b101d" || fixedThemeBaseline.accent !== "#4d8dff" ||
       fixedThemeBaseline.metricColumns !== 4 || fixedThemeBaseline.dashboardColumns !== 2) {
