@@ -1544,3 +1544,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - This protects the global map's country-to-country timing indicators from silently comparing only the first two markets while ignoring an incomparable third market.
 - Test commit: `7b0bb2ce5412415985ee370e44b0f60b4ea96d6e`.
 - Exact-head CI is not yet verified. No live database change, collector activation, provider request/publication, Vercel deployment, merge, or main-branch write.
+
+
+## Studio private-upload checksum verification — 2026-12-15
+
+- Exact code/test HEAD: `145847d17c0d2e4fdbf88fda3d6f4e81225df2b8`; GitHub Actions run `49452082389`.
+- Python validation: **1,394 passed / 18 skipped**; module compilation and safe 30-output benchmark dry run passed.
+- Upload completion now hashes the actual private Storage object bytes server-side and rejects/cleans a mismatched client digest before registration.
+- Browser, render, and Windows suites were skipped by path filtering; no new browser/render acceptance is claimed. Vercel check is blocked by build-rate-limit/upgrade status. No deployment, live DB operation, worker activation, provider publishing, or merge.
