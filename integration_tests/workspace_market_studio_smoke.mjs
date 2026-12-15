@@ -228,7 +228,9 @@ try {
     panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(),
     accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
     metricColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").length,
-    dashboardColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").length
+    dashboardColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").length,
+    eyebrowColor: getComputedStyle(document.querySelector(".top .eyebrow")).color,
+    eyebrowFont: getComputedStyle(document.querySelector(".top .eyebrow")).fontFamily
   }));
   if (fixedThemeBaseline.theme !== "nexus" || fixedThemeBaseline.background !== "#050811" ||
       fixedThemeBaseline.panel !== "#0b101d" || fixedThemeBaseline.accent !== "#4d8dff" ||
@@ -252,12 +254,16 @@ try {
         accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
         metricColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").length,
         dashboardColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").length,
+        eyebrowColor: getComputedStyle(document.querySelector(".top .eyebrow")).color,
+        eyebrowFont: getComputedStyle(document.querySelector(".top .eyebrow")).fontFamily,
         sidebar: { x: sidebar.x, y: sidebar.y, width: sidebar.width, height: sidebar.height },
         main: { x: main.x, y: main.y }
       };
     });
     if (state.theme !== "nexus" || state.background !== "#050811" || state.panel !== "#0b101d" ||
-        state.accent !== "#4d8dff" || state.metricColumns !== 4 || state.dashboardColumns !== 2) {
+        state.accent !== "#4d8dff" || state.metricColumns !== 4 || state.dashboardColumns !== 2 ||
+        state.eyebrowColor !== fixedThemeBaseline.eyebrowColor ||
+        state.eyebrowFont !== fixedThemeBaseline.eyebrowFont) {
       throw new Error("Navigation placement changed the approved theme or content hierarchy (" + layout + "): " + JSON.stringify(state));
     }
     if (expected === "top" && !(state.sidebar.y <= 1 && state.main.y > state.sidebar.y + 40)) {
