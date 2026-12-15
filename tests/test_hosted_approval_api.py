@@ -227,7 +227,7 @@ class HostedApprovalApiTests(unittest.TestCase):
                 {"approval_id": "us-finance", "region": "US", "category": "Finance",
                  "requested_by": DELEGATE_ID, "status": "pending"},
             ],
-            [{"trend_approval_mode": "delegated"}],
+            [{"trend_approval_mode": "delegated", "prevent_self_approval": False}],
             [{"scope": {"countries": ["KR"], "categories": ["technology"],
                         "platforms": ["youtube"], "channels": []},
               "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
