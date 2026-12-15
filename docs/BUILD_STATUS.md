@@ -3,8 +3,8 @@
 - Added direct API regression coverage for the hosted YouTube OAuth connect route.
 - Owner and admin roles can initiate the flow; editor role is rejected before OAuth state creation or privileged storage.
 - Verified short-lived hashed OAuth state, PKCE verifier/challenge handoff, redirect URI and return URI persistence, and Google authorization URL construction.
-- Exact verified code head: `a6c342ecbaf54a9cb543daae62a8995163ab1e22`; GitHub Actions run `49436892183`: SUCCESS.
-- Regression suite: 1,383 tests passed; 18 skipped. The three new route tests passed.
+- Exact verified code head: `90c772fe30e7fd8284e2b867c9a91d86061f8e6b`; GitHub Actions run `49437084680`: SUCCESS.
+- Regression suite: 1,384 tests passed; 18 skipped. The three API route tests and workspace UI handoff contract test passed.
 - No live Supabase writes, Google OAuth consent, provider upload/post, production deploy, or merge was performed.
 
 ---
