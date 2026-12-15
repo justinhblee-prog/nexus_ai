@@ -319,6 +319,33 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         admin.delete_storage_object.assert_called_once_with(storage_key)
         upload.close.assert_awaited_once()
 
+    def test_asset_upload_attempts_object_cleanup_when_metadata_cleanup_fails(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        client.rpc.side_effect = RuntimeError("registration transport failure")
+        admin = Mock()
+        admin.delete_asset.side_effect = RuntimeError("metadata cleanup unavailable")
+        upload = Mock()
+        upload.filename = "sample.mp4"
+        upload.content_type = "video/mp4"
+        upload.read = AsyncMock(return_value=bytes.fromhex("000000186674797069736f6d") + b"x" * 32)
+        upload.close = AsyncMock()
+        request = self.request()
+        request.form = AsyncMock(return_value={"file": upload})
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        asyncio.run(self.api.hosted_studio_asset_upload(WORKSPACE_ID, JOB_ID, request))
+        self.assertEqual(raised.exception.status_code, 502)
+        storage_key = admin.upload_storage_object.call_args.args[0]
+        admin.delete_asset.assert_called_once_with(storage_key)
+        admin.delete_storage_object.assert_called_once_with(storage_key)
+        upload.close.assert_awaited_once()
+
     def test_asset_upload_rejects_viewer_before_reading_or_storage(self):
         client = Mock()
         request = self.request()
