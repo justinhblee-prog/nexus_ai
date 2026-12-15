@@ -71,6 +71,9 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("studioProjectWriteCount>0", self.workspace)
         self.assertIn("const payload=cloneStudioProject(project)", self.workspace)
         self.assertIn("beginStudioProjectWrite();try{const result=await api('/api/hosted/workspaces/'", self.workspace)
+        self.assertIn("if(!activeStudioProjectEditable||!activeStudioProject||studioProjectWriteCount>0)return", self.workspace)
+        self.assertIn("if(activeStudioProject&&studioProjectWriteCount===0)", self.workspace)
+        self.assertIn("if(!id||!activeStudioProjectEditable||!activeStudioProject||studioProjectWriteCount>0)return", self.workspace)
 
     def test_asr_result_language_uses_its_own_caption_track(self):
         self.assertIn("syncStudioCueRowsToTrack();const targetJobId=activeStudioProjectJobId", self.workspace)
