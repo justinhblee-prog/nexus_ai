@@ -1,0 +1,72 @@
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+
+import youtube_shorts_discovery as discovery
+
+
+class YouTubeShortsDiscoveryTests(unittest.TestCase):
+    def test_duration_parser_accepts_youtube_iso8601_values(self):
+        self.assertEqual(discovery.parse_iso8601_duration("PT59S"), 59)
+        self.assertEqual(discovery.parse_iso8601_duration("PT1M30S"), 90)
+        self.assertEqual(discovery.parse_iso8601_duration("PT3M"), 180)
+        self.assertIsNone(discovery.parse_iso8601_duration("P"))
+        self.assertIsNone(discovery.parse_iso8601_duration("not-a-duration"))
+
+    def test_fetch_filters_long_videos_and_emits_real_video_metrics(self):
+        payload = {"items": [
+            {
+                "id": "short123",
+                "snippet": {
+                    "title": "Funny cat video", "publishedAt": "2026-12-15T08:00:00Z",
+                    "liveBroadcastContent": "none",
+                },
+                "contentDetails": {"duration": "PT59S"},
+                "statistics": {"viewCount": "7200", "likeCount": "360", "commentCount": "36"},
+            },
+            {
+                "id": "long123", "snippet": {"title": "Long video"},
+                "contentDetails": {"duration": "PT4M"},
+                "statistics": {"viewCount": "9000"},
+            },
+            {
+                "id": "live123",
+                "snippet": {"title": "Live", "liveBroadcastContent": "live"},
+                "contentDetails": {"duration": "PT30S"},
+                "statistics": {"viewCount": "1000"},
+            },
+        ]}
+        class Response:
+            def raise_for_status(self): pass
+            def json(self): return payload
+
+        with patch.object(discovery.requests, "get", return_value=Response()) as get:
+            rows, error = discovery.fetch_market_shorts(
+                "KR", api_key="test-key",
+                now=datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+            )
+        self.assertIsNone(error)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["topic"], "Funny cat video")
+        self.assertEqual(rows[0]["views"], 7200)
+        self.assertEqual(rows[0]["views_per_hour_since_publish"], 3600.0)
+        self.assertEqual(rows[0]["engagement_rate"], 0.055)
+        self.assertEqual(rows[0]["video_format"], "short_duration_candidate")
+        self.assertFalse(rows[0]["video_format_verified"])
+        self.assertEqual(get.call_args.kwargs["params"]["chart"], "mostPopular")
+        self.assertEqual(get.call_args.kwargs["params"]["regionCode"], "KR")
+
+    def test_invalid_market_and_missing_api_key_fail_closed(self):
+        self.assertEqual(discovery.fetch_market_shorts("GLOBAL", api_key="x"), ([], "invalid_region"))
+        self.assertEqual(discovery.fetch_market_shorts("KR", api_key=""), ([], "api_key_missing"))
+
+    def test_provider_error_is_reported_without_payload_leak(self):
+        import requests
+        with patch.object(discovery.requests, "get", side_effect=requests.Timeout("sensitive provider detail")):
+            rows, error = discovery.fetch_market_shorts("US", api_key="test-key")
+        self.assertEqual(rows, [])
+        self.assertEqual(error, "Timeout")
+
+
+if __name__ == "__main__":
+    unittest.main()
