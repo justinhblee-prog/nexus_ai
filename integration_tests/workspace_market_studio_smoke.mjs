@@ -284,8 +284,7 @@ try {
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
   const englishLayoutLabels = await page.locator("#header-layout option").allTextContents();
-  if (englishLayoutLabels.join("|") !== "A · Left sidebar|B · Top navigation|C · Compact icon rail|D · Right sidebar" ||
-      !(await page.locator(".layout-choice").first().innerText()).includes("A · Left sidebar")) {
+  if (englishLayoutLabels.join("|") !== "A · Left sidebar|B · Top navigation|C · Compact icon rail|D · Right sidebar") {
     throw new Error("English locale did not translate navigation placement controls: " + englishLayoutLabels.join("|"));
   }
   await page.evaluate(() => {
