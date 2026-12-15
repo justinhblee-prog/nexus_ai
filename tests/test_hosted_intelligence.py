@@ -234,6 +234,8 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertFalse(with_metric_unverified["shorts_recommendation_eligible"])
         self.assertEqual(with_metric_unverified["shorts_recommendation_status"], "short_form_candidate_format_unverified")
         self.assertTrue(with_verified_metric["shorts_recommendation_eligible"])
+        self.assertEqual(with_verified_metric["views"], 120000)
+        self.assertEqual(with_verified_metric["video_format_verified"], True)
 
 
 if __name__ == "__main__":
