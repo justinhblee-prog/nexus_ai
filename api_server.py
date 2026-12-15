@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
