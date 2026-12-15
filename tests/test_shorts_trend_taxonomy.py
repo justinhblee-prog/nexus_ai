@@ -24,8 +24,28 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_korean_and_japanese_topics_are_classified(self):
+        cases = {
+            "귀여운 고양이 영상": "animals_nature",
+            "간단한 요리 레시피": "food_cooking",
+            "봄 메이크업 추천": "beauty_fashion",
+            "生成AI 로봇 신기술": "technology_ai",
+            "東京旅行おすすめカフェ": "travel_lifestyle",
+            "プロ野球ハイライト": "sports_gaming",
+            "宇宙の科学雑学": "knowledge_discovery",
+            "人気アイドル音楽": "people_culture",
+            "商品レビューと開封": "products_shopping",
+            "面白いダンスチャレンジ": "entertainment",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                self.assertEqual(classify_shorts_topic(topic)["content_category"], expected)
+
     def test_public_interest_violence_and_disaster_are_excluded(self):
-        for topic in ("Murder investigation", "Mass shooting update", "Crime report", "살인 사건", "범죄 뉴스", "지진 재난 속보"):
+        for topic in (
+            "Murder investigation", "Mass shooting update", "Crime report",
+            "살인 사건", "범죄 뉴스", "지진 재난 속보", "殺人事件", "地震速報",
+        ):
             with self.subTest(topic=topic):
                 result = classify_shorts_topic(topic)
                 self.assertEqual(result["content_category"], "public_interest")
