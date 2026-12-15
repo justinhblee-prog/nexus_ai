@@ -1269,3 +1269,11 @@ def test_unconfigured_map_country_clears_stale_trend_country_filter():
 
     assert 'const countryFilter = root.querySelector(\'[data-filter="country"]\')' in branch
     assert 'countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : ""' in branch
+
+def test_dashboard_keeps_global_intelligence_map_as_the_only_primary_surface():
+    html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+    assert '#view-dashboard > .nexus-global-banner' in html
+    assert '#view-dashboard > .market-hero' in html
+    assert '#view-dashboard > .global-analysis-grid' in html
+    assert '#view-dashboard > #metrics' in html
+    assert '#view-dashboard > #global-intelligence-root { margin-top:0; }' in html
