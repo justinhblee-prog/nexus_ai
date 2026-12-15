@@ -1,4 +1,4 @@
-"Interest-first taxonomy for Shorts discovery.
+"""Interest-first taxonomy for Shorts discovery.
 
 This classifier labels topics; it never claims that a search/news signal proves
 Shorts popularity. Video-performance evidence is required for recommendation.
