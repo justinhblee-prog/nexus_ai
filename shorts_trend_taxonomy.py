@@ -72,6 +72,15 @@ _CATEGORY_TERMS = {
         "語学学習", "プログラミング", "使い方", "チュートリアル", "手作り", "編み物", "かぎ針編み", "木工", "DIY", "工作",
         "写真撮影", "写真編集", "絵を描く", "水彩画", "スケッチ", "書道", "ギター練習", "ピアノ練習", "楽器レッスン",
     ),
+    "movies_anime_tv": (
+        "movie", "movies", "film", "cinema", "tv show", "television", "drama", "k-drama",
+        "anime", "manga", "webtoon", "comic", "comics", "book review", "novel",
+        "streaming series", "movie review", "drama review", "netflix", "disney plus",
+        "영화", "영화 리뷰", "드라마", "드라마 리뷰", "애니메이션", "애니", "웹툰", "만화",
+        "웹소설", "예능", "넷플릭스", "시리즈", "영화 추천", "드라마 추천",
+        "映画", "映画レビュー", "ドラマ", "ドラマレビュー", "アニメ", "漫画", "マンガ",
+        "ウェブトゥーン", "韓国ドラマ", "映画鑑賞", "配信シリーズ", "Netflix",
+    ),
     "people_culture": (
         "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
         "아이돌", "가수", "배우", "음악", "케이팝", "문화",
@@ -129,6 +138,7 @@ _LABELS = {
     "travel_lifestyle": "Travel & Lifestyle",
     "sports_gaming": "Sports & Gaming",
     "knowledge_discovery": "Knowledge & Discovery",
+    "movies_anime_tv": "Movies, Anime & TV",
     "people_culture": "People & Culture",
     "products_shopping": "Products & Shopping",
     "family_parenting": "Family & Parenting",
