@@ -196,6 +196,11 @@
     const sources = Number(global.display_source_count ?? global.observed_source_count ?? new Set(trends.map((t) => t.source).filter(Boolean)).size);
     const coveragePct = global.display_coverage_pct ?? global.coverage_pct;
     const cards = trends.map((trend, index) => {
+      const shortsExcluded = trend.content_category === "public_interest"
+        || trend.shorts_recommendation_status === "excluded_public_interest";
+      const actionLabel = shortsExcluded
+        ? shortsEvidenceStatusLabel("excluded_public_interest")
+        : tr("1차 승인 요청");
       const url = safeUrl(trend.source_url);
       const delta = Number(trend.velocity_pct);
       const direction = Number.isFinite(delta) ? (delta >= 0 ? "up" : "down") : "flat";
@@ -206,7 +211,7 @@
         <p class="ngi-interest-reason">${esc(trend.shorts_recommendation_reason || tr("관심 분야와 영상 성과 근거를 확인해야 합니다."))}</p>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
         <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "출처 점수")} · 순위 ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
-        <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="${esc(tr("1차 승인 요청"))}: ${esc(trend.topic || tr("트렌드"))}">${esc(tr("1차 승인 요청"))}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
+        <div class="ngi-card-actions"><button type="button" data-select="${index}" ${shortsExcluded ? "disabled" : ""} aria-label="${esc(actionLabel)}: ${esc(trend.topic || tr("트렌드"))}">${esc(actionLabel)}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
     const coverageByRegion = new Map(coverage.map((country) => [String(country.region || "").toUpperCase(), country]));
