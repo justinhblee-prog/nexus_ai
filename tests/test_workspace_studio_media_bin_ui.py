@@ -61,6 +61,7 @@ class StudioMediaBinUiTests(unittest.TestCase):
             '"업로드된 미디어가 없습니다."',
             'dictionaries.en[source]=values[0]',
             'dictionaries.ja[source]=values[1]',
+            'translate:(value)=>dictionaries[activeLocale]?.[String(value)]||value',
         ):
             self.assertIn(marker, i18n)
 
