@@ -1276,3 +1276,38 @@ def test_dashboard_keeps_global_intelligence_map_as_the_only_primary_surface():
     assert '#view-dashboard > .global-analysis-grid' in html
     assert '#view-dashboard > #metrics' in html
     assert '#view-dashboard > #global-intelligence-root { margin-top:0; }' in html
+
+
+def test_shorts_interest_category_and_evidence_gate_are_visible_on_trend_cards():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    translations = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    assert 'class="ngi-interest-meta"' in source
+    assert 'class="ngi-interest-category"' in source
+    assert 'class="ngi-interest-status"' in source
+    assert 'class="ngi-interest-reason"' in source
+    assert 'trend.content_category || "unclassified"' in source
+    assert 'trend.shorts_recommendation_status || "review_required"' in source
+    assert ".ngi-interest-category" in styles
+    assert ".ngi-interest-status" in styles
+    for label in (
+        "동물·자연", "음식·요리", "기술·AI", "공익·사건",
+        "영상 성과 확인 필요", "Shorts 형식 확인 필요",
+        "일반 Shorts 소재 제외", "분류 검토 필요",
+    ):
+        assert label in translations
+
+
+def test_trend_cards_filter_by_audience_interest_and_shorts_evidence_state():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'data-filter="interest"' in source
+    assert 'data-filter="shorts"' in source
+    assert 'item.content_category || "unclassified"' in source
+    assert 'item.shorts_recommendation_status || "review_required"' in source
+    assert 'interestFilter.addEventListener("change", applyFilters)' in source
+    assert 'shortsFilter.addEventListener("change", applyFilters)' in source
+    assert 'interestFilter.value = ""' in source
+    assert 'shortsFilter.value = ""' in source
+    for label in ("전체 관심 분야", "전체 검증 상태", "필터 초기화"):
+        assert label in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
