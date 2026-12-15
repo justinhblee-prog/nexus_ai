@@ -15,6 +15,9 @@ def test_one_editorial_dark_intelligence_theme_is_fixed():
     for palette in ("spotify", "pinterest", "runwayml", "apple"):
         assert f'id="header-theme"' not in source
         assert f'data-visual-theme="{palette}"' not in source
+        assert f':root[data-theme="{palette}"]' not in source
+    for legacy in ("charcoal", "navy", "light"):
+        assert f':root[data-theme="{legacy}"]' not in source
     assert 'id="accent-preset"' not in source
     assert 'id="accent-color"' not in source
 
