@@ -1,0 +1,128 @@
+"""Interest-first taxonomy for Shorts discovery.
+
+This classifier labels topics; it never claims that a search/news signal proves
+Shorts popularity. Video-performance evidence is required for recommendation.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+# Ordered from specific categories to broad categories. Keep terms conservative:
+# ambiguous topics remain unclassified instead of receiving a fabricated label.
+_CATEGORY_TERMS = {
+    "animals_nature": (
+        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal",
+        "동물", "고양이", "강아지", "반려견", "반려묘", "야생동물", "자연",
+    ),
+    "food_cooking": (
+        "recipe", "cooking", "food", "먹방", "요리", "레시피", "맛집", "디저트",
+        "커피", "라면", "김밥", "치킨", "베이킹",
+    ),
+    "beauty_fashion": (
+        "makeup", "beauty", "skincare", "fashion", "outfit", "hairstyle",
+        "메이크업", "뷰티", "화장품", "패션", "코디", "헤어스타일",
+    ),
+    "technology_ai": (
+        "artificial intelligence", " ai ", "chatgpt", "gpt", "robot", "robotics",
+        "technology", "tech gadget", "smartphone", "인공지능", "챗지피티", "로봇",
+        "신기술", "스마트폰", "테크",
+    ),
+    "travel_lifestyle": (
+        "travel", " 여행", "여행", "hotel", "cafe", "lifestyle", "일상", "브이로그",
+        "캠핑", "인테리어", "집꾸미기",
+    ),
+    "sports_gaming": (
+        "football", "basketball", "baseball", "soccer", "gaming", "game",
+        "esports", "스포츠", "축구", "야구", "농구", "게임", "이스포츠",
+    ),
+    "knowledge_discovery": (
+        "science", "space", "history", "fact", "discovery", "experiment",
+        "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견",
+    ),
+    "people_culture": (
+        "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
+        "아이돌", "가수", "배우", "음악", "케이팝", "문화",
+    ),
+    "products_shopping": (
+        "product review", "unboxing", "shopping", "deal", "gadget review",
+        "제품 리뷰", "언박싱", "쇼핑", "가성비", "추천템", "구매",
+    ),
+    "entertainment": (
+        "meme", "funny", "comedy", "prank", "challenge", "dance", "viral trend",
+        "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전",
+    ),
+}
+
+_PUBLIC_INTEREST_TERMS = (
+    "murder", "homicide", "killed", "killings", "mass shooting", "terror attack",
+    "war crime", "assault", "rape", "kidnapping", "bombing", "fatal crash",
+    "earthquake", "tsunami", "disaster", "breaking news", "election results",
+    "살인", "살해", "총격", "테러", "전쟁 범죄", "폭행", "성폭력", "납치",
+    "폭탄", "사망 사고", "지진", "쓰나미", "재난", "속보", "선거 결과",
+)
+
+_LABELS = {
+    "entertainment": "Entertainment",
+    "animals_nature": "Animals & Nature",
+    "food_cooking": "Food & Cooking",
+    "beauty_fashion": "Beauty & Fashion",
+    "technology_ai": "Technology & AI",
+    "travel_lifestyle": "Travel & Lifestyle",
+    "sports_gaming": "Sports & Gaming",
+    "knowledge_discovery": "Knowledge & Discovery",
+    "people_culture": "People & Culture",
+    "products_shopping": "Products & Shopping",
+    "public_interest": "Public Interest",
+    "unclassified": "Unclassified",
+}
+
+
+def _contains_term(text: str, term: str) -> bool:
+    term = term.casefold().strip()
+    if not term:
+        return False
+    if re.fullmatch(r"[a-z0-9 ]+", term):
+        return re.search(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])", text) is not None
+    return term in text
+
+
+def classify_shorts_topic(topic: Any, *, has_video_performance_evidence: bool = False) -> dict[str, Any]:
+    """Return a cautious category and a recommendation gate for one topic."""
+    text = str(topic or "").strip().casefold()
+    if not text:
+        category = "unclassified"
+    elif any(_contains_term(text, term) for term in _PUBLIC_INTEREST_TERMS):
+        category = "public_interest"
+    else:
+        category = next(
+            (name for name, terms in _CATEGORY_TERMS.items()
+             if any(_contains_term(text, term) for term in terms)),
+            "unclassified",
+        )
+
+    if category == "public_interest":
+        status = "excluded_public_interest"
+        eligible = False
+        reason = "공익·사건성 이슈로 일반 Shorts 소재 추천에서 제외"
+    elif category == "unclassified":
+        status = "review_required"
+        eligible = False
+        reason = "콘텐츠 성격을 확인할 근거가 부족함"
+    elif has_video_performance_evidence:
+        status = "performance_evidence_available"
+        eligible = True
+        reason = "영상 성과 근거 확인됨"
+    else:
+        status = "candidate_requires_video_evidence"
+        eligible = False
+        reason = "관심 주제 후보이며 실제 Shorts 인기도 확인이 필요함"
+
+    return {
+        "content_category": category,
+        "content_category_label": _LABELS[category],
+        "shorts_recommendation_status": status,
+        "shorts_recommendation_eligible": eligible,
+        "shorts_recommendation_reason": reason,
+        "video_performance_evidence": bool(has_video_performance_evidence),
+    }
