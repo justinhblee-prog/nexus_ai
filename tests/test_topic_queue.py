@@ -608,5 +608,34 @@ class DurableTopicQueueTests(unittest.TestCase):
             self.assertEqual(handle.read(), "")
 
 
+    def test_daily_radar_skips_unclassified_and_public_interest_topics(self):
+        radar_path = os.path.join(self.temp.name, "radar.db")
+        radar = sqlite3.connect(radar_path)
+        try:
+            radar.execute("CREATE TABLE channels (name TEXT, persona TEXT)")
+            radar.execute("INSERT INTO channels VALUES (?, ?)", ("Future Leak", "creator"))
+            radar.execute(
+                "CREATE TABLE trend_recommendations (topic TEXT, matched_channel TEXT, source_rank INTEGER, region TEXT, period_type TEXT, source_name TEXT)"
+            )
+            radar.executemany(
+                "INSERT INTO trend_recommendations VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    ("Murder investigation", "Future Leak", 1, "KR", "daily", "google"),
+                    ("Unclassified phrase xyz", "Future Leak", 2, "KR", "daily", "google"),
+                    ("Cute cats", "Future Leak", 3, "KR", "daily", "google"),
+                ],
+            )
+            radar.commit()
+        finally:
+            radar.close()
+        with patch.object(self.api.trend_radar, "get_scan_status", return_value={
+            "status": "success", "source_summary": {"google": {"status": "success"}}
+        }, create=True), patch.object(
+            self.api.trend_radar, "init_radar_db", side_effect=lambda: sqlite3.connect(radar_path), create=True
+        ):
+            queued = self.api.auto_produce_top_trends(count=10)
+        self.assertEqual(queued, 1)
+        self.assertEqual([row["topic"] for row in self._rows()], ["Cute cats"])
+
 if __name__ == "__main__":
     unittest.main()
