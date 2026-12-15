@@ -1218,3 +1218,18 @@ def test_naver_prompt_requires_fresh_market_trends():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     assert 'tr(selectedMarketFreshTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 최신 관측 트렌드가 없어 조회할 수 없습니다.")' in source
 
+
+
+def test_global_intelligence_map_pipeline_and_market_cards_use_locale_copy():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+    for phrase in (
+        "1차 승인 요청", "작업 진행 관리", "전체 작업 진행 현황",
+        "워크스페이스 작업 API와 승인 목록 기준", "신규 신호",
+        "전체 신호", "이전 신호", "수집 출처",
+        "신호 저장 시각 · 출처 관측 시각 미제공",
+    ):
+        assert f'tr("{phrase}")' in source
+        assert f'dictionaries.en["{phrase}"]' in locale
+        assert f'dictionaries.ja["{phrase}"]' in locale
