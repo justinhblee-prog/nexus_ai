@@ -1587,3 +1587,9 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Added regression tests for invalid sample values and invalid sample rates; existing KO/EN/JA built-in voice behavior remains unchanged.
 - Code commit: `a2ff6e8ec45f90031ca60a596f73361685b25cfc`; tests: `92bddd23b0c14130c40788c1ee0c14637544e5ca`.
 - Exact-head CI pending. No model download, GPU invocation, local device acceptance claim, credential/configuration change, deployment, merge, or provider publishing.
+
+## Shorts audience-interest taxonomy expansion — 2026-12-16
+
+- Expanded interest-first Shorts classification with tennis, volleyball, badminton, table tennis, golf, swimming, surfing, skateboarding, skiing, snowboarding, cycling, motorsport, Formula 1, Minecraft, Roblox, Fortnite, gameplay, and speedruns.
+- Added Korean and Japanese equivalents and regression tests across English, Korean, and Japanese topics.
+- Recognized topics remain candidates until real video-performance evidence and verified Shorts format are available. Unknown topics remain review-required; public-interest violence/disaster topics remain excluded from ordinary Shorts recommendations.
