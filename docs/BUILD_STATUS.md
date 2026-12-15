@@ -1552,3 +1552,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Python validation: **1,394 passed / 18 skipped**; module compilation and safe 30-output benchmark dry run passed.
 - Upload completion now hashes the actual private Storage object bytes server-side and rejects/cleans a mismatched client digest before registration.
 - Browser, render, and Windows suites were skipped by path filtering; no new browser/render acceptance is claimed. Vercel check is blocked by build-rate-limit/upgrade status. No deployment, live DB operation, worker activation, provider publishing, or merge.
+
+
+## Studio signed TUS upload browser verification — 2026-12-15
+
+- Exact browser test HEAD: `2daccf531482ddc5df6de622425f78439710f156`; GitHub Actions run `49452406646`: browser syntax and Playwright static-preview interactions SUCCESS.
+- Studio upload smoke now covers signed TUS ticket usage, scoped object key, 6 MiB chunks, browser SHA-256 digest and byte count, private asset registration, and timeline attachment.
+- The preceding exact Python code/test head `145847d17c0d2e4fdbf88fda3d6f4e81225df2b8` passed 1,394 tests (18 skipped).
+- Render integration and Windows backup/restore were skipped for the browser-only change. Vercel check remains blocked by build-rate-limit/upgrade status; no deployment or live provider/DB operation.
