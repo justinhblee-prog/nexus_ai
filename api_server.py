@@ -1262,10 +1262,16 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
         if storage_key:
             try:
                 cleanup = SupabaseAdminRestClient()
-                cleanup.delete_asset(storage_key)
-                cleanup.delete_storage_object(storage_key)
+                try:
+                    cleanup.delete_asset(storage_key)
+                except Exception:
+                    logger.warning("Could not clean up Studio upload metadata for job %s", job_id)
+                try:
+                    cleanup.delete_storage_object(storage_key)
+                except Exception:
+                    logger.warning("Could not clean up Studio upload object for job %s", job_id)
             except Exception:
-                logger.warning("Could not clean up unexpected Studio upload failure for job %s", job_id)
+                logger.warning("Could not initialize Studio upload cleanup for job %s", job_id)
         raise HTTPException(status_code=502, detail="Studio media upload could not be stored") from exc
     finally:
         if upload is not None and hasattr(upload, "close"):
