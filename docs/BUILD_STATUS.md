@@ -4,7 +4,8 @@
 - Added a UI contract regression test preventing the dormant TikTok panel from reappearing or being loaded implicitly.
 - Exact-head commit: `854d2a0f98ba925eb0d4307868277eeb488aec36`.
 - GitHub Actions run `49433793863`: change-scope, regression validation, production runtime image build, and real MP4 render/inspection all SUCCESS.
-- Regression suite: 1,376 tests passed; 17 skipped. Vercel runtime dependency smoke, module compilation, and safe 30-output benchmark passed.
+- Regression suite at follow-up exact head `12ad79a81dee575541f3ce836c061329efdc8ab5`: 1,378 tests passed; 17 skipped. Vercel runtime dependency smoke, module compilation, and safe 30-output benchmark passed.
+- Browser smoke fixture now includes connected TikTok account/channel records and asserts they remain absent from every visible YouTube-only account, publishing, and channel selector surface. Playwright was skipped by change-scope for this test-only follow-up; desktop/mobile screenshot artifacts uploaded.
 - Render integration exercised real MP4 keyframe position, rotation, scale, opacity, vertical positioning, and a vertical render without external credentials; NVENC failures correctly fell back to libx264.
 - Playwright browser interaction step was skipped by change-scope; desktop/mobile screenshots were uploaded. No production deploy, merge, live DB mutation, worker activation, or provider upload/post.
 
