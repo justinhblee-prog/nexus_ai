@@ -250,16 +250,15 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn('data-open-account-management]', workspace)
-        self.assertIn('id="header-theme"', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
         self.assertNotIn('data-visual-theme="', workspace)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', workspace)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
+        self.assertIn("const fixedVisualSettings={theme:'nexus',accent:'#4d8dff',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'}", workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("--panel:#0b101d", workspace)
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace)
-        for control in ("card-style", "density", "font-family", "chart-style"):
-            self.assertIn('id="' + control + '"', workspace)
+        self.assertIn('aria-label="내비게이션 배치"', workspace)
+        for control in ("accent-preset", "accent-color", "card-style", "density", "font-family", "chart-style"):
+            self.assertNotIn('id="' + control + '"', workspace)
 
     def test_workspace_layout_choices_have_visible_previews_and_distinct_compositions(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
