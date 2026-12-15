@@ -250,14 +250,13 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn("/social/platforms", workspace)
         self.assertIn("/social/connections", workspace)
         self.assertIn('data-open-account-management]', workspace)
-        self.assertIn('id="header-theme"', workspace)
-        self.assertNotIn('data-visual-theme="', workspace)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn('value="' + layout + '"', workspace)
         self.assertIn("#050811", workspace)
         self.assertIn("--panel:#0b101d", workspace)
-        self.assertIn(":root[data-layout] .appearance-customization>.setting:nth-child(-n+2){display:none!important}", workspace)
+        self.assertIn('class="settings-grid appearance-customization" hidden', workspace)
         for control in ("card-style", "density", "font-family", "chart-style"):
             self.assertIn('id="' + control + '"', workspace)
 
