@@ -143,6 +143,13 @@ def main() -> None:
         "feat/nexus-demo-preview-safe-20261204",
         # Explicit stack base for the restored Vercel runtime and global trend pipeline.
         "feat/nexus-global-intelligence-command-center-20261208",
+        # Explicit stacked base for audience-interest UI built on the taxonomy/API PR.
+        "feat/shorts-audience-trend-discovery-20261215",
+        "feat/shorts-interest-ui-verify-20261215",
+        "feat/shorts-interest-filters-20261215",
+        "fix/shorts-public-interest-queue-gate-20261215",
+        "feat/shorts-interest-discovery-coverage-20261215",
+        "fix/youtube-shorts-metric-integrity-20261215",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
