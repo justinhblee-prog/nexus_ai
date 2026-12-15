@@ -6081,7 +6081,8 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             "velocity_pct": item.get("growth_pct"),
             "observed_at": item.get("observed_at"),
             "created_at": None,
-        } for item in items if not selected_region or str(item.get("region") or "").strip().upper() == selected_region]
+        } for item in items if isinstance(item, dict)
+            and (not selected_region or str(item.get("region") or "").strip().upper() == selected_region)]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
         snapshot["selected_region"] = selected_region or None
         snapshot["scan"] = trend_data.get("scan") or {}
@@ -6102,6 +6103,7 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         snapshot["country_coverage"] = trend_data.get("country_coverage") or []
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         snapshot["gdelt_evidence_enabled"] = os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        snapshot["naver_datalab_enabled"] = os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         return snapshot
     except HTTPException:
         raise
