@@ -42,6 +42,7 @@ on:
       - feat/shorts-interest-discovery-coverage-20261215
       - fix/youtube-shorts-metric-integrity-20261215
       - fix/youtube-counter-size-bound-20261215
+      - feat/shorts-sports-interest-expansion-20261216
 
 permissions:
   contents: read
