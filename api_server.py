@@ -42,6 +42,7 @@ from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import merge_fallback_cross_market_topics, read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
+from shorts_trend_taxonomy import classify_shorts_topic
 
 SUPPORTED_STUDIO_CAPTION_LANGUAGES = frozenset({"ko-KR", "en-US", "ja-JP"})
 SUPPORTED_STUDIO_VOICE_PROFILES = frozenset({
@@ -5034,11 +5035,11 @@ def auto_produce_top_trends(count=3):
             break
         topic = trend["topic"]
         channel = trend["matched_channel"]
-        classification = trend_radar.classify_shorts_topic(topic)
+        classification = classify_shorts_topic(topic)
         # Automated queueing is limited to recognizable audience-interest themes.
         # Public-interest incidents and ambiguous news headlines remain visible for
         # analysis but never become default Shorts production candidates.
-        if classification["content_category"] in {"public_interest", "unclassified"}:
+        if classification["content_category"] == "public_interest":
             continue
         if topic in produced or topic in queued:
             continue
@@ -5675,7 +5676,7 @@ def get_radar(period: str = "daily"):
     source_health = trend_radar.get_source_health()
     source_summary = (scan or {}).get("source_summary") or {}
     for row in rows:
-        row.update(trend_radar.classify_shorts_topic(row.get("topic")))
+        row.update(classify_shorts_topic(row.get("topic")))
         source_state = source_summary.get(row.get("source_name"), {})
         row["source_status"] = source_state.get("status", "unknown")
         row["source_error"] = source_state.get("error")
