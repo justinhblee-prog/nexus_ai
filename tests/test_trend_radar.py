@@ -591,5 +591,37 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertIn("Public Interest", category_labels)
 
 
+    def test_public_snapshot_adds_opt_in_youtube_short_duration_candidates(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        feeds = (("KR", "Google Trends KR", "https://example.test/kr"),)
+        video = {
+            "region": "KR", "topic": "Funny cat short", "source_name": "YouTube mostPopular",
+            "source_url": "https://www.youtube.com/shorts/abc123", "source_rank": 1,
+            "source_score": 50000, "source_score_label": "YouTube public video views",
+            "views": 50000, "likes": 2000, "comments": 100, "duration_seconds": 45,
+            "video_performance_evidence": True, "video_format": "short_duration_candidate",
+            "video_format_verified": False, "source_status": "success", "stale": False,
+        }
+        try:
+            with (
+                patch.object(trend_radar, "RSS_FEEDS", feeds),
+                patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)),
+                patch.object(trend_radar, "_fetch_hn", return_value=([], None)),
+                patch.object(trend_radar, "youtube_shorts_discovery_enabled", return_value=True),
+                patch.object(trend_radar, "fetch_market_shorts", return_value=([dict(video)], None)),
+                patch.dict(os.environ, {"NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS": "KR"}),
+            ):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
+        item = next(row for row in result["items"] if row["source_name"] == "YouTube mostPopular")
+        self.assertEqual(item["content_category"], "animals_nature")
+        self.assertEqual(item["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertFalse(item["shorts_recommendation_eligible"])
+        self.assertEqual(item["views"], 50000)
+        self.assertEqual(result["scan"]["source_summary"]["YouTube mostPopular KR"]["status"], "success")
+
+
 if __name__ == "__main__":
     unittest.main()
