@@ -287,12 +287,12 @@ class StudioTimelineRendererTests(unittest.TestCase):
                         "source_in_ms": 0, "source_out_ms": 1000,
                         "timeline_start_ms": 0, "rate": 1.0,
                     }]},
-                    {"id": "en-dub", "kind": "audio", "language": "en", "order": 1, "clips": [{
+                    {"id": "en-dub", "kind": "audio", "language": "en-US", "order": 1, "clips": [{
                         "id": "en-clip", "asset_id": "en-asset",
                         "source_in_ms": 0, "source_out_ms": 1000,
                         "timeline_start_ms": 0, "rate": 1.0,
                     }]},
-                    {"id": "ja-dub", "kind": "audio", "language": "ja", "order": 2, "clips": [{
+                    {"id": "ja-dub", "kind": "audio", "language": "ja-JP", "order": 2, "clips": [{
                         "id": "ja-clip", "asset_id": "ja-asset",
                         "source_in_ms": 0, "source_out_ms": 2000,
                         "timeline_start_ms": 0, "rate": 1.0,
@@ -300,7 +300,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 ],
             }
             assets = {"image-asset": str(image_path), "en-asset": str(en_path), "ja-asset": str(ja_path)}
-            for locale, expected in (("en", 1.0), ("ja", 2.0), ("fr", 1.0)):
+            for locale, expected in (("en-US", 1.0), ("ja-JP", 2.0), ("fr-FR", 1.0)):
                 output = Path(directory) / f"locale-{locale}.mp4"
                 render_studio_timeline(project, assets, str(output), caption_language=locale)
                 rendered = VideoFileClip(str(output))
