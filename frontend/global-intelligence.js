@@ -732,7 +732,7 @@
         const sourceName = entry.source_name || tr("출처 미확인");
         const isSourceObservation = entry.timestamp_basis === "source_observed_at" && Number.isFinite(entry._time);
         const timestampBasisLabel = isSourceObservation
-          ? "출처 관측 시각"
+          ? tr("출처 관측 시각")
           : entry.timestamp_basis === "signal_record_created_at"
             ? tr("신호 저장 시각 · 출처 관측 시각 미제공")
             : tr("혼합 시간 기준 · 관측 시각 비교 불가");
@@ -749,7 +749,7 @@
         const elapsedLabel = elapsedMinutes === null ? "" : elapsedMinutes < 60
           ? ` · ${tr("기준 기록 이후 ")}${elapsedMinutes}${tr("분")}`
           : ` · ${tr("기준 기록 이후 ")}${(elapsedMinutes / 60).toFixed(1)}${tr("시간")}`;
-        return `<article class="ngi-evidence-event${firstInMarket ? " is-market-first" : ""}${isEarliestRecord ? " is-earliest-record" : ""}" data-evidence-index="${index}" data-evidence-region="${esc(code)}"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}${isEarliestRecord ? '`<em class="ngi-earliest-label"> · ${esc(tr("최초 관측"))}</em>` : ""}</strong><small>${esc(sourceName)} · ${esc(timestampBasisLabel)} · ${esc(sequenceLabel)}${esc(elapsedLabel)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr("근거 ↗"))}</a>` : '`<span class="ngi-evidence-no-link">${esc(tr("링크 미제공"))}</span>`}</article>`;
+        return `<article class="ngi-evidence-event${firstInMarket ? " is-market-first" : ""}${isEarliestRecord ? " is-earliest-record" : ""}" data-evidence-index="${index}" data-evidence-region="${esc(code)}"><time datetime="${esc(recordedAt)}">${esc(recordedTimeLabel(recordedAt))}</time><div><strong>${esc(marketName)} · ${esc(code)}${isEarliestRecord ? "<em class=\"ngi-earliest-label\"> · " + esc(tr("최초 관측")) + "</em>" : ""}</strong><small>${esc(sourceName)} · ${esc(timestampBasisLabel)} · ${esc(sequenceLabel)}${esc(elapsedLabel)}</small></div>${sourceUrl ? `<a href="${esc(sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr("근거 ↗"))}</a>` : "<span class=\"ngi-evidence-no-link\">" + esc(tr("링크 미제공")) + "</span>"}</article>`;
       }).join("");
       const nodes = marketNames.map((market) => {
         const coverageText = market.status ? coverageLabel(market.status) : tr("커버리지 미확인");
