@@ -32,9 +32,11 @@ _CATEGORY_TERMS = {
         "人工知能", "生成AI", "チャットGPT", "ロボット", "テクノロジー", "スマートフォン",
     ),
     "travel_lifestyle": (
-        "travel", " 여행", "여행", "hotel", "cafe", "lifestyle", "일상", "브이로그",
-        "캠핑", "인테리어", "집꾸미기",
+        "travel", "여행", "hotel", "cafe", "lifestyle", "daily life", "vlog", "camping", "interior",
+        "home organization", "room makeover", "desk setup", "cleaning routine",
+        "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "운동 루틴",
         "旅行", "旅", "ホテル", "カフェ", "ライフスタイル", "日常", "Vlog", "キャンプ", "インテリア",
+        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン",
     ),
     "sports_gaming": (
         "football", "basketball", "baseball", "soccer", "gaming", "game",
@@ -43,8 +45,10 @@ _CATEGORY_TERMS = {
     ),
     "knowledge_discovery": (
         "science", "space", "history", "fact", "discovery", "experiment",
-        "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견",
-        "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見",
+        "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견", "공부법", "공부 팁", "생산성",
+        "언어 학습", "코딩 강좌", "사용법", "튜토리얼",
+        "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見", "勉強法", "学習", "生産性",
+        "語学学習", "プログラミング", "使い方", "チュートリアル",
     ),
     "people_culture": (
         "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
@@ -58,8 +62,10 @@ _CATEGORY_TERMS = {
     ),
     "entertainment": (
         "meme", "funny", "comedy", "prank", "challenge", "dance", "viral trend",
-        "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전",
-        "ミーム", "面白い", "お笑い", "ドッキリ", "チャレンジ", "ダンス", "流行",
+        "밈", "웃긴", "코미디", "몰카", "챌린지", "댄스", "반전", "asmr", "에이에스엠알",
+        "힐링 영상", "만족 영상", "리액션", "반응 영상",
+        "ミーム", "面白い", "お笑い", "ドッキリ", "チャレンジ", "ダンス", "流行", "ASMR",
+        "癒やし動画", "リアクション", "気持ちいい動画",
     ),
 }
 
