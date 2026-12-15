@@ -10,7 +10,7 @@ from video_encoding import write_video_with_fallback
 
 def _font(language: str, size: int):
     from PIL import ImageFont
-    lang = str(language or "ko").split("-")[0].lower()
+    lang = str(language or "ko").replace("_", "-").split("-")[0].lower()
     patterns = (
         ["/usr/share/fonts/**/NotoSansCJK*.ttc", "/usr/share/fonts/**/NotoSansJP*.otf"]
         if lang == "ja" else
