@@ -32,17 +32,21 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('.ngi-gdelt-item', self.css)
         self.assertIn('@media(max-width:680px)', self.css)
 
-    def test_all_static_global_intelligence_tr_labels_are_localized(self):
+        def test_all_static_global_intelligence_tr_labels_are_localized(self):
         sources = {
             json.loads('"' + match.group(1) + '"')
             for match in re.finditer(r'\btr\("((?:\\.|[^"\\])*)"\)', self.js)
         }
         self.assertGreater(len(sources), 0)
+        dictionary_line = next(
+            line for line in self.i18n.splitlines()
+            if line.strip().startswith("const dictionaries=")
+        )
+        dictionaries = json.loads(dictionary_line.strip().split("=", 1)[1].rstrip(";"))
         for source in sorted(sources):
-            key = json.dumps(source, ensure_ascii=False)
             with self.subTest(source=source):
-                self.assertIn("dictionaries.en[" + key + "]", self.i18n)
-                self.assertIn("dictionaries.ja[" + key + "]", self.i18n)
+                self.assertIn(source, dictionaries["en"])
+                self.assertIn(source, dictionaries["ja"])
 
     def test_global_intelligence_map_copy_has_english_and_japanese_translations(self):
         dictionary = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
