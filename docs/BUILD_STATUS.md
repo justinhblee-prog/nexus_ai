@@ -1,3 +1,13 @@
+## Global Intelligence NAVER on-demand country lookup browser verification — 2026-12-15
+
+- Extended the hosted global-intelligence browser smoke with a mocked NAVER DataLab endpoint. Selecting a country alone is asserted to make zero NAVER requests; clicking the selected-country NAVER action makes exactly one request.
+- The browser test verifies query groups are bounded to 1–5 non-empty observed-market terms, the request covers the trailing 30 local calendar days with daily granularity, the response is shown as a per-group relative index, and the world map remains mounted.
+- No real NAVER credentials or provider network calls were used; the test response is intercepted. NAVER remains disabled by default and its optional API adapter still requires explicit configuration and the durable monthly budget guard.
+- Exact verified code head: `fa2784a9cea527d919c47793d6b8b4770af7b2d0`; GitHub Actions run `49438888796`: SUCCESS. Workspace browser smoke, Studio/OAuth checks, trend-to-Studio handoff, human approval flow, mobile viewports, and static preview validation passed.
+- No production deploy, merge, live DB mutation, worker activation, or provider upload/post.
+
+---
+
 ## YouTube OAuth connect handoff browser coverage — 2026-12-15
 
 - Extended the hosted OAuth browser smoke to click the authenticated Settings > YouTube account connect control, call the workspace-scoped connect endpoint, validate the Google Accounts HTTPS handoff, and confirm the returned state parameter reaches the provider URL.
