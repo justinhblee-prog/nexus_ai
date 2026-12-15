@@ -2552,3 +2552,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Added regression coverage for revoked delegator authority, valid country/category-scoped delegation, and self-approval prevention. Updated the approval-policy source contract to assert the new guards.
 - Exact-head GitHub Actions run `49428108962`: `change-scope` SUCCESS; application compile SUCCESS; regression tests SUCCESS; safe 30-output benchmark dry run SUCCESS. No live Supabase changes or worker activation.
 - PR #175 remains OPEN / DRAFT / UNMERGED; no merge, main write, deployment, paid upgrade, or publishing.
+
+## HOSTED-TREND-WORKER-EMPTY-SUCCESSFUL-SOURCE-CLEANUP-20261215
+
+- **Status: VERIFIED — exact-head Python regression validation SUCCESS at `8396c758b6831f35b22df553c683f5fa82869a28`.**
+- Fixed stale-signal cleanup to run for every source/market explicitly reported successful by the completed scan, even when that source legitimately returns zero current rows. Previously the cleanup set was derived from the current payload, so an empty successful source could leave older signals visible indefinitely.
+- Added regression coverage for a successful KR source with zero recommendation rows; verifies that persistence still invokes scoped stale-signal cleanup using the scan's start timestamp.
+- Code commit: `b0a406d293766e9ee97cb64503609206f920456b`; regression commit: `6a4573f41599c0748bacf02cb66d4921d46b091e`.
+- Exact-head GitHub Actions run `49430298818`: change-scope SUCCESS; application compile SUCCESS; **1,376 regression tests SUCCESS** (17 skipped); safe 30-output benchmark dry run SUCCESS. Render integration and Windows backup/restore were skipped by change-scope because this batch only changes the collector persistence logic and tests; neither unrelated suite was rerun.
+- No collector activation, live Supabase writes, provider collection, migration, publishing, deployment, merge, or paid infrastructure.
+- PR #175 remains OPEN / DRAFT / UNMERGED.
