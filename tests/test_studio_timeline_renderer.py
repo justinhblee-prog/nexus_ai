@@ -437,5 +437,74 @@ class StudioTimelineRendererTests(unittest.TestCase):
             self.assertEqual(factory.call_args.args[1], "ja")
     
 
+    def test_generated_voice_is_mixed_with_timeline_audio_track(self):
+        import numpy as np
+        from moviepy import VideoFileClip
+
+        with tempfile.TemporaryDirectory() as directory:
+            image_path = Path(directory) / "source.png"
+            music_path = Path(directory) / "music.wav"
+            voice_path = Path(directory) / "voice.wav"
+            output_path = Path(directory) / "voice-and-music.mp4"
+            Image.new("RGB", (360, 640), (30, 90, 150)).save(image_path)
+
+            sample_rate = 22050
+            def write_tone(path, frequency, duration, amplitude=0.15):
+                samples = np.arange(round(sample_rate * duration), dtype=np.float64) / sample_rate
+                signal = np.sin(2 * np.pi * frequency * samples) * amplitude
+                pcm = np.clip(signal * 32767, -32768, 32767).astype("<i2")
+                with wave.open(str(path), "wb") as audio:
+                    audio.setnchannels(1)
+                    audio.setsampwidth(2)
+                    audio.setframerate(sample_rate)
+                    audio.writeframes(pcm.tobytes())
+
+            write_tone(music_path, 880, 1.2)
+            write_tone(voice_path, 440, 1.4)
+            project = {
+                "schema_version": 1, "project_id": "voice-mix-test", "revision": 1,
+                "profile": {"width": 360, "height": 640, "fps_num": 12, "fps_den": 1},
+                "duration_ms": 1200,
+                "tracks": [
+                    {"id": "image-track", "kind": "image", "order": 0, "clips": [{
+                        "id": "image-clip", "asset_id": "image-asset",
+                        "source_in_ms": 0, "source_out_ms": 1200,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                    {"id": "music-track", "kind": "audio", "order": 1, "clips": [{
+                        "id": "music-clip", "asset_id": "music-asset",
+                        "source_in_ms": 0, "source_out_ms": 1200,
+                        "timeline_start_ms": 0, "rate": 1.0,
+                    }]},
+                ],
+            }
+            render_studio_timeline(
+                project,
+                {"image-asset": str(image_path), "music-asset": str(music_path)},
+                str(output_path),
+                voice_audio_path=str(voice_path),
+            )
+
+            rendered = VideoFileClip(str(output_path))
+            try:
+                self.assertIsNotNone(rendered.audio)
+                self.assertAlmostEqual(rendered.duration, 1.4, delta=0.18)
+                audio = rendered.audio.to_soundarray(fps=sample_rate)
+                mono = audio.mean(axis=1) if audio.ndim > 1 else audio
+                start, end = round(sample_rate * 0.2), round(sample_rate * 1.0)
+                segment = mono[start:end]
+                spectrum = np.abs(np.fft.rfft(segment * np.hanning(len(segment))))
+                frequencies = np.fft.rfftfreq(len(segment), d=1 / sample_rate)
+
+                def tone_energy(target):
+                    band = (frequencies >= target - 12) & (frequencies <= target + 12)
+                    return float(spectrum[band].max())
+
+                self.assertGreater(tone_energy(440), 10)
+                self.assertGreater(tone_energy(880), 10)
+            finally:
+                rendered.close()
+
+
 if __name__ == "__main__":
     unittest.main()
