@@ -11,12 +11,16 @@ Social connections and publishing destinations are scoped to the workspace. Prov
 | Platform | Account connection | Multiple accounts | Publishing status |
 | --- | --- | --- | --- |
 | YouTube | Google Web OAuth | Supported by the workspace connection model | Integrated private-upload workflow; final human approval and privacy verification remain required |
-| TikTok | TikTok Login Kit Web OAuth v2 | Supported by the workspace connection model | Owner/admin-triggered Creator Inbox transfer is wired through the hosted UI/API with per-transfer consent, provider-bound credential refresh, signed-media \`PULL_FROM_URL\`, durable idempotency/uncertain-outcome ledger, rate budgets, status reconciliation, and delivery history. Requires Content Posting API \`video.upload\` approval, creator scope consent, and operator configuration. Not Direct Post; not a background/scheduled worker |
+| TikTok | Backend OAuth/Creator Inbox capability retained but dormant in the current product UI | Not exposed in the current YouTube-only workspace UI | Not available to users in this release. The UI hides TikTok account connection and Creator Inbox controls; no TikTok inbox loader is invoked. Backend capability code remains isolated for a later, explicitly approved product release. |
 | Instagram | Not enabled | Schema/catalog prepared | Planned; Meta app and Instagram publishing permissions required |
 | Facebook | Not enabled | Schema/catalog prepared | Planned; Meta Page and Reels permissions required |
 | LinkedIn | Not enabled | Schema/catalog prepared | Planned; LinkedIn app and posting permissions required |
 
 The provider catalogue must never mark a provider connectable unless its server-side OAuth adapter is implemented and the required environment variables are present. A connected account does not imply that the corresponding publishing API has been approved.
+
+### Current release surface (2026-12-15)
+
+The current NEXUS workspace release exposes YouTube account connection and publishing only. TikTok Creator Inbox implementation remains in the repository as dormant backend capability, but TikTok account connection, inbox review, and transfer controls are hidden and are not automatically loaded by the workspace UI. Do not describe TikTok as a currently available customer workflow until the product owner explicitly re-enables it and its separate provider-approval gates are satisfied.
 
 ### TikTok Creator Inbox delivery boundary
 
