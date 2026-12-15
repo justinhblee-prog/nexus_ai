@@ -54,10 +54,10 @@ def test_navigation_layouts_only_change_navigation_placement():
     ):
         assert selector in source
     for label in (
-        "A · 왼쪽 사이드바",
-        "B · 상단 내비게이션",
-        "C · 컴팩트 아이콘 레일",
-        "D · 오른쪽 사이드바",
+        "A · Intelligence · 왼쪽 사이드바",
+        "B · Creator · 상단 내비게이션",
+        "C · Global Analytics · 컴팩트 아이콘 레일",
+        "D · Executive · 오른쪽 사이드바",
     ):
         assert label in source
     assert "승인된 Editorial Dark Intelligence 디자인은 고정하고 메뉴 위치만 변경합니다." in source
