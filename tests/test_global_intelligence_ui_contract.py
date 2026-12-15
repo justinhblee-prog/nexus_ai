@@ -1206,3 +1206,11 @@ def test_propagation_timeline_localized_markup_interpolates_translations():
     assert "'<span class=" not in source
     assert "'<em class=" not in source
 
+def test_propagation_route_summary_uses_locale_dictionary():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    for label in ("출처 연결", "개 근거", "문서화된 연관 관계", "전체"):
+        assert f'tr("{label}")' in source
+        assert f'dictionaries.en["{label}"]' in locale
+        assert f'dictionaries.ja["{label}"]' in locale
+
