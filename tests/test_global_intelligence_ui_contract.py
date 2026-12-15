@@ -1165,3 +1165,9 @@ def test_global_intelligence_section_accessible_names_follow_active_locale():
         assert f'tr("{label}")' in source
         assert f'dictionaries.en["{label}"]' in locale
         assert f'dictionaries.ja["{label}"]' in locale
+
+
+def test_naver_country_lookup_button_fails_closed_when_optional_provider_is_disabled():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert "const naverGateEnabled = data.naver_datalab_enabled === true;" in source
+    assert 'data-naver-datalab ${naverGateEnabled && selectedMarketFreshTrends.length ? "" : "disabled"}' in source
