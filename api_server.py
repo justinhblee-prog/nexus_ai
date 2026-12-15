@@ -4684,6 +4684,9 @@ def auto_produce_top_trends(count=3):
         if queued_count >= count:
             break
         topic = trend["topic"]
+        classification = classify_shorts_topic(topic)
+        if classification["content_category"] == "public_interest":
+            continue
         channel = trend["matched_channel"]
         if topic in produced or topic in queued:
             continue
