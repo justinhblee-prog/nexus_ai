@@ -1014,6 +1014,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_new_shorts_interest_categories_are_rendered_and_localized(self):
         for category_id, korean_label in (
+            ("movies_anime_tv", "영화·애니·TV"),
             ("family_parenting", "가족·육아"),
             ("business_finance", "비즈니스·금융"),
             ("automotive", "자동차"),
@@ -1022,7 +1023,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
                 self.assertIn(f'{category_id}: "{korean_label}"', self.js)
                 self.assertIn(korean_label, self.i18n)
         dictionaries = parse_locale_dictionaries(self.i18n)
-        for korean_label in ("가족·육아", "비즈니스·금융", "자동차"):
+        for korean_label in ("영화·애니·TV", "가족·육아", "비즈니스·금융", "자동차"):
             with self.subTest(label=korean_label):
                 self.assertIn(korean_label, dictionaries["en"])
                 self.assertIn(korean_label, dictionaries["ja"])
