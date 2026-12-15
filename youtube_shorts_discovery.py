@@ -42,13 +42,16 @@ def parse_iso8601_duration(value: Any) -> int | None:
 
 
 def _nonnegative_int(value: Any) -> int | None:
+    """Parse provider counters without truncating floats or coercing booleans."""
     if isinstance(value, bool):
         return None
-    try:
-        result = int(value)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    return result if result >= 0 else None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    if isinstance(value, str):
+        normalized = value.strip()
+        if re.fullmatch(r"[0-9]+", normalized):
+            return int(normalized)
+    return None
 
 
 def fetch_market_shorts(region: str, *, api_key: str | None = None,
