@@ -82,4 +82,15 @@
   dictionaries.en["Interactive world market map"]="Interactive world market map";
   dictionaries.ja["Interactive world market map"]="世界市場マップ";
 
+  // Localize the global map's remaining static headings and geographic region labels.
+  dictionaries.en["GLOBAL MARKET MAP"]="GLOBAL MARKET MAP";
+  dictionaries.ja["GLOBAL MARKET MAP"]="グローバル市場マップ";
+  dictionaries.en["MARKET INTELLIGENCE"]="MARKET INTELLIGENCE";
+  dictionaries.ja["MARKET INTELLIGENCE"]="市場インテリジェンス";
+  dictionaries.en["Interactive global market collection map"]="Interactive global market collection map";
+  dictionaries.ja["Interactive global market collection map"]="インタラクティブな世界市場収集マップ";
+  dictionaries.ja["AMERICAS"]="南北アメリカ";
+  dictionaries.ja["EUROPE / AFRICA"]="ヨーロッパ／アフリカ";
+  dictionaries.ja["ASIA PACIFIC"]="アジア太平洋";
+
 })();
