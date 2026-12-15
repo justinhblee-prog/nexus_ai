@@ -2629,3 +2629,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 - Follow-up: extracted a shared `uploadStudioAssetDirect` helper and routed generated dubbing audio through the same signed TUS path; only local WhisperX ASR continues to use multipart form data, and it posts to loopback rather than Vercel. Added a static UI contract guarding the TUS route, 6 MiB chunking, signed header, retry policy, and dubbing integration.
 - Follow-up commits: 17ee9a588efba1d857238bbcc9a2d8d1ee3eced8, be126839ababb854e1685da7741e429f5fbeb651, and a2741029289b9c1a0db149aa23718112ccb3f8ef.
+
+
+## 2026-12-15 — Studio TUS upload verification cleanup
+
+- Follow-up code commit: `297442a8881df3019fdc725d84ada454a9b80163`; regression test commit: `de2628af95881aab7e923ba2977b584fa8d06a52`.
+- If trusted Storage metadata lookup or bounded object-signature verification fails after a TUS transfer, the completion endpoint now attempts to delete only the exact ticket-scoped Storage object before returning HTTP 502. Cleanup failure is logged without exposing the storage key.
+- Added regression coverage for transient metadata lookup and signature-read failures; both assert that the exact pending object is cleaned and asset registration RPC is not called.
+- Exact-head GitHub Actions push run `49450774068`: change-scope SUCCESS; validate SUCCESS; **1,393 tests passed** (18 skipped by suite policy); module compilation, declared Vercel runtime dependency smoke test, and safe 30-output benchmark dry run SUCCESS (`publishing_performed=false`).
+- Playwright/browser automation, render integration, and Windows encrypted backup/restore were skipped by path filtering. No real Supabase Storage transfer, live DB mutation, or account-level browser E2E is claimed.
+- No Vercel deployment, merge, main-branch write, worker activation, provider upload/publication, force-push, or history rewrite. PR #175 remains OPEN / DRAFT / UNMERGED.
