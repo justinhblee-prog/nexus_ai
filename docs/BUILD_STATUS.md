@@ -1,3 +1,13 @@
+## YouTube OAuth connect handoff browser coverage — 2026-12-15
+
+- Extended the hosted OAuth browser smoke to click the authenticated Settings > YouTube account connect control, call the workspace-scoped connect endpoint, validate the Google Accounts HTTPS handoff, and confirm the returned state parameter reaches the provider URL.
+- Existing OAuth return coverage remains in the same browser flow: cross-tab session restoration, connected channel inventory, and Studio handoff. YouTube-only account surface and hidden TikTok workflow remain asserted.
+- Exact verified code head: `622dba9243edccd2414726d8e1403c2f38f1eeda`; GitHub Actions run `49437898959`: SUCCESS. Static preview browser interaction suite passed, including OAuth start, account inventory, mobile layouts, Studio voice preview, private media lifecycle, trend-to-Studio handoff, and human approval flow.
+- No provider credentials were used; OAuth provider navigation was intercepted with a test fixture. No real account authorization or upload occurred.
+- No production deploy, merge, live DB mutation, worker activation, or provider upload/post.
+
+---
+
 ## Hosted YouTube account-connect API verification — 2026-12-15
 
 - Added direct API regression coverage for the hosted YouTube OAuth connect route.
