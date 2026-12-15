@@ -231,7 +231,8 @@ class HostedApprovalApiTests(unittest.TestCase):
             [{"scope": {"countries": ["KR"], "categories": ["technology"],
                         "platforms": ["youtube"], "channels": []},
               "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
-              "revoked_at": None}],
+              "revoked_at": None, "delegator_user_id": DELEGATE_ID}],
+            [{"user_id": DELEGATE_ID, "role": "admin"}],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
             self.api, "_require_workspace_member", return_value="editor"
@@ -241,6 +242,41 @@ class HostedApprovalApiTests(unittest.TestCase):
             )
         self.assertTrue(result["items"][0]["can_review"])
         self.assertFalse(result["items"][1]["can_review"])
+
+    def test_trend_queue_revalidates_delegator_role_before_granting_review(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"approval_id": "kr-technology", "region": "KR", "category": "Technology",
+              "requested_by": DELEGATE_ID, "status": "pending"}],
+            [{"trend_approval_mode": "delegated", "prevent_self_approval": True}],
+            [{"scope": {"countries": ["KR"], "categories": ["technology"]},
+              "expires_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+              "revoked_at": None, "delegator_user_id": DELEGATE_ID}],
+            [],  # The delegator has since lost owner/admin membership.
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ):
+            result = self.api.hosted_trend_approvals_list(
+                WORKSPACE_ID, self.request(method="GET"), status="pending"
+            )
+        self.assertFalse(result["items"][0]["can_review"])
+        self.assertEqual(client.select.call_args_list[-1].args[0], "workspace_members")
+
+    def test_trend_queue_prevents_self_approval_when_policy_requires_it(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"approval_id": "own-request", "region": "KR", "category": "Technology",
+              "requested_by": USER_ID, "status": "pending"}],
+            [{"trend_approval_mode": "required", "prevent_self_approval": True}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="owner"
+        ):
+            result = self.api.hosted_trend_approvals_list(
+                WORKSPACE_ID, self.request(method="GET"), status="pending"
+            )
+        self.assertFalse(result["items"][0]["can_review"])
 
     def test_trend_queue_does_not_grant_delegated_review_in_required_mode(self):
         client = Mock()
