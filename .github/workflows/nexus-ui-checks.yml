@@ -21,6 +21,7 @@ on:
       - "feat/shorts-interest-ui-verify-20261215"
       - "feat/shorts-interest-filters-20261215"
       - "fix/shorts-public-interest-queue-gate-20261215"
+      - "feat/shorts-interest-discovery-coverage-20261215"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -35,6 +36,7 @@ on:
       - "feat/shorts-interest-filters-20261215"
       - "fix/shorts-public-interest-queue-gate-20261215"
       - "feat/shorts-interest-discovery-coverage-20261215"
+      - "fix/youtube-shorts-metric-integrity-20261215"
 jobs:
   validate:
     runs-on: ubuntu-latest
