@@ -1,3 +1,15 @@
+## NEXUS-PR187-EXACT-HEAD-RECONCILIATION-20261216
+
+- **Status: VERIFIED.** PR #187 branch `feat/map-first-dashboard-forwardport-20261215`, current branch HEAD `05cc5255690afce8c23ab7513c34f6c1fec50851`.
+- Reconciled the earlier figurative Korean term-guard code/test HEAD `2064176347a2c33e1489d235b0a1b36edb6218af` against the current PR head. The exact code/test SHA has all four required workflows **SUCCESS**: NEXUS validation, NEXUS UI/runtime, Graphify, and isolated Supabase migration validation.
+- The current PR head also has all four workflows **SUCCESS**: NEXUS validation, NEXUS UI/runtime, Graphify, and isolated Supabase migration validation.
+- No additional Windows backup/browser reruns were initiated; no duplicate classifier or YouTube counter changes were made.
+- **Preview:** Vercel bot reports a READY branch Preview at `https://neural-network-git-feat-map-first-dashb-b8ea65-justinhblee-9540.vercel.app`. Treat it as a visual review link, not proof of a current exact-HEAD production release. The free deployment quota rejection and unrelated Cloudflare Workers Builds failure are not code-test failures. No retry, paid upgrade, or Cloudflare deployment was attempted.
+- **Next acceptance:** authenticated Studio save/reload and private-media lifecycle; reproduce the reported authenticated Global Intelligence HTTP 400 on a current Preview; separately approved live Supabase migration/worker activation; user-device local speech/GPU acceptance; private-only YouTube E2E with explicit authorization. Human approval remains mandatory before publishing.
+- **Safety:** Draft/Open/Unmerged; no merge, main write, force-push, history rewrite, live DB mutation, worker activation, provider upload/publication, Production deployment, or paid upgrade.
+
+---
+
 ## NEXUS-SHORTS-FIGURATIVE-KOREAN-TERM-GUARD-20261216
 
 - **Status: VERIFIED — code/test exact-head CI passed; ledger-only follow-up is documentation-only.** PR #187, branch `feat/map-first-dashboard-forwardport-20261215`, code/test HEAD `2064176347a2c33e1489d235b0a1b36edb6218af`.
