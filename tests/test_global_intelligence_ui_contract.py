@@ -1203,6 +1203,6 @@ def test_propagation_timeline_localized_markup_interpolates_translations():
     assert '? tr("출처 관측 시각")' in source
     assert 'esc(tr("최초 관측")) + "</em>"' in source
     assert 'esc(tr("링크 미제공")) + "</span>"' in source
-    assert "'<span class=\\"ngi-evidence-no-link\\">' not in source
-    assert "'<em class=\\"ngi-earliest-label\\">' not in source
+    assert "'<span class=" not in source
+    assert "'<em class=" not in source
 
