@@ -1251,4 +1251,4 @@ dictionaries.en["1차 승인 요청"] = "Request initial approval";
   dictionaries.ja["수집 출처"] = "収集元";
   dictionaries.en["신호 저장 시각 · 출처 관측 시각 미제공"] = "Signal record time · source observation time unavailable";
   dictionaries.ja["신호 저장 시각 · 출처 관측 시각 미제공"] = "シグナル保存時刻・情報源の観測時刻は未提供";
-})();提供";
+})();
