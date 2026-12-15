@@ -14,7 +14,7 @@ def parse_locale_dictionaries(content):
     )
     dictionaries = json.loads(dictionary_line.strip().split("=", 1)[1].rstrip(";"))
     assignment_pattern = re.compile(
-        r'dictionaries\\.(en|ja)\\[("(?:\\\\.|[^"\\\\])*")\\]\\s*=\\s*("(?:\\\\.|[^"\\\\])*")\\s*;'
+        r'dictionaries\.(en|ja)\[("(?:\\.|[^"\\])*")\]\s*=\s*("(?:\\.|[^"\\])*")\s*;'
     )
     for match in assignment_pattern.finditer(content):
         dictionaries[match.group(1)][json.loads(match.group(2))] = json.loads(match.group(3))
