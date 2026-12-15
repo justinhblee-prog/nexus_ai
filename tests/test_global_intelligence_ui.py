@@ -200,14 +200,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('url.protocol !== "https:"', self.js)
         self.assertIn(r'/[\u0000-\u001f\u007f]/.test(value)', self.js)
 
-    def test_each_reference_theme_has_a_distinct_dashboard_composition(self):
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn(f':root[data-theme="{theme}"] .ngi-shell', self.css)
-            self.assertIn(f':root[data-theme="{theme}"] .ngi-grid', self.css)
-        self.assertIn(':root[data-theme="spotify"] .ngi-pipeline', self.css)
-        self.assertIn(':root[data-theme="pinterest"] .ngi-market-grid', self.css)
-        self.assertIn(':root[data-theme="runwayml"] .ngi-kpis', self.css)
-        self.assertIn(':root[data-theme="apple"] .ngi-header', self.css)
+    def test_four_product_layouts_have_distinct_navigation_presets(self):
+        workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        for layout in ("intelligence", "creator", "global", "operations"):
+            self.assertIn(f'data-layout-choice="{layout}"', workspace)
+            self.assertIn(f'<option value="{layout}">', workspace)
+        self.assertIn("document.documentElement.dataset.layout=layout", workspace)
+        self.assertIn(":root[data-layout=\"operations\"]", workspace)
 
     def test_studio_exposes_script_storyboard_voice_and_caption_editing_workspace(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
@@ -246,7 +245,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("max-width: 100%", self.css)
         self.assertIn("overflow-wrap: anywhere", self.css)
 
-    def test_header_exposes_four_navigation_placements_and_reference_theme_selector(self):
+    def test_header_exposes_four_product_layouts_and_fixed_nexus_theme(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
         self.assertIn('id="header-layout"', workspace)
         self.assertIn('aria-label="빠른 레이아웃 전환"', workspace)
@@ -254,12 +253,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIsNotNone(layout)
         self.assertEqual(re.findall(r'<option value="([^"]+)"', layout.group(0)),
                          ["intelligence", "creator", "global", "operations"])
-        self.assertIn('id="header-theme"', workspace)
-        theme = re.search(r'<select id="header-theme".*?</select>', workspace, re.S)
-        self.assertIsNotNone(theme)
-        self.assertEqual(re.findall(r'<option value="([^"]+)"', theme.group(0)),
-                         ["spotify", "pinterest", "runwayml", "apple"])
+        for label in ("A · Intelligence", "B · Creator", "C · Global Analytics", "D · Executive"):
+            self.assertIn(label, workspace)
+        self.assertNotIn('id="header-theme"', workspace)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", workspace)
+        self.assertIn("style.setProperty('--accent','#4d8dff')", workspace)
 
     def test_world_map_has_visible_landmass_and_status_specific_markers(self):
         self.assertIn(".ngi-landmass path", self.css)
@@ -592,11 +591,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("function go(name)", workspace)
         self.assertIn("window.scrollTo({top:0,behavior:'auto'})", workspace)
         self.assertIn('id="header-layout"', workspace)
-        self.assertIn('id="header-theme"', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn(f'<option value="{layout}">', workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn(f'<option value="{theme}">', workspace)
+        for label in ("Intelligence", "Creator", "Global Analytics", "Executive"):
+            self.assertIn(label, workspace)
 
     def test_hosted_job_creation_opens_its_studio_project_once(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
