@@ -1214,3 +1214,7 @@ def test_propagation_route_summary_uses_locale_dictionary():
         assert f'dictionaries.en["{label}"]' in locale
         assert f'dictionaries.ja["{label}"]' in locale
 
+def test_naver_prompt_requires_fresh_market_trends():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'tr(selectedMarketFreshTrends.length ? "조회하면 최근 30일의 검색 관심도 상대지수를 표시합니다." : "비교할 최신 관측 트렌드가 없어 조회할 수 없습니다.")' in source
+
