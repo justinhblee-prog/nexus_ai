@@ -650,6 +650,9 @@ body{ text-rendering:optimizeLegibility; }
 .nexus-network-loading-bar:after{content:"";display:block;width:34%;height:100%;background:linear-gradient(90deg,transparent,#63d9ff,transparent);animation:nexus-network-progress 1.15s ease-in-out infinite}
 @keyframes nexus-network-progress{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
 @media(prefers-reduced-motion:reduce){.nexus-network-loading-bar:after{animation:none;width:100%;opacity:.8}}
+
+/* Final brand lock: mode-specific legacy selectors may not recolor or retype the header. */
+:root[data-layout] .top .eyebrow{color:var(--accent);font-family:inherit;letter-spacing:.18em;text-transform:none}
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><span class="nexus-network-loading-bar"></span><b>데이터 불러오는 중…</b></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
