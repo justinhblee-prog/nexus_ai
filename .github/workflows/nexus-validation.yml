@@ -25,7 +25,6 @@ on:
       - fix/youtube-shorts-metric-integrity-20261215
       - fix/youtube-counter-size-bound-20261215
       - feat/shorts-sports-interest-expansion-20261216
-      - feat/shorts-interest-depth-sports-games-20261216
   push:
     branches:
       - feat/nexus-global-command-center-20261203
