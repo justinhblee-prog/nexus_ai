@@ -11,9 +11,9 @@ from typing import Any
 # Conservative multilingual terms. Unknown or ambiguous phrases remain reviewable.
 _CATEGORY_TERMS = {
     "animals_nature": (
-        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal",
-        "동물", "고양이", "강아지", "반려견", "반려묘", "야생동물", "자연",
-        "猫", "犬", "子犬", "子猫", "動物", "野生動物", "自然",
+        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal", "pet", "pets", "pet care",
+        "동물", "고양이", "강아지", "반려견", "반려묘", "반려동물", "야생동물", "자연",
+        "猫", "犬", "子犬", "子猫", "動物", "ペット", "野生動物", "自然",
     ),
     "food_cooking": (
         "recipe", "cooking", "food", "먹방", "요리", "레시피", "맛집", "디저트",
@@ -33,15 +33,15 @@ _CATEGORY_TERMS = {
     ),
     "travel_lifestyle": (
         "travel", "여행", "hotel", "cafe", "lifestyle", "daily life", "vlog", "camping", "interior",
-        "home organization", "room makeover", "desk setup", "cleaning routine", "diy", "life hacks", "home improvement",
-        "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "운동 루틴", "셀프 인테리어", "생활 꿀팁", "살림 노하우",
+        "home organization", "room makeover", "desk setup", "cleaning routine", "diy", "life hacks", "home improvement", "parenting", "baby care",
+        "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "운동 루틴", "셀프 인테리어", "생활 꿀팁", "살림 노하우", "육아", "육아템", "아기 돌보기",
         "旅行", "旅", "ホテル", "カフェ", "ライフスタイル", "日常", "Vlog", "キャンプ", "インテリア",
-        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン", "暮らしの知恵", "ライフハック", "DIY",
+        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン", "暮らしの知恵", "ライフハック", "DIY", "育児", "子育て", "赤ちゃん",
     ),
     "sports_gaming": (
-        "football", "basketball", "baseball", "soccer", "gaming", "game",
-        "esports", "스포츠", "축구", "야구", "농구", "게임", "이스포츠",
-        "スポーツ", "サッカー", "野球", "バスケ", "ゲーム", "eスポーツ",
+        "football", "basketball", "baseball", "soccer", "gaming", "game", "fitness", "workout", "gym", "yoga", "pilates", "running", "home workout",
+        "esports", "스포츠", "축구", "야구", "농구", "게임", "이스포츠", "운동", "헬스", "요가", "필라테스", "러닝",
+        "スポーツ", "サッカー", "野球", "バスケ", "ゲーム", "eスポーツ", "筋トレ", "フィットネス", "ヨガ", "ピラティス", "ランニング",
     ),
     "knowledge_discovery": (
         "science", "space", "history", "fact", "discovery", "experiment",
