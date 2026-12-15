@@ -89,6 +89,12 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["shorts_recommendation_status"], "excluded_public_interest")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_figurative_korean_salin_expression_is_not_a_crime_topic(self):
+        result = classify_shorts_topic("살인적인 운동 루틴")
+        self.assertEqual(result["content_category"], "travel_lifestyle")
+        self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+        self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_unknown_topics_require_review_instead_of_guessing(self):
         result = classify_shorts_topic("Unfamiliar emerging phrase")
         self.assertEqual(result["content_category"], "unclassified")
