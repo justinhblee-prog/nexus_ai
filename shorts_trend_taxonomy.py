@@ -34,9 +34,11 @@ _CATEGORY_TERMS = {
     "travel_lifestyle": (
         "travel", "여행", "hotel", "cafe", "lifestyle", "daily life", "vlog", "camping", "interior",
         "home organization", "room makeover", "desk setup", "cleaning routine",
+        "fitness", "workout", "exercise routine", "yoga", "pilates", "gym routine", "gardening", "plant care",
         "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "운동 루틴",
+        "홈트", "헬스", "운동", "요가", "필라테스", "스트레칭", "가드닝", "식물 키우기",
         "旅行", "旅", "ホテル", "カフェ", "ライフスタイル", "日常", "Vlog", "キャンプ", "インテリア",
-        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン",
+        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン", "筋トレ", "運動", "ヨガ", "ピラティス", "ストレッチ", "ガーデニング", "植物の育て方",
     ),
     "sports_gaming": (
         "football", "basketball", "baseball", "soccer", "gaming", "game",
@@ -46,10 +48,11 @@ _CATEGORY_TERMS = {
     "knowledge_discovery": (
         "science", "space", "history", "fact", "discovery", "experiment",
         "study", "study tips", "productivity", "programming", "coding", "tutorial", "how to",
+        "diy", "crafts", "handmade", "crochet", "knitting", "woodworking", "art tutorial",
         "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견", "공부법", "공부 팁", "생산성",
-        "언어 학습", "코딩 강좌", "사용법", "튜토리얼",
+        "언어 학습", "코딩 강좌", "사용법", "튜토리얼", "DIY", "공예", "수공예", "뜨개질", "코바늘", "목공", "만들기",
         "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見", "勉強法", "学習", "生産性",
-        "語学学習", "プログラミング", "使い方", "チュートリアル",
+        "語学学習", "プログラミング", "使い方", "チュートリアル", "手作り", "編み物", "かぎ針編み", "木工", "DIY", "工作",
     ),
     "people_culture": (
         "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
