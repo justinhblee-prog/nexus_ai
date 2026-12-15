@@ -404,7 +404,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(".ngi-evidence-event time", self.css)
 
     def test_selected_trend_exposes_manual_gdelt_lookup_only_when_server_flag_is_enabled(self):
-        self.assertIn('data.gdelt_evidence_enabled ? \'<button type="button" data-gdelt-evidence>', self.js)
+        self.assertIn('data.gdelt_evidence_enabled ? `<button type="button" data-gdelt-evidence>', self.js)
         self.assertIn('onFetchNewsEvidence(trend)', self.js)
         self.assertIn('function render(root, data, onSelect, pipeline = {}, selectedRegion = "", onRegionSelect, onFetchNewsEvidence, mapRoot = root)', self.js)
         self.assertIn('timespan", "7d"', self.js)
@@ -482,7 +482,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('const marketCode = /^[A-Z]{2}$/.test(marketCandidate) ? marketCandidate : "";', self.js)
         self.assertIn('Only ISO-3166 alpha-2 codes may drive map selection', self.js)
         self.assertIn('rawSignals === null || rawSignals === undefined', self.js)
-        self.assertIn('signals === null ? "수치 미제공"', self.js)
+        self.assertIn('market.signals === null ? tr("수치 미제공")', self.js)
         self.assertIn('trend.observed_at || "관측 시각 미제공"', self.js)
         self.assertIn('수집 성공', self.js)
         self.assertIn('.filter((code) => /^[A-Z]{2}$/.test(code))', self.js)
