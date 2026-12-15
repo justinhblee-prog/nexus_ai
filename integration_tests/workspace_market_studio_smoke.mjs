@@ -222,6 +222,10 @@ try {
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
+  // Establish the canonical desktop baseline explicitly; persisted user layout
+  // preferences must not make the initial grid assertion depend on test order.
+  await page.locator("#header-layout").selectOption("intelligence");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
   const fixedThemeBaseline = await page.evaluate(() => {
     // Computed grid tracks may contain spaces inside minmax()/fit-content(); count
     // only top-level whitespace-separated tracks instead of splitting every space.
