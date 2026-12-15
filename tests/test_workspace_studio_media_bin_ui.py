@@ -51,5 +51,23 @@ class StudioMediaBinUiTests(unittest.TestCase):
         self.assertIn("studioMediaAssets.filter", self.workspace)
 
 
+    def test_media_bin_copy_is_translated_for_english_and_japanese(self):
+        i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+        for marker in (
+            '"미디어 보관함"',
+            '"미디어 보관함 검색"',
+            '"비공개 미디어 목록을 불러오는 중…"',
+            '"검색 결과가 없습니다."',
+            '"업로드된 미디어가 없습니다."',
+            'dictionaries.en[source]=values[0]',
+            'dictionaries.ja[source]=values[1]',
+        ):
+            self.assertIn(marker, i18n)
+
+    def test_media_bin_size_format_follows_selected_locale(self):
+        self.assertIn("window.NEXUS_I18N?.getLocale?.()", self.workspace)
+        self.assertIn("{ko:'ko-KR',en:'en-US',ja:'ja-JP'}", self.workspace)
+
+
 if __name__ == "__main__":
     unittest.main()
