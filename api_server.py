@@ -4685,7 +4685,9 @@ def auto_produce_top_trends(count=3):
             break
         topic = trend["topic"]
         classification = classify_shorts_topic(topic)
-        if classification["content_category"] == "public_interest":
+        # Auto-discovery may enqueue only recognizable audience-interest topics.
+        # Unclassified rows remain review candidates, never automatic production picks.
+        if classification["content_category"] in {"public_interest", "unclassified"}:
             continue
         channel = trend["matched_channel"]
         if topic in produced or topic in queued:
