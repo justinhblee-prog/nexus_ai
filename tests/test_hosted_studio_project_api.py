@@ -667,10 +667,13 @@ class HostedStudioProjectApiTests(unittest.TestCase):
                         WORKSPACE_ID, JOB_ID, asset_ticket_id, req, request
                     )
         self.assertEqual(result["asset"]["asset_id"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
-        self.assertEqual(result["asset"]["size_bytes"], 44)
+        self.assertEqual(result["asset"]["size_bytes"], len(uploaded_bytes))
         client.rpc.assert_called_once()
         self.assertEqual(client.rpc.call_args.args[0], "register_hosted_studio_asset")
-        self.assertEqual(client.rpc.call_args.args[1]["p_checksum_sha256"], "a" * 64)
+        self.assertEqual(
+            client.rpc.call_args.args[1]["p_checksum_sha256"],
+            hashlib.sha256(uploaded_bytes).hexdigest(),
+        )
         admin.download_storage_object.assert_called_once()
         admin.delete_storage_object.assert_not_called()
 
@@ -707,12 +710,14 @@ class HostedStudioProjectApiTests(unittest.TestCase):
             [],
         ]
         admin = Mock()
-        admin.get_storage_object_info.return_value = {"size_bytes": 44, "media_type": "video/mp4"}
-        admin.read_storage_object_prefix.return_value = b"not-an-mp4-sign"
+        invalid_bytes = b"not-an-mp4-sign"
+        admin.get_storage_object_info.return_value = {"size_bytes": len(invalid_bytes), "media_type": "video/mp4"}
+        admin.download_storage_object.return_value = invalid_bytes
         request = self.request()
         asset_ticket_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
         req = self.api.HostedStudioAssetUploadCompleteReq(
-            media_type="video/mp4", size_bytes=44, checksum_sha256="b" * 64
+            media_type="video/mp4", size_bytes=len(invalid_bytes),
+            checksum_sha256=hashlib.sha256(invalid_bytes).hexdigest()
         )
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             with patch.object(self.api, "_require_workspace_member", return_value="editor"):
@@ -745,8 +750,8 @@ class HostedStudioProjectApiTests(unittest.TestCase):
                         "Storage metadata temporarily unavailable", 502
                     )
                 else:
-                    admin.read_storage_object_prefix.side_effect = SupabaseAdminError(
-                        "Storage signature read temporarily unavailable", 502
+                    admin.download_storage_object.side_effect = SupabaseAdminError(
+                        "Storage content verification temporarily unavailable", 502
                     )
                 request = self.request()
                 req = self.api.HostedStudioAssetUploadCompleteReq(
