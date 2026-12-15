@@ -1,0 +1,24 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_authenticated_intelligence_api_reads_validated_market_relationships():
+    api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+    rest = (ROOT / "supabase_rest.py").read_text(encoding="utf-8")
+    assert '"public_trend_market_relationships"' in rest
+    assert 'snapshot["relationships"] = relationships' in api
+    assert 'evidence_ids' in api
+    assert 'parsed_evidence_url.scheme.lower() == "https"' in api
+    assert '"created_at": None' in api
+
+
+def test_global_map_draws_only_explicit_evidence_backed_relationships():
+    js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    css = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    assert "data-map-propagation-routes" in js
+    assert "data-map-relationship-evidence" in js
+    assert "evidenceCoversBothEndpoints" in js
+    assert "evidenceMatchesSelectedTrend" in js
+    assert 'relationship?.status === "observed_relationship"' in js
+    assert ".ngi-propagation-route" in css
