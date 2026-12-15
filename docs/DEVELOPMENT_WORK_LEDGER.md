@@ -1,3 +1,16 @@
+## NEXUS-SHORTS-FIGURATIVE-KOREAN-TERM-GUARD-20261216
+
+- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI running.** PR #187, branch `feat/map-first-dashboard-forwardport-20261215`, code/test HEAD `2064176347a2c33e1489d235b0a1b36edb6218af`.
+- **Finding:** the public-interest keyword matcher treated the figurative Korean expression “살인적인” (for example, “살인적인 운동 루틴”) as a crime topic because it matched the substring “살인”.
+- **Change:** added a narrow exception for the established figurative form `살인적(?:인)?`; literal crime terms continue to be excluded. Added a regression asserting “살인적인 운동 루틴” classifies as `travel_lifestyle` and remains a candidate requiring video-performance evidence.
+- **Write set:** `shorts_trend_taxonomy.py`; `tests/test_shorts_trend_taxonomy.py`.
+- **Commits:** implementation `08b8e6b62eca84b8ae38a6fd86e9777b8b4f12ec`; regression test / current HEAD `2064176347a2c33e1489d235b0a1b36edb6218af`.
+- **Verification:** exact-head checks started in run IDs `49576127816` (Python/frontend syntax), `49576128197` (NEXUS validation/UI runtime), `49576127791` (Windows code-only Graphify), and `49576127840` (local Supabase migration validation). At ledger update, core Python/validation/Graphify/migration jobs were still running; browser render and Windows backup jobs were skipped by workflow conditions. Reconcile every result against this exact SHA before marking VERIFIED.
+- **Safety:** no merge, base change, live DB mutation, worker activation, provider upload/publication, Preview retry, Production deployment, paid upgrade, force-push, or history rewrite. Next safe action: inspect exact-head CI and correct any regression before proceeding.
+- **Last updated:** 2026-12-16 KST.
+
+---
+
 ## Authoritative NEXUS integration status — 2026-12-15 — PR #187 exact HEAD
 
 - Canonical repository: `justinhblee-prog/nexus_ai`; active integration PR #187, branch `feat/map-first-dashboard-forwardport-20261215`, exact HEAD `0b393c44819395831c221029a91bad908696b7c0`. PR remains Draft / Open / Unmerged / mergeable. No main write or merge.
