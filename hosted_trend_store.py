@@ -180,7 +180,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     # remain useful for timelines and must not disappear from the dashboard.
     try:
         observation_select = (
-            "observation_id,region,topic,source_name,source_score,source_score_label,source_rank,observed_at,source_url,"
+            "observation_id,region,topic,source_name,source_score,source_score_label,source_rank,observed_at,timestamp_basis,source_url,"
             + _IDENTITY_COLUMNS
         )
         observation_params = {
@@ -202,7 +202,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             legacy_params = dict(observation_params)
             legacy_params["select"] = ",".join(
                 column for column in observation_select.split(",")
-                if not column.startswith("canonical_topic_")
+                if not column.startswith("canonical_topic_") and column != "timestamp_basis"
             )
             observations = _select_bounded_pages(
                 client, "public_trend_signal_observations", legacy_params,
@@ -408,8 +408,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "region": item["region"],
             "source_name": str(item.get("source_name") or "").strip() or None,
             "source_url": item.get("source_url"),
+            "evidence_id": (first_observation or {}).get("observation_id"),
             "recorded_at": (first_observation or {}).get("observed_at") or item.get("created_at"),
-            "timestamp_basis": "source_observed_at" if first_observation and first_observation.get("observed_at") else "signal_record_created_at",
+            "timestamp_basis": (first_observation or {}).get("timestamp_basis") or "unknown",
         })
         if item.get("source_name"):
             bucket["sources"].add(str(item["source_name"]))
@@ -434,6 +435,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "market_count": len(bucket["regions"]),
             "source_count": len(bucket["sources"]),
             "market_evidence": market_evidence,
+            **_cross_market_observation_metrics(market_evidence),
         })
     cross_market_topics.sort(key=lambda entry: (-entry["market_count"], -entry["source_count"], entry["topic"].casefold()))
     # Cross-language groups require explicit canonical IDs and provenance.
@@ -463,8 +465,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "language": identity["canonical_topic_language"],
             "source_name": str(item.get("source_name") or "").strip() or None,
             "source_url": item.get("source_url"),
+            "evidence_id": (latest_observation or {}).get("observation_id"),
             "recorded_at": (latest_observation or {}).get("observed_at") or item.get("created_at"),
-            "timestamp_basis": "source_observed_at" if latest_observation and latest_observation.get("observed_at") else "signal_record_created_at",
+            "timestamp_basis": (latest_observation or {}).get("timestamp_basis") or "unknown",
             "match_method": identity["canonical_topic_match_method"],
             "match_evidence": identity["canonical_topic_evidence"] or None,
             "match_evidence_url": identity["canonical_topic_evidence_url"] or None,
@@ -569,3 +572,37 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "growth_series_available": growth_available,
         "ranking_basis": "source_local_rank",
     }
+
+def _cross_market_observation_metrics(evidence):
+    """Compare first observations only when every represented market shares one clock."""
+    if not isinstance(evidence, (list, tuple)) or not evidence:
+        return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
+    by_market = {}
+    for entry in evidence:
+        if not isinstance(entry, dict):
+            return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
+        region = str(entry.get("region") or "").strip().upper()
+        basis = entry.get("timestamp_basis")
+        stamp = _parse_timestamp(entry.get("recorded_at"))
+        if not region or basis not in {"source_observed_at", "signal_record_created_at"} or stamp is None:
+            return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
+        current = by_market.get(region)
+        if current is None or stamp < current[0]:
+            by_market[region] = (stamp, basis)
+    if len(by_market) < 2 or len({basis for _, basis in by_market.values()}) != 1:
+        return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
+    ordered = sorted((stamp, region) for region, (stamp, _) in by_market.items())
+    earlier_stamp, earlier_market = ordered[0]
+    later_stamp, later_market = ordered[1]
+    elapsed = (later_stamp - earlier_stamp).total_seconds() / 3600
+    return {
+        "first_observation_gap": {
+            "earlier_market": earlier_market,
+            "later_market": later_market,
+            "elapsed_hours": round(elapsed, 1),
+            "basis": next(iter({basis for _, basis in by_market.values()})),
+            "interpretation": "descriptive_only_not_causal",
+        },
+        "first_observation_gap_status": "comparable_timestamp_basis",
+    }
+
