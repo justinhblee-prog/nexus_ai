@@ -2614,3 +2614,15 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact-head push run `49448759664`: validate SUCCESS; **1,387 tests passed** (18 skipped by suite policy); module compilation, declared Vercel runtime dependency smoke test, and safe 30-output benchmark dry run SUCCESS (`publishing_performed=false`).
 - Browser, render integration, and Windows backup/restore jobs were skipped by path filtering; this change does not claim fresh browser or render verification.
 - No live DB change, migration, worker activation, provider call/publication, Vercel deployment, merge, main-branch write, force-push, or history rewrite. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+## 2026-12-15 — Studio direct private resumable media upload
+
+- **Status: IMPLEMENTED — automated validation pending.**
+- Replaced the hosted Studio browser upload path with a short-lived server-authorized Supabase Storage upload token and direct browser-to-private-Storage TUS transfer. Media bytes no longer pass through the Vercel Function request body, avoiding its default 4.5 MB payload ceiling.
+- Added a server-issued upload ticket scoped to workspace membership, editor role, queued job stage, allowed media type, per-file 50 MB ceiling, and current job asset-count/storage quota.
+- Added completion verification using trusted Storage object metadata, exact uploaded byte count, MIME type, and a bounded file-signature read before registering the asset through the existing workspace-scoped RPC. Failed verification attempts clean up the exact pending Storage object.
+- Browser upload now uses 6 MiB TUS chunks, retry delays, progress reporting, a signed upload token, and the existing project-save/cleanup flow. The service-role key remains server-only.
+- Regression tests added for editor authorization, job quota, successful MP4 verification/registration, and rejection/cleanup of mismatched media signatures.
+- Code commits: a0f2f93428f22d43d2387154b215328b61af9382, c5e8c556e4aaa3fc88b4a17bfc648752bc118837, e20da9c93c2451741220bf317bd59adc088b7812, 16c8c7d83762511b3a597cd61346404dc7dff569, e67e9c67b47fdb5f270cae29d98e075c428cacdf, 33f50ad4bc207efbbf30f4a83da9ed993ba6c61e, c468884dfbdbe502a38fbdeb64e5bddbc21556bf, e2fb89ddbf9f0609efe7a53321b5372c8cf29267, and f10a187f03869a4d96d9f173677365d7cc766cd1.
+- Exact-head GitHub Actions workflow-run lookup returned no run. Combined commit status currently shows only a Vercel check failure with build-rate-limit; no Python test or browser result is claimed for this increment.
+- No Vercel deployment, live Supabase migration/write, merge, main-branch write, worker activation, provider upload/publication, or paid upgrade. PR #175 remains OPEN / DRAFT / UNMERGED.
