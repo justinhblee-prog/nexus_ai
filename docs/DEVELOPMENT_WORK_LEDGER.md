@@ -2595,3 +2595,12 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact browser run `49434429493`: browser JavaScript validation SUCCESS; real browser interactions SUCCESS; desktop/mobile screenshots uploaded.
 - Exact Python regression run `49434610612` at `12ad79a81dee575541f3ce836c061329efdc8ab5`: module compilation SUCCESS; full regression suite SUCCESS; safe 30-output benchmark dry run SUCCESS (`publishing_performed=false`).
 - No real account connection, provider OAuth, upload, publication, production deployment, or paid service was invoked. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## 2026-12-15 — Global map word-cloud freshness guard
+
+- Code/test commit: `24d56b14a2024fd97370400dee71e9fc905861f3`.
+- Added a focused static regression guard requiring both the global word cloud and selected-market word cloud to consume freshness-filtered, successful signals. It also rejects direct use of the unfiltered global or selected-market trend arrays.
+- Exact-commit GitHub Actions push run `49447063901`: `validate` SUCCESS; **1,385 tests passed** (18 skipped by suite policy). Module compilation and safe 30-output benchmark dry-run also succeeded; publishing was not performed.
+- The change-scope job succeeded. Browser/render integration and Windows backup/restore jobs were skipped by path filtering, so this increment does not claim a fresh browser run or a fresh render/backup result. Existing browser smoke already covers selected-country word-cloud refresh, stale-response races, retry behavior, and KO/EN/JA labels, but those checks were not re-executed by this run.
+- No live provider request, live Supabase write/migration, worker activation, provider publication, Vercel deployment, merge, main-branch write, force-push, or history rewrite. PR #175 remains OPEN / DRAFT / UNMERGED.
