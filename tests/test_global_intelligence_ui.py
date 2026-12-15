@@ -1012,6 +1012,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 
 
+    def test_studio_media_bin_search_and_refresh_enable_only_for_selected_project(self):
+        self.assertIn("search.disabled=true;$('studio-media-bin-refresh').disabled=true;", self.workspace)
+        self.assertIn("search.disabled=false;$('studio-media-bin-refresh').disabled=false;", self.workspace)
+
     def test_dynamic_locale_count_dictionaries_remain_inside_i18n_module_scope(self):
         final_count_translation = self.i18n.rfind('dictionaries.ja["시간순 출처 관측"]')
         module_close = self.i18n.rfind("})();")
