@@ -148,7 +148,7 @@ class StudioTimelineRendererTests(unittest.TestCase):
         code = source.read_text(encoding="utf-8")
         self.assertIn('str(track.get("language")).replace("_", "-").split("-")[0].lower() != target_audio_language', code)
         self.assertIn('str(language).replace("_", "-").split("-")[0].lower() != target_caption_language', code)
-        self.assertIn('str(caption_language or "").replace("_", "-").split("-")[0].lower()', code)
+        self.assertIn('str(caption_language or project.get("render_language") or "ko").replace("_", "-").split("-")[0].lower()', code)
 
     def test_timeline_render_falls_back_to_only_saved_caption_language(self):
         from unittest.mock import patch
