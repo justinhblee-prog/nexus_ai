@@ -189,5 +189,24 @@ class HostedTrendWorkerPersistentStorageTests(unittest.TestCase):
                 worker._require_persistent_storage()
 
 
+    def test_database_symlink_cannot_escape_mounted_volume(self):
+        import os
+        from unittest.mock import patch
+        import hosted_trend_worker as worker
+
+        with tempfile.TemporaryDirectory() as temp:
+            mount_root = Path(temp) / "volume"
+            mount_root.mkdir()
+            ephemeral_dir = Path(temp) / "container-root"
+            ephemeral_dir.mkdir()
+            ephemeral_database = ephemeral_dir / "studio_data.db"
+            ephemeral_database.write_text("ephemeral", encoding="utf-8")
+            database_link = mount_root / "studio_data.db"
+            database_link.symlink_to(ephemeral_database)
+            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": str(database_link)}), patch.object(worker.os.path, "ismount", side_effect=lambda value: os.path.realpath(value) == os.path.realpath(mount_root)):
+                with self.assertRaisesRegex(RuntimeError, "not inside a mounted volume"):
+                    worker._require_persistent_storage()
+
+
 if __name__ == "__main__":
     unittest.main()
