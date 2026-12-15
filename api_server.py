@@ -1727,21 +1727,41 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
         }) or []
         can_review_all = member_role in ("owner", "admin")
         policy_rows = client.select("workspace_approval_policies", {
-            "select": "trend_approval_mode",
+            "select": "trend_approval_mode,prevent_self_approval",
             "workspace_id": f"eq.{workspace_id}",
             "limit": "1",
         }) or []
         delegated_mode = bool(policy_rows and policy_rows[0].get("trend_approval_mode") == "delegated")
+        prevent_self_approval = (
+            policy_rows[0].get("prevent_self_approval", True) if policy_rows else True
+        )
         delegations = []
+        active_delegator_ids = set()
         if not can_review_all and delegated_mode:
             delegations = client.select("workspace_approval_delegations", {
-                "select": "scope,expires_at,revoked_at",
+                "select": "scope,expires_at,revoked_at,delegator_user_id",
                 "workspace_id": f"eq.{workspace_id}",
                 "delegate_user_id": f"eq.{user_id}",
                 "revoked_at": "is.null",
                 "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
                 "limit": "100",
             }) or []
+            delegator_ids = sorted({
+                str(row.get("delegator_user_id") or "")
+                for row in delegations
+                if row.get("delegator_user_id")
+            })
+            if delegator_ids:
+                active_delegators = client.select("workspace_members", {
+                    "select": "user_id,role",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "user_id": "in.(" + ",".join(delegator_ids) + ")",
+                    "role": "in.(owner,admin)",
+                    "limit": "100",
+                }) or []
+                active_delegator_ids = {
+                    str(row.get("user_id") or "") for row in active_delegators
+                }
         now = datetime.now(timezone.utc)
         for item in rows:
             can_review = can_review_all
@@ -1749,6 +1769,8 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
                 region = str(item.get("region") or "GLOBAL").upper()
                 category = str(item.get("category") or "").casefold()
                 for delegation in delegations:
+                    if str(delegation.get("delegator_user_id") or "") not in active_delegator_ids:
+                        continue
                     scope = delegation.get("scope") or {}
                     if not isinstance(scope, dict):
                         continue
@@ -1768,7 +1790,11 @@ def hosted_trend_approvals_list(workspace_id: str, request: Request, status: str
                         continue
                     can_review = True
                     break
-            item["can_review"] = can_review
+            item["can_review"] = (
+                can_review
+                and item.get("status") == "pending"
+                and not (prevent_self_approval and str(item.get("requested_by")) == str(user_id))
+            )
         return {"items": rows, "count": len(rows)}
     except SupabaseRestError as exc:
         if exc.status_code == 404:
