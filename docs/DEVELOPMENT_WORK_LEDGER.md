@@ -1,3 +1,19 @@
+## Authoritative NEXUS integration status — 2026-12-15 — PR #187 exact HEAD
+
+- Canonical repository: `justinhblee-prog/nexus_ai`; active integration PR #187, branch `feat/map-first-dashboard-forwardport-20261215`, exact HEAD `0b393c44819395831c221029a91bad908696b7c0`. PR remains Draft / Open / Unmerged / mergeable. No main write or merge.
+- Exact-HEAD required CI all **SUCCESS**:
+  - NEXUS validation: run `49559638284` (Python tests and frontend syntax).
+  - NEXUS UI/runtime: run `49559638422` (browser/static preview validation, encrypted Windows backup and isolated restore, production runtime image + real render integration).
+  - Supabase local migration validation: run `49559638615` (isolated migration replay and lint).
+  - Graphify: run `49559644484`.
+- Integrated product tracks on #187: map-first global intelligence with evidence-backed country relationships; interest-first Shorts discovery for everyday audience interests; public-interest/crime/disaster exclusion from ordinary Shorts approval; private Studio media-bin list/upload/signed preview/timeline insertion/delete protections; subtitle WebVTT short timestamp handling; NVENC runtime probe with CPU fallback; localized Studio media-bin messages for KO/EN/JA.
+- The YouTube Shorts provider-counter hardening from PR #184/#185 is already present in #187's `youtube_shorts_discovery.py` and its tests; do not duplicate-forward-port it. The latest PR #185 implementation matches the integrated branch file.
+- Vercel branch Preview: latest READY deployment found is commit `2fdcda31e0c20ab891f248caf0d41fc5cddff9a6`; it is three commits behind this exact HEAD. No deployment record exists for `0b393c44819395831c221029a91bad908696b7c0`. Do not present that older Preview as validation of current HEAD. Avoid additional deployment attempts until the final release candidate is ready; no Production deployment.
+- Remaining owner/device acceptance: authenticated hosted Studio save/reload and private-media lifecycle; reproduce the previously reported authenticated Global Intelligence HTTP 400 against a current exact-HEAD Preview; owner approval and safe rollout of any pending live Supabase migrations; separately authorized trend-worker activation and real trend persistence; Windows/Ollama/WhisperX/Qwen3-TTS device acceptance; explicitly authorized private-only YouTube end-to-end test. Google OAuth setup is already complete. Human approval remains mandatory before any public publishing.
+- Safety: no live Supabase mutation, worker activation, credentials/Auth/ACL change, provider upload/publication, merge, main write, force-push/history rewrite, Production deployment, paid upgrade, or Cloudflare deployment.
+
+---
+
 ## NEXUS-STUDIO-TTS-WAVEFORM-NUMERIC-TYPE-VALIDATION-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`.
