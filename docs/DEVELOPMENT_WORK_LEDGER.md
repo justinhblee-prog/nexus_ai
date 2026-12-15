@@ -2532,3 +2532,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - The browser smoke exposed and corrected two test-fixture issues: a token normalized to a generic word rather than the intended trend, and filter-reset expectations that had not accounted for the additional adversarial fixture rows.
 - Exact-head GitHub Actions run `49427141232`: `change-scope` SUCCESS; `validate` SUCCESS (real browser interaction smoke included); render integration and Windows backup/restore SKIPPED by change-scope. No live provider, database, worker, publishing, deployment, merge, or paid upgrade.
 - PR #175 remains OPEN / DRAFT / UNMERGED. The later timeline-renderer locale fix is a separate track and does not invalidate this map-specific verification.
+
+
+## STUDIO-TIMELINE-REGIONAL-LOCALE-FONT-SELECTION-20261215
+
+- **Status: VERIFIED — exact-head validation and render integration SUCCESS at `ce2e183c819ab92a0d6c1cab6792434efe9db2d1`.**
+- Fixed subtitle font selection to normalize both hyphenated and underscore locale tags before choosing language-specific font families. For example, `ja_JP` now selects the Japanese/CJK font search path rather than falling through to the Korean/default path.
+- Added regression coverage that exercises `_font("ja_JP", 24)` and verifies the Japanese/CJK font candidate path is used.
+- Exact-head GitHub Actions run `49427481729`: `change-scope` SUCCESS, Python regression `validate` SUCCESS, and `render-integration` SUCCESS. Windows backup/restore was skipped by change-scope; it was unrelated and not rerun.
+- A transient malformed test context-manager was caught by CI, corrected in `ce2e183`, and the corrected exact-head run passed. No local GPU/TTS sample, live media provider, publishing, database write, deployment, merge, or paid service was used.
+- PR #175 remains OPEN / DRAFT / UNMERGED.
