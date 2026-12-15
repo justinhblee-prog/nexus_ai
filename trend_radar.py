@@ -651,6 +651,7 @@ def scan_global_trends(period_type="daily"):
                             )
                             all_items.append({
                                 **video, **classification, "region": code,
+                                "source_name": source_name,
                                 "rank_no": video.get("source_rank") or 1,
                                 "is_global_top10": 0,
                                 "matched_channel": classification["content_category"],
