@@ -284,7 +284,8 @@ try {
   await page.locator("#header-locale").selectOption("en");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "en");
   const englishLayoutLabels = await page.locator("#header-layout option").allTextContents();
-  if (englishLayoutLabels.join("|") !== "A · Left sidebar|B · Top navigation|C · Compact icon rail|D · Right sidebar") {
+  if (englishLayoutLabels.join("|") !== "A · Left sidebar|B · Top navigation|C · Compact icon rail|D · Right sidebar" ||
+      !(await page.locator("#layout-preview-note").innerText()).includes("Full menu in a vertical sidebar")) {
     throw new Error("English locale did not translate navigation placement controls: " + englishLayoutLabels.join("|"));
   }
   await page.evaluate(() => {
@@ -365,7 +366,8 @@ try {
   await page.locator("#header-locale").selectOption("ja");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ja");
   const japaneseLayoutLabels = await page.locator("#header-layout option").allTextContents();
-  if (japaneseLayoutLabels.join("|") !== "A · 左サイドバー|B · 上部ナビゲーション|C · コンパクトアイコンレール|D · 右サイドバー") {
+  if (japaneseLayoutLabels.join("|") !== "A · 左サイドバー|B · 上部ナビゲーション|C · コンパクトアイコンレール|D · 右サイドバー" ||
+      !(await page.locator("#layout-preview-note").innerText()).includes("メニューを縦に表示")) {
     throw new Error("Japanese locale did not translate navigation placement controls: " + japaneseLayoutLabels.join("|"));
   }
   await page.evaluate(() => {
