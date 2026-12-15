@@ -2642,3 +2642,16 @@ The current branch code is verified, but the existing Preview alias still resolv
 
 
 - Follow-up ledger verification: the Studio TUS cleanup regression is included in the current PR #175 head and the exact-head run `49450774068` completed successfully. The validate job ran **1,393 tests, all passing (18 skipped)**. Browser automation, render integration, and Windows backup/restore remained skipped by path filters.
+
+
+## 2026-12-15 — Studio direct-upload server-side checksum verification
+
+- **Status: IMPLEMENTED — exact-head Python regression CI SUCCESS.**
+- The hosted Studio upload-completion endpoint previously accepted the browser-provided SHA-256 value as registration metadata without comparing it to the stored object bytes.
+- Completion now reads the bounded private Storage object after validating trusted metadata size/type, checks exact byte count, computes SHA-256 server-side, and compares it with the submitted digest using constant-time comparison before checking media signature and registering the asset.
+- A mismatch returns HTTP 422, does not call the registration RPC, and attempts cleanup of only the ticket-scoped object.
+- Added regression coverage for valid digest registration, mismatched digest rejection/cleanup, invalid signature cleanup, and transient object-read cleanup.
+- Exact code/test HEAD: `145847d17c0d2e4fdbf88fda3d6f4e81225df2b8`; GitHub Actions run `49452082389`: **validate SUCCESS; 1,394 tests passed, 18 skipped; module compilation and safe 30-output benchmark dry run SUCCESS.**
+- Browser/Playwright, render integration, and Windows backup/restore were skipped by path filtering; no fresh browser or MP4 render result is claimed for this increment. Vercel check remains failed due to the existing build-rate-limit/upgrade gate, not a Python test failure.
+- The checksum verification downloads the already size-capped object for server-side hashing; no client media bytes pass through the Vercel request body.
+- No live Supabase mutation/migration, worker activation, provider request/publication, Vercel deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
