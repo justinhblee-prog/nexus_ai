@@ -121,7 +121,7 @@
       const url = safeUrl(trend.source_url);
       const delta = Number(trend.velocity_pct);
       const direction = Number.isFinite(delta) ? (delta >= 0 ? "up" : "down") : "flat";
-      return `<article class="ngi-trend" data-index="${index}">
+      return `<article class="ngi-trend" data-index="${index}" data-country="${esc(String(trend.country_code || "GLOBAL").toUpperCase())}" data-category="${esc(trend.category || "")}">
         <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "GLOBAL")}</span><span class="ngi-source">${esc(trend.source || "Unknown source")}</span></div>
         <h3>${esc(trend.topic || "Untitled trend")}</h3>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
@@ -638,6 +638,22 @@
       if (trendList) trendList.innerHTML = trends.length
         ? trends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || "제목 미확인")}</strong><span>${esc(trend.source || trend.source_name || "출처 미확인")} · ${pct(trend.velocity_pct)}</span></article>`).join("")
         : "<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>";
+      const countryFilter = root.querySelector('[data-filter="country"]');
+      const categoryFilter = root.querySelector('[data-filter="category"]');
+      const filterSummary = root.querySelector(".ngi-filter-summary");
+      const filterEmpty = root.querySelector(".ngi-filter-empty");
+      const resetFilters = root.querySelector("[data-reset]");
+      if (countryFilter) countryFilter.value = region;
+      let visible = 0;
+      root.querySelectorAll(".ngi-trend").forEach((card) => {
+        const matches = (!region || card.dataset.country === region)
+          && (!categoryFilter?.value || card.dataset.category === categoryFilter.value);
+        card.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      if (filterSummary) filterSummary.textContent = `${number(visible)}개 표시 / 조회된 ${number(root.querySelectorAll(".ngi-trend").length)}개`;
+      if (filterEmpty) filterEmpty.hidden = visible > 0;
+      if (resetFilters) resetFilters.hidden = !region && !categoryFilter?.value;
       detail.removeAttribute("aria-busy");
     };
     const load = async (region = "", options = {}) => {
