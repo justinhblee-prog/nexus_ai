@@ -14,12 +14,23 @@ def runner_for(output, returncode=0):
 
 
 class VideoEncodingTests(unittest.TestCase):
-    def test_auto_selects_nvenc_when_ffmpeg_exposes_encoder(self):
+    def test_auto_selects_nvenc_when_ffmpeg_exposes_and_can_run_encoder(self):
         output = " V..... h264_nvenc NVIDIA NVENC H.264 encoder\n V..... libx264 libx264 H.264 encoder"
         self.assertEqual(
             select_video_encoder("auto", ffmpeg_binary="ffmpeg", runner=runner_for(output)),
             "h264_nvenc",
         )
+
+    def test_auto_falls_back_when_nvenc_is_compiled_but_runtime_unavailable(self):
+        calls = []
+        def runner(command, **kwargs):
+            calls.append(command)
+            if "-encoders" in command:
+                return SimpleNamespace(stdout=" V..... h264_nvenc NVIDIA NVENC encoder", returncode=0)
+            return SimpleNamespace(stdout="", stderr="No capable devices found", returncode=1)
+        self.assertEqual(select_video_encoder("auto", ffmpeg_binary="ffmpeg", runner=runner), "libx264")
+        self.assertEqual(len(calls), 2)
+        self.assertIn("h264_nvenc", calls[1])
 
     def test_auto_falls_back_to_cpu_when_nvenc_is_not_exposed(self):
         self.assertEqual(
