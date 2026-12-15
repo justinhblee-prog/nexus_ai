@@ -731,17 +731,12 @@ try {
   if (!missingPage.url().includes("youtube=connected") || !missingPage.url().includes("view=studio")) {
     throw new Error("The OAuth result was discarded when the workspace session was genuinely missing");
   }
-  // Exercise the actual Settings button through the authenticated connect endpoint.
-  const connectPage = await context.newPage();
-  connectPage.on("pageerror", error => pageErrors.push(error.message));
-  await connectPage.addInitScript(() => { window.name = "nexus-youtube-connect"; });
-  await connectPage.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
-  await connectPage.waitForSelector("#view-dashboard.active", { timeout: 10000 });
-  await connectPage.locator('[data-view="settings"]').click();
-  await connectPage.waitForFunction(() => document.querySelector("#connect-youtube") && !document.querySelector("#connect-youtube").hidden);
-  await connectPage.locator("#connect-youtube").click();
-  await connectPage.waitForURL(url => url.hostname === "accounts.google.com", { timeout: 10000 });
-  if (youtubeConnectCalls !== 1 || !connectPage.url().includes("state=mock-state")) {
+  // Exercise the actual Settings button in the already authenticated workspace.
+  await page.locator('[data-view="settings"]').click();
+  await page.waitForFunction(() => document.querySelector("#connect-youtube") && !document.querySelector("#connect-youtube").hidden);
+  await page.locator("#connect-youtube").click();
+  await page.waitForURL(url => url.hostname === "accounts.google.com", { timeout: 10000 });
+  if (youtubeConnectCalls !== 1 || !page.url().includes("state=mock-state")) {
     throw new Error("YouTube account connection did not complete the secure Google OAuth handoff");
   }
   if (pageErrors.length) throw new Error("Hosted OAuth return browser errors: " + pageErrors.join(" | "));
