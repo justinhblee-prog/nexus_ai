@@ -1233,3 +1233,19 @@ def test_global_intelligence_map_pipeline_and_market_cards_use_locale_copy():
         assert f'tr("{phrase}")' in source
         assert f'dictionaries.en["{phrase}"]' in locale
         assert f'dictionaries.ja["{phrase}"]' in locale
+
+def test_initial_trend_propagation_panel_uses_locale_translations():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    panel_start = source.index("const trendPropagationPanel =")
+    panel_end = source.index("\\n    const intelligencePanels =", panel_start)
+    panel = source[panel_start:panel_end]
+
+    for phrase in (
+        "트렌드 확산 분석",
+        "선택 트렌드 글로벌 전파 분석",
+        "트렌드 선택 대기",
+        "트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다.",
+        "트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요.",
+    ):
+        assert f'tr("{phrase}")' in panel
+
