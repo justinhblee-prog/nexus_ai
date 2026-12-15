@@ -61,6 +61,8 @@ def test_navigation_layouts_only_change_navigation_placement():
     ):
         assert label in source
     assert "승인된 Editorial Dark Intelligence 디자인은 고정하고 메뉴 위치만 변경합니다." in source
+    assert "global:'GLOBAL ANALYTICS'" in source
+    assert "operations:'EXECUTIVE'" in source
     assert '<p class="layout-preview-note" id="layout-preview-note" role="status" aria-live="polite">' in source
     assert ':root[data-layout="creator"] .sidebar{position:sticky' in source
     assert ':root[data-layout="global"] .app{grid-template-columns:76px' in source
