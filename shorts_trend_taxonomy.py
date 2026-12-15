@@ -56,9 +56,9 @@ _CATEGORY_TERMS = {
 
 _PUBLIC_INTEREST_TERMS = (
     "murder", "homicide", "killed", "killings", "mass shooting", "terror attack",
-    "war crime", "assault", "rape", "kidnapping", "bombing", "fatal crash",
+    "war crime", "crime", "criminal", "assault", "rape", "kidnapping", "bombing", "fatal crash",
     "earthquake", "tsunami", "disaster", "breaking news", "election results",
-    "살인", "살해", "총격", "테러", "전쟁 범죄", "폭행", "성폭력", "납치",
+    "살인", "살해", "총격", "테러", "전쟁 범죄", "범죄", "폭행", "성폭력", "납치",
     "폭탄", "사망 사고", "지진", "쓰나미", "재난", "속보", "선거 결과",
 )
 
