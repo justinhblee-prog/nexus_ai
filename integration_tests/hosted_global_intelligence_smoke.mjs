@@ -178,7 +178,7 @@ try {
   if (!(await mapWords.count())) throw new Error("Global trend word cloud did not render from collected trend records");
   const renderedMapWords = (await mapWords.allTextContents()).join(" ").toLocaleUpperCase("en");
   const renderedMarketWords = (await radar.locator(".ngi-market-word").allTextContents()).join(" ").toLocaleUpperCase("en");
-  if (!renderedMarketWords.includes("NEXUS")) throw new Error("Fresh successful source signal disappeared from the market word cloud");
+  if (!renderedMarketWords.includes("RADAR")) throw new Error("Fresh successful source signal disappeared from the market word cloud");
   for (const excludedSignalToken of ["ORBITALMANGO", "SILVERPINE", "COPPERBADGER"]) {
     if (renderedMapWords.includes(excludedSignalToken)) {
       throw new Error("Unknown, failed, or stale source-health row leaked into global map metrics: " + excludedSignalToken);
