@@ -15,6 +15,7 @@ on:
       - "feat/nexus-demo-preview-safe-20261204"
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "fix/nexus-vercel-runtime-trend-recovery-20261210"
+      - "integration/nexus-combined-runtime-studio-20261210"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
