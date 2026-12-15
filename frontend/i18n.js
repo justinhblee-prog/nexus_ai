@@ -1378,7 +1378,6 @@ dictionaries.en["비즈니스·금융"] = "Business & Finance";
 dictionaries.ja["비즈니스·금융"] = "ビジネス・金融";
 dictionaries.en["자동차"] = "Automotive";
 dictionaries.ja["자동차"] = "自動車";
-})();
 
 // Locale-aware count units and Korean-source map accessibility labels.
 dictionaries.en["개국"] = "markets";
@@ -1411,3 +1410,4 @@ dictionaries.ja["전체 관측"] = "総観測数";
 dictionaries.ja["글로벌 시장 지도"] = "グローバル市場マップ";
 dictionaries.ja["동일 주제가 관측된 시장"] = "同じトピックが観測された市場";
 dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
+})();
