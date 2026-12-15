@@ -28,7 +28,7 @@ _CATEGORY_TERMS = {
     "technology_ai": (
         "artificial intelligence", "ai", "chatgpt", "gpt", "robot", "robotics",
         "technology", "tech gadget", "smartphone", "인공지능", "챗지피티", "로봇",
-        "신기술", "스마트폰", "테크",
+        "신기술", "스마트폰",
         "人工知能", "生成AI", "チャットGPT", "ロボット", "テクノロジー", "スマートフォン",
     ),
     "travel_lifestyle": (
