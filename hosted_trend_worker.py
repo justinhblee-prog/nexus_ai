@@ -147,12 +147,10 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
 
     if scan_row:
         if scan_row["status"] in ("success", "partial") and scan_row["started_at"]:
-            successful_source_markets = sorted({
-                (item["region"], item["source_name"])
-                for item in payload
-                if (item["region"], item["source_name"]) in successful_source_markets
-            })
-            for region, source_name in successful_source_markets:
+            # A successful source may legitimately return zero rows. Its
+            # prior signals must still be retired; deriving this list from the
+            # current payload would leave stale rows visible indefinitely.
+            for region, source_name in sorted(successful_source_markets):
                 admin.delete_stale_public_trend_signals(
                     period_type, region, source_name, scan_row["started_at"]
                 )
