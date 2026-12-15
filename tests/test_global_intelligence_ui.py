@@ -1027,6 +1027,14 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
                 self.assertIn(korean_label, dictionaries["en"])
                 self.assertIn(korean_label, dictionaries["ja"])
 
+    def test_selected_trend_handoff_preserves_normalized_interest_category(self):
+        self.assertIn("category:trend.content_category||trend.category||'',", self.workspace)
+        self.assertIn("category:approval.category||trend.content_category||trend.category||'',", self.workspace)
+        self.assertIn("method:'POST',", self.workspace)
+        self.assertIn("'/trend-approvals'", self.workspace)
+        self.assertIn("if(approval.status==='approved')", self.workspace)
+        self.assertIn("go('studio')", self.workspace)
+
     def test_dynamic_dashboard_accessible_labels_follow_locale_changes(self):
         self.assertIn('data-i18n-aria-label="국가 간 공통 관측 트렌드"', self.js)
         self.assertIn('data-i18n-aria-label="날짜별 전체 시장 관측 건수"', self.js)
