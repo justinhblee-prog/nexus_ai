@@ -1313,4 +1313,15 @@ dictionaries.ja["A · Intelligence · 왼쪽 사이드바"] = "A · インテリ
 dictionaries.en["A · Intelligence · 왼쪽 사이드바"] = "A · Intelligence · Left sidebar";
 dictionaries.ja["데이터 불러오는 중…"] = "データを読み込み中…";
 dictionaries.en["데이터 불러오는 중…"] = "Loading data…";
+
+  dictionaries.en["Shorts 검증"] = "Shorts validation";
+  dictionaries.ja["Shorts 검증"] = "Shortsの検証";
+  dictionaries.en["관심 분야"] = "Audience interest";
+  dictionaries.ja["관심 분야"] = "視聴者の関心分野";
+  dictionaries.en["관심 분야와 영상 성과 근거를 확인해야 합니다."] = "Check the audience-interest category and video-performance evidence.";
+  dictionaries.ja["관심 분야와 영상 성과 근거를 확인해야 합니다."] = "視聴者の関心カテゴリと動画の実績根拠を確認してください。";
+  dictionaries.en["전체 검증 상태"] = "All validation states";
+  dictionaries.ja["전체 검증 상태"] = "すべての検証状態";
+  dictionaries.en["전체 관심 분야"] = "All audience interests";
+  dictionaries.ja["전체 관심 분야"] = "すべての視聴者関心分野";
 })();
