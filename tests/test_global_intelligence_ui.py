@@ -684,10 +684,11 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_market_coverage_metrics_use_korean_source_copy_with_en_ja_translations(self):
         source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
         locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-        for korean_label in ("신규 신호 /", "전체 신호", "이전 신호", "수집 출처"):
+        for korean_label in ("신규 신호", "전체 신호", "이전 신호", "수집 출처"):
             self.assertIn(korean_label, source)
             self.assertIn(f'dictionaries.en["{korean_label}"]', locale)
             self.assertIn(f'dictionaries.ja["{korean_label}"]', locale)
+        self.assertIn('${number(signalCount(country.fresh_signal_count))} ${esc(tr("신규 신호"))} / ${number(signalCount(country.signal_count))} ${esc(tr("전체 신호"))}', source)
         self.assertNotIn("<small>signals</small>", source)
         self.assertIn('<small>${esc(tr(" 신호"))}</small>', source)
         self.assertIn("이전 신호", source)
