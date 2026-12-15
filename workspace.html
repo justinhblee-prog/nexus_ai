@@ -641,7 +641,7 @@ body{ text-rendering:optimizeLegibility; }
 
 /* Final product lock: navigation may move; the workspace content and visual treatment stay identical. */
 :root[data-layout] .main{max-width:1720px;width:100%;padding:30px clamp(20px,3vw,48px) 64px;margin:0 auto}
-:root[data-layout] .top{position:relative;z-index:auto;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;color:var(--text);font-family:inherit}
+:root[data-layout] .top{position:relative;z-index:auto;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;color:var(--text);font-family:inherit}
 :root[data-layout] .top .eyebrow{color:var(--accent);font-family:inherit;letter-spacing:.18em;text-transform:none}
 :root[data-layout] .top h1{font-family:inherit;font-size:clamp(25px,3vw,34px);letter-spacing:-.04em}
 :root[data-layout] .top .subline,:root[data-layout] .top .user{color:var(--muted)}
@@ -659,6 +659,13 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout] .setting{border:1px solid var(--line);border-radius:12px;background:var(--inset)}
 :root[data-layout] .view-head{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 :root[data-layout] .section{margin-top:14px}
+:root[data-layout] .two{grid-template-columns:1.25fr .75fr}
+:root[data-layout] .btn{padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:var(--inset);color:var(--text);box-shadow:none;font-family:inherit}
+:root[data-layout] .btn.primary{background:var(--accent);border-color:var(--accent);color:#06101e;box-shadow:none}
+:root[data-layout] .pill{border:0}
+:root[data-layout] .statline{border-color:var(--line)}
+:root[data-layout] .metric strong,:root[data-layout] .item .meta,:root[data-layout] .statline b{font-variant-numeric:normal;letter-spacing:normal}
+:root[data-layout] #dashboard-main>article:first-child{min-height:0}
 :root[data-layout] .metric .label{font-family:inherit;color:var(--muted)}
 :root[data-layout] .metric strong{font-family:inherit;font-size:31px;color:var(--text)}
 :root[data-layout] .card h3{font-family:inherit;font-size:14px;letter-spacing:0;text-transform:none}
@@ -675,6 +682,7 @@ body{ text-rendering:optimizeLegibility; }
 :root[data-layout] #view-review .card{border-left:1px solid var(--line)}
 @media(max-width:980px){
  :root[data-layout] .main{padding:18px 15px 40px}
+ :root[data-layout] .two{grid-template-columns:1fr}
  :root[data-layout] #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
  :root[data-layout] #dashboard-main,:root[data-layout] #view-dashboard>.three{grid-template-columns:1fr}
  :root[data-layout] #view-dashboard>.two:not(#dashboard-main),:root[data-layout] #view-operations .two,:root[data-layout] #view-publishing .two{grid-template-columns:1fr}
