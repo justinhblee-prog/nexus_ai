@@ -1097,7 +1097,7 @@
       const results = detail?.querySelector("[data-naver-results]");
       if (!region || !results || !currentData) return;
       const sourceTopics = [...new Set((Array.isArray(currentData.trends) ? currentData.trends : [])
-        .filter((item) => String(item.country_code || item.region || "").toUpperCase() === region)
+        .filter((item) => String(item.country_code || item.region || "").toUpperCase() === region && isFreshSignal(item))
         .map((item) => String(item.topic || "").trim()).filter(Boolean))].slice(0, 5);
       if (!sourceTopics.length) return;
       const translate = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
