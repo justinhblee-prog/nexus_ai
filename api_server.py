@@ -4685,7 +4685,9 @@ def auto_produce_top_trends(count=3):
             break
         topic = trend["topic"]
         classification = classify_shorts_topic(topic)
-        if classification["content_category"] == "public_interest":
+        # Auto-discovery may enqueue only recognizable audience-interest topics.
+        # Unclassified rows remain review candidates, never automatic production picks.
+        if classification["content_category"] in {"public_interest", "unclassified"}:
             continue
         channel = trend["matched_channel"]
         if topic in produced or topic in queued:
@@ -4716,6 +4718,8 @@ def enqueue_topic(topic_line: str, source: str = "api", idempotency_key: str | N
         channel_name, topic = [part.strip() for part in raw.split("|", 1)]
         if not channel_name or not topic:
             raise ValueError("queue lines must be 'channel | topic' or 'topic'")
+    if classify_shorts_topic(topic)["content_category"] == "public_interest":
+        raise ValueError("public_interest_topic_not_supported_for_shorts")
     db = get_db()
     try:
         # Serialize the active-topic check and insert to prevent concurrent double-enqueue.
@@ -4918,11 +4922,15 @@ def import_legacy_topics_file():
         stamp = datetime.now().isoformat(timespec="seconds")
         channels = [row["name"] for row in db.execute("SELECT name FROM channels ORDER BY id")]
         added = 0
+        rejected_public_interest = 0
         for index, line in enumerate(lines):
             key = hashlib.sha256(f"{digest}:{index}:{line}".encode("utf-8")).hexdigest()
             channel_name, topic = (line.split("|", 1) if "|" in line else (None, line))
             channel_name = channel_name.strip() if channel_name else None
             topic = topic.strip()
+            if classify_shorts_topic(topic)["content_category"] == "public_interest":
+                rejected_public_interest += 1
+                continue
             targets = [channel_name] if channel_name else channels
             for target in targets:
                 if topic and target:
@@ -4935,9 +4943,16 @@ def import_legacy_topics_file():
                     )
                     added += max(0, cursor.rowcount)
         db.commit()
-        if added:
-            record_event("queue.enqueued", entity_type="topic_queue",
-                         payload={"source": "topics.txt", "channel_count": added})
+        if added or rejected_public_interest:
+            record_event(
+                "queue.imported",
+                entity_type="topic_queue",
+                payload={
+                    "source": "topics.txt",
+                    "queued_count": added,
+                    "rejected_public_interest_count": rejected_public_interest,
+                },
+            )
     except Exception:
         db.rollback()
         raise
@@ -5410,6 +5425,8 @@ def create_single(req: CreateReq):
         db.close()
     if not ch:
         raise HTTPException(status_code=404, detail="Unknown channel")
+    if classify_shorts_topic(req.topic)["content_category"] == "public_interest":
+        raise HTTPException(status_code=400, detail="public_interest_topic_not_supported_for_shorts")
     queued = enqueue_topic(f"{req.channel_name} | {req.topic}", source="api_create")
     return {"ok": True, "queued": queued, "msg": f"[{req.channel_name}] 제작 요청을 내구성 큐에 등록했습니다."}
 
@@ -5450,6 +5467,9 @@ def save_queue(req: QueueReq):
                 raise HTTPException(status_code=400, detail=f"Unknown channel: {channel_name}")
         if len(line) > 2000:
             raise HTTPException(status_code=400, detail="Each topic must be 2,000 characters or fewer")
+        topic = line.split("|", 1)[1].strip() if "|" in line else line
+        if classify_shorts_topic(topic)["content_category"] == "public_interest":
+            raise HTTPException(status_code=400, detail="public_interest_topic_not_supported_for_shorts")
     try:
         added = sum(enqueue_topic(line, source="api") for line in lines)
     except ValueError as exc:
