@@ -2574,3 +2574,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact-head Python regression run `49433093139` at `93003b5f3971b999a7c8757ac5d454ef699c0189`: `change-scope` SUCCESS; `validate` SUCCESS.
 - Exact-code browser run `49433047262` at `aa07ef` ancestor: browser interactions SUCCESS, including four menu positions, fixed appearance persistence, all eight workspace views, KO/EN/JA layout labels, and mobile no-overflow; desktop/mobile screenshots uploaded as artifact `16829637342`.
 - PR #175 remains OPEN / DRAFT / UNMERGED. No merge, main write, production deployment, live DB mutation, worker activation, provider upload, publishing, or paid upgrade.
+
+
+## GLOBAL-INTELLIGENCE-TIMESTAMP-BASIS-AND-GROWTH-COMPARABILITY-20261215
+
+- **Status: VERIFIED — full Python regression suite SUCCESS at code/test HEAD `93003b5f3971b999a7c8757ac5d454ef699c0189`.**
+- Cross-market first-observation gaps are withheld unless every included market has one identical recognized timestamp basis; mixed, unknown, malformed, or incomplete bases produce an explicit unavailable status rather than a partial comparison.
+- Per-signal growth uses only comparable NEXUS record-time history, sorts descending provider results chronologically before selecting the latest prior sample, and supports the single prior sample needed for a current-vs-prior comparison. Source-observed history remains visible and labeled but is not mixed into NEXUS record-time growth.
+- Source-local history identity, timestamp-basis migration contracts, relationship evidence retention, selected-market filtering, and timestamp-basis UI states are included in the regression suite.
+- Exact-head GitHub Actions run `49433093139`: `change-scope` SUCCESS; `validate` SUCCESS; **1,376 tests passed**. Browser run `49433047262` also passed selected-trend evidence and mobile market-layout interactions. These are repository/browser-fixture validations only; no live migration was applied.
+- Live Supabase migration history and schema remain unchanged. Seven pending migrations still require source/version reconciliation, a restorable backup, and an approved rollout window. Trend worker remains disabled; no provider calls or publication.
