@@ -93,4 +93,9 @@
   dictionaries.ja["EUROPE / AFRICA"]="ヨーロッパ／アフリカ";
   dictionaries.ja["ASIA PACIFIC"]="アジア太平洋";
 
+  dictionaries.en["개 국가 경계 ·"]="country boundaries ·";
+  dictionaries.ja["개 국가 경계 ·"]="か国の国境 ·";
+  dictionaries.en["개 수집 대상 시장"]="markets monitored";
+  dictionaries.ja["개 수집 대상 시장"]="監視対象市場";
+
 })();
