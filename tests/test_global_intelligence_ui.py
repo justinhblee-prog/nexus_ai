@@ -1012,6 +1012,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 
 
+    def test_dynamic_locale_count_dictionaries_remain_inside_i18n_module_scope(self):
+        final_count_translation = self.i18n.rfind('dictionaries.ja["時間順 출처 관측"]')
+        module_close = self.i18n.rfind("})();")
+        self.assertGreaterEqual(final_count_translation, 0)
+        self.assertGreater(module_close, final_count_translation)
+
     def test_new_shorts_interest_categories_are_rendered_and_localized(self):
         for category_id, korean_label in (
             ("movies_anime_tv", "영화·애니·TV"),
