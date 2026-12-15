@@ -496,8 +496,8 @@ try {
       background: getComputedStyle(document.body).backgroundColor,
       panel: getComputedStyle(document.querySelector(".card")).backgroundColor,
       shellColumns: getComputedStyle(document.querySelector(".app")).gridTemplateColumns,
-      contentColumns: (() => { const values=getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
-      metricsColumns: (() => { const values=getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns.split(" ").map(parseFloat); const total=values.reduce((sum,value)=>sum+value,0)||1; return values.map(value=>Math.round(value/total*1000)); })(),
+      contentColumns: getComputedStyle(document.querySelector("#dashboard-main")).gridTemplateColumns,
+      metricsColumns: getComputedStyle(document.querySelector("#metrics")).gridTemplateColumns,
       headingFont: getComputedStyle(document.querySelector(".card h3")).fontFamily,
       headingSize: getComputedStyle(document.querySelector(".card h3")).fontSize,
       bodyFont: getComputedStyle(document.body).fontFamily,
@@ -524,8 +524,8 @@ try {
   const snapshots = [...desktopThemeSnapshots.values()];
   if (new Set(snapshots.map(value => value.background)).size !== 1 ||
       new Set(snapshots.map(value => value.panel)).size !== 1 ||
-      new Set(snapshots.map(value => JSON.stringify(value.contentColumns))).size !== 1 ||
-      new Set(snapshots.map(value => JSON.stringify(value.metricsColumns))).size !== 1 ||
+      new Set(snapshots.map(value => value.contentColumns)).size !== 1 ||
+      new Set(snapshots.map(value => value.metricsColumns)).size !== 1 ||
       new Set(snapshots.map(value => value.headingFont)).size !== 1 ||
       new Set(snapshots.map(value => value.headingSize)).size !== 1 ||
       new Set(snapshots.map(value => value.bodyFont)).size !== 1 ||
