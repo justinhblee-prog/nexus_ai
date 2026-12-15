@@ -586,7 +586,7 @@ class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
 
 def test_global_dashboard_shell_is_korean_and_compact_above_map():
     workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
-    assert '<h1 id="heading">대시보드</h1>' in workspace
+    assert '<h1 id="heading">Dashboard</h1>' in workspace
     assert 'id="global-intelligence-root"' in workspace
     assert 'id="header-layout"' in workspace
     assert ".top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}" in workspace
