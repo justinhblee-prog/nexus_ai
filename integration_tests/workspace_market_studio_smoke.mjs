@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { createHash } from "node:crypto";
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
@@ -11,7 +12,9 @@ let createJobBody = null;
 let preferencesSaveBody = null;
 const studioAssetId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const uploadedStudioAssetId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const uploadedPngBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9XcAAAAASUVORK5CYII=", "base64");
 let studioAssetUploadCount = 0;
+let studioUploadCompletionBody = null;
 let studioAssets = [{
   asset_id: studioAssetId, asset_kind: "image", media_type: "image/png", size_bytes: 68
 }];
@@ -30,6 +33,25 @@ const trends = [
 ];
 
 try {
+  await page.route("https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: `window.tus = { Upload: class {
+        constructor(file, options) {
+          this.file = file; this.options = options;
+          window.__nexusTusProbe = {
+            endpoint: options.endpoint, headers: options.headers, metadata: options.metadata,
+            chunkSize: options.chunkSize, retryDelays: options.retryDelays
+          };
+        }
+        start() {
+          this.options.onProgress?.(this.file.size, this.file.size);
+          this.options.onSuccess?.();
+        }
+      } };`
+    })
+  );
   await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route =>
     route.fulfill({
       status: 200,
@@ -112,10 +134,23 @@ try {
       return json({ project: studioProjectSaved });
     }
     if (path.endsWith("/studio-assets") && request.method() === "GET") return json({ assets: studioAssets });
-    if (path.endsWith("/studio-assets") && request.method() === "POST") {
+    if (path.endsWith("/studio-assets/upload-ticket") && request.method() === "POST") {
+      return json({
+        asset_id: uploadedStudioAssetId,
+        storage_key: workspaceId + "/job-trend-context-1/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-source.png",
+        bucket: "nexus-shorts",
+        token: "mock-signed-upload-token",
+        upload_endpoint: "https://example-project.storage.supabase.co/storage/v1/upload/resumable",
+        expires_in_seconds: 7200,
+        asset_kind: "image"
+      });
+    }
+    if (path.endsWith("/studio-assets/" + uploadedStudioAssetId + "/complete") && request.method() === "POST") {
+      studioUploadCompletionBody = request.postDataJSON();
       studioAssetUploadCount += 1;
       const asset = {
-        asset_id: uploadedStudioAssetId, asset_kind: "image", media_type: "image/png", size_bytes: 68
+        asset_id: uploadedStudioAssetId, asset_kind: "image",
+        media_type: "image/png", size_bytes: studioUploadCompletionBody.size_bytes
       };
       studioAssets.push(asset);
       return json({ asset });
@@ -661,7 +696,7 @@ try {
   await page.locator("#studio-media-file").setInputFiles({
     name: "nexus-private-source.png",
     mimeType: "image/png",
-    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9XcAAAAASUVORK5CYII=", "base64")
+    buffer: uploadedPngBytes
   });
   await page.locator("#studio-media-upload").click();
   const uploadedAssetRow = page.locator("#studio-media-bin-items [data-bin-asset='" + uploadedStudioAssetId + "']");
@@ -669,6 +704,15 @@ try {
   if (studioAssetUploadCount !== 1 || studioProjectSaved?.revision !== 2 ||
       !studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
     throw new Error("Studio private upload did not register the asset and persist its timeline clip");
+  }
+  const tusProbe = await page.evaluate(() => window.__nexusTusProbe);
+  const expectedChecksum = createHash("sha256").update(uploadedPngBytes).digest("hex");
+  if (studioUploadCompletionBody?.checksum_sha256 !== expectedChecksum ||
+      studioUploadCompletionBody?.size_bytes !== uploadedPngBytes.length ||
+      tusProbe?.chunkSize !== 6 * 1024 * 1024 ||
+      tusProbe?.headers?.["x-signature"] !== "mock-signed-upload-token" ||
+      tusProbe?.metadata?.objectName !== workspaceId + "/job-trend-context-1/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-source.png") {
+    throw new Error("Studio direct TUS upload did not submit the exact file SHA-256, signed ticket, scoped object key, and 6 MiB chunks");
   }
 
   // Seed a second timeline reference to the same private asset. Removing one
