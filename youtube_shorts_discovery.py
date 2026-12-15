@@ -94,7 +94,8 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         details = row.get("contentDetails") if isinstance(row.get("contentDetails"), dict) else {}
         stats = row.get("statistics") if isinstance(row.get("statistics"), dict) else {}
         duration = parse_iso8601_duration(details.get("duration"))
-        if not video_id or duration is None or duration <= 0 or duration > MAX_SHORT_SECONDS:
+        title = str(snippet.get("title") or "").strip()[:240]
+        if not video_id or not title or duration is None or duration <= 0 or duration > MAX_SHORT_SECONDS:
             continue
         if snippet.get("liveBroadcastContent") not in (None, "", "none"):
             continue
@@ -125,7 +126,7 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         )
         items.append({
             "region": market,
-            "topic": str(snippet.get("title") or "").strip()[:240],
+            "topic": title,
             "source_name": "YouTube mostPopular",
             "source_url": f"https://www.youtube.com/shorts/{video_id}",
             "source_rank": len(items) + 1,
@@ -140,6 +141,8 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             "views_per_hour_since_publish": views_per_hour,
             "engagement_rate": engagement_rate,
             "video_performance_evidence": True,
+            "video_format": "short_duration_candidate",
+            "video_format_verified": False,
             "source_status": "success",
             "stale": False,
         })
