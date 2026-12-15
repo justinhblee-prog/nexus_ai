@@ -47,12 +47,15 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             "Oddly satisfying cleaning": "entertainment",
             "Home organization and room makeover": "travel_lifestyle",
             "Desk setup and daily routine": "travel_lifestyle",
+            "DIY home improvement life hacks": "travel_lifestyle",
             "Study tips and productivity": "knowledge_discovery",
             "Programming tutorial": "knowledge_discovery",
             "정리정돈 청소 루틴": "travel_lifestyle",
+            "셀프 인테리어 생활 꿀팁": "travel_lifestyle",
             "공부법과 생산성 팁": "knowledge_discovery",
             "ASMR 癒やし動画": "entertainment",
             "収納と部屋づくり": "travel_lifestyle",
+            "暮らしの知恵とライフハック": "travel_lifestyle",
             "プログラミング チュートリアル": "knowledge_discovery",
         }
         for topic, expected in cases.items():
