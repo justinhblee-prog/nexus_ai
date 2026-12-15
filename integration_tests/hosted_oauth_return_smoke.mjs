@@ -501,6 +501,12 @@ try {
       headingFont: getComputedStyle(document.querySelector(".card h3")).fontFamily,
       headingSize: getComputedStyle(document.querySelector(".card h3")).fontSize,
       bodyFont: getComputedStyle(document.body).fontFamily,
+      mainPadding: getComputedStyle(document.querySelector(".main")).padding,
+      topPadding: getComputedStyle(document.querySelector(".top")).padding,
+      cardRadius: getComputedStyle(document.querySelector(".card")).borderRadius,
+      metricBorderTop: getComputedStyle(document.querySelector(".metric")).borderTop,
+      itemPadding: getComputedStyle(document.querySelector(".item")).padding,
+      eyebrowColor: getComputedStyle(document.querySelector(".top .eyebrow")).color,
       sidebarRect: (() => { const r=document.querySelector(".sidebar").getBoundingClientRect(); return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]; })()
     }));
     if (!visualProfile.background || !visualProfile.shellColumns || visualProfile.shellColumns === "none") {
@@ -517,6 +523,12 @@ try {
       new Set(snapshots.map(value => value.headingFont)).size !== 1 ||
       new Set(snapshots.map(value => value.headingSize)).size !== 1 ||
       new Set(snapshots.map(value => value.bodyFont)).size !== 1 ||
+      new Set(snapshots.map(value => value.mainPadding)).size !== 1 ||
+      new Set(snapshots.map(value => value.topPadding)).size !== 1 ||
+      new Set(snapshots.map(value => value.cardRadius)).size !== 1 ||
+      new Set(snapshots.map(value => value.metricBorderTop)).size !== 1 ||
+      new Set(snapshots.map(value => value.itemPadding)).size !== 1 ||
+      new Set(snapshots.map(value => value.eyebrowColor)).size !== 1 ||
       new Set(snapshots.map(value => JSON.stringify(value.sidebarRect))).size !== 4 ||
       new Set(snapshots.map(value => value.shellColumns)).size !== 4) {
     throw new Error("NEXUS layouts must keep the same theme/content grid and only change navigation position: " +
