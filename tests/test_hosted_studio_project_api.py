@@ -650,7 +650,7 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         client.rpc.return_value = {"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
         admin = Mock()
         admin.get_storage_object_info.return_value = {"size_bytes": 44, "media_type": "video/mp4"}
-        admin.read_storage_object_prefix.return_value = b"\\x00\\x00\\x00\\x18ftypisom"
+        admin.read_storage_object_prefix.return_value = bytes.fromhex("000000186674797069736f6d")
         request = self.request()
         asset_ticket_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
         req = self.api.HostedStudioAssetUploadCompleteReq(
