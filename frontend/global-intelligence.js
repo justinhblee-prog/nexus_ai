@@ -153,11 +153,11 @@
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="Interactive world market map">
       <div class="ngi-section-head"><div><span class="ngi-kicker">GLOBAL MARKET MAP</span><h3>국가별 시장 신호 지도</h3><p class="ngi-disclaimer">국가를 선택하면 기존 수집 대상 시장의 트렌드와 수집 상태를 확인할 수 있습니다.</p></div><span>${number(NEXUS_WORLD_COUNTRIES.length)}개 국가 경계 · ${number(mapPoints.length)}개 수집 대상 시장</span></div>
       <div class="ngi-map-layout"><div class="ngi-map-frame"><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="Interactive global market collection map">
-        <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient></defs>
+        <defs><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient><marker id="ngi-map-route-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#63d9ff"/></marker></defs>
         <rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
         <g class="ngi-graticule"><path d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/></g>
         <g class="ngi-country-shapes" fill-rule="evenodd">${countryShapes}</g>
-        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g>
+        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes></g>
         <text class="ngi-map-label" x="115" y="275">AMERICAS</text><text class="ngi-map-label" x="475" y="55">EUROPE / AFRICA</text><text class="ngi-map-label" x="770" y="300">ASIA PACIFIC</text>
       </svg></div>
       <aside class="ngi-map-detail" data-map-detail aria-live="polite">
@@ -168,7 +168,7 @@
           <div><small>이력 관측</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.observation_count)}</strong></div>
           <div><small>수집 소스</small><strong>${number(coverage.find((item) => String(item.region || '').toUpperCase() === selectedRegion)?.successful_source_count)}</strong></div>
         </div>
-        <div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>') : '<p>국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.</p>'}</div>
+        <div data-map-relationship-evidence></div><div class="ngi-map-detail-trends">${selectedRegion ? (selectedMarketTrends.slice(0, 4).map((trend) => `<article><strong>${esc(trend.topic || '제목 미확인')}</strong><span>${esc(trend.source || '출처 미확인')} · ${pct(trend.velocity_pct)}</span></article>`).join('') || '<p>선택 시장에서 반환된 트렌드 신호가 없습니다.</p>') : '<p>국가를 선택하면 해당 시장의 주요 트렌드가 표시됩니다.</p>'}</div>
       </aside></div>
       <div class="ngi-map-legend"><span class="is-observed">최신 신호 관측</span><span class="is-stale">과거 신호만 있음</span><span class="is-scanned">수집 완료 · 신호 없음</span><span class="is-failed">수집 실패</span><span class="is-idle">수집 대상 미설정</span><span class="is-not-observed">수집 대상 · 아직 미관측</span></div>
     </section>`;
@@ -393,11 +393,96 @@
       const rawEvidenceTimeline = (Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])
         .map((entry) => ({ ...entry, _time: Date.parse(entry.recorded_at || "") }))
         .sort((a, b) => {
+          // Provider-observed timestamps and NEXUS record-created timestamps are
+          // separate clocks. Group by basis before sorting; never interleave them
+          // into a single apparent cross-market chronology.
+          const clockOrder = (basis) => basis === "source_observed_at" ? 0
+            : basis === "signal_record_created_at" ? 1 : 2;
+          const aBasis = clockOrder(a.timestamp_basis);
+          const bBasis = clockOrder(b.timestamp_basis);
+          if (aBasis !== bBasis) return aBasis - bBasis;
           const aValid = Number.isFinite(a._time), bValid = Number.isFinite(b._time);
           if (aValid !== bValid) return aValid ? -1 : 1;
           if (aValid && a._time !== b._time) return a._time - b._time;
           return String(a.region || "").localeCompare(String(b.region || ""));
         });
+
+      // A timestamp sequence is not a relationship. Draw a directional arc only when
+      // the API supplies an explicit, source-backed relationship with immutable evidence IDs.
+      const selectedEvidenceIds = new Set();
+      const selectedEvidenceMarkets = new Set();
+      const selectedEvidenceMarketsById = new Map();
+      for (const entry of (Array.isArray(shared?.market_evidence) ? shared.market_evidence : [])) {
+        const evidenceId = typeof entry?.evidence_id === "string" ? entry.evidence_id.trim() : "";
+        const marketCode = String(entry?.region || "").trim().toUpperCase();
+        if (!evidenceId || !/^[A-Z]{2}$/.test(marketCode)) continue;
+        selectedEvidenceIds.add(evidenceId);
+        selectedEvidenceMarkets.add(marketCode);
+        if (!selectedEvidenceMarketsById.has(evidenceId)) selectedEvidenceMarketsById.set(evidenceId, new Set());
+        selectedEvidenceMarketsById.get(evidenceId).add(marketCode);
+      }
+      // Relationship rows are workspace-wide; only show one on this trend when its
+      // immutable evidence IDs overlap this trend's own market observations and both
+      // endpoints are represented in that same evidence set.
+      const supportedRelationships = (Array.isArray(data.relationships) ? data.relationships : [])
+        .filter((relationship) => {
+          const from = String(relationship?.from_market || "").trim().toUpperCase();
+          const to = String(relationship?.to_market || "").trim().toUpperCase();
+          const evidenceIds = Array.isArray(relationship?.evidence_ids)
+            ? relationship.evidence_ids.filter((id) => typeof id === "string" && id.trim()) : [];
+          const evidenceMatchesSelectedTrend = evidenceIds.length >= 2 && evidenceIds.every((id) => selectedEvidenceIds.has(id));
+          // The relationship's own immutable evidence IDs must cover both endpoint
+          // markets; unrelated evidence from the second market cannot complete a route.
+          const evidenceCoversBothEndpoints = evidenceIds.some((id) => selectedEvidenceMarketsById.get(id)?.has(from))
+            && evidenceIds.some((id) => selectedEvidenceMarketsById.get(id)?.has(to));
+          return from !== to && NEXUS_MARKET_COORDINATES[from] && NEXUS_MARKET_COORDINATES[to]
+            && selectedEvidenceMarkets.has(from) && selectedEvidenceMarkets.has(to)
+            && evidenceMatchesSelectedTrend && evidenceCoversBothEndpoints
+            && ["source_link", "documented_association"].includes(relationship?.kind)
+            && relationship?.status === "observed_relationship" && evidenceIds.length >= 2;
+        });
+      const routeMarkup = supportedRelationships.map((relationship, routeIndex) => {
+        const fromCode = String(relationship.from_market).trim().toUpperCase();
+        const toCode = String(relationship.to_market).trim().toUpperCase();
+        const from = NEXUS_MARKET_COORDINATES[fromCode], to = NEXUS_MARKET_COORDINATES[toCode];
+        const x1 = 20 + (from[0] + 180) / 360 * 960, y1 = 18 + (90 - from[1]) / 180 * 464;
+        const x2 = 20 + (to[0] + 180) / 360 * 960, y2 = 18 + (90 - to[1]) / 180 * 464;
+        const bend = Math.max(-34, Math.min(34, (x2 - x1) * 0.08));
+        const isDirectedSourceLink = relationship.kind === "source_link";
+        const title = isDirectedSourceLink
+          ? `${fromCode} → ${toCode} · ${tr("출처 연결")} · ${relationship.evidence_ids.length}${tr("개 근거")}`
+          : `${fromCode} — ${toCode} · ${tr("문서화된 연관 관계")} · ${relationship.evidence_ids.length}${tr("개 근거")}`;
+        const revealDelay = Math.min(routeIndex * 180, 1800);
+        const directionMarker = isDirectedSourceLink ? ' marker-end="url(#ngi-map-route-arrow)"' : "";
+        const routeId = `ngi-evidence-route-${routeIndex + 1}`;
+        const routePath = `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1+x2)/2).toFixed(1)} ${((y1+y2)/2-bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+        const particleMarkup = isDirectedSourceLink
+          ? `<g class="ngi-propagation-particle" aria-hidden="true"><circle r="3.2"><animateMotion dur="4s" begin="${revealDelay}ms" repeatCount="indefinite" rotate="auto"><mpath href="#${routeId}"></mpath></animateMotion></circle></g>`
+          : "";
+        return `<path id="${routeId}" class="ngi-propagation-route is-evidence-backed" data-relationship-kind="${esc(relationship.kind)}" data-route-order="${routeIndex + 1}" data-evidence-count="${relationship.evidence_ids.length}" pathLength="1" tabindex="0" focusable="true" role="img" aria-label="${esc(title)}" style="--ngi-route-delay:${revealDelay}ms" d="${routePath}"${directionMarker}><title>${esc(title)}</title></path>${particleMarkup}`;
+      }).join("");
+      const routeLayer = root.querySelector(".ngi-market-map [data-map-propagation-routes]");
+      if (routeLayer) routeLayer.innerHTML = routeMarkup;
+      const routeSummary = supportedRelationships.length
+        ? tr("지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다.")
+        : tr("국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다.");
+      const relationshipEvidenceMarkup = supportedRelationships.map((relationship) => {
+        const fromCode = String(relationship.from_market).trim().toUpperCase();
+        const toCode = String(relationship.to_market).trim().toUpperCase();
+        const fromName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === fromCode)) || fromCode;
+        const toName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === toCode)) || toCode;
+        const evidenceUrl = safeUrl(relationship.evidence_url);
+        const evidenceIds = relationship.evidence_ids.map((id) => esc(id)).join(" · ");
+        const isDirectedSourceLink = relationship.kind === "source_link";
+        const relationGlyph = isDirectedSourceLink ? "→" : "—";
+        const kindLabel = isDirectedSourceLink ? tr("출처 문서의 직접 연결") : tr("문서에 명시된 시장 연관성");
+        return `<article class="ngi-route-evidence"><div><strong>${esc(fromName)} (${esc(fromCode)}) ${relationGlyph} ${esc(toName)} (${esc(toCode)})</strong><small>${esc(kindLabel)} · ${number(relationship.evidence_ids.length)}${tr("개 관측 근거")}</small><small class="ngi-route-evidence-ids">${evidenceIds}</small></div>${evidenceUrl ? `<a href="${esc(evidenceUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr("관계 근거 문서 ↗"))}</a>` : `<span>${esc(tr("근거 링크 미제공"))}</span>`}</article>`;
+      }).join("");
+      const relationshipEvidencePanel = relationshipEvidenceMarkup
+        ? `<section class="ngi-route-evidence-list"><div class="ngi-evidence-heading"><strong>${esc(tr("지도 연결선의 출처 근거"))}</strong><span>${number(supportedRelationships.length)}${tr("개 관계")}</span></div><small>${esc(tr("이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."))}</small>${relationshipEvidenceMarkup}</section>`
+        : `<section class="ngi-route-evidence-list is-empty" role="status"><div class="ngi-evidence-heading"><strong>${esc(tr("검증된 시장 관계"))}</strong><span>0${esc(tr("개 관계"))}</span></div><p>${esc(tr("아직 검토·등록된 시장 간 관계가 없습니다."))}</p><small>${esc(tr("출처 문서의 직접 연결 또는 문서화된 관계와 관측 근거 ID가 확인된 경우에만 지도 연결선을 표시합니다. 동일 제목이나 시간순 관측만으로 관계를 만들지 않습니다."))}</small></section>`;
+            const relationshipPanelTarget = root.querySelector(".ngi-market-map [data-map-relationship-evidence]");
+      if (relationshipPanelTarget) relationshipPanelTarget.innerHTML = relationshipEvidencePanel;
       const earliestEvidenceTime = rawEvidenceTimeline.find((entry) => Number.isFinite(entry._time))?._time ?? null;
       const firstObservedByMarket = new Set();
       const evidenceTimeline = rawEvidenceTimeline.map((entry, index) => {
