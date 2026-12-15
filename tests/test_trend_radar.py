@@ -558,5 +558,38 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertNotIn("AI creator tool", [item["topic"] for item in result["cross_market_topics"]])
 
 
+    def test_public_snapshot_classifies_interest_topics_and_withholds_news_from_shorts(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        feeds = (
+            ("KR", "Google Trends KR", "https://example.test/kr"),
+            ("US", "Google News US", "https://example.test/us"),
+            ("JP", "Google News JP", "https://example.test/jp"),
+        )
+        topics = {
+            "Google Trends KR": "Funny cat videos",
+            "Google News US": "Murder investigation update",
+            "Google News JP": "Unfamiliar emerging phrase",
+        }
+        try:
+            with (
+                patch.object(trend_radar, "RSS_FEEDS", feeds),
+                patch.object(trend_radar, "_parse_rss_safe", side_effect=lambda geo, label, url: ([(geo, topics[label], label, url, None)], None)),
+                patch.object(trend_radar, "_fetch_hn", return_value=([], None)),
+            ):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
+        by_topic = {item["topic"]: item for item in result["items"]}
+        self.assertEqual(by_topic["Funny cat videos"]["content_category"], "animals_nature")
+        self.assertEqual(by_topic["Funny cat videos"]["shorts_recommendation_status"], "candidate_requires_video_evidence")
+        self.assertEqual(by_topic["Murder investigation update"]["content_category"], "public_interest")
+        self.assertEqual(by_topic["Murder investigation update"]["shorts_recommendation_status"], "excluded_public_interest")
+        self.assertEqual(by_topic["Unfamiliar emerging phrase"]["shorts_recommendation_status"], "review_required")
+        category_labels = {item["category"] for item in result["category_summary"]}
+        self.assertIn("Animals & Nature", category_labels)
+        self.assertIn("Public Interest", category_labels)
+
+
 if __name__ == "__main__":
     unittest.main()
