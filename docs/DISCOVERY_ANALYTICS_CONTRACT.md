@@ -25,6 +25,32 @@ Explicitly starts a scan and returns the actual fetched item count and source-le
 
 Automatic production selects fresh, successful source rows using source-local order and a balanced region rotation. It does not combine Hacker News points with RSS order or fabricate a global viral ranking.
 
+## Shorts-interest classification
+
+Discovery records are classified into the NEXUS interest-first categories:
+Entertainment, Animals & Nature, Food & Cooking, Beauty & Fashion, Technology & AI,
+Travel & Lifestyle, Sports & Gaming, Knowledge & Discovery, People & Culture, and
+Products & Shopping. Public-interest breaking events (including violent crime and
+disasters) are retained as source signals but marked `excluded_public_interest`
+and are not eligible for ordinary Shorts recommendations. Unknown topics are marked
+`review_required`; the classifier does not guess.
+
+Normalized trend rows expose `content_category`, `content_category_label`,
+`shorts_recommendation_status`, `shorts_recommendation_eligible`,
+`shorts_recommendation_reason`, and `video_performance_evidence`.
+A search, RSS, or news trend is only a discovery candidate, never proof of Shorts
+viewership. It remains `candidate_requires_video_evidence` and ineligible until
+actual video-performance evidence is attached. The recommendation gate requires
+an explicit video-evidence flag and at least one actual video metric. Missing
+views, retention, engagement, and velocity remain unknown; they are never inferred
+from search traffic, news-feed rank, or Hacker News points.
+
+Current public discovery sources are Google News RSS, Google Trends RSS, BBC News,
+and Hacker News. This source set does not itself provide global Shorts video
+performance. The classification is a safety and relevance filter, not a substitute
+for the planned country-aware YouTube Shorts video discovery and performance
+measurement integration.
+
 ## Analytics
 
 ### GET /api/analytics/summary
