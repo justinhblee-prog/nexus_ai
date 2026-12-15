@@ -114,8 +114,10 @@ class StudioTimelineRendererTests(unittest.TestCase):
         from unittest.mock import patch
         from studio_timeline_renderer import _font
 
-        with patch("studio_timeline_renderer.glob.glob", return_value=["/fonts/NotoSansCJK.ttc"]) as paths, \\
-             patch("PIL.ImageFont.truetype", return_value=object()):
+        with (
+            patch("studio_timeline_renderer.glob.glob", return_value=["/fonts/NotoSansCJK.ttc"]) as paths,
+            patch("PIL.ImageFont.truetype", return_value=object()),
+        ):
             _font("ja_JP", 24)
         self.assertTrue(any("NotoSansCJK" in call.args[0] for call in paths.call_args_list))
 
