@@ -329,17 +329,16 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('showMessage(', self.html)
 
 
-    def test_workspace_settings_keeps_navigation_layouts_independent_from_four_reference_themes(self):
+    def test_workspace_settings_keeps_four_product_layouts_with_fixed_nexus_theme(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn('id="header-theme"', workspace)
-        self.assertIn("themeAccentMap={spotify:'#1ed760',pinterest:'#e60023',runwayml:'#c9ccd1',apple:'#0066cc'}", workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', workspace)
+        self.assertNotIn('id="header-theme"', workspace)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
+        self.assertIn("fixedVisualSettings={theme:'nexus',accent:'#4d8dff'", workspace)
         for layout in ("intelligence", "creator", "global", "operations"):
             self.assertIn('data-layout-choice="' + layout + '"', workspace)
-        self.assertIn("현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.", workspace)
-
+        for label in ("Intelligence", "Creator", "Global Analytics", "Executive"):
+            self.assertIn(label, workspace)
 
 if __name__ == "__main__":
     unittest.main()
