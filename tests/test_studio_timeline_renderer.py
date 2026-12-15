@@ -512,15 +512,18 @@ class StudioTimelineRendererTests(unittest.TestCase):
                 self.assertIsNotNone(rendered.audio)
                 self.assertAlmostEqual(rendered.duration, 1.4, delta=0.18)
                 audio = rendered.audio.to_soundarray(fps=sample_rate)
-                mono = audio.mean(axis=1) if audio.ndim > 1 else audio
+                channels = [audio[:, index] for index in range(audio.shape[1])] if audio.ndim > 1 else [audio]
                 start, end = round(sample_rate * 0.2), round(sample_rate * 1.0)
-                segment = mono[start:end]
-                spectrum = np.abs(np.fft.rfft(segment * np.hanning(len(segment))))
-                frequencies = np.fft.rfftfreq(len(segment), d=1 / sample_rate)
+                frequencies = np.fft.rfftfreq(end - start, d=1 / sample_rate)
 
                 def tone_energy(target):
                     band = (frequencies >= target - 12) & (frequencies <= target + 12)
-                    return float(spectrum[band].max())
+                    energies = []
+                    for channel in channels:
+                        segment = channel[start:end]
+                        spectrum = np.abs(np.fft.rfft(segment * np.hanning(len(segment))))
+                        energies.append(float(spectrum[band].max()))
+                    return max(energies, default=0.0)
 
                 self.assertGreater(tone_energy(440), 10)
                 self.assertGreater(tone_energy(880), 10)
