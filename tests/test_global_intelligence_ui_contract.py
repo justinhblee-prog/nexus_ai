@@ -1171,3 +1171,12 @@ def test_naver_country_lookup_button_fails_closed_when_optional_provider_is_disa
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     assert "const naverGateEnabled = data.naver_datalab_enabled === true;" in source
     assert 'data-naver-datalab ${naverGateEnabled && selectedMarketFreshTrends.length ? "" : "disabled"}' in source
+
+
+def test_commercially_restricted_sources_are_explicitly_excluded_and_localized():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    for label in ("상업 라이선스 미확인 · 자동 수집 제외", "유료 데이터 제공 · 자동 수집 제외"):
+        assert f'tr("{label}")' in source
+        assert f'dictionaries.en["{label}"]' in locale
+        assert f'dictionaries.ja["{label}"]' in locale
