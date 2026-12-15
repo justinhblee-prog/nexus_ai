@@ -75,6 +75,19 @@
       return url.href;
     } catch { return ""; }
   };
+  const shortsInterestCategoryLabel = (category) => tr(({
+    entertainment: "엔터테인먼트", animals_nature: "동물·자연", food_cooking: "음식·요리",
+    beauty_fashion: "뷰티·패션", technology_ai: "기술·AI", travel_lifestyle: "여행·라이프스타일",
+    sports_gaming: "스포츠·게임", knowledge_discovery: "지식·발견", people_culture: "인물·문화",
+    products_shopping: "제품·쇼핑", public_interest: "공익·사건", unclassified: "관심 분야 미분류"
+  })[category] || "관심 분야 미분류");
+  const shortsEvidenceStatusLabel = (status) => tr(({
+    candidate_requires_video_evidence: "영상 성과 확인 필요",
+    short_form_candidate_format_unverified: "Shorts 형식 확인 필요",
+    performance_evidence_available: "Shorts 추천 검토 가능",
+    excluded_public_interest: "일반 Shorts 소재 제외",
+    review_required: "분류 검토 필요"
+  })[status] || "분류 검토 필요");
   const coverageLabel = (status) => tr(({
     observed: "최신 신호 관측", stale_only: "과거 신호만 있음 · 최신 수집 확인 필요", scanned_no_signals: "수집 완료 · 신호 없음",
     source_failed: "소스 수집 실패", not_observed: "수집 대상 · 아직 미관측", not_configured: "수집 대상 미설정"
@@ -189,6 +202,8 @@
       return `<article class="ngi-trend" data-index="${index}">
         <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "전 세계")}</span><span class="ngi-source">${esc(trend.source || "출처 미확인")}</span></div>
         <h3>${esc(trend.topic || "제목 미확인")}</h3>
+        <div class="ngi-interest-meta"><span class="ngi-interest-category">${esc(shortsInterestCategoryLabel(trend.content_category || "unclassified"))}</span><span class="ngi-interest-status">${esc(shortsEvidenceStatusLabel(trend.shorts_recommendation_status || "review_required"))}</span></div>
+        <p class="ngi-interest-reason">${esc(trend.shorts_recommendation_reason || tr("관심 분야와 영상 성과 근거를 확인해야 합니다."))}</p>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
         <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "출처 점수")} · 순위 ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
         <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="${esc(tr("1차 승인 요청"))}: ${esc(trend.topic || tr("트렌드"))}">${esc(tr("1차 승인 요청"))}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
@@ -485,7 +500,7 @@
                 ${categoryRows ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}" data-i18n-aria-label="카테고리별 신호 분포"><div class="ngi-section-head"><div><span class="ngi-kicker" data-i18n="콘텐츠 카테고리 분포">${esc(tr("콘텐츠 카테고리 분포"))}</span><h3 data-i18n="카테고리별 신호 분포">${esc(tr("카테고리별 신호 분포"))}</h3></div><span>${esc(tr("상위"))} ${number(Math.min(8, categories.length))}${esc(tr("개 카테고리"))}</span></div><div class="ngi-category-grid">${categoryRows}</div></section>` : ""}
 
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">${esc(tr("출처 기반 트렌드 탐색"))}</span><h3>${esc(tr("수집된 트렌드 신호"))}</h3></div><span>${number(total)}${esc(tr("개 신호"))}</span></div>
-        <div class="ngi-toolbar"><label>${esc(tr("국가"))} <select data-filter="country"><option value="">${esc(tr("전체 국가"))}</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("카테고리"))} <select data-filter="category"><option value="">${esc(tr("전체 카테고리"))}</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>${esc(tr("필터 초기화"))}</button></div>
+        <div class="ngi-toolbar"><label>${esc(tr("국가"))} <select data-filter="country"><option value="">${esc(tr("전체 국가"))}</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("카테고리"))} <select data-filter="category"><option value="">${esc(tr("전체 카테고리"))}</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("관심 분야"))} <select data-filter="interest"><option value="">${esc(tr("전체 관심 분야"))}</option>${[...new Set(trends.map(t=>t.content_category || "unclassified"))].sort().map(c=>`<option value="${esc(c)}">${esc(shortsInterestCategoryLabel(c))}</option>`).join("")}</select></label><label>${esc(tr("Shorts 검증"))} <select data-filter="shorts"><option value="">${esc(tr("전체 검증 상태"))}</option>${[...new Set(trends.map(t=>t.shorts_recommendation_status || "review_required"))].sort().map(status=>`<option value="${esc(status)}">${esc(shortsEvidenceStatusLabel(status))}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>${esc(tr("필터 초기화"))}</button></div>
         <div class="ngi-grid">${cards || '<div class="ngi-empty">${esc(tr("표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다."))}</div>'}<div class="ngi-filter-empty" role="status" hidden>${esc(tr("조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요."))}</div></div>
         <footer class="ngi-foot">${esc(tr("국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다."))}</footer>
       </section>`;
@@ -515,28 +530,38 @@
     });
     const countryFilter = root.querySelector('[data-filter="country"]');
     const categoryFilter = root.querySelector('[data-filter="category"]');
+    const interestFilter = root.querySelector('[data-filter="interest"]');
+    const shortsFilter = root.querySelector('[data-filter="shorts"]');
     const filterSummary = root.querySelector(".ngi-filter-summary");
     const resetFilters = root.querySelector("[data-reset]");
     const filterEmpty = root.querySelector(".ngi-filter-empty");
     const applyFilters = () => {
       const country = countryFilter.value;
       const category = categoryFilter.value;
+      const interest = interestFilter.value;
+      const shortsStatus = shortsFilter.value;
       let visible = 0;
       root.querySelectorAll(".ngi-trend").forEach((card) => {
         const item = trends[Number(card.dataset.index)];
-        card.hidden = Boolean((country && item.country_code !== country) || (category && item.category !== category));
+        card.hidden = Boolean((country && item.country_code !== country) || (category && item.category !== category)
+          || (interest && (item.content_category || "unclassified") !== interest)
+          || (shortsStatus && (item.shorts_recommendation_status || "review_required") !== shortsStatus));
         if (!card.hidden) visible += 1;
       });
       filterSummary.textContent = `${number(visible)}개 표시 / 조회된 ${number(trends.length)}개 · 전체 관측 ${number(total)}개`;
-      resetFilters.hidden = !country && !category;
+      resetFilters.hidden = !country && !category && !interest && !shortsStatus;
       filterEmpty.hidden = trends.length === 0 || visible > 0;
     };
     root.__nexusApplyTrendFilters = applyFilters;
     countryFilter.addEventListener("change", () => { applyFilters(); onRegionSelect?.(countryFilter.value); });
     categoryFilter.addEventListener("change", applyFilters);
+    interestFilter.addEventListener("change", applyFilters);
+    shortsFilter.addEventListener("change", applyFilters);
     resetFilters.addEventListener("click", () => {
       countryFilter.value = "";
       categoryFilter.value = "";
+      interestFilter.value = "";
+      shortsFilter.value = "";
       applyFilters();
       onRegionSelect?.("");
     });
