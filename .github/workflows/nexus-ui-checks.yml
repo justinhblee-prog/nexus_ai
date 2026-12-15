@@ -19,6 +19,7 @@ on:
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
+      - feat/map-first-dashboard-forwardport-20261215
       - "feat/nexus-frontend-intelligence-studio-20261202"
       - "feat/nexus-global-intelligence-e2e-20261203"
       - "integration/nexus-global-intelligence-safe-rebase-20261203"
