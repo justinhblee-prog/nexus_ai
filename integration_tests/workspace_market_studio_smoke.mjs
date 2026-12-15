@@ -163,7 +163,7 @@ try {
   if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.9) throw new Error("PC world map must occupy at least 90% of the Global Intelligence canvas width");
   if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
   if (!(await radar.locator('.ngi-cross-market').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
-  if (!(await radar.locator('[aria-label="카테고리별 신호 분포"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
+  if (!(await radar.locator(".ngi-category-grid").innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
   if (!(await radar.locator('[aria-label="날짜별 전체 시장 관측 건수"]').innerText()).includes("관측")) throw new Error("Observation timeline did not render its measured state");
   const germany = radar.locator('.ngi-country-shape[data-map-country="DE"]');
   if (await germany.count() !== 1 || !(await germany.getAttribute("class")).includes("is-not_observed")) throw new Error("Unobserved Germany market was not represented on the world map");
