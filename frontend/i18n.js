@@ -1256,10 +1256,6 @@ dictionaries.en["1차 승인 요청"] = "Request initial approval";
   dictionaries.ja["GLOBAL MARKET MAP"] = "グローバル市場マップ";
   dictionaries.en["트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요."] = "Select a trend card to begin global propagation analysis.";
   dictionaries.ja["트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요."] = "トレンドカードを選択してグローバル伝播分析を開始します。";
-})();
-
-
-// Preserve evidence-backed map labels and dynamic coverage translations from the relationship track.
  dictionaries.en["지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다."]="Map connections are shown only for relationships with explicit source links and verified evidence IDs."; dictionaries.ja["지도 연결선은 명시적 출처 연결과 근거 ID가 확인된 관계만 표시합니다."]="地図上の接続線は、明示的な出典リンクと確認済み根拠IDがある関係のみ表示します。";
  dictionaries.en["국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다."]="No propagation path is drawn because there is no evidence linking the markets. The observation timeline is shown separately."; dictionaries.ja["국가 간 연결 근거가 없어 지도에 전파 경로를 그리지 않습니다. 관측 타임라인은 별도로 확인할 수 있습니다."]="市場間を結ぶ根拠がないため、地図に伝播経路は描画しません。観測タイムラインは別途表示します。";
  dictionaries.en["이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."]="This connection is a market relationship documented in a source; it does not prove actual spread or causation."; dictionaries.ja["이 연결은 문서에 기록된 시장 간 관계이며, 실제 확산이나 인과관계를 증명하지 않습니다."]="この接続は出典に記録された市場間の関係であり、実際の拡散や因果関係を証明するものではありません。";
@@ -1294,3 +1290,4 @@ dictionaries.en["1차 승인 요청"] = "Request initial approval";
   dictionaries.ja["개 국가 경계 ·"]="か国の国境 ·";
   dictionaries.en["개 수집 대상 시장"]="markets monitored";
   dictionaries.ja["개 수집 대상 시장"]="監視対象市場";
+})();
