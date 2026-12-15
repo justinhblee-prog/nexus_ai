@@ -152,6 +152,28 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
         self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
         self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_family_finance_and_automotive_interests_are_classified(self):
+        cases = {
+            "Newborn baby care tips": "family_parenting",
+            "Parenting and kids activities": "family_parenting",
+            "신생아 육아 팁": "family_parenting",
+            "子育てと赤ちゃんのお世話": "family_parenting",
+            "Personal finance and budgeting": "business_finance",
+            "Small business side hustle": "business_finance",
+            "재테크와 가계부 절약": "business_finance",
+            "副業と家計管理": "business_finance",
+            "Electric vehicle car review": "automotive",
+            "Car maintenance and detailing": "automotive",
+            "전기차 차량 리뷰와 세차": "automotive",
+            "電気自動車のレビューと洗車": "automotive",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_unknown_topics_require_review_instead_of_guessing(self):
         result = classify_shorts_topic("Unfamiliar emerging phrase")
         self.assertEqual(result["content_category"], "unclassified")
