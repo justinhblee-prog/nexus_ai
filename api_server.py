@@ -42,6 +42,7 @@ from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
+from shorts_trend_taxonomy import classify_shorts_topic
 from social_platforms import get_social_platform_catalog
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
