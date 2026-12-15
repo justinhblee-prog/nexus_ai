@@ -267,6 +267,14 @@ try {
   if (!studioAssetUploadSeen || await page.locator(".studio-bin-item").count() !== 1) {
     throw new Error("Private media upload was not saved and listed in the Studio media bin");
   }
+  const mediaSearch = page.locator("#studio-media-bin-search");
+  await mediaSearch.fill("not-a-real-media-id");
+  await page.waitForFunction(() => document.querySelector("#studio-media-bin-items")?.textContent.includes("검색 결과가 없습니다."));
+  if (await page.locator(".studio-bin-item").count() !== 0) {
+    throw new Error("Studio media-bin search did not filter out non-matching assets");
+  }
+  await mediaSearch.fill("");
+  await page.waitForFunction(() => document.querySelectorAll(".studio-bin-item").length === 1);
   await page.locator("[data-bin-preview]").click();
   await page.locator("#studio-media-preview video").waitFor({ state: "visible" });
   if (!(await page.locator("#studio-media-preview video").getAttribute("src")).startsWith("https://signed.example.test/")) {
