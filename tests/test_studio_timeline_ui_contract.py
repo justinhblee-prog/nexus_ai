@@ -105,6 +105,21 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertNotIn("sb.storage.from('nexus-shorts')", self.workspace)
         self.assertNotIn('sb.storage.from("nexus-shorts")', self.workspace)
 
+    def test_large_studio_media_and_dubbing_use_signed_resumable_storage_uploads(self):
+        for marker in (
+            "tus-js-client@4/dist/tus.min.js",
+            "async function uploadStudioAssetDirect(file,workspaceId,jobId,onProgress)",
+            "studio-assets/upload-ticket",
+            "studio-assets/'+encodeURIComponent(ticket.asset_id)+'/complete",
+            "x-signature:ticket.token",
+            "chunkSize:6*1024*1024",
+            "retryDelays:[0,1000,3000,5000,10000]",
+            "uploadStudioAssetDirect(dubFile,workspaceId,jobId",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workspace)
+        self.assertNotIn("'/studio-assets',{method:'POST',body:form}", self.workspace)
+
     def test_explicit_oauth_return_view_is_not_overridden(self):
         self.assertIn("const hasExplicitView=Boolean(requestedView&&validViews.has(requestedView))", self.workspace)
         self.assertIn("if(!hasExplicitView)go('studio')", self.workspace)
