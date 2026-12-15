@@ -283,11 +283,11 @@
       placedWordBoxes.push({ ...position, width: boxWidth, height: boxHeight });
       const marketClass = word.marketCount >= 4 ? "is-global" : word.marketCount >= 2 ? "is-multi" : "is-local";
       const selectedClass = selectedRegion && word.marketCodes.includes(selectedRegion) ? " is-selected-market" : "";
-      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" style="--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")} · ${countLabel(word.marketCount, "개 국가")}"><strong>${esc(word.term)}</strong><small>${number(word.count)} · ${countLabel(word.marketCount, "개국")}</small></button>`;
+      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" style="--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")} · ${countLabel(word.marketCount, "개 국가")}"><strong>${esc(word.term)}</strong><small>${countLabel(word.count, "개 관측")} · ${countLabel(word.marketCount, "개국")}</small></button>`;
     }).join("");
     const marketWordSource = selectedRegion ? selectedMarketFreshTrends : freshTrends;
     const marketWordStats = collectTrendWords(marketWordSource).slice(0, 8);
-    const marketWordMarkup = marketWordStats.length ? marketWordStats.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" title="${esc(word.term)} · ${number(word.count)} ${esc(tr("개 관측"))}">${esc(word.term)} <small>${number(word.count)}</small></button>`).join("") : `<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>`;
+    const marketWordMarkup = marketWordStats.length ? marketWordStats.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")}">${esc(word.term)} <small>${number(word.count)}</small></button>`).join("") : `<span class="ngi-market-words-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</span>`;
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
       const market = coverageByRegion.get(country.code);
       const rawStatus = market ? (market.coverage_status || "not_observed") : "not_configured";
@@ -335,7 +335,7 @@
       <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("실제 관측 키워드 데이터"))}</span><h3>${esc(tr("실제 관측 키워드 분석"))}</h3><p class="ngi-disclaimer">${esc(tr("수집된 트렌드 제목에서 추출한 키워드입니다. 크기는 관측 트렌드 수, 국가 수는 해당 키워드가 관측된 시장 수를 나타냅니다."))}</p></div><span>${countLabel(globalWordStats.length, "개 키워드")}</span></div>
       <div class="ngi-word-analytics-layout">
         <div class="ngi-map-word-cloud" data-map-word-cloud aria-label="${esc(tr(selectedRegion ? "선택 국가 트렌드 단어 구름" : "전 세계 트렌드 단어 구름"))}">${globalWordMarkup || `<div class="ngi-word-cloud-empty">${esc(tr("아직 수집된 트렌드 단어가 없습니다."))}</div>`}</div>
-        <aside class="ngi-word-ranking"><strong>${esc(tr("관측 빈도 상위 키워드"))}</strong>${globalWordStats.slice(0,8).map((word,index)=>`<div class="ngi-word-rank"><span>${String(index+1).padStart(2,"0")}</span><b>${esc(word.term)}</b><i><em style="width:${Math.max(4,word.count/Math.max(1,globalWordStats[0]?.count||1)*100).toFixed(1)}%"></em></i><small>${number(word.count)} · ${countLabel(word.marketCount, "개국")}</small></div>`).join("") || `<p class="ngi-panel-empty">${esc(tr("분석할 실제 키워드 데이터가 없습니다."))}</p>`}</aside>
+        <aside class="ngi-word-ranking"><strong>${esc(tr("관측 빈도 상위 키워드"))}</strong>${globalWordStats.slice(0,8).map((word,index)=>`<div class="ngi-word-rank"><span>${String(index+1).padStart(2,"0")}</span><b>${esc(word.term)}</b><i><em style="width:${Math.max(4,word.count/Math.max(1,globalWordStats[0]?.count||1)*100).toFixed(1)}%"></em></i><small>${countLabel(word.count, "개 관측")} · ${countLabel(word.marketCount, "개국")}</small></div>`).join("") || `<p class="ngi-panel-empty">${esc(tr("분석할 실제 키워드 데이터가 없습니다."))}</p>`}</aside>
       </div>
     </section>`;
     const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];
