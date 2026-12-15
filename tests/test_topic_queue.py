@@ -576,5 +576,37 @@ class DurableTopicQueueTests(unittest.TestCase):
             self.assertEqual(handle.read(), "")
 
 
+    def test_public_interest_topics_are_rejected_before_queue_persistence(self):
+        with self.assertRaisesRegex(ValueError, "public_interest_topic_not_supported_for_shorts"):
+            self.api.enqueue_topic("Future Leak | Murder investigation", source="test")
+        self.assertEqual(self._rows(), [])
+
+    def test_manual_create_endpoint_rejects_public_interest_topic(self):
+        request = self.api.CreateReq(channel_name="Future Leak", topic="Murder investigation")
+        with self.assertRaises(self.api.HTTPException) as raised:
+            self.api.create_single(request)
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(raised.exception.detail, "public_interest_topic_not_supported_for_shorts")
+        self.assertEqual(self._rows(), [])
+
+    def test_bulk_queue_prevalidates_all_topics_before_writing_any(self):
+        request = self.api.QueueReq(topics_text="Future Leak | safe creator topic\nFuture Leak | Murder investigation")
+        with self.assertRaises(self.api.HTTPException) as raised:
+            self.api.save_queue(request)
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(raised.exception.detail, "public_interest_topic_not_supported_for_shorts")
+        self.assertEqual(self._rows(), [])
+
+    def test_legacy_topics_import_skips_public_interest_without_blocking_safe_rows(self):
+        with open("topics.txt", "w", encoding="utf-8") as handle:
+            handle.write("Future Leak | safe creator topic\nFuture Leak | Murder investigation\n")
+        self.api.import_legacy_topics_file()
+        rows = self._rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["topic"], "safe creator topic")
+        with open("topics.txt", "r", encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "")
+
+
 if __name__ == "__main__":
     unittest.main()
