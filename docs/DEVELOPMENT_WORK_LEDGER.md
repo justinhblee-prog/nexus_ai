@@ -1587,3 +1587,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Added regression tests for invalid sample values and invalid sample rates; existing KO/EN/JA built-in voice behavior remains unchanged.
 - Code commit: `a2ff6e8ec45f90031ca60a596f73361685b25cfc`; tests: `92bddd23b0c14130c40788c1ee0c14637544e5ca`.
 - Exact-head CI pending. No model download, GPU invocation, local device acceptance claim, credential/configuration change, deployment, merge, or provider publishing.
+
+## Global Intelligence map localization — 2026-12-16
+
+- Added locale-aware count formatting to the map, word clouds, source status, trend explorer, replay controls, and evidence relationship panels. English uses word spacing; Korean and Japanese retain compact numeric units.
+- Replaced English-only map accessibility labels with Korean source labels so Korean mode does not fall back to English. English/Japanese translations were added for the corresponding Korean source strings.
+- Removed dynamic numeric text passed to the static translation lookup; dynamic counts now translate the unit separately.
+- Added regression coverage for locale-aware count composition, replay summaries, map accessibility labels, and relationship evidence labels. Static translation literal coverage is verified against both English and Japanese dictionaries.
+- PR #195 contains these changes. Exact-head NEXUS validation is in progress after the first run exposed five outdated test expectations; the tests were updated to assert the new localized contract.

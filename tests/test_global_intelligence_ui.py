@@ -343,8 +343,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         replay_end = self.js.find("replayControl?.addEventListener", replay_start)
         self.assertGreaterEqual(replay_start, 0)
         replay = self.js[replay_start:replay_end]
-        self.assertIn('tr(`${number(rows.reduce((sum, row) => sum + Number(row.observation_count), 0))}개 관측 · ${number(rows.length)}개 시장`)', replay)
-        self.assertIn('tr(`${number(row.observation_count)}건 관측`)', replay)
+        self.assertIn('countLabel(rows.reduce((sum, row) => sum + Number(row.observation_count), 0), "개 관측")', replay)
+        self.assertIn('countLabel(rows.length, "개 시장")', replay)
+        self.assertIn('countLabel(row.observation_count, "개 관측")', replay)
         self.assertNotIn('observations</span>', replay)
         locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
         self.assertIn('Observations: ${observations} · Markets: ${markets}', locale)
@@ -452,7 +453,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("timestampBasisLabel", self.js)
         self.assertIn("출처 관측 시각", self.js)
         self.assertIn("신호 저장 시각 · 출처 관측 시각 미제공", self.js)
-        self.assertIn("Chronological source observations", self.js)
+        self.assertIn("시간순 출처 관측", self.js)
         self.assertIn("관측 기록 타임라인", self.js)
         self.assertIn("시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님", self.js)
         self.assertIn("safeUrl(entry.source_url)", self.js)
@@ -802,8 +803,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(f'tr("{label}")', source)
         self.assertNotIn('play.textContent = "재생"', source)
         self.assertNotIn('play.textContent = "일시정지"', source)
-        self.assertIn('aria-label="${esc(tr("Markets with the same observed topic"))}"', source)
-        self.assertIn('aria-label="${esc(tr("Chronological source observations"))}"', source)
+        self.assertIn('aria-label="${esc(tr("동일 주제가 관측된 시장"))}"', source)
+        self.assertIn('aria-label="${esc(tr("시간순 출처 관측"))}"', source)
         self.assertIn('${esc(tr("시계 기준별 그룹 · 기준 내 시간순 · 전파 경로 아님"))}', source)
         self.assertIn('aria-label="${esc(tr("속도"))}"', source)
         self.assertIn('${esc(tr("첫 번째 기록을 선택했습니다. 순서는 관측 시각의 정렬이며 전파 경로를 의미하지 않습니다."))}', source)
@@ -910,6 +911,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             "승인 요청에 필요한 개별 출처 신호가 아직 없습니다.", "날짜별 전체 시장 관측 건수",
             "글로벌 트렌드 데이터를 불러오는 중…",
         )
+        self.assertIn('countLabel(Math.min(8, categories.length), "개 카테고리")', self.js)
+        self.assertIn('countLabel(total, "개 신호")', self.js)
         for copy in required:
             self.assertIn(f'dictionaries.en[{json.dumps(copy, ensure_ascii=False)}]', locale, copy)
             self.assertIn(f'dictionaries.ja[{json.dumps(copy, ensure_ascii=False)}]', locale, copy)
@@ -936,13 +939,15 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             "글로벌 신호 변화", "글로벌 관측 추이",
             "실제 저장된 시장별 관측 건수의 합계이며, 조회수나 인기도 점수가 아닙니다.",
             "일 관측 이력", "이력 대기 중", "콘텐츠 카테고리 분포",
-            "카테고리별 신호 분포", "상위", "개 카테고리",
-            "출처 기반 트렌드 탐색", "수집된 트렌드 신호", "개 신호",
+            "카테고리별 신호 분포", "상위",
+            "출처 기반 트렌드 탐색", "수집된 트렌드 신호",
             "국가", "전체 국가", "카테고리", "전체 카테고리", "필터 초기화",
             "표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.",
             "조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요.",
             "국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다.",
         )
+        self.assertIn('countLabel(Math.min(8, categories.length), "개 카테고리")', self.js)
+        self.assertIn('countLabel(total, "개 신호")', self.js)
         for copy in required:
             self.assertIn(f'tr("{copy}")', self.js)
             key = json.dumps(copy, ensure_ascii=False)
@@ -961,6 +966,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             "상업 라이선스 미확인 · 자동 수집 제외", "유료 데이터 제공 · 자동 수집 제외",
             "기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다.",
         )
+        self.assertIn('countLabel(Math.min(8, categories.length), "개 카테고리")', self.js)
+        self.assertIn('countLabel(total, "개 신호")', self.js)
         for copy in required:
             self.assertIn(f'tr("{copy}")', self.js)
             key = json.dumps(copy, ensure_ascii=False)
@@ -974,6 +981,19 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(f'dictionaries.en[{key}]', self.i18n)
         self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
 
+
+
+    def test_dynamic_count_labels_use_locale_aware_units(self):
+        self.assertIn('const countLabel = (value, unitKey)', self.js)
+        self.assertIn('activeLocale() === "en" ? " " : ""', self.js)
+        self.assertNotRegex(self.js, r'\btr\(`')
+        self.assertIn('countLabel(point.observation_count, "개 관측")', self.js)
+        self.assertIn('countLabel(rows.length, "개 시장")', self.js)
+        self.assertIn('tr("글로벌 시장 지도")', self.js)
+        self.assertIn('tr("동일 주제가 관측된 시장")', self.js)
+        self.assertIn('tr("시간순 출처 관측")', self.js)
+        self.assertNotIn('Markets with the same observed topic', self.js)
+        self.assertNotIn('Chronological source observations', self.js)
 
     def test_global_and_market_word_clouds_only_use_fresh_successful_trends(self):
         # Both map vocabulary layers must share the same freshness filter.
