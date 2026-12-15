@@ -1,3 +1,14 @@
+## Map-first dashboard cleanup — 2026-12-15
+
+- PR #175 keeps the live Global Intelligence map as the dashboard's single primary surface. Retired duplicate hero, market summary, coverage, KPI, and legacy dashboard cards are hidden; the workspace selector and refresh/sample controls remain above the map.
+- Added a UI contract regression preventing the old dashboard clutter from returning.
+- Exact application/test head: `5bcafc1cfa081824fd46164143be7f5b9ee6e4e3`.
+- Exact-head NEXUS validation and NEXUS UI/runtime workflows: SUCCESS. The change-scope filter skipped production MP4 render and Windows encrypted backup/restore because this was an HTML/CSS presentation-only change. No Graphify or isolated Supabase workflow was triggered for this head.
+- Related map-country selection behavior remains verified on PR #178 exact head `ecad1092e4499b6c67752150dcdd2a7790d1dfc6`: NEXUS validation, UI/runtime, Graphify, and isolated Supabase workflows all SUCCESS.
+- PR #175 remains OPEN / DRAFT / UNMERGED. No merge, live database change, worker activation, provider request/publication, production deployment, paid upgrade, or alternate hosting target.
+
+---
+
 ## NEXUS-GLOBAL-MAP-RELATIONSHIP-EVIDENCE-COUNT-I18N-20261214
 
 - **Status: IMPLEMENTED — exact-head CI pending.** PR #175, branch `fix/nexus-discussed-map-first-dashboard-20261211`, application/test head `f4423cf7b3358a058cd7ae13e49dea76c7c34d8c`.
