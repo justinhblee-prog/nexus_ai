@@ -164,8 +164,7 @@ class HostedTrendWorkerPersistentStorageTests(unittest.TestCase):
             database_dir = mount_root / "nexus" / "data"
             database_dir.mkdir(parents=True)
             database_path = database_dir / "studio_data.db"
-            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": str(database_path)}), \\
-                 patch.object(worker.os.path, "ismount", side_effect=lambda value: os.path.realpath(value) == os.path.realpath(mount_root)):
+            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": str(database_path)}), patch.object(worker.os.path, "ismount", side_effect=lambda value: os.path.realpath(value) == os.path.realpath(mount_root)):
                 self.assertEqual(worker._require_persistent_storage(), str(database_path))
 
     def test_container_root_filesystem_is_rejected_without_a_mounted_ancestor(self):
@@ -176,8 +175,7 @@ class HostedTrendWorkerPersistentStorageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             database_path = Path(temp) / "nexus" / "data" / "studio_data.db"
             database_path.parent.mkdir(parents=True)
-            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": str(database_path)}), \\
-                 patch.object(worker.os.path, "ismount", return_value=False):
+            with patch.dict(os.environ, {"NEXUS_TREND_RADAR_DB_PATH": str(database_path)}), patch.object(worker.os.path, "ismount", return_value=False):
                 with self.assertRaisesRegex(RuntimeError, "not inside a mounted volume"):
                     worker._require_persistent_storage()
 
