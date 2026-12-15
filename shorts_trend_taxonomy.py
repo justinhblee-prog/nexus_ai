@@ -45,7 +45,7 @@ _CATEGORY_TERMS = {
         "badminton", "table tennis", "golf", "swimming", "surfing", "skateboarding",
         "skiing", "snowboarding", "cycling", "running", "track and field", "athletics",
         "marathon", "boxing", "martial arts", "wrestling", "fishing", "chess", "board game",
-        "motorsport", "formula 1", "formula one", "f1", "formula one", "gaming", "game", "video game", "gameplay",
+        "motorsport", "formula 1", "formula one", "f1", "gaming", "game", "video game", "gameplay",
         "speedrun", "speedruns", "puzzle game", "puzzle games",
         "roblox", "fortnite", "esports", "스포츠", "축구", "야구", "농구", "테니스",
         "배구", "배드민턴", "탁구", "골프", "수영", "서핑", "스케이트보드", "스키",
