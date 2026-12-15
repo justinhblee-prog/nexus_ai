@@ -1308,6 +1308,13 @@ def hosted_studio_asset_upload_complete(
             except Exception:
                 logger.warning("Could not clean up invalid direct Studio upload for job %s", job_id)
             raise HTTPException(status_code=415, detail="Uploaded Studio media signature is invalid") from exc
+        # A completed TUS upload may already exist even when Storage metadata
+        # or signature verification is temporarily unavailable. Remove only the
+        # exact ticket-scoped object so failed verification cannot leave orphans.
+        try:
+            admin.delete_storage_object(storage_key)
+        except Exception:
+            logger.warning("Could not clean up unverified direct Studio upload for job %s", job_id)
         raise HTTPException(status_code=502, detail="Uploaded Studio media could not be verified") from exc
 
 
