@@ -16,6 +16,8 @@ on:
       - "feat/nexus-global-intelligence-command-center-20261208"
       - "fix/nexus-vercel-runtime-trend-recovery-20261210"
       - "integration/nexus-combined-runtime-studio-20261210"
+      - "feat/shorts-audience-trend-discovery-20261215"
+      - "feat/shorts-interest-ui-20261215"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
