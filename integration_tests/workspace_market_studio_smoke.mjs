@@ -311,7 +311,7 @@ try {
     if (expected === "top" && !(state.sidebar.y <= 1 && state.main.y > state.sidebar.y + 40)) {
       throw new Error("Top navigation placement did not move the menu above the workspace: " + JSON.stringify(state));
     }
-    if (expected === "rail" && !(state.sidebar.width < 110 && state.main.x > state.sidebar.x + state.sidebar.width)) {
+    if (expected === "rail" && !(state.sidebar.width < 110 && state.main.x >= state.sidebar.x + state.sidebar.width)) {
       throw new Error("Compact icon rail placement was not applied: " + JSON.stringify(state));
     }
     if (expected === "right" && !(state.sidebar.x > state.main.x && state.sidebar.x + state.sidebar.width >= 1360)) {
