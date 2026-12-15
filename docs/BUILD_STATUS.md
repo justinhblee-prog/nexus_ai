@@ -1,3 +1,13 @@
+## NAVER feature-gate and commercial source disclosure regression — 2026-12-15
+
+- The optional NAVER lookup control now fails closed when the feature gate is off, even when a selected country has fresh trend terms. The action is enabled only when the feature is explicitly enabled and observed query terms exist.
+- Added regression coverage that Sometrend's unconfirmed commercial licence and retailDB's paid data are explicitly labelled as excluded from automated collection, with English and Japanese translations. These providers are not represented as live integrations.
+- Exact verified head: `eea216f1a4c173e97607bc4c0a5440ba0658e525`; GitHub Actions run `49439465305`: SUCCESS. Regression suite: **1,384 passed / 18 skipped**.
+- The on-demand NAVER browser smoke remains green at run `49438888796`; no provider credentials or real NAVER network calls were used.
+- No production deploy, merge, live DB mutation, worker activation, or provider upload/post.
+
+---
+
 ## NAVER provider feature-gate UI and country lookup hardening — 2026-12-15
 
 - The selected-country NAVER action is now disabled unless both the provider feature gate is explicitly enabled and the selected market has fresh observed trend terms. This prevents a misleading enabled control from sending a request to an adapter that is disabled by default.
