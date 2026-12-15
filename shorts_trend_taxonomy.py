@@ -104,7 +104,7 @@ _CATEGORY_TERMS = {
         "家計管理", "節約", "貯金", "投資の基礎", "個人事業", "起業", "副業", "キャリア相談", "面接対策", "履歴書",
     ),
     "automotive": (
-        "car review", "car maintenance", " 자동차", "cars", "motorcycle", "motorbike",
+        "car review", "car maintenance", "cars", "motorcycle", "motorbike",
         "electric vehicle", "ev review", "driving tips", "car detailing",
         "자동차", "차량 리뷰", "자동차 정비", "오토바이", "전기차", "운전 팁", "세차",
         "車レビュー", "車の整備", "自動車", "バイク", "電気自動車", "運転のコツ", "洗車",
