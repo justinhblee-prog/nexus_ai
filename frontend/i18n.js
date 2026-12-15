@@ -77,4 +77,9 @@
   dictionaries.en["검증된 시장 관계"]="Verified market relationships"; dictionaries.ja["검증된 시장 관계"]="検証済みの市場間関係";
   dictionaries.en["아직 검토·등록된 시장 간 관계가 없습니다."]="No cross-market relationships have been reviewed and recorded yet."; dictionaries.ja["아직 검토·등록된 시장 간 관계가 없습니다."]="確認・登録済みの市場間関係はまだありません。";
   dictionaries.en["출처 문서의 직접 연결 또는 문서화된 관계와 관측 근거 ID가 확인된 경우에만 지도 연결선을 표시합니다. 동일 제목이나 시간순 관측만으로 관계를 만들지 않습니다."]="Map connections appear only after a direct source-document link or documented relationship and its observation evidence IDs are verified. Matching titles or chronological observations alone never create a relationship."; dictionaries.ja["출처 문서의 직접 연결 또는 문서화된 관계와 관측 근거 ID가 확인된 경우에만 지도 연결선을 표시합니다. 동일 제목이나 시간순 관측만으로 관계를 만들지 않습니다."]="出典文書の直接リンクまたは文書化された関係と観測根拠 ID が確認された場合にのみ、地図に接続線を表示します。同じタイトルや時系列の観測だけで関係を作成することはありません。";
+
+  // Keep the map's accessible region name localized in every supported workspace locale.
+  dictionaries.en["Interactive world market map"]="Interactive world market map";
+  dictionaries.ja["Interactive world market map"]="世界市場マップ";
+
 })();
