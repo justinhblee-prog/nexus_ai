@@ -95,12 +95,12 @@ class ConfiguredCountryLocalizationTests(unittest.TestCase):
         html = (root / "workspace.html").read_text(encoding="utf-8")
         for marker in (
             "layoutOptionCopy",
-            "A · 왼쪽 사이드바", "B · 상단 내비게이션",
-            "C · 컴팩트 아이콘 레일", "D · 오른쪽 사이드바",
-            "A · Left sidebar", "B · Top navigation",
-            "C · Compact icon rail", "D · Right sidebar",
-            "A · 左サイドバー", "B · 上部ナビゲーション",
-            "C · コンパクトアイコンレール", "D · 右サイドバー",
+            "A · Intelligence · 왼쪽 사이드바", "B · Creator · 상단 내비게이션",
+            "C · Global Analytics · 컴팩트 아이콘 레일", "D · Executive · 오른쪽 사이드바",
+            "A · Intelligence · Left sidebar", "B · Creator · Top navigation",
+            "C · Global Analytics · Compact icon rail", "D · Executive · Right sidebar",
+            "A · インテリジェンス · 左サイドバー", "B · クリエイター · 上部ナビゲーション",
+            "C · グローバル分析 · コンパクトアイコンレール", "D · エグゼクティブ · 右サイドバー",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, html)
