@@ -1379,3 +1379,14 @@
 .ngi-route-evidence-list.is-empty{border-style:dashed;border-color:rgba(126,164,190,.24);background:rgba(7,13,24,.58)}
 .ngi-route-evidence-list.is-empty p{margin:0;color:#d4e3f0;font-size:.86rem}
 .ngi-route-evidence-list.is-empty>small{color:#91a7bb;line-height:1.55}
+
+
+.ngi-interest-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ngi-interest-category,.ngi-interest-status{display:inline-flex;align-items:center;min-height:22px;padding:3px 8px;border:1px solid var(--line,#263c5d);border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.01em}
+.ngi-interest-category{color:var(--accent,#8baeff);background:rgba(91,145,255,.09)}
+.ngi-interest-status{color:var(--muted,#a5b1c5);background:rgba(255,255,255,.035)}
+.ngi-interest-reason{font-size:11px;line-height:1.45;color:var(--muted,#a5b1c5)}
+
+.ngi-toolbar label{min-width:140px;flex:1 1 150px}
+.ngi-toolbar select{max-width:100%;width:100%}
+@media(max-width:760px){.ngi-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ngi-toolbar label{min-width:0}.ngi-filter-summary{grid-column:1/-1}.ngi-filter-reset{grid-column:1/-1}}
