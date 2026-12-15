@@ -937,5 +937,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn("collectTrendWords(selectedMarketTrends)", self.js)
 
 
+
+    def test_dynamic_dashboard_accessible_labels_follow_locale_changes(self):
+        self.assertIn('data-i18n-aria-label="국가 간 공통 관측 트렌드"', self.js)
+        self.assertIn('data-i18n-aria-label="날짜별 전체 시장 관측 건수"', self.js)
+        self.assertIn('data-i18n-aria-label="카테고리별 신호 분포"', self.js)
+        self.assertIn('root.querySelectorAll("[data-i18n-aria-label]")', self.js)
+        self.assertIn('node.setAttribute("aria-label", window.NEXUS_I18N?.translate?.(sourceLabel) || sourceLabel)', self.js)
+
 if __name__ == "__main__":
     unittest.main()
