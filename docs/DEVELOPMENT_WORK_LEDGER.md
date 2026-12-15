@@ -2504,3 +2504,11 @@ The current branch code is verified, but the existing Preview alias still resolv
 - The current PR tip `30ced59a9418e9c8b4e5e72f30a5edebe00940b3` is documentation-only after the tested code head; no application/test source changed after `19e06fa05b64060d20e6864b64a02ad1466b91b0`.
 - No live Supabase migration, data/storage mutation, worker activation, provider request, deployment, or merge.
 - No live Supabase migration, data/storage mutation, worker activation, provider request, deployment, or merge.
+
+
+## GLOBAL-MAP-RELATIONSHIP-SMOKE-DIAGNOSTICS-20261215
+
+- **Status: IMPLEMENTED_UNVERIFIED.** Exact-head browser run `49422420370` completed with `validate` FAILURE at `integration_tests/hosted_global_intelligence_smoke.mjs:196`: expected two evidence-backed routes after selecting a market word, but the route count differed. Earlier UI, OAuth-return, and Studio workspace browser flows in the same job passed; the fresh/failed/stale word-cloud exclusion assertions also passed before the route assertion.
+- The failure is isolated to the map relationship-selection assertion, not Playwright installation. The assertion now includes selected word, actual route count, and propagation panel text to expose why the selected trend does not resolve the two fixture relationships.
+- Diagnostic test commit: `ab87aaea6e79f6f07fb213c61236a86d80a30039`. Awaiting exact-head browser rerun; do not mark map relationship browser acceptance VERIFIED until the diagnostic run and route assertions pass.
+- No production behavior, live provider/data, Supabase, worker activation, deployment, or publishing changed. PR #175 remains OPEN / DRAFT / UNMERGED.
