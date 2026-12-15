@@ -69,6 +69,37 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             self.assertIn(source, dictionaries["en"])
             self.assertIn(source, dictionaries["ja"])
 
+    def test_studio_media_bin_runtime_messages_are_localized(self):
+        dictionaries = parse_locale_dictionaries(self.i18n)
+        for source in (
+            "프로젝트가 선택되지 않았습니다.",
+            "비공개 미디어 목록을 불러오는 중…",
+            "검색 결과가 없습니다.",
+            "보관함이 비어 있습니다. 미디어를 업로드해 보세요.",
+            "동영상",
+            "이미지",
+            "오디오",
+            "미디어",
+            "미디어 목록을 불러오지 못했습니다: ",
+            "비공개 미디어 미리보기 링크를 생성하고 있습니다…",
+            "지원하지 않는 미디어 유형입니다.",
+            "미리보기 실패: ",
+            "타임라인 삽입",
+            "보관함 미디어를 타임라인에 삽입했습니다.",
+            "타임라인 삽입 실패: ",
+            "삭제할 수 없습니다: 타임라인에서 사용 중이거나 권한이 없습니다. ",
+            "파일은 50MB 이하여야 합니다.",
+            "MP4, PNG, JPEG, MP3, WAV 형식만 지원합니다.",
+            "서버가 저장된 미디어 ID를 반환하지 않았습니다.",
+            "비공개 파일을 열 수 없습니다.",
+            "미디어 업로드 실패: ",
+            "업로드 오류",
+        ):
+            with self.subTest(source=source):
+                self.assertIn(source, dictionaries["en"])
+                self.assertIn(source, dictionaries["ja"])
+        self.assertIn("const studioMediaText=key=>window.NEXUS_I18N?.translate(key)||key;", self.workspace)
+
     def test_public_interest_trends_cannot_request_shorts_approval(self):
         self.assertIn('const shortsExcluded = trend.content_category === "public_interest"', self.js)
         self.assertIn('|| trend.shorts_recommendation_status === "excluded_public_interest";', self.js)
