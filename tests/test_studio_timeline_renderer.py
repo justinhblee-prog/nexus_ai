@@ -58,6 +58,28 @@ class StudioTimelineRendererTests(unittest.TestCase):
             transformed.close()
             source.close()
 
+    def test_visual_keyframe_render_callback_uses_precomputed_curves(self):
+        from unittest.mock import patch
+        import numpy as np
+        from moviepy import ColorClip
+        from studio_timeline_renderer import _apply_visual_keyframes
+
+        keyframes = [
+            {"id": f"o{index}", "at_ms": index * 100, "property": "opacity", "value": index / 10}
+            for index in range(11)
+        ]
+        source = ColorClip(size=(32, 32), color=(255, 255, 255), duration=1)
+        transformed = _apply_visual_keyframes(source, {"keyframes": keyframes}, 32, 32, 1)
+        try:
+            # The legacy helper sorts keyframes on every callback. The renderer
+            # must now use its one-time prepared curves for both RGB and mask.
+            with patch("studio_timeline_renderer._keyframe_value", side_effect=AssertionError("per-frame keyframe sort")):
+                self.assertAlmostEqual(float(np.max(transformed.mask.get_frame(0.5))), 0.5, delta=0.02)
+                self.assertEqual(transformed.get_frame(0.5).shape, (32, 32, 3))
+        finally:
+            transformed.close()
+            source.close()
+
     def test_caption_wrapping_respects_pixel_width_for_korean_and_japanese_without_spaces(self):
         from PIL import Image, ImageDraw
         from studio_timeline_renderer import _font, _wrap_caption_lines
