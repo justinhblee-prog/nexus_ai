@@ -54,7 +54,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
     def test_switching_caption_languages_preserves_unsaved_visible_cue_edits(self):
         self.assertIn("function syncStudioCueRowsToTrack(language=studioRenderedCaptionLanguage)", self.workspace)
         self.assertIn("studioRenderedCaptionLanguage=$('studio-caption-track').value||'ko'", self.workspace)
-        self.assertIn("$('studio-caption-track').onchange=()=>{if(activeStudioProject){syncStudioCueRowsToTrack();", self.workspace)
+        self.assertIn("$('studio-caption-track').onchange=()=>{if(activeStudioProject&&studioProjectWriteCount===0){syncStudioCueRowsToTrack();", self.workspace)
         self.assertIn("if(!initial)syncStudioCueRowsToTrack();const track=activeCaptionTrack(true)", self.workspace)
 
     def test_history_restore_detects_unsaved_project_model_changes(self):
