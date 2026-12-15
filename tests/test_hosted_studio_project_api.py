@@ -605,5 +605,97 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         admin.upload_storage_object.assert_not_called()
         upload.close.assert_awaited_once()
 
+    def test_signed_upload_ticket_checks_editor_job_and_job_quota(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{"asset_id": "existing", "size_bytes": 1024}],
+        ]
+        admin = Mock()
+        admin.create_signed_upload_url.return_value = {
+            "token": "signed-upload-token",
+            "upload_endpoint": "https://example-project.storage.supabase.co/storage/v1/upload/resumable",
+        }
+        request = self.request()
+        req = self.api.HostedStudioAssetUploadTicketReq(media_type="video/mp4", size_bytes=4096)
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    result = self.api.hosted_studio_asset_upload_ticket(WORKSPACE_ID, JOB_ID, req, request)
+        self.assertEqual(result["token"], "signed-upload-token")
+        self.assertEqual(result["bucket"], "nexus-shorts")
+        self.assertTrue(result["storage_key"].startswith(f"{WORKSPACE_ID}/{JOB_ID}/"))
+        self.assertTrue(result["storage_key"].endswith("-source.mp4"))
+        admin.create_signed_upload_url.assert_called_once_with(result["storage_key"])
+
+    def test_signed_upload_ticket_rejects_non_editor_without_creating_token(self):
+        client = Mock()
+        request = self.request()
+        req = self.api.HostedStudioAssetUploadTicketReq(media_type="image/png", size_bytes=100)
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with patch.object(self.api, "SupabaseAdminRestClient") as admin_class:
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_studio_asset_upload_ticket(WORKSPACE_ID, JOB_ID, req, request)
+        self.assertEqual(raised.exception.status_code, 403)
+        client.select.assert_not_called()
+        admin_class.assert_not_called()
+
+    def test_signed_upload_completion_verifies_storage_metadata_and_signature(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        client.rpc.return_value = {"asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"}
+        admin = Mock()
+        admin.get_storage_object_info.return_value = {"size_bytes": 44, "media_type": "video/mp4"}
+        admin.read_storage_object_prefix.return_value = b"\\x00\\x00\\x00\\x18ftypisom"
+        request = self.request()
+        asset_ticket_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        req = self.api.HostedStudioAssetUploadCompleteReq(
+            media_type="video/mp4", size_bytes=44, checksum_sha256="a" * 64
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    result = self.api.hosted_studio_asset_upload_complete(
+                        WORKSPACE_ID, JOB_ID, asset_ticket_id, req, request
+                    )
+        self.assertEqual(result["asset"]["asset_id"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        self.assertEqual(result["asset"]["size_bytes"], 44)
+        client.rpc.assert_called_once()
+        self.assertEqual(client.rpc.call_args.args[0], "register_hosted_studio_asset")
+        self.assertEqual(client.rpc.call_args.args[1]["p_checksum_sha256"], "a" * 64)
+        admin.delete_storage_object.assert_not_called()
+
+    def test_signed_upload_completion_removes_media_with_invalid_signature(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [],
+        ]
+        admin = Mock()
+        admin.get_storage_object_info.return_value = {"size_bytes": 44, "media_type": "video/mp4"}
+        admin.read_storage_object_prefix.return_value = b"not-an-mp4-sign"
+        request = self.request()
+        asset_ticket_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+        req = self.api.HostedStudioAssetUploadCompleteReq(
+            media_type="video/mp4", size_bytes=44, checksum_sha256="b" * 64
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor"):
+                with patch.object(self.api, "SupabaseAdminRestClient", return_value=admin):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_studio_asset_upload_complete(
+                            WORKSPACE_ID, JOB_ID, asset_ticket_id, req, request
+                        )
+        self.assertEqual(raised.exception.status_code, 415)
+        client.rpc.assert_not_called()
+        admin.delete_storage_object.assert_called_once()
+
 if __name__ == "__main__":
     unittest.main()
