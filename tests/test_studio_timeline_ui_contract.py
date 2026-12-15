@@ -346,10 +346,21 @@ class StudioTimelineUiContractTests(unittest.TestCase):
                 self.assertIn(marker, i18n)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_tiktok_creator_inbox_is_hidden_and_not_loaded_in_youtube_only_release(self):
         self.assertIn('id="tiktok-inbox-panel" hidden', self.workspace)
         self.assertNotIn("void loadTikTokInboxVariants();", self.workspace)
         self.assertIn("TikTok is intentionally dormant: the current product surface is YouTube-only.", self.workspace)
+        self.assertIn('id="connect-tiktok" hidden', self.workspace)
+
+    def test_visible_account_channels_and_platform_variants_are_youtube_only(self):
+        self.assertIn("const youtubeChannels=(c.items||[]).filter(channel=>channel.platform==='youtube')", self.workspace)
+        self.assertIn("rawPlatforms===null?null:rawPlatforms.filter(item=>item.id==='youtube')", self.workspace)
+        self.assertIn("rawConnections===null?null:rawConnections.filter(item=>item.provider==='youtube')", self.workspace)
+        self.assertIn("rawChannels===null?null:rawChannels.filter(item=>item.platform==='youtube')", self.workspace)
+        self.assertIn("filter(item=>item.platform_id==='youtube')", self.workspace)
+        self.assertIn("provider!=='youtube'", self.workspace)
+        self.assertNotIn("youtube,tiktok", self.workspace)
+
+
+if __name__ == "__main__":
+    unittest.main()
