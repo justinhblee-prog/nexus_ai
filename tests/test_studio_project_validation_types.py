@@ -70,6 +70,32 @@ class MalformedStudioEnumValidationTests(unittest.TestCase):
             "unsupported_project_language_variant",
         )
 
+    def test_extreme_clip_source_span_is_rejected_without_float_overflow(self):
+        project = valid_project()
+        project["tracks"][0]["clips"] = [{
+            "id": "clip-1",
+            "asset_id": "asset-1",
+            "source_in_ms": 0,
+            "source_out_ms": 10 ** 1000,
+            "timeline_start_ms": 0,
+        }]
+        with self.assertRaises(ProjectValidationError) as raised:
+            validate_project_document(project)
+        self.assertEqual(str(raised.exception), "clip_exceeds_project_duration")
+
+    def test_extreme_timeline_start_is_rejected_before_clip_duration_math(self):
+        project = valid_project()
+        project["tracks"][0]["clips"] = [{
+            "id": "clip-1",
+            "asset_id": "asset-1",
+            "source_in_ms": 0,
+            "source_out_ms": 1000,
+            "timeline_start_ms": 10 ** 1000,
+        }]
+        with self.assertRaises(ProjectValidationError) as raised:
+            validate_project_document(project)
+        self.assertEqual(str(raised.exception), "clip_exceeds_project_duration")
+
 
 if __name__ == "__main__":
     unittest.main()
