@@ -1,12 +1,12 @@
 ## NEXUS-STUDIO-MEDIA-BIN-MULTILINGUAL-20261216
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #190, branch `feat/studio-private-media-bin-20261215`, current code/test HEAD `10278ee32fb4843a5150df326cb2e5f43ce045ab`.
+- **Status: VERIFIED — code/test exact-head CI passed; subsequent ledger update is documentation-only.** PR #190, branch `feat/studio-private-media-bin-20261215`, code/test HEAD `db86b44c8af3bd4d2369e87bd88db168d8798091`.
 - Added English and Japanese translations for Studio media-bin labels, empty/loading/error states, preview and delete copy. Existing Korean remains the source locale; the locale observer translates dynamic media-bin content after rendering.
 - File-size number formatting now follows the selected KO/EN/JA locale.
-- Added regression assertions for English/Japanese translation registration and locale-sensitive number formatting in `tests/test_workspace_studio_media_bin_ui.py`.
-- Prior private-media API/UI contract, access scoping, signed-preview and delete-lifecycle checks remain in the same PR.
-- Exact-head NEXUS validation, UI/runtime browser checks, and Graphify were triggered for this SHA; all three were still in progress at ledger update time. No pass is claimed until the exact-head runs finish.
-- No live Supabase mutation, worker activation, media upload to a hosted account, provider publication, merge, production deployment, paid upgrade, or Cloudflare deployment.
+- Found and fixed a shared localization API gap: the Global Intelligence module called `NEXUS_I18N.translate`, but the locale module did not export it on the integration base. The selected-locale lookup is now exposed and the existing Global Intelligence dictionary additions from PR #187 are preserved in this branch to reduce the eventual shared-file merge conflict.
+- Added regression assertions for English/Japanese translation registration, locale-sensitive number formatting, and the dynamic translation API in `tests/test_workspace_studio_media_bin_ui.py`.
+- Exact code/test SHA workflows: NEXUS validation `49579236040` **SUCCESS**; Graphify `49579236193` **SUCCESS**; NEXUS UI/runtime `49579236127` **SUCCESS**. Browser and render integration checks completed successfully.
+- The latest branch-tip commit after this code/test SHA is documentation-only. No hosted account media upload, live Supabase mutation, worker activation, provider publication, merge, production deployment, paid upgrade, or Cloudflare deployment.
 
 ---
 
