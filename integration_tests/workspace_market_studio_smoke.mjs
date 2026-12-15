@@ -224,8 +224,16 @@ try {
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   // Establish the canonical desktop baseline explicitly; persisted user layout
   // preferences must not make the initial grid assertion depend on test order.
+  // Force a real layout transition so the change handler reapplies all layout CSS,
+  // even when the saved preference already equals the requested baseline.
+  await page.locator("#header-layout").selectOption("creator");
+  await page.waitForFunction(() => document.documentElement.dataset.layout === "creator");
   await page.locator("#header-layout").selectOption("intelligence");
   await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
+  await page.waitForFunction(() => {
+    const metrics = document.querySelector("#metrics");
+    return metrics && getComputedStyle(metrics).gridTemplateColumns.trim().split(/\\s+/).length >= 2;
+  });
   const fixedThemeBaseline = await page.evaluate(() => {
     // Computed grid tracks may contain spaces inside minmax()/fit-content(); count
     // only top-level whitespace-separated tracks instead of splitting every space.
