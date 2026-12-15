@@ -11,6 +11,7 @@ import json
 import os
 import uuid
 from typing import Mapping
+from urllib.parse import urlsplit
 
 
 class HostedAuthError(ValueError):
@@ -33,8 +34,26 @@ def is_hosted_auth_enabled() -> bool:
 
 def _supabase_url(env: Mapping[str, str]) -> str:
     url = env.get("NEXUS_SUPABASE_URL", "").strip().rstrip("/")
-    if not url.startswith("https://") or any(ch.isspace() for ch in url):
-        raise HostedAuthConfigurationError("NEXUS_SUPABASE_URL must be an HTTPS URL")
+    try:
+        parsed = urlsplit(url)
+        # NEXUS_SUPABASE_URL is a project origin, not an arbitrary endpoint.
+        # Reject malformed origins and embedded credentials before constructing
+        # auth/JWKS URLs or returning the value to the browser.
+        valid_origin = (
+            parsed.scheme == "https"
+            and bool(parsed.hostname)
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.path in ("", "/")
+            and not parsed.query
+            and not parsed.fragment
+            and not any(ch.isspace() for ch in url)
+        )
+        _ = parsed.port  # Validate malformed port syntax as well.
+    except ValueError:
+        valid_origin = False
+    if not valid_origin:
+        raise HostedAuthConfigurationError("NEXUS_SUPABASE_URL must be a valid HTTPS project origin")
     return url
 
 
