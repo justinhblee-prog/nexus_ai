@@ -1,6 +1,9 @@
 ## NEXUS-STUDIO-TTS-WAVEFORM-NUMERIC-TYPE-VALIDATION-20261214
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`.
+- **Status: VERIFIED — exact PR #174 HEAD CI passed (2026-12-15).** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`, HEAD `3049d26e5317706f10afce623572b156a4272cbe`.
+- Verification: NEXUS validation run `49191660975` (Python regression suite and frontend syntax), UI/runtime run `49191661014`, Graphify run `49191661006`, and Supabase local migration validation run `49191661005` all completed successfully on the exact HEAD.
+- Focused regression coverage: `tests/test_studio_tts.py` rejects numeric strings, byte strings, complex values, booleans, NaN/infinity, and invalid sample rates. The local waveform parser accepts only real numeric sample values and finite conversions.
+- Runtime model download/GPU synthesis was not part of this verification; this is code and isolated test validation only.
 - Hardened local Qwen3-TTS waveform parsing to accept only real numeric sample values. Previously, numeric-looking strings and byte strings could be coerced to floats and silently accepted as audio samples; booleans, non-finite values, and invalid values are now rejected consistently.
 - Regression coverage adds numeric strings, byte strings, and complex values alongside the existing boolean/NaN/infinity cases.
 - No model download, local GPU execution, provider request, live DB write/migration, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
