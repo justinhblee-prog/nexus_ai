@@ -448,9 +448,9 @@
       `<article class="ngi-signal-row"><span>${String(index + 1).padStart(2, "0")}</span><div><strong>${esc(item.topic || "제목 미확인")}</strong><small>${esc(item.country_code || item.region || "GLOBAL")} · ${esc(item.source_name || "출처 미확인")}</small></div><b>${esc(item.category || "미분류")}</b></article>`
     ).join("");
     const trendPropagationPanel = `<section class="ngi-section ngi-propagation" aria-label="${esc(tr("선택 트렌드 글로벌 전파 분석"))}" data-propagation-panel aria-live="polite">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">트렌드 확산 분석</span><h3>선택 트렌드 글로벌 전파 분석</h3></div><span class="ngi-propagation-state">트렌드 선택 대기</span></div>
-      <p class="ngi-disclaimer">트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다.</p>
-      <div class="ngi-propagation-empty">트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요.</div>
+      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("트렌드 확산 분석"))}</span><h3>${esc(tr("선택 트렌드 글로벌 전파 분석"))}</h3></div><span class="ngi-propagation-state">${esc(tr("트렌드 선택 대기"))}</span></div>
+      <p class="ngi-disclaimer">${esc(tr("트렌드를 선택하면 실제 관측 시장과 출처를 연결합니다. 시간 순서와 전파 근거가 확인되지 않은 시장 간 방향성은 임의로 그리지 않습니다."))}</p>
+      <div class="ngi-propagation-empty">${esc(tr("트렌드 카드를 선택해 글로벌 전파 분석을 시작하세요."))}</div>
     </section>`;
     const intelligencePanels = `<section class="ngi-intelligence-panels" aria-label="${esc(tr("글로벌 인텔리전스 분석"))}">
       <article class="ngi-intel-panel ngi-intel-regions"><div class="ngi-panel-heading"><div><span class="ngi-kicker">지역별 신호</span><h3>지역별 주요 관측</h3></div><span>${number(regionalLeaders.length)}개 시장</span></div>
