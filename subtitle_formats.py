@@ -10,12 +10,21 @@ _TIMESTAMP = re.compile(
 )
 
 
+_VTT_SHORT_TIMESTAMP = re.compile(r"^(?P<m>[0-5]\d):(?P<s>[0-5]\d)\.(?P<ms>\d{3})$")
+
+
 class SubtitleFormatError(ValueError):
     pass
 
 
-def _to_ms(value: str) -> int:
-    match = _TIMESTAMP.match(value.strip())
+def _to_ms(value: str, *, allow_vtt_short: bool = False) -> int:
+    normalized = value.strip()
+    match = _TIMESTAMP.match(normalized)
+    if match is None and allow_vtt_short:
+        match = _VTT_SHORT_TIMESTAMP.match(normalized)
+        if match is not None:
+            parts = {key: int(match.group(key)) for key in ("m", "s", "ms")}
+            return (parts["m"] * 60 + parts["s"]) * 1000 + parts["ms"]
     if not match:
         raise SubtitleFormatError("invalid_subtitle_timestamp")
     parts = {key: int(match.group(key)) for key in ("h", "m", "s", "ms")}
@@ -61,7 +70,8 @@ def import_subtitles(source: str, *, language: str = "ko", format: str = "auto")
         timing = lines[timing_index].split()
         if len(timing) < 3 or timing[1] != "-->":
             raise SubtitleFormatError("invalid_subtitle_timing_line")
-        start, end = _to_ms(timing[0]), _to_ms(timing[2])
+        start = _to_ms(timing[0], allow_vtt_short=selected == "vtt")
+        end = _to_ms(timing[2], allow_vtt_short=selected == "vtt")
         if end <= start:
             raise SubtitleFormatError("subtitle_end_must_follow_start")
         cue_text = "\n".join(lines[timing_index + 1:]).strip()
