@@ -205,5 +205,30 @@ class HostedIntelligenceTests(unittest.TestCase):
         self.assertEqual(item["source_rank"], 7)
 
 
+    def test_normalized_trends_expose_shorts_category_without_fabricating_popularity(self):
+        item = normalize_trend({"topic": "Funny cat videos", "views": None})
+        self.assertEqual(item["content_category"], "animals_nature")
+        self.assertEqual(item["shorts_recommendation_status"], "candidate_requires_video_evidence")
+        self.assertFalse(item["shorts_recommendation_eligible"])
+        self.assertFalse(item["video_performance_evidence"])
+
+    def test_normalized_public_interest_topics_are_not_shorts_recommendations(self):
+        item = normalize_trend({"topic": "살인 사건 속보"})
+        self.assertEqual(item["content_category"], "public_interest")
+        self.assertEqual(item["shorts_recommendation_status"], "excluded_public_interest")
+        self.assertFalse(item["shorts_recommendation_eligible"])
+
+    def test_video_performance_flag_requires_actual_metric(self):
+        without_metric = normalize_trend({
+            "topic": "K-pop dance challenge", "video_performance_evidence": True,
+        })
+        with_metric = normalize_trend({
+            "topic": "K-pop dance challenge", "video_performance_evidence": True,
+            "views": 120000,
+        })
+        self.assertFalse(without_metric["shorts_recommendation_eligible"])
+        self.assertTrue(with_metric["shorts_recommendation_eligible"])
+
+
 if __name__ == "__main__":
     unittest.main()
