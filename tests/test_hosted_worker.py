@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hosted_worker import RenderQualityError, _safe_render_failure_code, process_one_job
+from hosted_worker import RenderQualityError, _safe_render_failure_code, voice_settings_for_locale, process_one_job
 
 
 JOB = {
@@ -19,6 +19,97 @@ JOB = {
 
 
 class HostedWorkerTests(unittest.TestCase):
+
+    def test_platform_variant_voice_settings_follow_target_locale(self):
+        base = {"voice_profile": "ko-KR-InJoonNeural", "caption_language": "ko-KR", "voice_rate": 8}
+        english = voice_settings_for_locale(base, "en-GB")
+        japanese = voice_settings_for_locale(base, "ja-JP")
+        korean = voice_settings_for_locale(base, "ko-KR")
+        self.assertEqual(english["voice_profile"], "en-US-JennyNeural")
+        self.assertEqual(english["caption_language"], "en-US")
+        self.assertEqual(japanese["voice_profile"], "ja-JP-NanamiNeural")
+        self.assertEqual(japanese["caption_language"], "ja-JP")
+        self.assertEqual(korean["voice_profile"], "ko-KR-InJoonNeural")
+        self.assertEqual(english["voice_rate"], 8)
+        self.assertEqual(base["voice_profile"], "ko-KR-InJoonNeural")
+
+    def test_saved_studio_timeline_assets_are_downloaded_and_passed_to_renderer(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1, "project_id": "project-1", "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 5000,
+            "tracks": [{"id": "video-1", "kind": "video", "order": 0, "clips": [{
+                "id": "clip-1", "asset_id": "asset-video-1",
+                "source_in_ms": 0, "source_out_ms": 5000,
+                "timeline_start_ms": 0, "rate": 1.0,
+            }]}],
+        }
+        admin.get_studio_asset.return_value = {
+            "asset_id": "asset-video-1", "media_type": "video/mp4",
+            "content": b"private-source-video",
+        }
+        admin.create_asset.return_value = [{"asset_id": "rendered-asset"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            output_path = handle.name
+        captured = {}
+        def renderer(*args, **kwargs):
+            captured.update(kwargs)
+            source_path = kwargs["project_assets"]["asset-video-1"]
+            with open(source_path, "rb") as source:
+                self.assertEqual(source.read(), b"private-source-video")
+            return output_path, "Timeline title", "Timeline script"
+        try:
+            self.assertTrue(process_one_job(
+                admin, "worker-test", renderer=renderer,
+                validator=Mock(return_value={"ok": True, "errors": []}),
+            ))
+        finally:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+        self.assertIn("project_document", captured)
+        self.assertIn("project_assets", captured)
+        admin.get_studio_asset.assert_called_once_with("asset-video-1", JOB["workspace_id"], JOB["job_id"])
+
+
+    def test_caption_only_studio_project_is_passed_to_renderer_without_asset_downloads(self):
+        admin = Mock()
+        admin.claim_next_shorts_job.return_value = JOB
+        admin.list_job_platform_variants.return_value = []
+        admin.get_job_creator.return_value = "11111111-1111-4111-8111-111111111111"
+        admin.get_job_studio_project.return_value = {
+            "schema_version": 1, "project_id": "caption-only", "revision": 1,
+            "profile": {"width": 1080, "height": 1920, "fps_num": 30, "fps_den": 1},
+            "duration_ms": 3000,
+            "tracks": [{
+                "id": "ko-captions", "kind": "caption", "language": "ko", "order": 0,
+                "cues": [{"id": "cue-1", "start_ms": 0, "end_ms": 2000, "text": "자막 테스트"}],
+            }],
+        }
+        admin.create_asset.return_value = [{"asset_id": "rendered-asset"}]
+        admin.finish_shorts_job.return_value = "review_pending"
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".mp4") as handle:
+            handle.write(b"x" * 2048)
+            output_path = handle.name
+        renderer = Mock(return_value=(output_path, "Caption title", "Caption script"))
+        try:
+            self.assertTrue(process_one_job(
+                admin, "worker-test", renderer=renderer,
+                validator=Mock(return_value={"ok": True, "errors": []}),
+            ))
+        finally:
+            if os.path.exists(output_path):
+                os.remove(output_path)
+        self.assertIn("project_document", renderer.call_args.kwargs)
+        self.assertEqual(renderer.call_args.kwargs["project_document"]["project_id"], "caption-only")
+        self.assertEqual(renderer.call_args.kwargs["project_assets"], {})
+        admin.get_studio_asset.assert_not_called()
+
     def test_successful_render_uses_free_fallback_and_stops_for_human_review(self):
         admin = Mock()
         admin.list_job_platform_variants.return_value = []

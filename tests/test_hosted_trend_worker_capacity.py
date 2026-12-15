@@ -1,0 +1,120 @@
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from hosted_trend_worker import MAX_SCAN_ROWS, persist_period
+
+
+class HostedTrendWorkerCapacityTests(unittest.TestCase):
+    def test_persist_period_keeps_more_than_500_rows_from_one_full_scan(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, period_type TEXT,
+                    status TEXT, started_at TEXT, completed_at TEXT, item_count INTEGER,
+                    successful_sources INTEGER, failed_sources INTEGER, source_summary_json TEXT
+                );
+            """)
+            total = 620
+            conn.executemany(
+                """INSERT INTO trend_recommendations
+                   (period_type,region,rank_no,topic,source_name,created_at)
+                   VALUES (?,?,?,?,?,?)""",
+                [
+                    ("daily", "KR", index + 1, f"Trend {index}", "Google News KR",
+                     "2026-12-09T00:00:00")
+                    for index in range(total)
+                ],
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-09T00:00:00", "2026-12-09T00:01:00",
+                 total, 1, 0, json.dumps({"Google News KR": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertGreater(MAX_SCAN_ROWS, 500)
+            self.assertEqual(persist_period(admin, "daily", str(path)), total)
+
+            signal_rows = [
+                row
+                for call in admin.upsert_public_trend_signals.call_args_list
+                for row in call.args[0]
+            ]
+            observation_rows = [
+                row
+                for call in admin.insert_public_trend_observations.call_args_list
+                for row in call.args[0]
+            ]
+            self.assertEqual(len(signal_rows), total)
+            self.assertEqual(len(observation_rows), total)
+            self.assertEqual(
+                {row["topic"] for row in signal_rows},
+                {f"Trend {index}" for index in range(total)},
+            )
+
+
+
+    def test_non_https_source_url_is_stored_as_null_instead_of_rejecting_batch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, period_type TEXT,
+                    status TEXT, started_at TEXT, completed_at TEXT, item_count INTEGER,
+                    successful_sources INTEGER, failed_sources INTEGER, source_summary_json TEXT
+                );
+            """)
+            conn.execute(
+                """INSERT INTO trend_recommendations
+                   (period_type,region,rank_no,topic,source_name,source_url,created_at)
+                   VALUES (?,?,?,?,?,?,?)""",
+                ("daily", "US", 1, "Example story", "Hacker News",
+                 "http://example.test/story", "2026-12-10T22:47:00+00:00"),
+            )
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "success", "2026-12-10T22:46:00+00:00",
+                 "2026-12-10T22:47:00+00:00", 1, 1, 0,
+                 json.dumps({"Hacker News": {"status": "success"}})),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            self.assertEqual(persist_period(admin, "daily", str(path)), 1)
+
+            signal_rows = admin.upsert_public_trend_signals.call_args.args[0]
+            observation_rows = admin.insert_public_trend_observations.call_args.args[0]
+            self.assertIsNone(signal_rows[0]["source_url"])
+            self.assertIsNone(observation_rows[0]["source_url"])
+
+
+if __name__ == "__main__":
+    unittest.main()

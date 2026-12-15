@@ -7,8 +7,8 @@ These instructions are authoritative for AI-assisted work in this repository.
 - Product: **NEXUS STUDIO PRO**.
 - Canonical GitHub repository: **`justinhblee-prog/nexus_ai`**.
 - Connected Vercel project: **`neural-network`** (`prj_yBDCsWLWzBwMrF2H4aStWNo8gWAz`), linked to `justinhblee-prog/nexus_ai`.
-- Active integration branch: `feat/nexus-user-onboarding-web-oauth-20261127`.
-- Active integration PR: **#11**, based on `integration/nexus-full-stack-20261127`.
+- Active integration branch: `integration/nexus-combined-runtime-studio-20261210`.
+- Active integration PR: **#174**, based on `feat/nexus-global-intelligence-command-center-20261208`.
 - **Do not confuse this project with the separate `justinhblee-prog/shorts` repository.** Never use `shorts` as the NEXUS source repository, never switch NEXUS work to it, and never describe the product as the Shorts automation project. NEXUS may contain creator/content workflow features; that does not change its repository identity.
 
 If repository identity is unclear, inspect the connected Vercel Git source and GitHub repository list before editing. Never infer a repository name, owner, branch, or URL.

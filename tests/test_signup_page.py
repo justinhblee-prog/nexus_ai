@@ -312,7 +312,7 @@ class HostedSignupPageContractTests(unittest.TestCase):
         self.assertIn('window.location.replace(query ? "/?" + query : "/")', self.html)
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn("const requestedView=returnParams.get('view')", workspace)
-        self.assertIn("if(requestedView&&validViews.has(requestedView))go(requestedView)", workspace)
+        self.assertIn("const hasExplicitView=Boolean(requestedView&&validViews.has(requestedView))", workspace)
         self.assertIn("if(youtubeReturn==='connected')", workspace)
         self.assertIn("go('studio')", workspace)
         self.assertIn("window.history.replaceState({},'','/')", workspace)

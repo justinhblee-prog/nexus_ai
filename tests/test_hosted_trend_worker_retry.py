@@ -15,7 +15,7 @@ class HostedTrendWorkerRetryTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "NEXUS_TREND_WORKER_ENABLED": "true",
             "NEXUS_TREND_WORKER_POLL_SECONDS": "21600",
-        }), patch.object(worker, "SupabaseAdminRestClient", return_value=admin) as factory, \
+        }), patch.object(worker, "_require_persistent_storage", return_value="/mnt/test/studio_data.db"), patch.object(worker, "SupabaseAdminRestClient", return_value=admin) as factory, \
              patch.object(
                  worker,
                  "run_once",

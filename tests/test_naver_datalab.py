@@ -1,0 +1,221 @@
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+import requests
+
+import naver_datalab
+
+
+class NaverDataLabAdapterTests(unittest.TestCase):
+    def setUp(self):
+        self.env = patch.dict(os.environ, {
+            "NEXUS_NAVER_DATALAB_ENABLED": "true",
+            "NEXUS_NAVER_DATALAB_CLIENT_ID": "test-client-id",
+            "NEXUS_NAVER_DATALAB_CLIENT_SECRET": "test-client-secret",
+            "NEXUS_NAVER_DATALAB_MONTHLY_BUDGET": "100",
+        })
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.groups = [{"groupName": "AI", "keywords": ["인공지능", "AI"]}]
+
+    def test_disabled_by_default(self):
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "false"}):
+            with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "disabled"):
+                naver_datalab.fetch_naver_datalab_trends(self.groups, start_date="2026-12-01", end_date="2026-12-08")
+
+    def test_requires_durable_budget_guard_before_network_call(self):
+        session = Mock()
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget guard"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08", session=session
+            )
+        session.post.assert_not_called()
+
+    def test_sends_api_hub_credentials_and_returns_ephemeral_relative_series(self):
+        session = Mock()
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {
+            "results": [{
+                "title": "AI",
+                "keywords": ["인공지능", "AI"],
+                "data": [{"period": "2026-12-01", "ratio": 72.5}, {"period": "2026-12-02", "ratio": 100}],
+            }]
+        }
+        session.post.return_value = response
+        guard = Mock(return_value=True)
+
+        result = naver_datalab.fetch_naver_datalab_trends(
+            self.groups, start_date="2026-12-01", end_date="2026-12-08",
+            budget_guard=guard, session=session,
+        )
+
+        guard.assert_called_once()
+        args, kwargs = session.post.call_args
+        self.assertEqual(args[0], naver_datalab.NAVER_SEARCH_TREND_URL)
+        self.assertEqual(kwargs["headers"]["X-NCP-APIGW-API-KEY-ID"], "test-client-id")
+        self.assertEqual(kwargs["headers"]["X-NCP-APIGW-API-KEY"], "test-client-secret")
+        self.assertEqual(kwargs["json"]["keywordGroups"], self.groups)
+        self.assertEqual(result["results"][0]["data"][0]["ratio"], 72.5)
+        self.assertEqual(result["results"][0]["normalization_scope"], "each keyword group independently; peak=100")
+        self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
+
+    def test_ignores_provider_ratios_that_overflow_float_conversion(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "results": [{
+                "title": "AI",
+                "keywords": ["AI"],
+                "data": [
+                    {"period": "2026-12-01", "ratio": 10 ** 1000},
+                    {"period": "2026-12-02", "ratio": 50},
+                ],
+            }]
+        }
+        session.post.return_value = response
+        result = naver_datalab.fetch_naver_datalab_trends(
+            self.groups, start_date="2026-12-01", end_date="2026-12-08",
+            budget_guard=Mock(return_value=True), session=session,
+        )
+        self.assertEqual(result["results"][0]["data"], [{"period": "2026-12-02", "ratio": 50.0}])
+
+
+    def test_supabase_service_client_is_wired_as_durable_budget_guard(self):
+        session = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"results": []}
+        session.post.return_value = response
+        admin = Mock()
+        admin.reserve_naver_search_trend_request.return_value = True
+
+        result = naver_datalab.fetch_naver_datalab_trends_with_supabase_budget(
+            self.groups,
+            start_date="2026-12-01",
+            end_date="2026-12-08",
+            session=session,
+            admin_client=admin,
+        )
+
+        admin.reserve_naver_search_trend_request.assert_called_once()
+        month, budget = admin.reserve_naver_search_trend_request.call_args.args
+        self.assertRegex(month, r"^\d{4}-(0[1-9]|1[0-2])$")
+        self.assertEqual(budget, 100)
+        session.post.assert_called_once()
+        self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
+
+    def test_supabase_budget_reservation_failure_never_calls_provider(self):
+        session = Mock()
+        admin = Mock()
+        admin.reserve_naver_search_trend_request.return_value = False
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
+            naver_datalab.fetch_naver_datalab_trends_with_supabase_budget(
+                self.groups,
+                start_date="2026-12-01",
+                end_date="2026-12-08",
+                session=session,
+                admin_client=admin,
+            )
+        session.post.assert_not_called()
+
+    def test_budget_exhaustion_prevents_provider_call(self):
+        session = Mock()
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "budget exhausted"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda month, limit: False, session=session,
+            )
+        session.post.assert_not_called()
+
+    def test_rejects_more_than_five_groups_or_twenty_keywords(self):
+        too_many_groups = [{"groupName": str(i), "keywords": ["x"]} for i in range(6)]
+        with self.assertRaises(ValueError):
+            naver_datalab.fetch_naver_datalab_trends(
+                too_many_groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True,
+            )
+        too_many_keywords = [{"groupName": "x", "keywords": [str(i) for i in range(21)]}]
+        with self.assertRaises(ValueError):
+            naver_datalab.fetch_naver_datalab_trends(
+                too_many_keywords, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True,
+            )
+
+    def test_redacts_provider_authentication_errors(self):
+        session = Mock()
+        response = Mock()
+        response.status_code = 401
+        response.raise_for_status.side_effect = requests.HTTPError("bad key test-client-secret", response=response)
+        session.post.return_value = response
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "rejected"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True, session=session,
+            )
+
+    def test_sanitizes_non_finite_ratios_and_rejects_unbounded_response_shapes(self):
+        session = Mock()
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {
+            "results": [{
+                "title": "AI",
+                "keywords": ["AI"],
+                "data": [
+                    {"period": "2026-12-01", "ratio": 50},
+                    {"period": "2026-12-02", "ratio": float("nan")},
+                    {"period": "2026-12-03", "ratio": float("inf")},
+                    {"period": "2026-12-04", "ratio": True},
+                ],
+            }]
+        }
+        session.post.return_value = response
+        result = naver_datalab.fetch_naver_datalab_trends(
+            self.groups, start_date="2026-12-01", end_date="2026-12-08",
+            budget_guard=lambda *_: True, session=session,
+        )
+        self.assertEqual(result["results"][0]["data"], [{"period": "2026-12-01", "ratio": 50.0}])
+
+        response.json.return_value = {
+            "results": [{"title": "AI", "keywords": "not-a-list", "data": []}]
+        }
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "keyword metadata"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True, session=session,
+            )
+
+        response.json.return_value = {"results": [{"title": "AI", "keywords": [], "data": [None] * 5001}]}
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "invalid trend result"):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=lambda *_: True, session=session,
+            )
+
+    def test_budget_guard_exceptions_are_sanitized(self):
+        def broken_guard(*_args):
+            raise RuntimeError("secret backend detail")
+
+        with self.assertRaisesRegex(naver_datalab.NaverDataLabError, "could not be reserved") as raised:
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                budget_guard=broken_guard,
+            )
+        self.assertNotIn("secret backend detail", str(raised.exception))
+
+    def test_rejects_invalid_dates_and_time_unit(self):
+        with self.assertRaises(ValueError):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-02", end_date="2026-12-01",
+                budget_guard=lambda *_: True,
+            )
+        with self.assertRaises(ValueError):
+            naver_datalab.fetch_naver_datalab_trends(
+                self.groups, start_date="2026-12-01", end_date="2026-12-08",
+                time_unit="hour", budget_guard=lambda *_: True,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

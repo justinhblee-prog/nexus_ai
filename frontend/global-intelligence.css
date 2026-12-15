@@ -889,3 +889,47 @@
 .ngi-map-point.is-replay-active .ngi-map-pulse{opacity:.9;stroke:var(--accent,#8ab4ff);stroke-width:2}
 .ngi-replay-empty{margin-top:14px;padding:12px;border:1px dashed var(--line,#263c5d);border-radius:10px;color:var(--muted,#91a0b8);font-size:11px}
 @media(prefers-reduced-motion:no-preference){.ngi-map-point.is-replay-active .ngi-map-pulse{animation:ngi-replay-pulse 1.6s ease-out infinite}@keyframes ngi-replay-pulse{0%{r:8;opacity:.85}100%{r:19;opacity:0}}}
+
+/* Selected-trend evidence scrubber: step through recorded observations without implying causality. */
+.ngi-evidence-replay{display:grid;gap:9px;margin:12px 0;padding:12px;border:1px solid color-mix(in srgb,var(--accent,#5b91ff) 28%,var(--line,#263c5d));border-radius:11px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent,#5b91ff) 8%,var(--inset,#060a14)),var(--inset,#060a14))}
+.ngi-evidence-replay-head,.ngi-evidence-replay-controls{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.ngi-evidence-replay-head strong{font-size:11px;color:var(--text,#f4f7fb)}
+.ngi-evidence-replay-head span,.ngi-evidence-replay output{font-size:10px;color:var(--muted,#91a0b8);font-variant-numeric:tabular-nums}
+.ngi-evidence-replay-controls input[type=range]{flex:1;min-width:70px;accent-color:var(--accent,#5b91ff);cursor:pointer}
+.ngi-evidence-replay-controls button{padding:6px 9px;border:1px solid var(--line,#263c5d);border-radius:7px;background:var(--panel,#0b101d);color:var(--text,#f4f7fb);font:inherit;font-size:10px;cursor:pointer}
+.ngi-evidence-replay-controls button:disabled{opacity:.4;cursor:not-allowed}
+.ngi-evidence-replay p{margin:0;font-size:10px;line-height:1.5;color:var(--muted,#91a0b8)}
+.ngi-evidence-event.is-replay-active{border-color:var(--accent,#5b91ff);background:color-mix(in srgb,var(--accent,#5b91ff) 10%,var(--panel,#0b101d));box-shadow:inset 3px 0 0 var(--accent,#5b91ff),0 0 18px color-mix(in srgb,var(--accent,#5b91ff) 9%,transparent)}
+.ngi-map-point.is-evidence-active .ngi-map-dot{stroke:#fff;stroke-width:2.5;r:10}
+.ngi-map-point.is-evidence-active .ngi-map-pulse{opacity:.95;stroke:var(--accent,#8ab4ff);stroke-width:2}
+@media(max-width:520px){.ngi-evidence-replay-head{align-items:flex-start;flex-direction:column}.ngi-evidence-replay-controls{gap:6px}.ngi-evidence-replay-controls button{padding:6px}}
+
+/* Accessible loading skeleton for Global Intelligence refreshes. */
+#global-intelligence-root .ngi-loading-state{display:grid;gap:16px;padding:22px;border:1px solid rgba(105,183,255,.2);background:linear-gradient(135deg,rgba(7,21,37,.96),rgba(9,29,48,.72));}
+#global-intelligence-root .ngi-loading-label{font-size:12px;color:#c7dcf4;letter-spacing:.02em;}
+#global-intelligence-root .ngi-loading-skeleton{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;}
+#global-intelligence-root .ngi-loading-skeleton span{display:block;height:62px;border:1px solid rgba(111,157,199,.13);border-radius:9px;background:linear-gradient(105deg,rgba(30,55,79,.38) 25%,rgba(89,143,190,.22) 45%,rgba(30,55,79,.38) 65%);background-size:220% 100%;animation:ngi-loading-sheen 1.65s ease-in-out infinite;}
+#global-intelligence-root .ngi-loading-skeleton span:nth-child(2){animation-delay:.12s}
+#global-intelligence-root .ngi-loading-skeleton span:nth-child(3){animation-delay:.24s}
+#global-intelligence-root .ngi-loading-skeleton span:nth-child(4){animation-delay:.36s}
+@keyframes ngi-loading-sheen{0%{background-position:100% 0}100%{background-position:-120% 0}}
+@media(max-width:680px){#global-intelligence-root .ngi-loading-skeleton{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngi-loading-skeleton span{height:48px}}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-loading-skeleton span{animation:none;background:rgba(89,143,190,.18)}}
+
+
+/* Country selection opens an adjacent market intelligence panel. */
+.ngi-market-map .ngi-map-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(230px,.75fr);gap:14px;align-items:stretch}
+.ngi-market-map .ngi-map-detail{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(155deg,#101b2b,var(--inset) 70%);font-size:12px}
+.ngi-map-detail-head{display:flex;flex-direction:column;gap:6px}
+.ngi-map-detail-head strong{font-size:18px;color:var(--text);overflow-wrap:anywhere}
+.ngi-map-detail-summary{margin:0;color:var(--muted);line-height:1.6}
+.ngi-map-detail-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.ngi-map-detail-metrics>div{padding:9px 8px;border:1px solid var(--line);border-radius:8px;background:#070d18;min-width:0}
+.ngi-map-detail-metrics small,.ngi-map-detail-metrics strong{display:block}
+.ngi-map-detail-metrics small{color:var(--muted);font-size:10px}
+.ngi-map-detail-metrics strong{margin-top:4px;color:var(--text);font-size:17px}
+.ngi-map-detail-trends{display:grid;gap:7px;align-content:start}
+.ngi-map-detail-trends article{display:grid;gap:4px;padding:9px 10px;border-left:2px solid var(--accent);background:#0b1422;border-radius:0 8px 8px 0;min-width:0}
+.ngi-map-detail-trends article strong{font-size:12px;overflow-wrap:anywhere}
+.ngi-map-detail-trends article span,.ngi-map-detail-trends p{margin:0;color:var(--muted);font-size:11px;line-height:1.45}
+@media(max-width:760px){.ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr)}.ngi-market-map .ngi-map-frame,.ngi-market-map .ngi-world-map{min-height:240px}.ngi-market-map .ngi-map-detail{min-height:180px}}
