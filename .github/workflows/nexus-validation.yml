@@ -15,6 +15,15 @@ on:
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
       - integration/nexus-studio-vercel-api-20261210
+      - integration/nexus-combined-runtime-studio-20261210
+      - feat/shorts-audience-trend-discovery-20261215
+      - feat/shorts-interest-ui-20261215
+      - feat/shorts-interest-ui-verify-20261215
+      - feat/shorts-interest-filters-20261215
+      - fix/shorts-public-interest-queue-gate-20261215
+      - feat/shorts-interest-discovery-coverage-20261215
+      - fix/youtube-shorts-metric-integrity-20261215
+      - fix/youtube-counter-size-bound-20261215
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -27,6 +36,12 @@ on:
       - feat/nexus-frontend-source-link-hardening-20261203
       - fix/nexus-backend-zero-source-rank-20261203
       - integration/nexus-studio-vercel-api-20261210
+      - feat/shorts-audience-trend-discovery-20261215
+      - feat/shorts-interest-filters-20261215
+      - fix/shorts-public-interest-queue-gate-20261215
+      - feat/shorts-interest-discovery-coverage-20261215
+      - fix/youtube-shorts-metric-integrity-20261215
+      - fix/youtube-counter-size-bound-20261215
 
 permissions:
   contents: read
