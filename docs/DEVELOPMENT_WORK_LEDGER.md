@@ -2604,3 +2604,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact-commit GitHub Actions push run `49447063901`: `validate` SUCCESS; **1,385 tests passed** (18 skipped by suite policy). Module compilation and safe 30-output benchmark dry-run also succeeded; publishing was not performed.
 - The change-scope job succeeded. Browser/render integration and Windows backup/restore jobs were skipped by path filtering, so this increment does not claim a fresh browser run or a fresh render/backup result. Existing browser smoke already covers selected-country word-cloud refresh, stale-response races, retry behavior, and KO/EN/JA labels, but those checks were not re-executed by this run.
 - No live provider request, live Supabase write/migration, worker activation, provider publication, Vercel deployment, merge, main-branch write, force-push, or history rewrite. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## 2026-12-15 — Studio clip timestamp overflow guard
+
+- Code/test commits: `30e4756fa4188a26f9f8e29f3690a6e0857fc3cd` and `c92f41f619d979994bcb8ed844f11084b6b90cd4`.
+- Studio project validation now bounds the timeline start and source span before converting clip duration to floating-point arithmetic. Extremely large attacker-controlled JSON integers are rejected as `clip_exceeds_project_duration` rather than escaping as `OverflowError`.
+- Added regression cases for a 1,000-digit source-out timestamp and a 1,000-digit timeline start.
+- Exact-head push run `49448759664`: validate SUCCESS; **1,387 tests passed** (18 skipped by suite policy); module compilation, declared Vercel runtime dependency smoke test, and safe 30-output benchmark dry run SUCCESS (`publishing_performed=false`).
+- Browser, render integration, and Windows backup/restore jobs were skipped by path filtering; this change does not claim fresh browser or render verification.
+- No live DB change, migration, worker activation, provider call/publication, Vercel deployment, merge, main-branch write, force-push, or history rewrite. PR #175 remains OPEN / DRAFT / UNMERGED.
