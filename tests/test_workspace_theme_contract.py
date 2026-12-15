@@ -9,6 +9,8 @@ def test_one_editorial_dark_intelligence_theme_is_fixed():
     assert "dataset.theme='nexus'" in source
     assert "--bg:#050811;--panel:#0b101d;--inset:#060a14" in source
     assert "--accent:#4d8dff" in source
+    assert ':root[data-layout="operations"] {' in source
+    assert ':root[data-layout="operations"],\\n  color-scheme:dark' not in source
     assert "Pretendard" in source
     for palette in ("spotify", "pinterest", "runwayml", "apple"):
         assert f'id="header-theme"' not in source
