@@ -79,3 +79,8 @@ YouTube Analytics now uses per-channel OAuth tokens and returns actual provider 
 Returns queue/scheduler/pipeline counts, source health, last daily/weekly radar scan, oldest pending queue timestamp, and recent audit-event activity.
 
 No endpoint estimates views, growth, revenue, or cross-source popularity without provider evidence.
+
+
+## Ordinary Shorts queue topic policy
+
+The interest taxonomy is applied again at the durable queue boundary, not only in discovery presentation. Topics classified as `public_interest` (including crime, violence, disasters, and other excluded public-interest headlines) are rejected before any queue write through the generic enqueue helper, the single-topic API, and bulk queue API. Bulk submissions validate every topic before inserting any item, so a rejected line cannot leave a partially queued batch. The legacy `topics.txt` importer skips excluded rows, queues eligible rows, and records the number filtered in its audit event. This is an ordinary Shorts production-queue policy; it does not assert that the source topic is false or unimportant.
