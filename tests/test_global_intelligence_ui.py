@@ -246,18 +246,17 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("max-width: 100%", self.css)
         self.assertIn("overflow-wrap: anywhere", self.css)
 
-    def test_header_exposes_four_reference_themes_and_persists_selection(self):
+    def test_header_exposes_four_navigation_placements_and_fixed_nexus_theme(self):
         workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
-        self.assertIn('id="header-theme"', workspace)
-        for theme in ("spotify", "pinterest", "runwayml", "apple"):
-            self.assertIn('value="' + theme + '"', workspace)
-        self.assertIn("document.documentElement.dataset.theme=settings.theme||'spotify'", workspace)
-        self.assertIn("$('header-theme').onchange=async()=>", workspace)
-        self.assertIn("await persistWorkspaceSettings()", workspace)
-        self.assertIn(":root[data-theme=\"spotify\"]", workspace)
-        self.assertIn(":root[data-theme=\"pinterest\"]", workspace)
-        self.assertIn(":root[data-theme=\"runwayml\"]", workspace)
-        self.assertIn(":root[data-theme=\"apple\"]", workspace)
+        self.assertIn('id="header-layout"', workspace)
+        self.assertIn('aria-label="내비게이션 배치"', workspace)
+        for label in ("A · 왼쪽 사이드바", "B · 상단 내비게이션",
+                      "C · 컴팩트 아이콘 레일", "D · 오른쪽 사이드바"):
+            self.assertIn(label, workspace)
+        self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
+        self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", workspace)
+        self.assertNotIn('id="header-theme"', workspace)
+        self.assertNotIn("data-visual-theme=", workspace)
 
     def test_world_map_has_visible_landmass_and_status_specific_markers(self):
         self.assertIn(".ngi-landmass path", self.css)
