@@ -159,10 +159,10 @@ try {
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
   const dashboardBox = await radar.boundingBox();
   const mapBox = await radar.locator(".ngi-market-map").boundingBox();
-  const crossMarketBox = await radar.locator('[aria-label="국가 간 공통 관측 트렌드"]').boundingBox();
+  const crossMarketBox = await radar.locator('.ngi-cross-market').boundingBox();
   if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.9) throw new Error("PC world map must occupy at least 90% of the Global Intelligence canvas width");
   if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
-  if (!(await radar.locator('[aria-label="Cross-market observed trends"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
+  if (!(await radar.locator('.ngi-cross-market').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await radar.locator('[aria-label="카테고리별 신호 분포"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
   if (!(await radar.locator('[aria-label="날짜별 전체 시장 관측 건수"]').innerText()).includes("관측")) throw new Error("Observation timeline did not render its measured state");
   const germany = radar.locator('.ngi-country-shape[data-map-country="DE"]');
