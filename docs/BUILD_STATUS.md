@@ -1,3 +1,15 @@
+## YouTube-only publishing surface and exact-head render verification — 2026-12-15
+
+- TikTok Creator Inbox is hidden from the workspace and its automatic loader is no longer invoked; the current visible publishing surface remains YouTube-only.
+- Added a UI contract regression test preventing the dormant TikTok panel from reappearing or being loaded implicitly.
+- Exact-head commit: `854d2a0f98ba925eb0d4307868277eeb488aec36`.
+- GitHub Actions run `49433793863`: change-scope, regression validation, production runtime image build, and real MP4 render/inspection all SUCCESS.
+- Regression suite: 1,376 tests passed; 17 skipped. Vercel runtime dependency smoke, module compilation, and safe 30-output benchmark passed.
+- Render integration exercised real MP4 keyframe position, rotation, scale, opacity, vertical positioning, and a vertical render without external credentials; NVENC failures correctly fell back to libx264.
+- Playwright browser interaction step was skipped by change-scope; desktop/mobile screenshots were uploaded. No production deploy, merge, live DB mutation, worker activation, or provider upload/post.
+
+---
+
 ## Latest browser smoke harness readiness guard — 2026-12-14
 
 - GitHub Actions browser smoke exposed a startup race: Chromium could navigate before the local static preview server had begun listening.
