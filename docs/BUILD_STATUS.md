@@ -1,3 +1,12 @@
+## Hosted Supabase project-origin validation — 2026-12-15
+
+- Hardened hosted-auth configuration validation: `NEXUS_SUPABASE_URL` must now be a valid HTTPS project origin with a hostname, no embedded credentials, no endpoint path, query, or fragment, and a valid port.
+- Added invalid-origin regression cases for missing host, embedded credentials, auth endpoint path, query/fragment, and malformed port. This catches configuration errors before browser auth/JWKS requests are constructed.
+- Exact verified head: `7add14ffaab93b517f46ef332bf0c36500cdcedf`; GitHub Actions run `49439680507`: SUCCESS. Regression suite: **1,384 passed / 18 skipped**.
+- This validates configuration shape only; it does not read or change Vercel environment variables or contact Supabase. Existing hosted-auth fail-closed behavior remains. No production deploy, merge, live DB mutation, worker activation, or provider upload/post.
+
+---
+
 ## NAVER feature-gate and commercial source disclosure regression — 2026-12-15
 
 - The optional NAVER lookup control now fails closed when the feature gate is off, even when a selected country has fresh trend terms. The action is enabled only when the feature is explicitly enabled and observed query terms exist.
