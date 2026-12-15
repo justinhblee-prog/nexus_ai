@@ -32,7 +32,7 @@ class StudioMediaBinUiTests(unittest.TestCase):
         self.assertIn("const form=new FormData();form.append('file',file)", self.workspace)
         self.assertIn("method:'POST',body:form", self.workspace)
         self.assertIn("file.size>50*1024*1024", self.workspace)
-        self.assertIn("button.disabled=!activeStudioProjectEditable", self.workspace)
+        self.assertIn("$('studio-media-upload').disabled=!activeStudioProjectEditable", self.workspace)
 
     def test_media_bin_preview_uses_short_lived_signed_asset_url(self):
         self.assertIn("async function previewStudioAsset(assetId)", self.workspace)
