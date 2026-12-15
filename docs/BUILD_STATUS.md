@@ -1,3 +1,14 @@
+## Hosted YouTube account-connect API verification — 2026-12-15
+
+- Added direct API regression coverage for the hosted YouTube OAuth connect route.
+- Owner and admin roles can initiate the flow; editor role is rejected before OAuth state creation or privileged storage.
+- Verified short-lived hashed OAuth state, PKCE verifier/challenge handoff, redirect URI and return URI persistence, and Google authorization URL construction.
+- Exact verified code head: `a6c342ecbaf54a9cb543daae62a8995163ab1e22`; GitHub Actions run `49436892183`: SUCCESS.
+- Regression suite: 1,383 tests passed; 18 skipped. The three new route tests passed.
+- No live Supabase writes, Google OAuth consent, provider upload/post, production deploy, or merge was performed.
+
+---
+
 ## Hosted YouTube account-connect authorization contract — 2026-12-15
 
 - Added regression coverage for the hosted YouTube connection-start route: only workspace owners/admins may initiate it; OAuth state is generated as a one-time hashed state record; PKCE verifier/challenge are created server-side; and the authorization URL is returned without exposing the client secret.
