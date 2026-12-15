@@ -1,3 +1,16 @@
+## NEXUS-SHORTS-RADAR-API-EVIDENCE-CONTRACT-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding:** persisted YouTube mostPopular records were visible through the radar endpoint without the same Shorts interest classification and evidence-gate fields emitted by the discovery adapter. The frontend could therefore fall back to an unclassified/review-required presentation despite the stored source being recognized.
+- **Change:** `GET /api/radar/{period}` now enriches persisted rows with `content_category`, `content_category_label`, `shorts_recommendation_status`, `shorts_recommendation_eligible`, `shorts_recommendation_reason`, `video_performance_evidence`, and `video_format_verified`. YouTube mostPopular rows retain performance evidence but remain format-unverified and ineligible; public-interest topics remain excluded. No schema migration or live database write was introduced.
+- **Regression coverage:** added a radar API test covering a consumer-interest video and a public-interest video, including the closed Shorts-format gate.
+- **Governance correction:** the approved stacked base `feat/shorts-sports-after-map-localization-20261216` was added to the development governance allowlist and CI PR-base filters. An earlier UI workflow run failed only because that intended stack base was not yet allowlisted; the subsequent exact code/test run passed.
+- **Code/test HEAD:** `b0fdc61568c1a4f27ab5b6be73789b8a14668388`.
+- **Exact-head CI:** NEXUS validation run `49594423869` — **SUCCESS**, **1,328 Python tests passed** and frontend syntax passed; NEXUS UI/runtime run `49594440806` — **SUCCESS**; Graphify run `49594440686` — **SUCCESS**.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, live Supabase mutation, worker activation, provider upload/publication, production deployment, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-PR187-EXACT-HEAD-RECONCILIATION-20261216
 
 - **Status: VERIFIED.** PR #187 branch `feat/map-first-dashboard-forwardport-20261215`, current branch HEAD `05cc5255690afce8c23ab7513c34f6c1fec50851`.
