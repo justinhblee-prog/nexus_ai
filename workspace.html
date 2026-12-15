@@ -1303,7 +1303,7 @@ async function loadGlobalIntelligence(){
       selectedTrendContext={
        trend_approval_id:approval.approval_id,
        region:approval.region||trend.country_code||'GLOBAL',
-       category:approval.category||'',
+       category:approval.category||trend.content_category||trend.category||'',
        source_name:approval.source_name||trend.source||'',
        source_url:approval.source_url||trend.source_url||null,
        source_score:trend.source_score??null,
