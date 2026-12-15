@@ -9,6 +9,9 @@ let trendApprovalRequestBody = null;
 let voicePreviewBody = null;
 let createJobBody = null;
 let preferencesSaveBody = null;
+let studioAssetUploaded = false;
+let studioAssetDeleted = false;
+let studioAssetUploadSeen = false;
 const trends = [
   { region: "KR", topic: "Korea AI Creator Trend", source_name: "Google Trends KR", source_url: "https://trends.google.com/trending?geo=KR", rank_no: 1, source_rank: 1, source_score: 82, source_score_label: "Approximate traffic", observed_at: "2026-12-02T00:00:00Z", history: [] },
   { region: "US", topic: "US Robotics Trend", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", rank_no: 1, source_rank: 1, source_score: 79, history: [] },
@@ -36,6 +39,31 @@ try {
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
+    if (path.endsWith("/studio-project") && request.method() === "PUT") { const body = request.postDataJSON(); return json({ project: { ...body.project, revision: Number(body.expected_revision || 0) + 1 } }); }
+    if (path.endsWith("/studio-project") && request.method() === "GET") return json({ project: {
+      schema_version: 1, project_id: "studio-project-1", revision: 1,
+      profile: { width: 1080, height: 1920, fps_num: 30, fps_den: 1 },
+      duration_ms: 60000, language_variants: ["ko"],
+      tracks: [
+        { id: "video-track", kind: "video", order: 0, clips: [] },
+        { id: "audio-track", kind: "audio", order: 1, clips: [] },
+        { id: "caption-track", kind: "caption", order: 2, language: "ko", cues: [] }
+      ]
+    }});
+    if (path.endsWith("/studio-assets") && request.method() === "GET") return json({ assets: studioAssetUploaded && !studioAssetDeleted ? [{
+      asset_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", asset_kind: "source_video",
+      media_type: "video/mp4", size_bytes: 44, created_at: "2026-12-15T00:00:00Z"
+    }] : [] });
+    if (path.endsWith("/studio-assets") && request.method() === "POST") {
+      studioAssetUploadSeen = true; studioAssetUploaded = true; studioAssetDeleted = false;
+      return json({ asset: { asset_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", asset_kind: "source_video", media_type: "video/mp4", size_bytes: 44 } });
+    }
+    if (path.endsWith("/studio-assets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/signed-url") && request.method() === "GET") {
+      return json({ url: "https://signed.example.test/private/sample.mp4", media_type: "video/mp4" });
+    }
+    if (path.endsWith("/studio-assets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa") && request.method() === "DELETE") {
+      studioAssetDeleted = true; return json({ deleted: true });
+    }
     if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
     if (path.endsWith("/jobs") && request.method() === "POST") {
@@ -225,6 +253,25 @@ try {
       createJobBody.studio_settings.trend_context.source_score !== 82 ||
       createJobBody.studio_settings.trend_context.source_rank !== 1) {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
+  }
+  await page.locator("#studio-media-file").setInputFiles({
+    name: "sample.mp4", mimeType: "video/mp4",
+    buffer: Buffer.from("000000186674797069736f6d", "hex")
+  });
+  await page.locator("#studio-media-upload").click();
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("타임라인과 비공개 보관함에 저장"));
+  if (!studioAssetUploadSeen || await page.locator(".studio-media-bin-item").count() !== 1) {
+    throw new Error("Private media upload was not listed in the Studio media bin");
+  }
+  await page.locator("[data-bin-preview]").click();
+  await page.locator("#studio-media-preview video").waitFor({ state: "visible" });
+  if (!(await page.locator("#studio-media-preview video").getAttribute("src")).startsWith("https://signed.example.test/")) {
+    throw new Error("Media bin preview did not use the signed private asset URL");
+  }
+  await page.locator("[data-bin-delete]").click();
+  await page.waitForFunction(() => document.querySelectorAll(".studio-media-bin-item").length === 0);
+  if (!studioAssetDeleted || !requests.some(item => item.method === "DELETE" && item.path.endsWith("/studio-assets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"))) {
+    throw new Error("Private media deletion did not call the job-scoped API");
   }
 
   const viewportChecks = [];

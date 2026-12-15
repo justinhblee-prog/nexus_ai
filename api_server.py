@@ -1078,6 +1078,51 @@ def hosted_studio_project_command(
         _hosted_studio_rpc_error(exc)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
+def hosted_studio_asset_list(workspace_id: str, job_id: UUID, request: Request):
+    """List private Studio assets only within the verified workspace and job boundary."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        rows = client.select("shorts_assets", {
+            "select": "asset_id,asset_kind,media_type,size_bytes,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "order": "created_at.desc",
+            "limit": "32",
+        }) or []
+        assets = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            try:
+                size_bytes = int(row.get("size_bytes") or 0)
+            except (TypeError, ValueError, OverflowError):
+                size_bytes = 0
+            assets.append({
+                "asset_id": str(row.get("asset_id") or ""),
+                "asset_kind": str(row.get("asset_kind") or ""),
+                "media_type": str(row.get("media_type") or ""),
+                "size_bytes": max(0, size_bytes),
+                "created_at": row.get("created_at"),
+            })
+        return {"assets": assets}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
 async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: Request):
     """Upload a bounded private Studio source asset after membership and job-stage checks."""
@@ -1201,6 +1246,17 @@ async def hosted_studio_asset_upload(workspace_id: str, job_id: UUID, request: R
                 cleanup.delete_storage_object(storage_key)
             except Exception:
                 logger.warning("Could not clean up failed Studio upload for job %s", job_id)
+        raise HTTPException(status_code=502, detail="Studio media upload could not be stored") from exc
+    except Exception as exc:
+        # Unexpected client/runtime failures after object creation must not leave
+        # an orphaned private object behind. Keep provider details out of the API.
+        if storage_key:
+            try:
+                cleanup = SupabaseAdminRestClient()
+                cleanup.delete_asset(storage_key)
+                cleanup.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up unexpected Studio upload failure for job %s", job_id)
         raise HTTPException(status_code=502, detail="Studio media upload could not be stored") from exc
     finally:
         if upload is not None and hasattr(upload, "close"):

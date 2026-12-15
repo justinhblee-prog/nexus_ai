@@ -155,6 +155,27 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertIn("must remain Draft", result.stderr)
 
 
+    def test_governance_guard_accepts_the_current_studio_integration_base(self):
+        env = os.environ.copy()
+        base_sha, head_sha = current_pr_shas()
+        env.update({
+            "PR_DRAFT": "true",
+            "PR_BASE_REF": "integration/nexus-combined-runtime-studio-20261210",
+            "PR_HEAD_REF": "feat/studio-private-media-bin-20261215",
+            "PR_BASE_SHA": base_sha,
+            "PR_HEAD_SHA": head_sha,
+        })
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS:", result.stdout)
+
     def test_governance_guard_accepts_the_explicit_world_map_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()

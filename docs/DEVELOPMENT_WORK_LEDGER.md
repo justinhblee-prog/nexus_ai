@@ -1,3 +1,15 @@
+## NEXUS-STUDIO-MEDIA-BIN-MULTILINGUAL-20261216
+
+- **Status: VERIFIED — code/test exact-head CI passed.** PR #190, branch `feat/studio-private-media-bin-20261215`, code/test HEAD `3b9615ff05e6bd615b182d3635ce48433bf98e32`.
+- Added English and Japanese translations for Studio media-bin labels, empty/loading/error states, preview and delete copy. Existing Korean remains the source locale; the locale observer translates dynamic media-bin content after rendering.
+- File-size number formatting follows the selected KO/EN/JA locale.
+- Exposed the selected-locale translator API required by the dynamic Global Intelligence UI and preserved the Global Intelligence dictionary additions from PR #187 in this branch to reduce the eventual shared-file merge conflict.
+- Added regression assertions for English/Japanese translation registration, locale-sensitive number formatting, and the actual exported translator contract (`translate: translateText`). An initial assertion expected a non-existent inline function expression; GitHub Actions caught it, and the test was corrected to the real public API.
+- Exact code/test SHA workflows: NEXUS validation `49580323556` **SUCCESS** — **1,175 Python tests passed**, frontend syntax passed; Graphify `49580323537` **SUCCESS**; NEXUS UI/runtime `49580323528` **SUCCESS**, including browser interactions/screenshots, Windows encrypted backup/isolated restore, production runtime image build, and real MP4 render/inspection.
+- Latest Vercel status is a deployment-quota failure (`build-rate-limit`), not a code-test failure. No retry or paid upgrade attempted.
+- No hosted account media upload, live Supabase mutation, worker activation, provider publication, merge, production deployment, force-push, history rewrite, or Cloudflare deployment.
+
+---
 ## NEXUS-STUDIO-TTS-WAVEFORM-NUMERIC-TYPE-VALIDATION-20261214
 
 - **Status: VERIFIED — exact PR #174 HEAD CI passed (2026-12-15).** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`, HEAD `3049d26e5317706f10afce623572b156a4272cbe`.
