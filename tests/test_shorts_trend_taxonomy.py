@@ -78,6 +78,28 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_sports_and_gameplay_interests_cover_more_viewer_topics(self):
+        cases = {
+            "Grand Slam tennis highlights": "sports_gaming",
+            "Volleyball and badminton skills": "sports_gaming",
+            "Golf swing tutorial": "sports_gaming",
+            "Swimming and surfing clips": "sports_gaming",
+            "Formula 1 race highlights": "sports_gaming",
+            "Minecraft survival gameplay": "sports_gaming",
+            "Roblox and Fortnite gameplay": "sports_gaming",
+            "테니스 배드민턴 경기 하이라이트": "sports_gaming",
+            "골프 스윙 레슨과 수영": "sports_gaming",
+            "마인크래프트 게임 플레이": "sports_gaming",
+            "バレーボールと卓球の試合": "sports_gaming",
+            "マインクラフト実況プレイ": "sports_gaming",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_public_interest_violence_and_disaster_are_excluded(self):
         for topic in (
             "Murder investigation", "Mass shooting update", "Crime report",
