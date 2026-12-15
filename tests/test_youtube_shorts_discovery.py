@@ -53,6 +53,7 @@ class YouTubeShortsDiscoveryTests(unittest.TestCase):
         self.assertEqual(rows[0]["engagement_rate"], 0.055)
         self.assertEqual(rows[0]["video_format"], "short_duration_candidate")
         self.assertFalse(rows[0]["video_format_verified"])
+        self.assertEqual(rows[0]["source_url"], "https://www.youtube.com/watch?v=short123")
         self.assertEqual(get.call_args.kwargs["params"]["chart"], "mostPopular")
         self.assertEqual(get.call_args.kwargs["params"]["regionCode"], "KR")
 
