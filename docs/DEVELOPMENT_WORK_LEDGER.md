@@ -2655,3 +2655,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Browser/Playwright, render integration, and Windows backup/restore were skipped by path filtering; no fresh browser or MP4 render result is claimed for this increment. Vercel check remains failed due to the existing build-rate-limit/upgrade gate, not a Python test failure.
 - The checksum verification downloads the already size-capped object for server-side hashing; no client media bytes pass through the Vercel request body.
 - No live Supabase mutation/migration, worker activation, provider request/publication, Vercel deployment, merge, main-branch write, force-push, history rewrite, or paid upgrade.
+
+
+## 2026-12-15 — Studio signed TUS upload browser integration
+
+- **Status: VERIFIED — static-preview browser integration SUCCESS.**
+- Updated `workspace_market_studio_smoke.mjs` to mock the signed TUS client and server ticket/completion contract instead of exercising the retired multipart upload route.
+- Browser smoke now verifies the signed upload endpoint/header, workspace/job-scoped Storage object key, 6 MiB TUS chunk size, exact browser-computed SHA-256 digest, uploaded byte count, private asset registration, and timeline attachment.
+- Exact browser test HEAD: `2daccf531482ddc5df6de622425f78439710f156`; GitHub Actions run `49452406646`: browser JavaScript syntax SUCCESS; Playwright static-preview interactions SUCCESS, including `privateMediaUpload`, private-media lifecycle, trend-to-Studio approval handoff, voice preview, YouTube OAuth start, TikTok-hidden surface, and mobile market layout.
+- Python regression remains separately verified at preceding code/test HEAD `145847d17c0d2e4fdbf88fda3d6f4e81225df2b8`, run `49452082389`: 1,394 passed / 18 skipped.
+- Render integration and Windows backup/restore were skipped by path filtering for the browser-only increment. Vercel remains blocked by the existing build-rate-limit/upgrade check. No deployment, live Supabase mutation/migration, worker activation, provider upload/publication, or merge.
