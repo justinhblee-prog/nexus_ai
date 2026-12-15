@@ -76,11 +76,11 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
         self.assertIn("method:'PUT'", self.html)
         self.assertIn("workspaceSettingsCacheKey", self.html)
         self.assertIn("verify.user.user_id+':'+active.workspace_id", self.html)
-        self.assertIn("다른 기기에서도 복원됩니다.", self.html)
+        self.assertIn("화면 배치와 언어 설정이 계정과 워크스페이스에 저장되었습니다.", self.html)
         self.assertIn("서버 저장은 실패했습니다:", self.html)
 
     def test_settings_save_response_cannot_cross_workspace_boundary(self):
-        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings}", self.html)
+        self.assertIn("const requestId=++settingsSaveRequestId,workspaceId=active.workspace_id,snapshot={...settings,...fixedVisualSettings}", self.html)
         self.assertIn("encodeURIComponent(workspaceId)+'/preferences'", self.html)
         self.assertIn("body:JSON.stringify({...snapshot,theme:'navy',accent:'#4d8dff',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'})", self.html)
         self.assertGreaterEqual(self.html.count("requestId!==settingsSaveRequestId||workspaceId!==active.workspace_id"), 2)
