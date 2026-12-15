@@ -91,6 +91,22 @@ class HostedAuthTokenTests(unittest.TestCase):
         result, _ = self._verify(claims)
         self.assertEqual(result["amr"], [{"method": "password", "timestamp": 1_999_999_900}])
 
+    def test_malformed_non_finite_amr_timestamps_are_ignored(self):
+        user_id = "11111111-1111-4111-8111-111111111111"
+        claims = {
+            "sub": user_id, "email": "member@example.test", "role": "authenticated",
+            "iss": "https://example-project.supabase.co/auth/v1", "aud": "authenticated",
+            "exp": 2_000_000_000, "iat": 1_900_000_000,
+            "amr": [
+                {"method": "password", "timestamp": 1_999_999_900},
+                {"method": "password", "timestamp": float("inf")},
+                {"method": "password", "timestamp": float("nan")},
+                {"method": "password", "timestamp": True},
+            ],
+        }
+        result, _ = self._verify(claims)
+        self.assertEqual(result["amr"], [{"method": "password", "timestamp": 1_999_999_900}])
+
     def test_invalid_subject_or_role_is_rejected(self):
         base = {
             "sub": "not-a-uuid", "role": "authenticated",
