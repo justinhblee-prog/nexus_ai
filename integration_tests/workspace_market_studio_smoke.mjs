@@ -427,14 +427,19 @@ try {
   await page.locator("#header-locale").selectOption("ko");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   await koreanLocaleSave;
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-  await page.locator("#header-theme").selectOption("apple");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
-  const savedThemeResponse = await themeSaveResponse;
-  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
-  if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  if (await page.locator("html").getAttribute("data-theme") !== "nexus") {
+    throw new Error("Legacy workspace palette preferences were not normalized to the approved NEXUS theme");
+  }
+  if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#4d8dff" ||
+      preferencesSaveBody?.card !== "rounded" || preferencesSaveBody?.density !== "comfortable" ||
+      preferencesSaveBody?.font !== "pretendard") {
+    throw new Error("Workspace preference persistence did not retain the approved visual tokens: " + JSON.stringify(preferencesSaveBody));
+  }
+  const finalLayoutLabels = await page.locator("#header-layout option").allTextContents();
+  if (finalLayoutLabels.join("|") !== "A · 왼쪽 사이드바|B · 상단 내비게이션|C · 컴팩트 아이콘 레일|D · 오른쪽 사이드바") {
+    throw new Error("Korean navigation placement labels were not restored after locale changes: " + finalLayoutLabels.join("|"));
+  }
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
