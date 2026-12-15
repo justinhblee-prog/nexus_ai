@@ -57,6 +57,29 @@ class YouTubeShortsDiscoveryTests(unittest.TestCase):
         self.assertEqual(get.call_args.kwargs["params"]["chart"], "mostPopular")
         self.assertEqual(get.call_args.kwargs["params"]["regionCode"], "KR")
 
+    def test_source_rank_preserves_original_provider_chart_position(self):
+        payload = {"items": [
+            {
+                "id": "long123", "snippet": {"title": "Long video"},
+                "contentDetails": {"duration": "PT4M"},
+                "statistics": {"viewCount": "9000"},
+            },
+            {
+                "id": "short123", "snippet": {"title": "Short video"},
+                "contentDetails": {"duration": "PT30S"},
+                "statistics": {"viewCount": "1200"},
+            },
+        ]}
+        class Response:
+            def raise_for_status(self): pass
+            def json(self): return payload
+
+        with patch.object(discovery.requests, "get", return_value=Response()):
+            rows, error = discovery.fetch_market_shorts("KR", api_key="test-key")
+        self.assertIsNone(error)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_rank"], 2)
+
     def test_metric_counters_reject_values_that_would_be_coerced_or_truncated(self):
         self.assertEqual(discovery._nonnegative_int("7200"), 7200)
         self.assertEqual(discovery._nonnegative_int(7200), 7200)
