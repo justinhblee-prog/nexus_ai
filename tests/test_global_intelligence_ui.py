@@ -943,6 +943,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('data-i18n-aria-label="날짜별 전체 시장 관측 건수"', self.js)
         self.assertIn('data-i18n-aria-label="카테고리별 신호 분포"', self.js)
         self.assertIn('root.querySelectorAll("[data-i18n-aria-label]")', self.js)
+        self.assertIn('root.querySelectorAll("h3[data-i18n], .ngi-kicker[data-i18n], .ngi-disclaimer[data-i18n]")', self.js)
         self.assertIn('node.setAttribute("aria-label", window.NEXUS_I18N?.translate?.(sourceLabel) || sourceLabel)', self.js)
 
 if __name__ == "__main__":
