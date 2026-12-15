@@ -37,6 +37,10 @@ def parse_iso8601_duration(value: Any) -> int | None:
     match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value)
     if not match or not any(part is not None for part in match.groups()):
         return None
+    # ISO-8601 permits a date-only PnD value, but a T designator must be
+    # followed by at least one time component (PT and P1DT are malformed).
+    if "T" in value and not any(match.group(index) is not None for index in (2, 3, 4)):
+        return None
     # Bound untrusted component length before int() to avoid pathological conversions.
     if any(part is not None and len(part) > 6 for part in match.groups()):
         return None
