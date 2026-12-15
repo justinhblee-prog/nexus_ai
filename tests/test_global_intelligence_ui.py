@@ -979,7 +979,7 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
     def test_dynamic_count_labels_use_locale_aware_units(self):
         self.assertIn('const countLabel = (value, unitKey)', self.js)
         self.assertIn('activeLocale() === "en" ? " " : ""', self.js)
-        self.assertNotRegex(self.js, r'\\btr\\(\`')
+        self.assertNotRegex(self.js, r'\btr\(`')
         self.assertIn('countLabel(point.observation_count, "개 관측")', self.js)
         self.assertIn('countLabel(rows.length, "개 시장")', self.js)
         self.assertIn('tr("글로벌 시장 지도")', self.js)
