@@ -10,7 +10,10 @@ class YouTubeShortsDiscoveryTests(unittest.TestCase):
         self.assertEqual(discovery.parse_iso8601_duration("PT59S"), 59)
         self.assertEqual(discovery.parse_iso8601_duration("PT1M30S"), 90)
         self.assertEqual(discovery.parse_iso8601_duration("PT3M"), 180)
+        self.assertEqual(discovery.parse_iso8601_duration("P1D"), 86400)
         self.assertIsNone(discovery.parse_iso8601_duration("P"))
+        self.assertIsNone(discovery.parse_iso8601_duration("PT"))
+        self.assertIsNone(discovery.parse_iso8601_duration("P1DT"))
         self.assertIsNone(discovery.parse_iso8601_duration("not-a-duration"))
         self.assertIsNone(discovery.parse_iso8601_duration("PT" + "9" * 5000 + "S"))
 
