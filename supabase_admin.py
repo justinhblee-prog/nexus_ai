@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 import os
 import re
 from typing import Mapping
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import requests
 
@@ -609,6 +609,99 @@ class SupabaseAdminRestClient:
             params={"storage_key": f"eq.{storage_key}"},
             prefer="return=minimal",
         )
+
+    def create_signed_upload_url(self, storage_key):
+        """Create a short-lived upload token for one server-authorized private object."""
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\\.(?:mp4|png|jpg|mp3|wav)", storage_key):
+            raise ValueError("Storage key is invalid")
+        path = quote(storage_key, safe="/")
+        headers = {
+            "apikey": self.service_key,
+            **self._authorization_header(),
+            "Content-Type": "application/json",
+        }
+        try:
+            response = self.http_request(
+                "POST",
+                f"{self.base_url}/storage/v1/object/upload/sign/nexus-shorts/{path}",
+                json={},
+                headers=headers,
+                timeout=8,
+            )
+        except requests.RequestException as exc:
+            raise SupabaseAdminError("Supabase signed upload service is temporarily unavailable") from exc
+        if response.status_code not in (200, 201):
+            raise SupabaseAdminError("Private media upload permission could not be created", response.status_code if 400 <= response.status_code < 500 else 502)
+        try:
+            token = response.json().get("token")
+        except (AttributeError, ValueError) as exc:
+            raise SupabaseAdminError("Supabase returned an invalid signed upload token") from exc
+        if not isinstance(token, str) or not token:
+            raise SupabaseAdminError("Supabase did not return a signed upload token")
+        parsed = urlparse(self.base_url)
+        hostname = parsed.hostname or ""
+        if hostname.endswith(".supabase.co") and not hostname.endswith(".storage.supabase.co"):
+            hostname = hostname[:-len(".supabase.co")] + ".storage.supabase.co"
+        endpoint = f"{parsed.scheme}://{hostname}/storage/v1/upload/resumable"
+        return {"token": token, "upload_endpoint": endpoint}
+
+    def get_storage_object_info(self, storage_key):
+        """Read trusted Storage metadata without routing file bytes through the API."""
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\\.(?:mp4|png|jpg|mp3|wav)", storage_key):
+            raise ValueError("Storage key is invalid")
+        path = quote(storage_key, safe="/")
+        headers = {
+            "apikey": self.service_key,
+            **self._authorization_header(),
+        }
+        try:
+            response = self.http_request(
+                "HEAD",
+                f"{self.base_url}/storage/v1/object/info/nexus-shorts/{path}",
+                headers=headers,
+                timeout=8,
+            )
+        except requests.RequestException as exc:
+            raise SupabaseAdminError("Supabase media metadata is temporarily unavailable") from exc
+        if response.status_code == 404:
+            raise SupabaseAdminError("Uploaded Studio media was not found", 404)
+        if response.status_code != 200:
+            raise SupabaseAdminError("Uploaded Studio media could not be verified", response.status_code if 400 <= response.status_code < 500 else 502)
+        try:
+            size_bytes = int(response.headers.get("Content-Length", "0"))
+        except (TypeError, ValueError, OverflowError):
+            size_bytes = 0
+        return {
+            "size_bytes": size_bytes,
+            "media_type": str(response.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower(),
+        }
+
+    def read_storage_object_prefix(self, storage_key, byte_count=16):
+        """Read only a small signature prefix for uploaded-media type verification."""
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\\.(?:mp4|png|jpg|mp3|wav)", storage_key):
+            raise ValueError("Storage key is invalid")
+        byte_count = max(1, min(32, int(byte_count)))
+        path = quote(storage_key, safe="/")
+        headers = {
+            "apikey": self.service_key,
+            **self._authorization_header(),
+            "Range": f"bytes=0-{byte_count - 1}",
+        }
+        try:
+            response = self.http_request(
+                "GET",
+                f"{self.base_url}/storage/v1/object/authenticated/nexus-shorts/{path}",
+                headers=headers,
+                timeout=8,
+            )
+        except requests.RequestException as exc:
+            raise SupabaseAdminError("Uploaded Studio media could not be inspected") from exc
+        if response.status_code not in (200, 206):
+            raise SupabaseAdminError("Uploaded Studio media could not be inspected", response.status_code if 400 <= response.status_code < 500 else 502)
+        content = bytes(getattr(response, "content", b"") or b"")
+        if not content or len(content) > byte_count:
+            raise SupabaseAdminError("Uploaded Studio media signature is invalid", 415)
+        return content
 
     def create_signed_url(self, storage_key, expires_in=300):
         if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):
