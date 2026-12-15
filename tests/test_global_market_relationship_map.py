@@ -55,3 +55,14 @@ def test_global_map_headings_and_regions_are_localized_for_supported_locales():
     assert 'dictionaries.ja["AMERICAS"]="南北アメリカ"' in i18n
     assert 'dictionaries.ja["EUROPE / AFRICA"]="ヨーロッパ／アフリカ"' in i18n
     assert 'dictionaries.ja["ASIA PACIFIC"]="アジア太平洋"' in i18n
+
+
+def test_dynamic_map_coverage_counts_keep_localizable_text_nodes():
+    ui = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+    assert '${number(NEXUS_WORLD_COUNTRIES.length)}<span>개 국가 경계 ·</span>' in ui
+    assert '${number(mapPoints.length)}<span>개 수집 대상 시장</span>' in ui
+    assert 'dictionaries.en["개 국가 경계 ·"]="country boundaries ·"' in i18n
+    assert 'dictionaries.ja["개 국가 경계 ·"]="か国の国境 ·"' in i18n
+    assert 'dictionaries.en["개 수집 대상 시장"]="markets monitored"' in i18n
+    assert 'dictionaries.ja["개 수집 대상 시장"]="監視対象市場"' in i18n
