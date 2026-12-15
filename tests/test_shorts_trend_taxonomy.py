@@ -107,6 +107,9 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["content_category"], "technology_ai")
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
+        incidental = classify_shorts_topic("Chair repair tips")
+        self.assertEqual(incidental["content_category"], "unclassified")
+        self.assertEqual(incidental["shorts_recommendation_status"], "review_required")
 
     def test_additional_sports_and_recreational_games_are_classified(self):
         cases = {
