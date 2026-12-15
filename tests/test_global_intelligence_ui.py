@@ -921,5 +921,21 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
 
 
+    def test_global_and_market_word_clouds_only_use_fresh_successful_trends(self):
+        # Both map vocabulary layers must share the same freshness filter.
+        self.assertIn("const freshTrends = trends.filter(isFreshSignal);", self.js)
+        self.assertIn("const selectedMarketFreshTrends = selectedMarketTrends.filter(isFreshSignal);", self.js)
+        self.assertIn(
+            "const wordCloudItems = selectedRegion ? selectedMarketFreshTrends : freshTrends;",
+            self.js,
+        )
+        self.assertIn(
+            "const marketWordSource = selectedRegion ? selectedMarketFreshTrends : freshTrends;",
+            self.js,
+        )
+        self.assertNotIn("collectTrendWords(trends)", self.js)
+        self.assertNotIn("collectTrendWords(selectedMarketTrends)", self.js)
+
+
 if __name__ == "__main__":
     unittest.main()
