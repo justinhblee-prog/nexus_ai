@@ -2522,3 +2522,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Production fix commit: `97939207ea0b0829f37280d98e019080cdb02016`; browser regression commit: `b62e83731b3e920731bf539d9146c7445c91dce6`. Latest exact-head run lookup returned no workflow run at the time of this ledger update; do not mark verified until the new browser CI is observed.
 - The diagnostic run `49425417494` completed with failure only in `hosted_global_intelligence_smoke.mjs:196`; UI, OAuth return, Studio workspace and responsive flows earlier in that same job passed. Root-cause log showed selected word `current`, route count 0, and the empty evidence panel.
 - No live provider, Supabase, worker, publishing, deployment, merge, or paid-plan operation occurred. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## GLOBAL-MAP-WORD-CLOUD-FRESHNESS-AND-EVIDENCE-REGRESSION-20261215
+
+- **Status: VERIFIED — exact-head browser validation SUCCESS at `980b87dde7206841c73733cd1c6ed5806328c85e`.**
+- Root cause was the secondary market keyword cloud reading unfiltered trend rows. It now derives words only from fresh, successful signals, matching the primary map's eligibility gate.
+- Browser regression covers unknown-health, failed-health, and stale-success rows in both word clouds; also verifies a valid fresh market token remains visible and that selecting it resolves the evidence-backed propagation relationships.
+- The browser smoke exposed and corrected two test-fixture issues: a token normalized to a generic word rather than the intended trend, and filter-reset expectations that had not accounted for the additional adversarial fixture rows.
+- Exact-head GitHub Actions run `49427141232`: `change-scope` SUCCESS; `validate` SUCCESS (real browser interaction smoke included); render integration and Windows backup/restore SKIPPED by change-scope. No live provider, database, worker, publishing, deployment, merge, or paid upgrade.
+- PR #175 remains OPEN / DRAFT / UNMERGED. The later timeline-renderer locale fix is a separate track and does not invalidate this map-specific verification.
