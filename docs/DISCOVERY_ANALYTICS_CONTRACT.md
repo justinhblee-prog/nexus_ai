@@ -34,6 +34,9 @@ and disaster headlines are marked as public-interest signals and excluded from o
 Shorts production queueing. Unknown topics remain reviewable rather than being guessed.
 
 The optional YouTube adapter reads the regional `mostPopular` chart from YouTube Data API v3.
+As documented by YouTube, this chart currently covers trending music, movies, and gaming;
+it is not a general-interest or Shorts-specific chart. It therefore supplements discovery
+for those verticals and does not satisfy broad audience-interest coverage on its own.
 It retains videos up to 180 seconds and records provider-returned views, likes, comments,
 duration, publish time, average views per hour since publication, and engagement rate.
 Average views per hour is not measured growth velocity. The API does not certify that these
