@@ -2,7 +2,7 @@ import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy, 
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 from urllib.parse import urlparse
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -1007,6 +1007,23 @@ class HostedStudioProjectSaveReq(BaseModel):
         extra = "forbid"
 
 
+class HostedStudioAssetUploadTicketReq(BaseModel):
+    media_type: str
+    size_bytes: int = Field(gt=0, le=50 * 1024 * 1024)
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedStudioAssetUploadCompleteReq(BaseModel):
+    media_type: str
+    size_bytes: int = Field(gt=0, le=50 * 1024 * 1024)
+    checksum_sha256: str = Field(min_length=64, max_length=64)
+
+    class Config:
+        extra = "forbid"
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-project")
 def hosted_studio_project_get(workspace_id: str, job_id: UUID, request: Request):
     """Load the versioned editor document through a membership-checked SQL RPC."""
@@ -1100,6 +1117,192 @@ def hosted_studio_project_command(
         if "locked after approval or render handoff" in message:
             raise HTTPException(status_code=409, detail="Studio project is locked after approval or render handoff") from exc
         _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/upload-ticket")
+def hosted_studio_asset_upload_ticket(
+    workspace_id: str, job_id: UUID, req: HostedStudioAssetUploadTicketReq, request: Request
+):
+    """Authorize one private resumable upload without sending media bytes through Vercel."""
+    _validate_workspace_id(workspace_id)
+    media_types = {
+        "video/mp4": ("source_video", "mp4"),
+        "image/png": ("image", "png"),
+        "image/jpeg": ("image", "jpg"),
+        "audio/mpeg": ("audio", "mp3"),
+        "audio/wav": ("audio", "wav"),
+        "audio/x-wav": ("audio", "wav"),
+    }
+    media = media_types.get(req.media_type.lower().strip())
+    if not media:
+        raise HTTPException(status_code=415, detail="Only MP4, PNG, JPEG, MP3, and WAV assets are supported")
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        if str(jobs[0].get("stage") or "") != "queued":
+            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
+        existing_assets = client.select("shorts_assets", {
+            "select": "asset_id,size_bytes",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"like.{workspace_id}/{job_id}/%",
+            "deleted_at": "is.null",
+            "limit": "33",
+        }) or []
+        if len(existing_assets) >= 32:
+            raise HTTPException(status_code=409, detail="A Studio job can contain at most 32 source assets")
+        existing_bytes = sum(max(0, int(row.get("size_bytes") or 0)) for row in existing_assets)
+        if existing_bytes + req.size_bytes > 250 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Studio source assets exceed the 250 MB job limit")
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+    asset_id = uuid4()
+    asset_kind, extension = media
+    storage_key = f"{workspace_id}/{job_id}/{asset_id.hex}-source.{extension}"
+    try:
+        signed = SupabaseAdminRestClient().create_signed_upload_url(storage_key)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Studio upload permission could not be created") from exc
+    return {
+        "asset_id": str(asset_id),
+        "storage_key": storage_key,
+        "bucket": "nexus-shorts",
+        "token": signed["token"],
+        "upload_endpoint": signed["upload_endpoint"],
+        "expires_in_seconds": 7200,
+        "asset_kind": asset_kind,
+    }
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets/{asset_id}/complete")
+def hosted_studio_asset_upload_complete(
+    workspace_id: str, job_id: UUID, asset_id: UUID,
+    req: HostedStudioAssetUploadCompleteReq, request: Request,
+):
+    """Verify a direct Storage upload, then register its metadata atomically."""
+    _validate_workspace_id(workspace_id)
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", req.checksum_sha256):
+        raise HTTPException(status_code=422, detail="Studio media checksum must be a SHA-256 hex digest")
+    media_types = {
+        "video/mp4": ("source_video", "mp4"),
+        "image/png": ("image", "png"),
+        "image/jpeg": ("image", "jpg"),
+        "audio/mpeg": ("audio", "mp3"),
+        "audio/wav": ("audio", "wav"),
+        "audio/x-wav": ("audio", "wav"),
+    }
+    media_type = req.media_type.lower().strip()
+    media = media_types.get(media_type)
+    if not media:
+        raise HTTPException(status_code=415, detail="Unsupported Studio media type")
+    asset_kind, extension = media
+    storage_key = f"{workspace_id}/{job_id}/{asset_id.hex}-source.{extension}"
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Workspace editor access is required")
+        jobs = client.select("shorts_jobs", {
+            "select": "job_id,stage",
+            "workspace_id": f"eq.{workspace_id}",
+            "job_id": f"eq.{job_id}",
+            "limit": "1",
+        }) or []
+        if not jobs:
+            raise HTTPException(status_code=404, detail="Workspace job not found")
+        if str(jobs[0].get("stage") or "") != "queued":
+            raise HTTPException(status_code=409, detail="Studio assets are locked after approval or render handoff")
+        existing = client.select("shorts_assets", {
+            "select": "asset_id,asset_kind,media_type,size_bytes",
+            "workspace_id": f"eq.{workspace_id}",
+            "storage_key": f"eq.{storage_key}",
+            "deleted_at": "is.null",
+            "limit": "1",
+        }) or []
+        if existing:
+            row = existing[0]
+            return {"asset": {
+                "asset_id": str(row["asset_id"]),
+                "asset_kind": str(row.get("asset_kind") or asset_kind),
+                "media_type": str(row.get("media_type") or media_type),
+                "size_bytes": max(0, int(row.get("size_bytes") or 0)),
+            }}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+    admin = SupabaseAdminRestClient()
+    try:
+        info = admin.get_storage_object_info(storage_key)
+        actual_size = int(info.get("size_bytes") or 0)
+        actual_type = str(info.get("media_type") or "").lower()
+        if actual_size <= 0 or actual_size > 50 * 1024 * 1024 or actual_size != req.size_bytes:
+            raise HTTPException(status_code=413, detail="Uploaded Studio media size is invalid or incomplete")
+        if actual_type != media_type:
+            raise HTTPException(status_code=415, detail="Uploaded Studio media type does not match its ticket")
+        signature = admin.read_storage_object_prefix(storage_key, 16)
+        valid_signature = (
+            media_type == "video/mp4" and len(signature) >= 8 and signature[4:8] == b"ftyp"
+            or media_type == "image/png" and signature.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+            or media_type == "image/jpeg" and signature.startswith(b"\\xff\\xd8\\xff")
+            or media_type == "audio/mpeg" and (
+                signature.startswith(b"ID3") or (len(signature) > 1 and signature[0] == 0xFF and signature[1] & 0xE0 == 0xE0)
+            )
+            or media_type in {"audio/wav", "audio/x-wav"} and len(signature) >= 12
+                and signature[:4] == b"RIFF" and signature[8:12] == b"WAVE"
+        )
+        if not valid_signature:
+            raise HTTPException(status_code=415, detail="Media content does not match its declared file type")
+        registered = client.rpc("register_hosted_studio_asset", {
+            "p_workspace_id": workspace_id,
+            "p_job_id": str(job_id),
+            "p_asset_kind": asset_kind,
+            "p_storage_key": storage_key,
+            "p_media_type": media_type,
+            "p_size_bytes": actual_size,
+            "p_checksum_sha256": req.checksum_sha256.lower(),
+        })
+        if not isinstance(registered, dict) or not registered.get("asset_id"):
+            raise HTTPException(status_code=502, detail="Studio media metadata could not be confirmed")
+        return {"asset": {
+            "asset_id": registered["asset_id"],
+            "asset_kind": asset_kind,
+            "media_type": media_type,
+            "size_bytes": actual_size,
+        }}
+    except HTTPException:
+        try:
+            admin.delete_storage_object(storage_key)
+        except Exception:
+            logger.warning("Could not clean up rejected direct Studio upload for job %s", job_id)
+        raise
+    except SupabaseRestError as exc:
+        try:
+            admin.delete_storage_object(storage_key)
+        except Exception:
+            logger.warning("Could not clean up unregistered direct Studio upload for job %s", job_id)
+        if exc.status_code == 409:
+            raise HTTPException(status_code=409, detail="Studio job is no longer editable") from exc
+        if exc.status_code == 403:
+            raise HTTPException(status_code=403, detail="Studio media could not be registered for this workspace") from exc
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=404, detail="Uploaded Studio media was not found") from exc
+        raise HTTPException(status_code=502, detail="Uploaded Studio media could not be verified") from exc
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/studio-assets")
