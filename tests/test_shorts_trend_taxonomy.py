@@ -100,6 +100,41 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_ai_acronym_is_recognized_at_topic_boundaries(self):
+        for topic in ("AI tools for creators", "AI", "AI-powered camera review"):
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], "technology_ai")
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+        incidental = classify_shorts_topic("Chair repair tips")
+        self.assertEqual(incidental["content_category"], "unclassified")
+        self.assertEqual(incidental["shorts_recommendation_status"], "review_required")
+
+    def test_additional_sports_and_recreational_games_are_classified(self):
+        cases = {
+            "Track and field running highlights": "sports_gaming",
+            "Boxing and martial arts training": "sports_gaming",
+            "Wrestling match highlights": "sports_gaming",
+            "Weekend fishing tips": "sports_gaming",
+            "Chess and board game strategy": "sports_gaming",
+            "Board games and puzzle games": "sports_gaming",
+            "Formula One race recap": "sports_gaming",
+            "Speedruns and puzzle games": "sports_gaming",
+            "달리기 육상 경기와 복싱": "sports_gaming",
+            "낚시와 체스 보드게임": "sports_gaming",
+            "퍼즐 게임 공략": "sports_gaming",
+            "ランニングと陸上競技": "sports_gaming",
+            "釣りとチェスのボードゲーム": "sports_gaming",
+            "パズルゲーム攻略": "sports_gaming",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_public_interest_violence_and_disaster_are_excluded(self):
         for topic in (
             "Murder investigation", "Mass shooting update", "Crime report",
