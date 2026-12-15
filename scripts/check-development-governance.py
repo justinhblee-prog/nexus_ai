@@ -150,6 +150,8 @@ def main() -> None:
         "fix/shorts-public-interest-queue-gate-20261215",
         "feat/shorts-interest-discovery-coverage-20261215",
         "fix/youtube-shorts-metric-integrity-20261215",
+        # Explicit stack base for the multilingual sports/gaming taxonomy expansion.
+        "feat/shorts-sports-after-map-localization-20261216",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
