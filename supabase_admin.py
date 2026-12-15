@@ -612,7 +612,7 @@ class SupabaseAdminRestClient:
 
     def create_signed_upload_url(self, storage_key):
         """Create a short-lived upload token for one server-authorized private object."""
-        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\\.(?:mp4|png|jpg|mp3|wav)", storage_key):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\.(?:mp4|png|jpg|mp3|wav)", storage_key):
             raise ValueError("Storage key is invalid")
         path = quote(storage_key, safe="/")
         headers = {
@@ -647,7 +647,7 @@ class SupabaseAdminRestClient:
 
     def get_storage_object_info(self, storage_key):
         """Read trusted Storage metadata without routing file bytes through the API."""
-        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\\.(?:mp4|png|jpg|mp3|wav)", storage_key):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\.(?:mp4|png|jpg|mp3|wav)", storage_key):
             raise ValueError("Storage key is invalid")
         path = quote(storage_key, safe="/")
         headers = {
@@ -678,7 +678,7 @@ class SupabaseAdminRestClient:
 
     def read_storage_object_prefix(self, storage_key, byte_count=16):
         """Read only a small signature prefix for uploaded-media type verification."""
-        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\\.(?:mp4|png|jpg|mp3|wav)", storage_key):
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}-source\.(?:mp4|png|jpg|mp3|wav)", storage_key):
             raise ValueError("Storage key is invalid")
         byte_count = max(1, min(32, int(byte_count)))
         path = quote(storage_key, safe="/")
