@@ -100,6 +100,14 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_ai_acronym_is_recognized_at_topic_boundaries(self):
+        for topic in ("AI tools for creators", "AI", "AI-powered camera review"):
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], "technology_ai")
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_additional_sports_and_recreational_games_are_classified(self):
         cases = {
             "Track and field running highlights": "sports_gaming",
