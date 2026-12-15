@@ -253,6 +253,25 @@ try {
       createJobBody.studio_settings.trend_context.source_rank !== 1) {
     throw new Error("Studio job creation did not persist selected trend provenance: " + JSON.stringify(createJobBody));
   }
+  await page.locator("#studio-media-file").setInputFiles({
+    name: "sample.mp4", mimeType: "video/mp4",
+    buffer: Buffer.from("000000186674797069736f6d", "hex")
+  });
+  await page.locator("#studio-media-upload").click();
+  await page.waitForFunction(() => document.querySelector("#studio-project-status")?.textContent.includes("미디어 보관함에 비공개 파일을 저장"));
+  if (!studioAssetUploadSeen || await page.locator(".studio-media-bin-item").count() !== 1) {
+    throw new Error("Private media upload was not listed in the Studio media bin");
+  }
+  await page.locator("[data-bin-preview]").click();
+  await page.locator("#studio-media-preview video").waitFor({ state: "visible" });
+  if (!(await page.locator("#studio-media-preview video").getAttribute("src")).startsWith("https://signed.example.test/")) {
+    throw new Error("Media bin preview did not use the signed private asset URL");
+  }
+  await page.locator("[data-bin-delete]").click();
+  await page.waitForFunction(() => document.querySelectorAll(".studio-media-bin-item").length === 0);
+  if (!studioAssetDeleted || !requests.some(item => item.method === "DELETE" && item.path.endsWith("/studio-assets/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"))) {
+    throw new Error("Private media deletion did not call the job-scoped API");
+  }
 
   const viewportChecks = [];
   for (const [width, height] of [[344, 882], [360, 800], [374, 832], [390, 844], [412, 915], [673, 841], [768, 1024], [820, 1180], [832, 1112], [1024, 768], [1180, 820], [1365, 900], [1920, 1080]]) {
