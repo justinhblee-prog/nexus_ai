@@ -672,7 +672,6 @@ class HostedStudioProjectApiTests(unittest.TestCase):
     def test_signed_upload_completion_removes_media_with_invalid_signature(self):
         client = Mock()
         client.select.side_effect = [
-            [{"role": "editor"}],
             [{"job_id": str(JOB_ID), "stage": "queued"}],
             [],
         ]
