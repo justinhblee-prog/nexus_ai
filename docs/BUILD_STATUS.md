@@ -1,3 +1,14 @@
+## Hosted YouTube account-connect authorization contract — 2026-12-15
+
+- Added regression coverage for the hosted YouTube connection-start route: only workspace owners/admins may initiate it; OAuth state is generated as a one-time hashed state record; PKCE verifier/challenge are created server-side; and the authorization URL is returned without exposing the client secret.
+- Existing Settings UI continues to expose YouTube-only connection actions, validates the HTTPS Google authorization host before redirecting, and restores the button with an accessible error message on failure.
+- Exact code head: `ecb5572158abd21055110c0da62bc78501eaccf1`; GitHub Actions run `49436376758`: SUCCESS.
+- Regression suite: 1,380 tests passed; 18 skipped. Vercel runtime dependency smoke, module compilation, and safe 30-output benchmark passed.
+- This verifies the OAuth initiation contract only; no live Google OAuth request, Supabase state write, provider account connection, deployment, or publishing was performed.
+- PR #175 remains Draft and unmerged.
+
+---
+
 ## Creator Studio audio mix and revision-write lock verification — 2026-12-15
 
 - Added a real MP4 audio-mix regression proving generated voice audio and an existing timeline music track are both present in the rendered output, using independent 440 Hz and 880 Hz tone checks.
