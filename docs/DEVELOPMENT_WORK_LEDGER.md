@@ -2542,3 +2542,13 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact-head GitHub Actions run `49427481729`: `change-scope` SUCCESS, Python regression `validate` SUCCESS, and `render-integration` SUCCESS. Windows backup/restore was skipped by change-scope; it was unrelated and not rerun.
 - A transient malformed test context-manager was caught by CI, corrected in `ce2e183`, and the corrected exact-head run passed. No local GPU/TTS sample, live media provider, publishing, database write, deployment, merge, or paid service was used.
 - PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+## TREND-APPROVAL-DELEGATION-AUTHORITY-AND-SELF-APPROVAL-20261215
+
+- **Status: VERIFIED — exact-head regression validation SUCCESS at `deeb27dffd0e1dfddff57f3e596c0e4c7603a97f`.**
+- Delegated trend-review eligibility now revalidates that each delegator is still an active workspace owner/admin; a delegation record alone no longer grants review authority after the delegator loses that role.
+- Trend approval queue controls now respect the workspace `prevent_self_approval` policy and expose review controls only for pending requests. The default remains self-approval prevention when the policy row/field is absent.
+- Added regression coverage for revoked delegator authority, valid country/category-scoped delegation, and self-approval prevention. Updated the approval-policy source contract to assert the new guards.
+- Exact-head GitHub Actions run `49428108962`: `change-scope` SUCCESS; application compile SUCCESS; regression tests SUCCESS; safe 30-output benchmark dry run SUCCESS. No live Supabase changes or worker activation.
+- PR #175 remains OPEN / DRAFT / UNMERGED; no merge, main write, deployment, paid upgrade, or publishing.
