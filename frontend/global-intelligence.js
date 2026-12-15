@@ -191,7 +191,7 @@
         <h3>${esc(trend.topic || "제목 미확인")}</h3>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
         <div class="ngi-signal"><strong>${number(trend.source_score)}</strong><span>${esc(trend.source_score_label || "출처 점수")} · 순위 ${number(trend.source_rank)}</span><b class="ngi-${direction}">${pct(trend.velocity_pct)}</b></div>
-        <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="1차 승인 요청: ${esc(trend.topic || "트렌드")}">1차 승인 요청</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
+        <div class="ngi-card-actions"><button type="button" data-select="${index}" aria-label="${esc(tr("1차 승인 요청"))}: ${esc(trend.topic || tr("트렌드"))}">${esc(tr("1차 승인 요청"))}</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">출처 ↗</a>` : ""}</div>
       </article>`;
     }).join("");
     const coverageByRegion = new Map(coverage.map((country) => [String(country.region || "").toUpperCase(), country]));
@@ -262,7 +262,7 @@
       placedWordBoxes.push({ ...position, width: boxWidth, height: boxHeight });
       const marketClass = word.marketCount >= 4 ? "is-global" : word.marketCount >= 2 ? "is-multi" : "is-local";
       const selectedClass = selectedRegion && word.marketCodes.includes(selectedRegion) ? " is-selected-market" : "";
-      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" style="--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${number(word.count)}개 관측 · ${number(word.marketCount)}개 국가"><strong>${esc(word.term)}</strong><small>${number(word.count)} · ${number(word.marketCount)}개국</small></button>`;
+      return `<button type="button" class="ngi-map-word ${marketClass}${selectedClass}" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" style="--word-size:${fontSize}px;--word-delay:${(index % 9) * 0.13}s" title="${esc(word.term)} · ${number(word.count)} ${esc(tr("개 관측"))} · ${number(word.marketCount)} ${esc(tr("개 국가"))}"><strong>${esc(word.term)}</strong><small>${number(word.count)} · ${number(word.marketCount)}${esc(tr("개국"))}</small></button>`;
     }).join("");
     const marketWordSource = selectedRegion ? selectedMarketFreshTrends : freshTrends;
     const marketWordStats = collectTrendWords(marketWordSource).slice(0, 8);
@@ -326,22 +326,22 @@
     const failedJobs = jobs.filter((job) => ["failed", "error"].includes(String(job.stage || "").toLowerCase())).length;
     const productionJobs = jobs.filter((job) => !["review_pending", "published", "failed", "error", "cancelled"].includes(String(job.stage || "").toLowerCase())).length;
     const pipelineStages = [
-      ["탐색","트렌드 승인 대기",pendingDiscovery,"discovery"],
-      ["제작","제작 진행 / 대기",productionJobs,"production"],
-      ["검토","최종 검토 대기",pendingReview,"review"],
-      ["게시","게시 완료",Math.max(publishedJobs, Number(overview.published_count || 0)),"published"]
+      [tr("탐색"),tr("트렌드 승인 대기"),pendingDiscovery,"discovery"],
+      [tr("제작"),tr("제작 진행 / 대기"),productionJobs,"production"],
+      [tr("검토"),tr("최종 검토 대기"),pendingReview,"review"],
+      [tr("게시"),tr("게시 완료"),Math.max(publishedJobs, Number(overview.published_count || 0)),"published"]
     ];
     const recentJobs = jobs.slice(0,4).map((job) => {
       const stage = String(job.stage || "unknown");
-      const title = job.title || job.topic || "제목 미정";
-      const statusLabel = stage === "review_pending" ? "최종 검토 대기" : stage === "published" ? "게시 완료" : stage === "failed" ? "실패" : stage === "queued" ? "제작 대기" : stage;
+      const title = job.title || job.topic || tr("제목 미정");
+      const statusLabel = stage === "review_pending" ? tr("최종 검토 대기") : stage === "published" ? tr("게시 완료") : stage === "failed" ? tr("실패") : stage === "queued" ? tr("제작 대기") : tr(stage);
       return `<div class="ngi-pipeline-job"><span class="ngi-job-state state-${esc(stage)}"></span><div><strong>${esc(title)}</strong><small>${esc(statusLabel)}</small></div></div>`;
     }).join("");
     const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="${esc(tr("전체 작업 진행 현황"))}">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">작업 진행 관리</span><h3>전체 작업 진행 현황</h3><p class="ngi-disclaimer">워크스페이스 작업 API와 승인 목록 기준</p></div><span>${number(overview.job_count ?? jobs.length)}개 작업</span></div>
+      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("작업 진행 관리"))}</span><h3>${esc(tr("전체 작업 진행 현황"))}</h3><p class="ngi-disclaimer">${esc(tr("워크스페이스 작업 API와 승인 목록 기준"))}</p></div><span>${number(overview.job_count ?? jobs.length)}${esc(tr("개 작업"))}</span></div>
       <div class="ngi-pipeline-flow">${pipelineStages.map(([key,label,count,slug],index)=>`<div class="ngi-pipeline-stage stage-${slug}"><small>${key}</small><strong>${number(count)}</strong><span>${label}</span></div>${index<3?'<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>':''}`).join("")}</div>
-      <div class="ngi-pipeline-footer"><span>수집·제작 실패 <b>${number(failedJobs)}</b></span><span>검수 대기 <b>${number(pendingReview)}</b></span><span>승인 요청 <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>승인·전결 관리 ↗</button></div>
-      <div class="ngi-pipeline-recent">${recentJobs || '<p class="ngi-empty">연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요.</p>'}</div>
+      <div class="ngi-pipeline-footer"><span>${esc(tr("수집·제작 실패"))} <b>${number(failedJobs)}</b></span><span>${esc(tr("검수 대기"))} <b>${number(pendingReview)}</b></span><span>${esc(tr("승인 요청"))} <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>${esc(tr("승인·전결 관리"))} ↗</button></div>
+      <div class="ngi-pipeline-recent">${recentJobs || `<p class="ngi-empty">${esc(tr("연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요."))}</p>`}</div>
     </section>`;
     const countryCards = coverage.map((country) => {
       const status = country.coverage_status || "not_observed";
@@ -349,7 +349,7 @@
       return `<article class="ngi-market ${statusClass}">
         <div class="ngi-market-head"><strong>${esc(country.name || country.region)}</strong><span>${esc(country.region)}</span></div>
         <b class="ngi-market-count">${number(signalCount(country.signal_count))} <small>${esc(tr(" 신호"))}</small></b>
-        <div class="ngi-market-meta"><span>${number(signalCount(country.fresh_signal_count))} 신규 신호 / ${number(signalCount(country.signal_count))} 전체 신호</span><span>${number(signalCount(country.stale_signal_count))} 이전 신호</span><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} 수집 출처</span></div>
+        <div class="ngi-market-meta"><span>${number(signalCount(country.fresh_signal_count))} ${esc(tr("신규 신호"))} / ${number(signalCount(country.signal_count))} ${esc(tr("전체 신호"))}</span><span>${number(signalCount(country.stale_signal_count))} ${esc(tr("이전 신호"))}</span><span>${number(signalCount(country.successful_source_count))}/${number(signalCount(country.configured_source_count))} ${esc(tr("수집 출처"))}</span></div>
         <small class="ngi-market-status">${coverageLabel(status)}</small><small class="ngi-market-observed-at">${country.latest_observed_at ? `${esc(tr("실제 신호 관측"))}: ${esc(recordedTimeLabel(country.latest_observed_at))}` : country.latest_recorded_at ? `${esc(tr(country.latest_timestamp_basis === "scan_completed_at" ? "수집 완료 시각" : "신호 저장 시각"))}: ${esc(recordedTimeLabel(country.latest_recorded_at))}` : esc(tr("실제 신호 관측 시각 미제공"))}</small>
       </article>`;
     }).join("");
