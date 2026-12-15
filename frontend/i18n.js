@@ -1180,4 +1180,10 @@
   dictionaries.ja["과거 신호만"] = "過去のシグナルのみ";
   dictionaries.en["과거 신호만"] = "Historical signals only";
   dictionaries.ja["과거 신호만"] = "過去のシグナルのみ";
+  dictionaries.en["출처 미확인"] = "Source unavailable"; dictionaries.ja["출처 미확인"] = "情報源不明";
+  dictionaries.en["혼합 시간 기준 · 관측 시각 비교 불가"] = "Mixed time basis · observation times cannot be compared"; dictionaries.ja["혼합 시간 기준 · 관측 시각 비교 불가"] = "混在した時刻基準・観測時刻を比較できません";
+  dictionaries.en["기준 기록 이후 "] = "Since baseline: "; dictionaries.ja["기준 기록 이후 "] = "基準記録から";
+  dictionaries.en["분"] = "min"; dictionaries.ja["분"] = "分";
+  dictionaries.en["시간"] = "h"; dictionaries.ja["시간"] = "時間";
+  dictionaries.en["시장 간 매칭 기준"] = "Cross-market matching method"; dictionaries.ja["시장 간 매칭 기준"] = "市場間の照合基準";
 })();
