@@ -89,7 +89,7 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         return [], "timezone_aware_now_required"
 
     items = []
-    for row in payload["items"]:
+    for provider_rank, row in enumerate(payload["items"], start=1):
         if not isinstance(row, dict):
             continue
         video_id = str(row.get("id") or "").strip()
@@ -133,7 +133,7 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             "topic": title,
             "source_name": "YouTube mostPopular",
             "source_url": f"https://www.youtube.com/watch?v={video_id}",
-            "source_rank": len(items) + 1,
+            "source_rank": provider_rank,
             "source_score": views,
             "source_score_label": "YouTube public video views",
             "chart_scope": "music_movies_gaming",
