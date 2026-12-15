@@ -198,6 +198,41 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 409)
 
 
+    def test_asset_list_is_scoped_to_verified_workspace_and_job(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"job_id": str(JOB_ID), "stage": "queued"}],
+            [{
+                "asset_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                "asset_kind": "image",
+                "media_type": "image/png",
+                "size_bytes": 68,
+                "created_at": "2026-12-15T00:00:00Z",
+            }],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="editor") as member:
+                result = self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        member.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        self.assertEqual(result["assets"][0]["asset_id"], "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+        self.assertEqual(result["assets"][0]["size_bytes"], 68)
+        self.assertEqual(client.select.call_args_list[1].args[0], "shorts_assets")
+        query = client.select.call_args_list[1].args[1]
+        self.assertEqual(query["workspace_id"], f"eq.{WORKSPACE_ID}")
+        self.assertEqual(query["storage_key"], f"like.{WORKSPACE_ID}/{JOB_ID}/%")
+        self.assertEqual(query["deleted_at"], "is.null")
+        self.assertEqual(query["limit"], "32")
+
+    def test_asset_list_rejects_missing_job_before_reading_assets(self):
+        client = Mock()
+        client.select.return_value = []
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with patch.object(self.api, "_require_workspace_member", return_value="viewer"):
+                with self.assertRaises(HTTPException) as raised:
+                    self.api.hosted_studio_asset_list(WORKSPACE_ID, JOB_ID, self.request())
+        self.assertEqual(raised.exception.status_code, 404)
+        client.select.assert_called_once()
+
     def test_asset_upload_uses_server_side_private_storage_after_editor_and_stage_checks(self):
         client = Mock()
         client.select.side_effect = [
