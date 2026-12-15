@@ -2639,3 +2639,6 @@ The current branch code is verified, but the existing Preview alias still resolv
 - Exact-head GitHub Actions push run `49450774068`: change-scope SUCCESS; validate SUCCESS; **1,393 tests passed** (18 skipped by suite policy); module compilation, declared Vercel runtime dependency smoke test, and safe 30-output benchmark dry run SUCCESS (`publishing_performed=false`).
 - Playwright/browser automation, render integration, and Windows encrypted backup/restore were skipped by path filtering. No real Supabase Storage transfer, live DB mutation, or account-level browser E2E is claimed.
 - No Vercel deployment, merge, main-branch write, worker activation, provider upload/publication, force-push, or history rewrite. PR #175 remains OPEN / DRAFT / UNMERGED.
+
+
+- Follow-up ledger verification: the Studio TUS cleanup regression is included in the current PR #175 head and the exact-head run `49450774068` completed successfully. The validate job ran **1,393 tests, all passing (18 skipped)**. Browser automation, render integration, and Windows backup/restore remained skipped by path filters.
