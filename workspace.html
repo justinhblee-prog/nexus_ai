@@ -697,6 +697,17 @@ body{ text-rendering:optimizeLegibility; }
 @media(max-width:390px){
  :root[data-layout] .grid,:root[data-layout] .three,:root[data-layout] .split,:root[data-layout] .settings-grid{grid-template-columns:1fr}
 }
+
+/* The live Global Intelligence map is the dashboard's single primary surface.
+   Hide the retired summary/hero cards so the map stays the first and dominant view. */
+#view-dashboard > .nexus-global-banner,
+#view-dashboard > .market-hero,
+#view-dashboard > .global-analysis-grid,
+#view-dashboard > #metrics,
+#view-dashboard > #dashboard-main,
+#view-dashboard > .two.section,
+#view-dashboard > .three.section { display:none !important; }
+#view-dashboard > #global-intelligence-root { margin-top:0; }
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><span class="nexus-network-loading-bar"></span><b>데이터 불러오는 중…</b></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
