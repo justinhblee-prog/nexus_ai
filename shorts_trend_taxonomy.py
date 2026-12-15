@@ -45,6 +45,7 @@ _CATEGORY_TERMS = {
     ),
     "knowledge_discovery": (
         "science", "space", "history", "fact", "discovery", "experiment",
+        "study", "study tips", "productivity", "programming", "coding", "tutorial", "how to",
         "과학", "우주", "역사", "상식", "퀴즈", "실험", "발견", "공부법", "공부 팁", "생산성",
         "언어 학습", "코딩 강좌", "사용법", "튜토리얼",
         "科学", "宇宙", "歴史", "雑学", "クイズ", "実験", "発見", "勉強法", "学習", "生産性",
