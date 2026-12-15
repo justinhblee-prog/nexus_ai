@@ -152,6 +152,23 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
         self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
         self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_movies_anime_and_tv_interests_are_classified_across_locales(self):
+        cases = {
+            "Movie review and cinema recommendations": "movies_anime_tv",
+            "Anime episode discussion and manga": "movies_anime_tv",
+            "K-drama and Netflix series review": "movies_anime_tv",
+            "영화 리뷰와 애니메이션 추천": "movies_anime_tv",
+            "웹툰과 한국 드라마 리뷰": "movies_anime_tv",
+            "日本のアニメと漫画のレビュー": "movies_anime_tv",
+            "韓国ドラマと映画鑑賞": "movies_anime_tv",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_family_finance_and_automotive_interests_are_classified(self):
         cases = {
             "Newborn baby care tips": "family_parenting",
