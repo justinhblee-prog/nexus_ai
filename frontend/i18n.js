@@ -1191,9 +1191,7 @@
   dictionaries.en["개 근거"] = " evidence"; dictionaries.ja["개 근거"] = "件の根拠";
   dictionaries.en["문서화된 연관 관계"] = "Documented relationship"; dictionaries.ja["문서화된 연관 관계"] = "文書化された関連";
   dictionaries.en["전체"] = "All markets"; dictionaries.ja["전체"] = "全市場";
-})();
-
-  dictionaries.en["1차 승인 요청"] = "Request initial approval";
+dictionaries.en["1차 승인 요청"] = "Request initial approval";
   dictionaries.ja["1차 승인 요청"] = "初回承認を申請";
   dictionaries.en["트렌드"] = "Trend";
   dictionaries.ja["트렌드"] = "トレンド";
@@ -1253,3 +1251,4 @@
   dictionaries.ja["수집 출처"] = "収集元";
   dictionaries.en["신호 저장 시각 · 출처 관측 시각 미제공"] = "Signal record time · source observation time unavailable";
   dictionaries.ja["신호 저장 시각 · 출처 관측 시각 미제공"] = "シグナル保存時刻・情報源の観測時刻は未提供";
+})();提供";
