@@ -19,6 +19,7 @@ on:
       - feat/shorts-interest-ui-20261215
       - feat/shorts-interest-ui-verify-20261215
       - feat/shorts-interest-filters-20261215
+      - fix/shorts-public-interest-queue-gate-20261215
   push:
     branches:
       - feat/nexus-global-command-center-20261203
@@ -33,6 +34,7 @@ on:
       - feat/shorts-audience-trend-discovery-20261215
       - feat/shorts-interest-filters-20261215
       - fix/shorts-public-interest-queue-gate-20261215
+      - feat/shorts-interest-discovery-coverage-20261215
 
 permissions:
   contents: read
