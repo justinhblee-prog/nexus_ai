@@ -39,6 +39,7 @@ try {
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS QA", member_role: "owner" }] });
+    if (path.endsWith("/studio-project") && request.method() === "PUT") { const body = request.postDataJSON(); return json({ project: { ...body.project, revision: Number(body.expected_revision || 0) + 1 } }); }
     if (path.endsWith("/studio-project") && request.method() === "GET") return json({ project: {
       schema_version: 1, project_id: "studio-project-1", revision: 1,
       profile: { width: 1080, height: 1920, fps_num: 30, fps_den: 1 },
