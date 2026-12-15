@@ -27,7 +27,6 @@ on:
   push:
     branches:
       - feat/nexus-global-command-center-20261203
-      - feat/map-first-dashboard-forwardport-20261215
       - feat/nexus-global-intelligence-e2e-20261203
       - integration/nexus-global-intelligence-safe-rebase-20261203
       - feat/nexus-global-world-map-wide-20261203
