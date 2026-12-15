@@ -392,7 +392,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.execute(
                 """INSERT INTO trend_recommendations
                    (period_type, region, rank_no, source_rank, is_global_top10, topic, matched_channel, source_name)
-                   VALUES ('daily', 'KR', 1, 1, 0, 'durable radar topic', 'Future Leak', 'Google News KR')"""
+                   VALUES ('daily', 'KR', 1, 1, 0, 'AI technology trend', 'Future Leak', 'Google News KR')"""
             )
             db.commit()
         finally:
@@ -411,12 +411,12 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(row["source"], "daily_radar")
         self.assertEqual(row["status"], "pending")
         claimed = self.api.claim_next_topic()
-        self.assertEqual(claimed["topic"], "durable radar topic")
+        self.assertEqual(claimed["topic"], "AI technology trend")
         self.assertTrue(self.api.finish_topic(claimed["id"], claimed["lease_token"]))
         db = self.api.get_db()
         try:
             produced = db.execute(
-                "SELECT topic FROM auto_produced_topics WHERE topic='durable radar topic'"
+                "SELECT topic FROM auto_produced_topics WHERE topic='AI technology trend'"
             ).fetchone()
         finally:
             db.close()
@@ -575,6 +575,67 @@ class DurableTopicQueueTests(unittest.TestCase):
         with open("topics.txt", "r", encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "")
 
+
+    def test_public_interest_topics_are_rejected_before_queue_persistence(self):
+        with self.assertRaisesRegex(ValueError, "public_interest_topic_not_supported_for_shorts"):
+            self.api.enqueue_topic("Future Leak | Murder investigation", source="test")
+        self.assertEqual(self._rows(), [])
+
+    def test_manual_create_endpoint_rejects_public_interest_topic(self):
+        request = self.api.CreateReq(channel_name="Future Leak", topic="Murder investigation")
+        with self.assertRaises(self.api.HTTPException) as raised:
+            self.api.create_single(request)
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(raised.exception.detail, "public_interest_topic_not_supported_for_shorts")
+        self.assertEqual(self._rows(), [])
+
+    def test_bulk_queue_prevalidates_all_topics_before_writing_any(self):
+        request = self.api.QueueReq(topics_text="Future Leak | safe creator topic\nFuture Leak | Murder investigation")
+        with self.assertRaises(self.api.HTTPException) as raised:
+            self.api.save_queue(request)
+        self.assertEqual(raised.exception.status_code, 400)
+        self.assertEqual(raised.exception.detail, "public_interest_topic_not_supported_for_shorts")
+        self.assertEqual(self._rows(), [])
+
+    def test_legacy_topics_import_skips_public_interest_without_blocking_safe_rows(self):
+        with open("topics.txt", "w", encoding="utf-8") as handle:
+            handle.write("Future Leak | safe creator topic\nFuture Leak | Murder investigation\n")
+        self.api.import_legacy_topics_file()
+        rows = self._rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["topic"], "safe creator topic")
+        with open("topics.txt", "r", encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "")
+
+
+    def test_daily_radar_skips_unclassified_and_public_interest_topics(self):
+        radar_path = os.path.join(self.temp.name, "radar.db")
+        radar = sqlite3.connect(radar_path)
+        try:
+            radar.execute("CREATE TABLE channels (name TEXT, persona TEXT)")
+            radar.execute("INSERT INTO channels VALUES (?, ?)", ("Future Leak", "creator"))
+            radar.execute(
+                "CREATE TABLE trend_recommendations (topic TEXT, matched_channel TEXT, source_rank INTEGER, region TEXT, period_type TEXT, source_name TEXT)"
+            )
+            radar.executemany(
+                "INSERT INTO trend_recommendations VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    ("Murder investigation", "Future Leak", 1, "KR", "daily", "google"),
+                    ("Unclassified phrase xyz", "Future Leak", 2, "KR", "daily", "google"),
+                    ("Cute cats", "Future Leak", 3, "KR", "daily", "google"),
+                ],
+            )
+            radar.commit()
+        finally:
+            radar.close()
+        with patch.object(self.api.trend_radar, "get_scan_status", return_value={
+            "status": "success", "source_summary": {"google": {"status": "success"}}
+        }, create=True), patch.object(
+            self.api.trend_radar, "init_radar_db", side_effect=lambda: sqlite3.connect(radar_path), create=True
+        ):
+            queued = self.api.auto_produce_top_trends(count=10)
+        self.assertEqual(queued, 1)
+        self.assertEqual([row["topic"] for row in self._rows()], ["Cute cats"])
 
 if __name__ == "__main__":
     unittest.main()
