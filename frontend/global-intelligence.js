@@ -663,6 +663,22 @@
         const summary = detail?.querySelector("[data-map-summary]");
         if (summary) summary.textContent = `${region} 시장 데이터를 불러오는 중…`;
         detail?.setAttribute("aria-busy", "true");
+        const countryFilter = root.querySelector('[data-filter="country"]');
+        const categoryFilter = root.querySelector('[data-filter="category"]');
+        const filterSummary = root.querySelector(".ngi-filter-summary");
+        const filterEmpty = root.querySelector(".ngi-filter-empty");
+        const resetFilters = root.querySelector("[data-reset]");
+        if (countryFilter) countryFilter.value = region;
+        let visible = 0;
+        root.querySelectorAll(".ngi-trend").forEach((card) => {
+          const matches = (!region || card.dataset.country === region)
+            && (!categoryFilter?.value || card.dataset.category === categoryFilter.value);
+          card.hidden = !matches;
+          if (matches) visible += 1;
+        });
+        if (filterSummary) filterSummary.textContent = `${number(visible)}개 표시 / 조회된 ${number(root.querySelectorAll(".ngi-trend").length)}개`;
+        if (filterEmpty) filterEmpty.hidden = visible > 0;
+        if (resetFilters) resetFilters.hidden = !region && !categoryFilter?.value;
         root.querySelectorAll(".ngi-country-shape, .ngi-map-point").forEach((item) => {
           const selected = item.dataset.mapCountry === region;
           item.classList.toggle("is-selected", selected);
