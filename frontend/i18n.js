@@ -329,7 +329,7 @@
   const layoutLabels={
    intelligence:"A · Intelligence · 왼쪽 사이드바",
    creator:"B · Creator · 상단 내비게이션",
-   global:"C · Global Analytics · 아이콘 레일",
+   global:"C · Global Analytics · 컴팩트 아이콘 레일",
    operations:"D · Executive · 오른쪽 사이드바"
   };
   document.querySelectorAll('#header-layout option').forEach(option=>{
