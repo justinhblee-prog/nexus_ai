@@ -645,5 +645,55 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(result["scan"]["source_summary"]["YouTube mostPopular KR"]["status"], "success")
 
 
+    def test_radar_api_exposes_interest_and_shorts_evidence_gates_for_persisted_rows(self):
+        import api_server
+
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            try:
+                connection = trend_radar.init_radar_db()
+                try:
+                    rows = (
+                        ("Funny cat video", "animals_nature", "YouTube mostPopular KR"),
+                        ("Murder investigation update", "public_interest", "YouTube mostPopular KR"),
+                    )
+                    for index, (topic, category, source_name) in enumerate(rows, start=1):
+                        connection.execute(
+                            """INSERT INTO trend_recommendations
+                               (period_type, region, rank_no, source_rank, is_global_top10,
+                                topic, matched_channel, source_name, source_url, source_score,
+                                source_score_label, ai_reason, created_at)
+                               VALUES ('daily', 'KR', ?, ?, 0, ?, ?, ?, ?, 1000,
+                                       'YouTube public video views', ?, '2026-12-16T00:00:00')""",
+                            (index, index, topic, category, source_name,
+                             "https://www.youtube.com/watch?v=video" + str(index),
+                             "test discovery evidence"),
+                        )
+                    connection.commit()
+                finally:
+                    connection.close()
+
+                with patch.object(api_server.trend_radar, "get_scan_status", return_value={
+                    "status": "success",
+                    "source_summary": {"YouTube mostPopular KR": {"status": "success"}},
+                }), patch.object(api_server.trend_radar, "get_source_health", return_value=[]):
+                    result = api_server.get_radar("daily")
+            finally:
+                trend_radar.DB_PATH = previous_path
+
+        self.assertEqual(result["items"][0]["content_category"], "animals_nature")
+        self.assertEqual(
+            result["items"][0]["shorts_recommendation_status"],
+            "short_form_candidate_format_unverified",
+        )
+        self.assertTrue(result["items"][0]["video_performance_evidence"])
+        self.assertFalse(result["items"][0]["video_format_verified"])
+        self.assertFalse(result["items"][0]["shorts_recommendation_eligible"])
+        self.assertEqual(result["items"][1]["content_category"], "public_interest")
+        self.assertEqual(result["items"][1]["shorts_recommendation_status"], "excluded_public_interest")
+        self.assertFalse(result["items"][1]["shorts_recommendation_eligible"])
+
+
 if __name__ == "__main__":
     unittest.main()
