@@ -40,6 +40,16 @@ def test_apply_settings_locks_all_non_navigation_visual_preferences():
 
 def test_navigation_layouts_only_change_navigation_placement():
     source = WORKSPACE.read_text(encoding="utf-8")
+    for selector in (
+        ":root[data-layout] .main{max-width:1720px",
+        ":root[data-layout] .top{position:relative",
+        ":root[data-layout] .card{background:var(--panel);border:1px solid var(--line);border-radius:16px",
+        ":root[data-layout] .metric{padding:16px;border:1px solid var(--line)",
+        ":root[data-layout] .item{padding:10px;border:1px solid var(--line)",
+        ":root[data-layout] #metrics{grid-template-columns:repeat(4",
+        ":root[data-layout] #dashboard-main{grid-template-columns:minmax(0,1.6fr)",
+    ):
+        assert selector in source
     for label in (
         "A · 왼쪽 사이드바",
         "B · 상단 내비게이션",
