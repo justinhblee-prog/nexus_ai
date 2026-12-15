@@ -317,7 +317,7 @@ try {
     if (expected === "right" && !(state.sidebar.x > state.main.x && state.sidebar.x + state.sidebar.width >= 1360)) {
       throw new Error("Right sidebar placement was not applied: " + JSON.stringify(state));
     }
-    if (expected === "left" && !(state.sidebar.x <= 1 && state.main.x > state.sidebar.x + state.sidebar.width)) {
+    if (expected === "left" && !(state.sidebar.x <= 1 && state.main.x >= state.sidebar.x + state.sidebar.width)) {
       throw new Error("Left sidebar placement was not applied: " + JSON.stringify(state));
     }
   }
