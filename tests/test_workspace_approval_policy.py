@@ -131,7 +131,10 @@ class WorkspaceApprovalPolicyTests(unittest.TestCase):
 
 
     def test_trend_review_controls_follow_each_delegation_scope(self):
-        self.assertIn('item["can_review"] = can_review', self.api)
+        self.assertIn('item["can_review"] = (', self.api)
+        self.assertIn("prevent_self_approval", self.api)
+        self.assertIn("delegator_user_id", self.api)
+        self.assertIn('role": "in.(owner,admin)', self.api)
         self.assertIn("trend_approval_mode", self.api)
         self.assertIn("countries = scope.get(\"countries\", [])", self.api)
         self.assertIn("categories = scope.get(\"categories\", [])", self.api)
