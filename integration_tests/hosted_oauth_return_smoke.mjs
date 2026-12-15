@@ -60,6 +60,7 @@ const apiRequests = [];
 let failTopicQueue = false;
 let topicQueueItems = [];
 let analyticsRefreshCalls = 0;
+let youtubeConnectCalls = 0;
 let failAnalytics = false;
 let failSocialConnections = false;
 let createdJobCalls = 0;
@@ -101,6 +102,7 @@ try {
     }
     return route.continue();
   });
+  await context.route("https://accounts.google.com/**", route => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Mock Google OAuth</title>" }));
   await context.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -154,6 +156,10 @@ try {
       worker_activation: { render: false, upload: false, trends: false, account_deletion: false },
       worker_health: "not_observed"
     });
+    if (path.endsWith("/youtube/connect") && request.method() === "POST") {
+      youtubeConnectCalls += 1;
+      return json({ authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?client_id=mock&state=mock-state" });
+    }
     if (path.endsWith("/social/platforms")) return json({ items: [
       { id: "youtube", label: "YouTube", status: "ready", connected_account_count: 1, connectable: true },
       { id: "tiktok", label: "TikTok", status: "coming_soon", connected_account_count: 0, connectable: false }
@@ -725,11 +731,24 @@ try {
   if (!missingPage.url().includes("youtube=connected") || !missingPage.url().includes("view=studio")) {
     throw new Error("The OAuth result was discarded when the workspace session was genuinely missing");
   }
+  // Exercise the actual Settings button through the authenticated connect endpoint.
+  const connectPage = await context.newPage();
+  connectPage.on("pageerror", error => pageErrors.push(error.message));
+  await connectPage.addInitScript(() => { window.name = "nexus-youtube-connect"; });
+  await connectPage.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+  await connectPage.waitForSelector("#view-dashboard.active", { timeout: 10000 });
+  await connectPage.locator('[data-view="settings"]').click();
+  await connectPage.waitForFunction(() => document.querySelector("#connect-youtube") && !document.querySelector("#connect-youtube").hidden);
+  await connectPage.locator("#connect-youtube").click();
+  await connectPage.waitForURL(url => url.hostname === "accounts.google.com", { timeout: 10000 });
+  if (youtubeConnectCalls !== 1 || !connectPage.url().includes("state=mock-state")) {
+    throw new Error("YouTube account connection did not complete the secure Google OAuth handoff");
+  }
   if (pageErrors.length) throw new Error("Hosted OAuth return browser errors: " + pageErrors.join(" | "));
 
   process.stdout.write(JSON.stringify({
     result: "passed",
-    flow: "signup OAuth return -> authenticated root workspace -> YouTube channel inventory -> AI Content Studio",
+    flow: "authenticated Settings -> YouTube connect endpoint -> Google OAuth handoff -> OAuth return -> YouTube channel inventory -> AI Content Studio",
     workspaceSessionRestored: true,
     activeYouTubeChannelLoaded: true,
     shortsStudioSelected: true,
