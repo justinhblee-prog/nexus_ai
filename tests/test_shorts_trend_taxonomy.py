@@ -25,7 +25,7 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
     def test_public_interest_violence_and_disaster_are_excluded(self):
-        for topic in ("Murder investigation", "Mass shooting update", "살인 사건", "지진 재난 속보"):
+        for topic in ("Murder investigation", "Mass shooting update", "Crime report", "살인 사건", "범죄 뉴스", "지진 재난 속보"):
             with self.subTest(topic=topic):
                 result = classify_shorts_topic(topic)
                 self.assertEqual(result["content_category"], "public_interest")
