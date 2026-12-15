@@ -33,10 +33,10 @@ _CATEGORY_TERMS = {
     ),
     "travel_lifestyle": (
         "travel", "여행", "hotel", "cafe", "lifestyle", "daily life", "vlog", "camping", "interior",
-        "home organization", "room makeover", "desk setup", "cleaning routine",
-        "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "운동 루틴",
+        "home organization", "room makeover", "desk setup", "cleaning routine", "diy", "life hacks", "home improvement",
+        "일상", "브이로그", "캠핑", "인테리어", "집꾸미기", "정리정돈", "청소 루틴", "방 꾸미기", "홈카페", "운동 루틴", "셀프 인테리어", "생활 꿀팁", "살림 노하우",
         "旅行", "旅", "ホテル", "カフェ", "ライフスタイル", "日常", "Vlog", "キャンプ", "インテリア",
-        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン",
+        "収納", "片付け", "掃除", "部屋づくり", "デスク周り", "ルーティン", "暮らしの知恵", "ライフハック", "DIY",
     ),
     "sports_gaming": (
         "football", "basketball", "baseball", "soccer", "gaming", "game",
