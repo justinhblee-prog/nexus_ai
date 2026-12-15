@@ -41,6 +41,10 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         cls.env_patch.stop()
         sys.modules.pop("api_server", None)
 
+    def setUp(self):
+        self.api._HOSTED_TREND_SNAPSHOT_CACHE.clear()
+
+
     def request(self):
         path = f"/api/hosted/workspaces/{WORKSPACE_ID}/intelligence"
         return Request({
@@ -53,6 +57,70 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                 "hosted_access_token": "verified.user.jwt",
             },
         })
+
+    def test_naver_datalab_endpoint_is_disabled_by_default(self):
+        from api_server import NaverDataLabTrendRequest
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "false"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_naver_datalab_trends(
+                    WORKSPACE_ID, self.request(),
+                    NaverDataLabTrendRequest(
+                        keyword_groups=[{"groupName": "AI", "keywords": ["인공지능", "AI"]}],
+                        start_date="2026-12-01", end_date="2026-12-07",
+                    ),
+                )
+        self.assertEqual(raised.exception.status_code, 404)
+
+    def test_naver_datalab_endpoint_requires_workspace_membership_and_returns_ephemeral_ratios(self):
+        from api_server import NaverDataLabTrendRequest
+        client = Mock()
+        result_payload = {
+            "source": "NAVER DataLab Search Trend",
+            "results": [{"title": "AI", "data": [{"period": "2026-12-01", "ratio": 100.0}]}],
+            "storage_policy": "ephemeral_only_no_persistence_or_cache",
+        }
+        payload = NaverDataLabTrendRequest(
+            keyword_groups=[{"groupName": "AI", "keywords": ["인공지능", "AI"]}],
+            start_date="2026-12-01", end_date="2026-12-07", time_unit="date",
+        )
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=client
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer") as member_check, patch(
+            "naver_datalab.fetch_naver_datalab_trends_with_supabase_budget",
+            return_value=result_payload,
+        ) as fetch:
+            result = self.api.hosted_workspace_naver_datalab_trends(
+                WORKSPACE_ID, self.request(), payload
+            )
+        member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        fetch.assert_called_once_with(
+            payload.keyword_groups,
+            start_date="2026-12-01", end_date="2026-12-07", time_unit="date",
+        )
+        self.assertEqual(result, result_payload)
+        self.assertEqual(result["storage_policy"], "ephemeral_only_no_persistence_or_cache")
+
+    def test_naver_datalab_budget_failure_is_closed_before_provider_access(self):
+        from api_server import NaverDataLabTrendRequest
+        payload = NaverDataLabTrendRequest(
+            keyword_groups=[{"groupName": "AI", "keywords": ["AI"]}],
+            start_date="2026-12-01", end_date="2026-12-07",
+        )
+        with patch.dict(os.environ, {"NEXUS_NAVER_DATALAB_ENABLED": "true"}), patch.object(
+            self.api, "_hosted_rest_client", return_value=Mock()
+        ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch(
+            "naver_datalab.fetch_naver_datalab_trends_with_supabase_budget",
+            side_effect=RuntimeError("budget RPC unavailable"),
+        ) as fetch:
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_workspace_naver_datalab_trends(
+                    WORKSPACE_ID, self.request(), payload
+                )
+        self.assertEqual(raised.exception.status_code, 503)
+        self.assertEqual(raised.exception.detail, "NAVER monthly request budget is unavailable")
+        fetch.assert_called_once()
 
     def test_intelligence_snapshot_exposes_cross_language_identity_metadata(self):
         client = Mock()
@@ -75,6 +143,23 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertTrue(result["canonical_identity_metadata_available"])
         self.assertEqual(result["identity_candidates"], trend_data["identity_candidates"])
         self.assertEqual(result["identity_candidate_count"], 1)
+
+    def test_intelligence_snapshot_exposes_naver_feature_gate_without_claiming_provider_readiness(self):
+        client = Mock()
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        for enabled, expected in (("false", False), ("true", True)):
+            with self.subTest(enabled=enabled), patch.dict(os.environ, {
+                "NEXUS_NAVER_DATALAB_ENABLED": enabled,
+                "NEXUS_GDELT_EVIDENCE_ENABLED": "false",
+            }), patch.object(
+                self.api, "_hosted_rest_client", return_value=client
+            ), patch.object(self.api, "_require_workspace_member", return_value="viewer"), patch.object(
+                self.api, "hosted_workspace_trends", return_value=trend_data
+            ):
+                result = self.api.hosted_workspace_global_intelligence(
+                    WORKSPACE_ID, self.request(), limit=20
+                )
+            self.assertIs(result["naver_datalab_enabled"], expected)
 
     def test_intelligence_snapshot_exposes_gdelt_feature_flag_as_disabled_by_default(self):
         client = Mock()
@@ -202,12 +287,16 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
     def test_endpoint_requires_workspace_membership_and_returns_source_metrics(self):
         client = Mock()
         trend_data = {
-            "items": [{
-                "topic": "AI agents", "region": "KR", "matched_channel": "Technology",
-                "source_name": "Google News", "source_url": "https://example.test/story",
-                "source_score": 0, "source_score_label": "Google Trends index",
-                "source_rank": 2, "created_at": "2026-12-03T00:00:00Z",
-            }],
+            "items": [
+                None,
+                "malformed provider row",
+                {
+                    "topic": "AI agents", "region": "KR", "matched_channel": "Technology",
+                    "source_name": "Google News", "source_url": "https://example.test/story",
+                    "source_score": 0, "source_score_label": "Google Trends index",
+                    "source_rank": 2, "created_at": "2026-12-03T00:00:00Z",
+                },
+            ],
             "scan": {"status": "success", "item_count": 1},
             "fallback_scan": {"status": "partial", "successful_sources": 7, "failed_sources": 2},
             "fallback_scanned_regions": ["KR", "US"],
@@ -283,6 +372,49 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertIsNone(result["as_of"])
         self.assertEqual(result["trends"][0]["observed_at"], "")
 
+    def test_endpoint_does_not_present_signal_record_creation_as_source_observation_time(self):
+        client = Mock()
+        trend_data = {
+            "items": [{
+                "topic": "Stored signal without provider timestamp",
+                "region": "KR",
+                "source_name": "Example feed",
+                "created_at": "2026-12-03T10:00:00Z",
+            }],
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["trends"][0]["observed_at"], "")
+        self.assertIsNone(result["as_of"])
+
+    def test_endpoint_preserves_explicit_provider_observation_timestamp(self):
+        client = Mock()
+        provider_timestamp = "2026-12-03T09:30:00Z"
+        trend_data = {
+            "items": [{
+                "topic": "Provider-stamped signal",
+                "region": "KR",
+                "source_name": "Example feed",
+                "created_at": "2026-12-03T10:00:00Z",
+                "observed_at": provider_timestamp,
+            }],
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["trends"][0]["observed_at"], provider_timestamp)
+        self.assertEqual(result["as_of"], provider_timestamp)
+
     def test_region_filter_limits_trends_but_preserves_global_market_aggregates(self):
         client = Mock()
         trend_data = {
@@ -352,6 +484,213 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
                     )
             self.assertEqual(raised.exception.status_code, 422)
             make_client.assert_not_called()
+
+
+    def test_endpoint_preserves_cross_market_source_evidence_disclosures(self):
+        client = Mock()
+        cross_market_topics = [{
+            "topic": "AI agents",
+            "regions": ["JP", "KR", "US"],
+            "market_count": 3,
+            "source_count": 2,
+            "markets_without_source_evidence": ["US"],
+            "market_evidence": [
+                {"region": "KR", "source_name": "KR Feed", "timestamp_basis": "source_observed_at"},
+                {"region": "JP", "source_name": "JP Feed", "timestamp_basis": "signal_record_created_at"},
+            ],
+        }]
+        trend_data = {
+            "items": [],
+            "cross_market_topics": cross_market_topics,
+            "scope": "shared_public_signals",
+        }
+
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+
+        self.assertEqual(result["cross_market_topics"], cross_market_topics)
+        self.assertEqual(
+            result["cross_market_topics"][0]["markets_without_source_evidence"],
+            ["US"],
+        )
+        self.assertEqual(
+            {item["timestamp_basis"] for item in result["cross_market_topics"][0]["market_evidence"]},
+            {"source_observed_at", "signal_record_created_at"},
+        )
+
+
+    def test_endpoint_exposes_only_explicit_two_market_evidence_relationships(self):
+        client = Mock()
+        client.select.return_value = [
+            {
+                "from_region": "KR", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "KR", "to_region": "JP",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["not-a-uuid", "123e4567-e89b-12d3-a456-426614174003"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "KR", "to_region": "KR",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174004", "123e4567-e89b-12d3-a456-426614174004"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "normalized_exact_title",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "documented_association",
+                "relationship_status": "hypothesis",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "documented_association",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006"],
+                "evidence_url": "https://example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https:///missing-host",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https://user:pass@example.com/report",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https://example.com/\x00hidden-control",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https://example.com\\\\path",
+            },
+            {
+                "from_region": "JP", "to_region": "US",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": ["123e4567-e89b-12d3-a456-426614174006", "123e4567-e89b-12d3-a456-426614174001"],
+                "evidence_url": "https://example.com/" + ("x" * 2049),
+            },
+        ]
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["relationships"], [{
+            "from_market": "KR",
+            "to_market": "US",
+            "kind": "source_link",
+            "status": "observed_relationship",
+            "evidence_ids": ["123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174001"],
+            "evidence_url": "https://example.com/report",
+        }])
+
+    def test_selected_region_filters_relationships_to_incident_markets(self):
+        client = Mock()
+        client.select.return_value = [
+            {
+                "from_region": "KR", "to_region": "JP",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": [
+                    "123e4567-e89b-12d3-a456-426614174000",
+                    "123e4567-e89b-12d3-a456-426614174001",
+                ],
+                "evidence_url": "https://example.com/kr-jp",
+            },
+            {
+                "from_region": "US", "to_region": "GB",
+                "relationship_kind": "source_link",
+                "relationship_status": "observed_relationship",
+                "evidence_observation_ids": [
+                    "123e4567-e89b-12d3-a456-426614174002",
+                    "123e4567-e89b-12d3-a456-426614174003",
+                ],
+                "evidence_url": "https://example.com/us-gb",
+            },
+        ]
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20, region="JP"
+            )
+        self.assertEqual(
+            [(row["from_market"], row["to_market"]) for row in result["relationships"]],
+            [("KR", "JP")],
+        )
+        query = client.select.call_args.args[1]
+        self.assertEqual(
+            query["or"],
+            "(from_region.eq.JP,to_region.eq.JP)",
+        )
+
+    def test_endpoint_fails_closed_when_relationship_migration_is_not_installed(self):
+        client = Mock()
+        client.select.side_effect = self.api.SupabaseRestError(
+            404, "public_trend_market_relationships relation does not exist"
+        )
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["relationships"], [])
+
+
+    def test_endpoint_does_not_hide_relationship_storage_errors_other_than_missing_migration(self):
+        client = Mock()
+        client.select.side_effect = self.api.SupabaseRestError(
+            503, "relationship storage temporarily unavailable"
+        )
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            with self.assertRaises(self.api.HTTPException) as raised:
+                self.api.hosted_workspace_global_intelligence(
+                    WORKSPACE_ID, self.request(), limit=20
+                )
+        # Supabase 5xx failures are deliberately normalized to a gateway error by _hosted_rest_error.
+        self.assertEqual(raised.exception.status_code, 502)
 
 
 if __name__ == "__main__":
