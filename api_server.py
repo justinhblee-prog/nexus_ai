@@ -1302,6 +1302,12 @@ def hosted_studio_asset_upload_complete(
     except SupabaseAdminError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=404, detail="Uploaded Studio media was not found") from exc
+        if exc.status_code == 415:
+            try:
+                admin.delete_storage_object(storage_key)
+            except Exception:
+                logger.warning("Could not clean up invalid direct Studio upload for job %s", job_id)
+            raise HTTPException(status_code=415, detail="Uploaded Studio media signature is invalid") from exc
         raise HTTPException(status_code=502, detail="Uploaded Studio media could not be verified") from exc
 
 
