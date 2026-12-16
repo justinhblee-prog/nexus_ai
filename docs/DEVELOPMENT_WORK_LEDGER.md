@@ -1,3 +1,14 @@
+## NEXUS-SHORTS-MULTILINGUAL-MUSIC-FALSE-POSITIVES-20261216
+
+- **Status: implementation submitted for exact-head CI verification.** Branch `fix/shorts-multilingual-music-false-positives-20261216`, based on PR #200 branch `feat/shorts-music-audio-interest-20261216`.
+- **Finding:** the music taxonomy used very short Korean/Japanese substrings (`랩`, `歌`, `曲`) that could classify unrelated topics such as laptop recommendations or curve tutorials as music.
+- **Change:** removed those ambiguous single-token matches; retained precise music terms such as `힙합`, `カバー曲`, `歌ってみた`, `歌唱`, `作曲`, and `楽曲`.
+- **Regression tests:** added Korean laptop and Japanese curve/curvature negatives; existing music positives and recommendation evidence gates remain unchanged.
+- **Acceptance:** NEXUS Python/frontend validation, Playwright UI/runtime, real MP4 render integration, Windows encrypted backup/restore, and Graphify are required on this exact PR head.
+- **Safety:** Draft/Open/Unmerged; no merge, main write, Vercel Production deployment, live database mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-SHORTS-MUSIC-AUDIO-INTEREST-20261216
 
 - **Status: VERIFIED — full selected CI matrix passed.** PR #200, branch `feat/shorts-music-audio-interest-20261216`, stacked on PR #199 branch `feat/shorts-interest-depth-after-map-localization-20261216`.
