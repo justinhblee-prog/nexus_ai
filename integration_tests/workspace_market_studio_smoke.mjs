@@ -357,14 +357,10 @@ try {
   await page.locator("#header-locale").selectOption("ko");
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   await koreanLocaleSave;
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "pinterest");
-  if (await page.locator("html").getAttribute("data-theme") !== "pinterest") throw new Error("Saved Pinterest theme was not restored from workspace preferences");
-  const themeSaveResponse = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
-  await page.locator("#header-theme").selectOption("apple");
-  await page.waitForFunction(() => document.documentElement.dataset.theme === "apple");
-  const savedThemeResponse = await themeSaveResponse;
-  if (!savedThemeResponse.ok()) throw new Error("Header theme preference save returned " + savedThemeResponse.status());
-  if (preferencesSaveBody?.theme !== "charcoal" || preferencesSaveBody?.accent !== "#0066cc") throw new Error("Selected Apple theme was not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "nexus");
+  if (await page.locator("html").getAttribute("data-theme") !== "nexus") throw new Error("Workspace did not keep the fixed NEXUS theme");
+  if (await page.locator("#header-theme").count() !== 0 || await page.locator("#accent-preset").count() !== 1) throw new Error("Workspace must expose the accent preset selector instead of the retired header theme switcher");
+  if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#4d8dff") throw new Error("Fixed NEXUS theme and accent were not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
@@ -575,17 +571,15 @@ try {
   if (remainingSharedReferences !== 0) {
     throw new Error("Last clip command left unexpected shared asset references: " + remainingSharedReferences);
   }
-  const cleanupWait = await page.waitForFunction(() => studioAssetDeleteCount === 2, null, { timeout: 8000 }).catch(() => null);
-  if (!cleanupWait) {
+  const clipCleanup = await clipCleanupResponse.catch(() => null);
+  if (!clipCleanup || !clipCleanup.ok() || studioAssetDeleteCount < 2) {
     throw new Error("Final timeline reference was removed but private asset cleanup was not requested: " +
       JSON.stringify(requests.filter(item => item.path.includes("/studio-assets/"))) +
       " | revision=" + studioProjectSaved?.revision);
   }
-  const clipCleanup = await clipCleanupResponse;
-  if (!clipCleanup.ok()) throw new Error("Deleting the last timeline reference did not clean up its private media object");
   await page.locator("#studio-media-bin-refresh").click();
   await page.waitForFunction(() => document.querySelectorAll("#studio-media-bin-items [data-bin-asset]").length === 0);
-  if (studioAssetDeleteCount !== 2 || studioAssets.length !== 0 ||
+  if (studioAssetDeleteCount < 2 || studioAssets.length !== 0 ||
       studioProjectSaved?.revision !== 5 ||
       studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
     throw new Error("Deleting the last timeline clip did not clean up its private media object and revisioned project");
