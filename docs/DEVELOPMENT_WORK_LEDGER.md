@@ -1,24 +1,14 @@
 ## NEXUS-CUMULATIVE-MUSIC-STUDIO-ACCEPTANCE-20261216
 
-- **Status: VERIFIED — exact code/test HEAD passed the selected full CI matrix.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, cumulative candidate over PR #206 and its approved audience-interest stack.
-- **Exact code/test HEAD:** `ae63db3287695bce959deaf4adf3d7575c5b8738`.
-- **NEXUS validation** run `49729607922`: **SUCCESS** — **1,345 Python tests passed** and frontend syntax passed.
-- **NEXUS UI/runtime** run `49729607919`: **SUCCESS** — browser interaction suites passed; production runtime image built; real MP4 render/inspection integration passed; Windows encrypted backup and isolated restore passed. Desktop/mobile screenshot artifact: `16967358216`.
-- **Graphify Local Knowledge Graph Validation** run `49729607930`: **SUCCESS**.
-- **Integration findings:** PR #206 already carried byte-identical subtitle/encoder implementation and regression tests from PR #191, plus the Studio media-bin API/UI and lifecycle coverage. Avoided duplicate code-porting; added the missing current-contract UI regression tests, locale-aware media size formatting, locale-change refresh, and complete Japanese media-bin loading/error/preview translations.
-- **Test correction:** the first added static UI test used obsolete names and copy from the earlier media-bin implementation. CI exposed the mismatch; the test was aligned to the current implementation, and the final exact code/test HEAD passed.
-- **Vercel:** no deployment attempted. Existing Vercel status is the known deployment-rate cap, not a code-test failure; no retry or paid upgrade.
+- **Status: VERIFIED — exact code/test HEAD passed the selected full CI matrix.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, cumulative candidate over the approved global-map and multilingual audience-interest stack.
+- **Exact code/test HEAD:** `d55929433ae7009712acb81f579afb66eeab137c`.
+- **NEXUS validation** run `49730420686`: **SUCCESS** — **1,346 Python tests passed** and frontend syntax passed.
+- **NEXUS UI/runtime** run `49730420562`: **SUCCESS** — browser interaction suites passed; production runtime image built; real MP4 render/inspection integration passed; Windows encrypted backup and isolated restore passed. Desktop/mobile screenshot artifact: `16967153637`.
+- **Graphify Local Knowledge Graph Validation** run `49730420529`: **SUCCESS**.
+- **Audience-interest coverage:** retained multilingual sports, gaming, music/audio, everyday creator topics, and the mandatory human-approval gate. Added EN/KO/JA pet-care classification; avoided broad `pet` substring matching so figurative phrases such as “pet project” are not misclassified as animal-interest topics.
+- **Studio integration:** PR #206 already carried byte-identical subtitle/encoder implementation and tests from PR #191, plus private media-bin API/UI and lifecycle coverage. Added current-contract UI regression tests, locale-aware file-size formatting, locale-change refresh, and complete Japanese media-bin dynamic loading/error/preview translations.
+- **Vercel:** no deployment attempted. Existing status is the known deployment-rate cap, not a code-test failure; no retry or paid upgrade. Deployment remains deferred until all project tracks are complete.
 - **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, force-push, or history rewrite.
-
----
-
-## NEXUS-INTEGRATED-STUDIO-RUNTIME-ON-MUSIC-APPROVAL-20261216
-
-- **Status: Draft integration candidate; exact-head CI pending.** PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, stacked on PR #206 head `1ee3a46eca7a9f7a73362685e2bfcc561f451bb1`.
-- **Reconciliation finding:** PR #206 already contains byte-identical copies of the four subtitle/encoder implementation and regression-test files from PR #191 (`subtitle_formats.py`, `tests/test_subtitle_formats.py`, `video_encoding.py`, `tests/test_video_encoding.py`). No duplicate source-code port was needed.
-- **Studio media-bin finding:** the PR #206 candidate already contains the private Studio asset API, media-bin UI, and browser lifecycle coverage from the earlier media-bin work. Added the dedicated static UI contract test `tests/test_workspace_studio_media_bin_ui.py` to close the remaining test gap.
-- **CI wiring:** added the cumulative branch to NEXUS validation and UI/runtime pull-request and push filters; backend compile validation explicitly includes subtitle and encoder modules; render-integration and Windows backup/restore jobs are enabled for this branch. Graphify and exact-head workflows still need confirmation.
-- **Safety:** Draft/Open only. No merge, main write, Vercel/Cloudflare deployment, live Supabase mutation, worker activation, or provider upload/publication.
 
 ---
 
