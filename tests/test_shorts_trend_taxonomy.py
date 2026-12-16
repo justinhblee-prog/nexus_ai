@@ -50,6 +50,7 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
         cases = {
             "ASMR relaxing sounds": "entertainment",
             "Pet care tips": "animals_nature",
+            "Pet project planning": "knowledge_discovery",
             "반려동물 산책": "animals_nature",
             "ペットのお世話": "animals_nature",
             "Oddly satisfying cleaning": "entertainment",
