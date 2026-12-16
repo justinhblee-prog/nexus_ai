@@ -1,11 +1,13 @@
 ## NEXUS-SHORTS-MUSIC-AUDIO-INTEREST-20261216
 
-- **Status: IMPLEMENTED — awaiting exact-head CI.** Branch: `feat/shorts-music-audio-interest-20261216`, stacked on PR #199 branch `feat/shorts-interest-depth-after-map-localization-20261216`.
-- **Product finding:** music, songs, covers, karaoke, remixing, and music production are major Shorts viewer interests, but the taxonomy previously folded generic music topics into the broad people/culture category.
-- **Change:** introduced a dedicated `music_audio` audience-interest category with English, Korean, and Japanese terms; retained K-pop/performer/celebrity terms under people/culture; added localized UI labels for KO/EN/JA.
-- **Regression coverage:** added English, Korean, and Japanese music-topic cases and updated the Japanese idol/music case to the dedicated category. The recommendation gate remains evidence-based and unchanged.
-- **Validation:** not yet run on this branch. Awaiting NEXUS validation, UI/runtime browser checks, and Graphify.
-- **Safety:** Draft PR only. No merge, main write, production deployment, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+- **Status: VERIFIED — full selected CI matrix passed.** PR #200, branch `feat/shorts-music-audio-interest-20261216`, stacked on PR #199 branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Application/test HEAD:** `ae9f5378ff5e91be95e1741889b488dbf6b9c44e`. The later ledger-only commit does not change application code or tests.
+- **Taxonomy/UI:** added the dedicated `music_audio` category with English, Korean, and Japanese terms and KO/EN/JA labels; retained K-pop/performer identity under people/culture. Updated the Japanese idol/music expectation. The recommendation gate still requires video-performance evidence and verified Shorts format.
+- **NEXUS validation** run [49688514074](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49688514074): **SUCCESS** — 1,333 Python tests; frontend syntax passed.
+- **NEXUS UI/runtime** run [49688514104](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49688514104): **SUCCESS** — all four Playwright browser smoke suites passed; production runtime Docker image built; real MP4 render/inspection integration passed (**3 tests**); Windows encrypted backup/isolated restore passed (**8 tests**).
+- **Graphify** run [49688514045](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49688514045): **SUCCESS** — 3,867 nodes, 8,577 edges, 316 source files.
+- **Vercel:** automatic Preview check failed because the Vercel Hobby build-rate limit was reached; no upgrade or Production deployment was attempted. This PR does not have a verified Vercel Preview URL.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, Production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
 
 ---
 
