@@ -694,6 +694,23 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertEqual(result["items"][1]["shorts_recommendation_status"], "excluded_public_interest")
         self.assertFalse(result["items"][1]["shorts_recommendation_eligible"])
 
+    def test_on_demand_snapshot_redacts_credentials_from_source_errors(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        feeds = (("KR", "Google News KR", "https://example.test/kr"),)
+        try:
+            with patch.object(trend_radar, "RSS_FEEDS", feeds), \
+                 patch.object(trend_radar, "_parse_rss_safe", return_value=(
+                     [], "provider failed Authorization: Bearer on-demand-secret access_token=scan-secret"
+                 )), \
+                 patch.object(trend_radar, "_fetch_hn", return_value=([], None)):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        exposed = result["scan"]["source_summary"]["Google News KR"]["error"]
+        self.assertNotIn("on-demand-secret", exposed)
+        self.assertNotIn("scan-secret", exposed)
+        self.assertIn("[REDACTED]", exposed)
+
 
 if __name__ == "__main__":
     unittest.main()

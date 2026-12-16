@@ -1,6 +1,7 @@
 """Read-only YouTube Analytics integration; metrics are never estimated."""
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
+import math
 import os
 import time
 
@@ -45,11 +46,16 @@ def _build_clients(credentials):
 
 
 def _number(value, integer=False):
+    """Parse a provider value; missing or invalid values stay None (uncollected)."""
+    if value is None or isinstance(value, bool):
+        return None
     try:
-        number = float(value or 0)
-        return int(number) if integer else number
+        number = float(value)
     except (TypeError, ValueError):
-        return 0 if integer else 0.0
+        return None
+    if not math.isfinite(number):
+        return None
+    return int(number) if integer else number
 
 
 def _query_channel(channel_name, start_date, end_date):
@@ -164,21 +170,37 @@ def get_platform_metrics(channel_names, force_refresh=False):
             note = "No channel OAuth tokens are connected. Platform metrics are not estimated."
         return _empty_result(status, channel_results, start_text, end_text, note)
 
-    totals = {
-        key: sum(_number(item.get(key)) for item in connected)
-        for key in (
-            "views_28d", "watch_minutes_28d", "likes_28d", "comments_28d",
-            "shares_28d", "subscribers_gained_28d", "subscribers_lost_28d",
-        )
-    }
+    # A metric is totalable only when every connected channel reported it.
+    # Missing provider values stay None; they are never coerced to zero.
+    totals = {}
+    for key in (
+        "views_28d", "watch_minutes_28d", "likes_28d", "comments_28d",
+        "shares_28d", "subscribers_gained_28d", "subscribers_lost_28d",
+    ):
+        values = [item.get(key) for item in connected]
+        totals[key] = sum(values) if values and all(value is not None for value in values) else None
     total_views = totals["views_28d"]
+    duration_inputs = [
+        item for item in connected
+        if item.get("views_28d") is not None and item.get("average_view_duration_seconds") is not None
+    ]
     average_duration = (
-        sum(_number(item.get("average_view_duration_seconds")) * _number(item.get("views_28d")) for item in connected)
-        / total_views if total_views else 0.0
+        sum(item["average_view_duration_seconds"] * item["views_28d"] for item in duration_inputs) / total_views
+        if len(duration_inputs) == len(connected) and total_views
+        else None
     )
-    subscriber_values = [item["subscriber_count"] for item in connected if item.get("subscriber_count") is not None]
-    engagement_count = totals["likes_28d"] + totals["comments_28d"] + totals["shares_28d"]
-    engagement_rate = engagement_count / total_views * 100 if total_views else 0.0
+    subscriber_values = [item.get("subscriber_count") for item in connected]
+    subscriber_count = (
+        sum(subscriber_values)
+        if subscriber_values and all(value is not None for value in subscriber_values)
+        else None
+    )
+    engagement_inputs = [totals["views_28d"], totals["likes_28d"], totals["comments_28d"], totals["shares_28d"]]
+    engagement_rate = (
+        (totals["likes_28d"] + totals["comments_28d"] + totals["shares_28d"]) / total_views * 100
+        if all(value is not None for value in engagement_inputs) and total_views
+        else None
+    )
     status = "partial" if missing_scope or missing_token or errors else "connected"
     note = "Actual YouTube Analytics API data for the latest complete 28-day window. Revenue is omitted until a separate monetary permission is explicitly enabled."
     if status == "partial":
@@ -189,9 +211,9 @@ def get_platform_metrics(channel_names, force_refresh=False):
         "period_days": 28,
         "period_start": start_text,
         "period_end": end_text,
-        "subscriber_count": sum(subscriber_values) if subscriber_values else None,
-        "subscribers": sum(subscriber_values) if subscriber_values else None,
-        "views": int(total_views),
+        "subscriber_count": subscriber_count,
+        "subscribers": subscriber_count,
+        "views": int(total_views) if total_views is not None else None,
         **totals,
         "average_view_duration_seconds": average_duration,
         "engagement_rate": engagement_rate,

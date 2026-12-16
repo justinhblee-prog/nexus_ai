@@ -101,7 +101,10 @@ def test_reads_more_than_two_thousand_observations_for_complete_bounded_history(
     assert result["global_summary"]["history_observation_count"] == 2101
     assert result["global_summary"]["history_market_count"] == 1
     history_request = client.select.call_args_list[2].args[1]
-    assert history_request["limit"] == "5000"
+    # History is read in bounded 1000-row keyset pages (max 5000 rows total)
+    # instead of one unpaginated 5000-row request.
+    assert history_request["limit"] == "1000"
+    assert history_request["order"] == "observed_at.desc,observation_id.asc"
 
 def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplicates():
     observations = [
@@ -195,6 +198,11 @@ def test_preserves_historical_observations_when_current_scan_has_no_signals():
         "observation_count": 1,
         "unique_topic_count": 1,
         "source_count": 1,
+        "observations_per_day": 1,
+        "timestamp_basis": "signal_record_created_at",
+        "previous_day_observation_count": None,
+        "day_over_day_change_pct": None,
+        "comparison_status": "no_adjacent_day_baseline",
     }]
     assert client.select.call_count == 3
 
@@ -496,12 +504,14 @@ def test_same_title_articles_keep_separate_source_url_history():
     by_url = {item["source_url"]: item for item in result["items"]}
     assert by_url["https://news.example.kr/story-a"]["history"] == [{
         "observed_at": "2026-12-09T08:00:00Z",
+        "timestamp_basis": "signal_record_created_at",
         "source_score": 100,
         "source_score_label": "mentions",
         "source_rank": None,
     }]
     assert by_url["https://news.example.kr/story-b"]["history"] == [{
         "observed_at": "2026-12-09T08:01:00Z",
+        "timestamp_basis": "signal_record_created_at",
         "source_score": 60,
         "source_score_label": "mentions",
         "source_rank": None,
@@ -521,13 +531,17 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
         [{"status": "success", "completed_at": "2026-12-09T12:02:00Z", "source_summary": {}}],
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
-             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T08:00:00Z"},
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T08:00:00Z",
+             "timestamp_basis": "source_observed_at"},
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
-             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T11:00:00Z"},
+             "source_url": "https://example.kr/a", "observed_at": "2026-12-09T11:00:00Z",
+             "timestamp_basis": "source_observed_at"},
             {"region": "US", "topic": "AI agents", "source_name": "US Feed",
-             "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z"},
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z",
+             "timestamp_basis": "source_observed_at"},
             {"region": "US", "topic": "AI agents", "source_name": "US Feed",
-             "source_url": "https://example.com/a", "observed_at": "2026-12-09T12:00:00Z"},
+             "source_url": "https://example.com/a", "observed_at": "2026-12-09T12:00:00Z",
+             "timestamp_basis": "source_observed_at"},
         ],
     ]
 
@@ -538,3 +552,9 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
         "2026-12-09T08:00:00Z", "2026-12-09T09:00:00Z",
     ]
     assert all(entry["timestamp_basis"] == "source_observed_at" for entry in evidence)
+
+try:
+    from unittest_compat import load_tests_for
+except ImportError:  # imported as tests.<module> from the repository root
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())
