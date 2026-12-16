@@ -158,6 +158,8 @@ def main() -> None:
         "feat/shorts-music-audio-interest-20261216",
         # Explicit stack base for the human-approval gate before local auto-production.
         "fix/shorts-multilingual-music-false-positives-20261216",
+        # Forward-port Studio subtitle and encoder runtime hardening onto the approved music candidate.
+        "feat/nexus-shorts-music-approval-integrated-20261216",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
