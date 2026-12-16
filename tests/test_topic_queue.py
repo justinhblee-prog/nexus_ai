@@ -623,13 +623,17 @@ class DurableTopicQueueTests(unittest.TestCase):
                     ("Murder investigation", "Future Leak", 1, "KR", "daily", "google"),
                     ("Unclassified phrase xyz", "Future Leak", 2, "KR", "daily", "google"),
                     ("Cute cats", "Future Leak", 3, "KR", "daily", "google"),
+                    ("Cute cats short candidate", "Future Leak", 4, "KR", "daily", "YouTube mostPopular KR"),
                 ],
             )
             radar.commit()
         finally:
             radar.close()
         with patch.object(self.api.trend_radar, "get_scan_status", return_value={
-            "status": "success", "source_summary": {"google": {"status": "success"}}
+            "status": "success", "source_summary": {
+                "google": {"status": "success"},
+                "YouTube mostPopular KR": {"status": "success"},
+            }
         }, create=True), patch.object(
             self.api.trend_radar, "init_radar_db", side_effect=lambda: sqlite3.connect(radar_path), create=True
         ):

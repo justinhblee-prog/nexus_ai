@@ -1012,6 +1012,40 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
 
 
+    def test_studio_media_bin_search_and_refresh_enable_only_for_selected_project(self):
+        self.assertIn("search.disabled=true;$('studio-media-bin-refresh').disabled=true;", self.workspace)
+        self.assertIn("search.disabled=false;$('studio-media-bin-refresh').disabled=false;", self.workspace)
+
+    def test_dynamic_locale_count_dictionaries_remain_inside_i18n_module_scope(self):
+        final_count_translation = self.i18n.rfind('dictionaries.ja["시간순 출처 관측"]')
+        module_close = self.i18n.rfind("})();")
+        self.assertGreaterEqual(final_count_translation, 0)
+        self.assertGreater(module_close, final_count_translation)
+
+    def test_new_shorts_interest_categories_are_rendered_and_localized(self):
+        for category_id, korean_label in (
+            ("movies_anime_tv", "영화·애니·TV"),
+            ("family_parenting", "가족·육아"),
+            ("business_finance", "비즈니스·금융"),
+            ("automotive", "자동차"),
+        ):
+            with self.subTest(category=category_id):
+                self.assertIn(f'{category_id}: "{korean_label}"', self.js)
+                self.assertIn(korean_label, self.i18n)
+        dictionaries = parse_locale_dictionaries(self.i18n)
+        for korean_label in ("영화·애니·TV", "가족·육아", "비즈니스·금융", "자동차"):
+            with self.subTest(label=korean_label):
+                self.assertIn(korean_label, dictionaries["en"])
+                self.assertIn(korean_label, dictionaries["ja"])
+
+    def test_selected_trend_handoff_preserves_normalized_interest_category(self):
+        self.assertIn("category:trend.content_category||trend.category||'',", self.workspace)
+        self.assertIn("category:approval.category||trend.content_category||trend.category||'',", self.workspace)
+        self.assertIn("method:'POST',", self.workspace)
+        self.assertIn("'/trend-approvals'", self.workspace)
+        self.assertIn("if(approval.status==='approved')", self.workspace)
+        self.assertIn("go('studio')", self.workspace)
+
     def test_dynamic_dashboard_accessible_labels_follow_locale_changes(self):
         self.assertIn('data-i18n-aria-label="국가 간 공통 관측 트렌드"', self.js)
         self.assertIn('data-i18n-aria-label="날짜별 전체 시장 관측 건수"', self.js)
