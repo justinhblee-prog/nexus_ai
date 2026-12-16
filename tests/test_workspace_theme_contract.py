@@ -37,7 +37,8 @@ def test_apply_settings_keeps_the_approved_baseline_and_ignores_stored_overrides
     assert "document.documentElement.dataset.card='rounded'" in apply_settings
     assert "document.documentElement.dataset.density='comfortable'" in apply_settings
     assert "document.documentElement.dataset.chart='expanded'" in apply_settings
-    assert "document.documentElement.style.setProperty('--accent','#4d8dff')" in apply_settings
+    assert "document.documentElement.style.setProperty('--accent',themeAccent(currentThemeName()))" in apply_settings
+    assert "'deep-blue':'#4d8dff'" in source
     # Stored workspace settings must not reintroduce a personal theme override.
     assert "settings.theme" not in apply_settings
     assert "settings.accent" not in apply_settings

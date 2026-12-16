@@ -1905,4 +1905,13 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
  dictionaries.ja["트렌드를 선택하면 지도와 전파 분석에서 관측 근거를 함께 확인할 수 있습니다."] = "トレンドを選択すると、地図と拡散分析で観測根拠を確認できます。";
  dictionaries.en["이 시장의 최신 관측 신호 {count}건과 상승 {rising}건 · 하락 {falling}건을 확인했습니다. 주요 카테고리는 {category}이며, 평균 변화율은 {momentum}입니다."] = "Latest observations in this market: {count}, rising {rising}, falling {falling}. Leading category: {category}; average change rate: {momentum}.";
  dictionaries.ja["이 시장의 최신 관측 신호 {count}건과 상승 {rising}건 · 하락 {falling}건을 확인했습니다. 주요 카테고리는 {category}이며, 평균 변화율은 {momentum}입니다."] = "この市場の最新観測シグナルは{count}件、上昇{rising}件・下落{falling}件です。主要カテゴリは{category}、平均変化率は{momentum}です。";
+
+ dictionaries.en["비공개 업로드 기본값"] = "Private upload default";
+ dictionaries.ja["비공개 업로드 기본값"] = "非公開アップロードの既定";
+ dictionaries.en["파생본 동기화 확인"] = "Variant sync check";
+ dictionaries.ja["파생본 동기화 확인"] = "派生版の同期確認";
+ dictionaries.en["사람의 최종 승인 필수"] = "Human final approval required";
+ dictionaries.ja["사람의 최종 승인 필수"] = "人の最終承認が必須";
+ dictionaries.en["워크스페이스 소유자 · 관리자"] = "Workspace owner · admin";
+ dictionaries.ja["워크스페이스 소유자 · 관리자"] = "ワークスペース所有者・管理者";
 })();

@@ -316,7 +316,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn('id="header-theme"', workspace)
         self.assertIn("document.documentElement.dataset.theme='nexus'", workspace)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", workspace)
-        self.assertIn("style.setProperty('--accent','#4d8dff')", workspace)
+        self.assertIn("document.documentElement.style.setProperty('--accent',themeAccent(currentThemeName()))", workspace)
+        self.assertIn("'deep-blue':'#4d8dff'", workspace)
 
     def test_world_map_has_visible_landmass_and_status_specific_markers(self):
         self.assertIn(".ngi-landmass path", self.css)

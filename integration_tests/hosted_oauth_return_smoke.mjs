@@ -324,12 +324,15 @@ try {
     inset: getComputedStyle(document.documentElement).getPropertyValue("--inset").trim(),
     accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
   }));
+  // 2026-12-17 brief: the workspace keeps one fixed, user-selected visual theme.
+  // The approved default is now `modern-dark` (charcoal + emerald); `deep-blue`
+  // keeps the previous #050811 / #0b101d / #060a14 NEXUS palette.
   if (fixedThemeBaseline.theme !== "nexus" ||
-      fixedThemeBaseline.background !== "#050811" ||
-      fixedThemeBaseline.panel !== "#0b101d" ||
-      fixedThemeBaseline.inset !== "#060a14" ||
-      fixedThemeBaseline.accent !== "#4d8dff") {
-    throw new Error("Workspace did not enforce the approved fixed NEXUS dark theme: " + JSON.stringify(fixedThemeBaseline));
+      fixedThemeBaseline.background !== "#121417" ||
+      fixedThemeBaseline.panel !== "#1a1d23" ||
+      fixedThemeBaseline.inset !== "#15181d" ||
+      fixedThemeBaseline.accent !== "#34d399") {
+    throw new Error("Workspace did not apply the approved default modern-dark theme: " + JSON.stringify(fixedThemeBaseline));
   }
   const settingsSaveState = await page.evaluate(() => ({
     active: document.querySelector("#view-settings")?.classList.contains("active"),

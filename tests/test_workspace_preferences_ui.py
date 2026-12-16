@@ -126,7 +126,8 @@ class WorkspacePreferencesUiTests(unittest.TestCase):
     def test_fixed_nexus_brand_preserves_typography_and_accent(self):
         self.assertIn("fixedVisualSettings={theme:'nexus',accent:'#4d8dff'", self.html)
         self.assertIn("Pretendard, Malgun Gothic, system-ui, sans-serif", self.html)
-        self.assertIn("document.documentElement.style.setProperty('--accent','#4d8dff')", self.html)
+        self.assertIn("document.documentElement.style.setProperty('--accent',themeAccent(currentThemeName()))", self.html)
+        self.assertIn("'modern-dark':'#34d399','clean-light':'#4f46e5','warm-amber':'#f0b23f','deep-blue':'#4d8dff'", self.html)
         self.assertIn("--bg:#050811;--panel:#0b101d;--inset:#060a14", self.html)
         self.assertIn(':root[data-layout] .card{background:var(--panel)', self.html)
 
