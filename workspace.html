@@ -758,6 +758,198 @@ body{ text-rendering:optimizeLegibility; }
 .appearance-customization[hidden]{display:none!important}
 .top h1{font-size:clamp(20px,2.2vw,26px);margin:2px 0}
 .studio-media-bin{margin-top:12px}
+
+/* ============================================================================
+   NEXUS main-screen shell design (2026-12-16 reference): top bar, brand rail,
+   navigation dock and version card. Layout presets keep working underneath.
+   ========================================================================== */
+:root[data-layout] .brand{display:flex;align-items:center;gap:11px;padding:6px 8px;font-size:0}
+.brand-mark{
+  width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:10px;
+  background:conic-gradient(from 210deg,#3aa0ff,#7c6bff 55%,#3ae0d0);
+  color:#04101e;font-size:18px;font-weight:950;letter-spacing:-.02em;
+  box-shadow:0 0 18px #2f8bff55,inset 0 0 0 1px #ffffff33;
+}
+.brand-copy{display:grid;gap:2px;min-width:0}
+.brand-copy strong{font-size:12px;font-weight:900;letter-spacing:.11em;color:#eef6ff;white-space:nowrap}
+.brand-copy small{font-size:7.5px;letter-spacing:.18em;color:#5f7f9e;white-space:nowrap}
+:root[data-layout] .brand small{display:block}
+
+:root[data-layout] .nav .nav-label{flex:1 1 auto;min-width:0;text-align:left}
+:root[data-layout] .nav .nav-badge{
+  flex:0 0 auto;min-width:17px;height:17px;padding:0 5px;border-radius:999px;
+  background:linear-gradient(140deg,#ff5f7a,#e4375a);color:#fff;font-size:9.5px;font-weight:900;
+  display:inline-grid;place-items:center;line-height:1;box-shadow:0 0 10px #ff4d6a77;
+}
+:root[data-layout] .nav .nav-badge[hidden]{display:none}
+
+/* version card replaces the old text footer */
+:root[data-layout] .sidefoot{
+  display:grid;gap:9px;margin-top:auto;padding:11px;border:1px solid #1b2740;border-radius:12px;
+  background:linear-gradient(150deg,#0a1424,#070e18);font-size:10px;color:#7089a3;
+}
+.nexus-version{display:flex;align-items:center;gap:10px}
+.nexus-version-orb{
+  width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 32% 28%,#8f7bff,#3a2a6d 58%,#150f2b);
+  box-shadow:inset 0 0 8px #000000aa,0 0 14px #6d5bff44;position:relative;overflow:hidden;
+}
+.nexus-version-orb:before{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  border:1px solid #a99bff66;transform:rotate(-22deg) scaleX(.46);
+}
+.nexus-version-orb i{width:6px;height:6px;border-radius:50%;background:#d8ccff;box-shadow:0 0 8px #b9a6ff}
+.nexus-version-copy{display:grid;gap:1px}
+.nexus-version-copy strong{font-size:11px;letter-spacing:.06em;color:#dfe9f5}
+.nexus-version-copy small{font-size:9px;color:#7f93aa}
+.nexus-version-note{font-size:8.5px;line-height:1.5;color:#5f7691;letter-spacing:.02em}
+:root[data-layout] .sidefoot #layout-label{font-size:8.5px;color:#4f6a86;letter-spacing:.08em}
+
+/* ------------------------------------------------------------------ top --- */
+@media(min-width:981px){:root[data-layout="intelligence"] .app{grid-template-columns:236px minmax(0,1fr)}}
+:root[data-layout] .sidebar{
+  background:linear-gradient(180deg,#080f1b,#060b14);border-right:1px solid #17233a;
+  padding:16px 12px;gap:16px;
+}
+:root[data-layout] .nav{gap:4px}
+:root[data-layout] .nav button{
+  gap:10px;padding:10px 11px;border-radius:10px;font-size:12.5px;font-weight:600;color:#8fa3bd;
+  border:1px solid transparent;line-height:1.2;
+}
+:root[data-layout] .nav .nav-icon{
+  width:18px;flex:0 0 18px;margin:0;font-size:13px;color:#5f80a3;display:inline-grid;place-items:center;
+}
+:root[data-layout] .nav button:hover{background:#0e1c2e;border-color:#1d3049;color:#d6e6f7}
+:root[data-layout] .nav button.active{
+  background:linear-gradient(95deg,#16437a33,#122c4a1a 60%,transparent);
+  border-color:#22456b;color:#eaf5ff;box-shadow:inset 3px 0 0 #4d9dff,0 0 18px #1f6fd01f;
+}
+:root[data-layout] .nav button.active .nav-icon{color:#6fc4ff}
+
+:root[data-layout] .top{
+  position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+  gap:18px;flex-wrap:nowrap;min-height:60px;padding:8px 0 8px;margin-bottom:14px;
+  background:linear-gradient(180deg,#060b14f2,#060b14d9);backdrop-filter:blur(10px);
+  border-bottom:1px solid #17233a;
+}
+:root[data-layout] .top-title{display:flex;align-items:baseline;gap:10px;min-width:0;flex-wrap:wrap}
+:root[data-layout] .top .eyebrow{font-size:8.5px;letter-spacing:.16em;color:#4f7093;white-space:nowrap}
+:root[data-layout] .top h1{font-size:14px;letter-spacing:.01em;margin:0;font-weight:800;color:#dfeaf6;white-space:nowrap}
+:root[data-layout] .top .subline{font-size:10px;color:#6f879f;overflow-wrap:anywhere;max-width:340px}
+
+.top-modes{
+  display:flex;align-items:center;gap:4px;padding:5px;border-radius:12px;background:#080f1b;
+  border:1px solid #16233a;flex:0 1 auto;overflow-x:auto;scrollbar-width:none;
+}
+.top-modes::-webkit-scrollbar{display:none}
+.top-modes button{
+  border:0;border-radius:9px;padding:7px 15px;background:transparent;color:#7f95ae;
+  font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:7px;transition:color .16s ease,background .16s ease;
+}
+.top-modes button:before{content:"◆";font-size:8px;color:#3f5f80;transition:color .16s ease}
+.top-modes button:hover{color:#cfe2f4}
+.top-modes button.is-active{
+  background:linear-gradient(180deg,#123a64,#0d2136);color:#eaf6ff;
+  box-shadow:inset 0 -2px 0 #4f9dff,0 4px 14px #1f6fd026;
+}
+.top-modes button.is-active:before{color:#6fc4ff}
+
+:root[data-layout] .user-actions{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;flex:0 0 auto}
+.theme-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;
+  border:1px solid #22334a;background:#0a1421;color:#95aec6;font-size:10.5px;font-weight:700;white-space:nowrap;
+}
+.theme-chip span{color:#f6c26b;font-size:11px}
+:root[data-layout] .user-actions .user{font-size:9.5px;color:#5f7691;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-layout] .user-actions select{
+  background:#0a1421;border-color:#22334a;border-radius:9px;padding:6px 8px;font-size:10px;color:#a8bfd6;
+  max-width:150px;
+}
+:root[data-layout] .user-actions .btn.icon-btn{
+  width:32px;height:32px;padding:0;display:inline-grid;place-items:center;font-size:13px;
+  border-radius:9px;background:#0a1421;border-color:#22334a;color:#9fb6cc;
+}
+:root[data-layout] .user-actions .btn.icon-btn:hover{border-color:#33546f;color:#dbeaf8;background:#0e1c2d}
+.avatar{
+  width:32px;height:32px;flex:0 0 32px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(150deg,#1b3a5e,#0e2033);border:1px solid #2a4663;color:#bcd7ee;
+  font-size:12px;font-weight:800;letter-spacing:.02em;
+}
+
+/* dashboard toolbar above the intelligence surface */
+#view-dashboard>.dashboard-toolbar{margin:0 0 10px;min-height:34px}
+#view-dashboard>.dashboard-toolbar .toolbar .btn,
+#view-dashboard>.dashboard-toolbar .toolbar select{
+  border-radius:9px;background:#0a1421;border:1px solid #22334a;color:#a8bfd6;font-size:10.5px;padding:6px 10px;
+}
+#view-dashboard>.dashboard-toolbar .toolbar .btn:hover{border-color:#33546f;color:#e2eefa}
+
+@media(max-width:1180px){
+  :root[data-layout] .top-title .subline{display:none}
+  :root[data-layout] .user-actions .user{display:none}
+}
+@media(max-width:980px){
+  :root[data-layout] .top{flex-wrap:wrap;gap:10px;padding:8px 0;position:relative}
+  .top-modes{order:3;width:100%;justify-content:flex-start}
+  :root[data-layout] .user-actions{margin-left:auto}
+  :root[data-layout] .brand-copy strong{font-size:11px}
+}
+@media(max-width:680px){
+  .brand-copy small{display:none}
+  :root[data-layout] .top h1{font-size:13px}
+  :root[data-layout] .top .eyebrow{display:none}
+  .top-modes button{padding:6px 10px;font-size:10.5px}
+  :root[data-layout] .user-actions select{max-width:112px;font-size:9px}
+  .theme-chip{display:none}
+}
+@media(max-width:420px){
+  :root[data-layout] .user-actions .btn.icon-btn{display:none}
+  .top-modes{overflow-x:auto}
+}
+
+@media(max-width:1180px){
+  :root[data-layout] .top-title{display:none}
+}
+@media(max-width:980px){
+  :root[data-layout] .sidefoot{display:none}
+  :root[data-layout] .top-modes{order:2}
+  :root[data-layout] .brand{padding:4px 6px}
+}
+@media(max-width:680px){
+  :root[data-layout] .nav button{font-size:10px;padding:8px 5px;gap:5px}
+  :root[data-layout] .nav .nav-label{font-size:10px;line-height:1.15}
+  :root[data-layout] .nav .nav-icon{font-size:11px;width:14px;flex-basis:14px}
+}
+
+@media(max-width:980px){
+  :root[data-layout] .top{min-height:0;align-content:flex-start;row-gap:8px;padding:6px 0}
+  :root[data-layout] .top-modes{padding:4px}
+  :root[data-layout] .user-actions{gap:6px}
+}
+@media(max-width:420px){
+  :root[data-layout] .top-modes button{padding:6px 8px;font-size:10px}
+  :root[data-layout] .user-actions .avatar{width:28px;height:28px;flex-basis:28px;font-size:11px}
+}
+
+:root[data-layout] .top-title{flex-wrap:nowrap;min-width:0}
+:root[data-layout] .top .subline{max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notice:empty{display:none}
+
+@media(max-width:680px){
+  .studio-stage-head{flex-wrap:wrap;row-gap:4px}
+  .studio-stage-head b{letter-spacing:.04em}
+  .studio-stage-overline{white-space:nowrap;font-size:7px;letter-spacing:.12em}
+}
+
+@media(max-width:520px){
+  .studio-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .studio-stage-card,.studio-audio-preview,.studio-editor>aside{min-width:0;overflow:hidden}
+  .studio-stage-phone{min-width:0;overflow:hidden}
+  .studio-stage-overline{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.06em}
+  .studio-audio-preview textarea,.studio-audio-preview select,.studio-audio-preview input{max-width:100%}
+}
+
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><span class="nexus-network-loading-bar"></span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
@@ -833,7 +1025,7 @@ try{
  const workspaceSettingsCacheKey=()=> 'nexus-workspace-settings:'+verify.user.user_id+':'+active.workspace_id;
  const cacheWorkspaceSettings=()=>{try{localStorage.setItem(workspaceSettingsCacheKey(),JSON.stringify(settings))}catch(_){}};
  const menus=[['dashboard','▦','글로벌 인텔리전스'],['discovery','⌁','국가·트렌드 탐색'],['studio','✦','AI 콘텐츠 스튜디오'],['review','✓','검토 및 승인 센터'],['publishing','⇧','게시 및 계정'],['analytics','◫','성과 및 수익 분석'],['operations','⚙','운영 및 자동화'],['settings','☷','워크스페이스 설정']];
- root.innerHTML=`<div class="app"><aside class="sidebar"><div class="brand">NEXUS STUDIO PRO<small>CREATOR INTELLIGENCE</small></div><nav class="nav" aria-label="주 메뉴">${menus.map((m,i)=>'<button data-view="'+m[0]+'" class="'+(i===0?'active':'')+'"><span class="nav-icon">'+m[1]+'</span>'+m[2]+'</button>').join('')}</nav><div class="sidefoot">HUMAN-IN-THE-LOOP<br>최종 승인 후 게시 · 비공개 기본값<br><span id="layout-label"></span></div></aside><main class="main"><header class="top"><div><div class="eyebrow">NEXUS / CREATOR INTELLIGENCE</div><h1 id="heading">Dashboard</h1><div class="subline" id="workspace-name"></div></div><div class="user-actions"><span class="user">${esc(session.user.email||'인증 사용자')}</span><select id="header-layout" aria-label="빠른 레이아웃 전환" title="빠른 레이아웃 전환"><option value="intelligence">A · Intelligence · 왼쪽 사이드바</option><option value="creator">B · Creator · 상단 내비게이션</option><option value="global">C · Global Analytics · 컴팩트 아이콘 레일</option><option value="operations">D · Executive · 오른쪽 사이드바</option></select><select id="header-locale" class="header-theme-select" aria-label="UI language" title="UI language"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><button class="btn" id="settings-shortcut">화면 설정</button><button class="btn" id="logout">로그아웃</button></div></header><div class="notice" id="notice" role="status"></div>
+ root.innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><span class="brand-mark" aria-hidden="true">N</span><span class="brand-copy"><strong>NEXUS STUDIO PRO</strong><small>CREATOR INTELLIGENCE</small></span></div><nav class="nav" aria-label="주 메뉴">${menus.map((m,i)=>'<button data-view="'+m[0]+'" class="'+(i===0?'active':'')+'"><span class="nav-icon">'+m[1]+'</span><span class="nav-label">'+m[2]+'</span>'+(m[0]==='review'?'<span class="nav-badge" data-nav-badge="review" hidden></span>':'')+'</button>').join('')}</nav><div class="sidefoot"><div class="nexus-version"><span class="nexus-version-orb" aria-hidden="true"><i></i></span><span class="nexus-version-copy"><strong>NEXUS</strong><small>v2.6.0</small></span></div><span class="nexus-version-note">HUMAN-IN-THE-LOOP<br>최종 승인 후 게시 · 비공개 기본값</span><span id="layout-label"></span></div></aside><main class="main"><header class="top"><div class="top-title"><div class="eyebrow">NEXUS / CREATOR INTELLIGENCE</div><h1 id="heading">Dashboard</h1><div class="subline" id="workspace-name"></div></div><nav class="top-modes" aria-label="영역 이동"><button type="button" data-goto="dashboard" class="is-active">글로벌 인텔리전스</button><button type="button" data-goto="studio">크리에이터</button><button type="button" data-goto="analytics">지능형 분석</button><button type="button" data-goto="operations">시스템</button></nav><div class="user-actions"><span class="theme-chip" title="고정 다크 테마"><span aria-hidden="true">☀</span>다크 테마</span><span class="user">${esc(session.user.email||'인증 사용자')}</span><select id="header-layout" aria-label="빠른 레이아웃 전환" title="빠른 레이아웃 전환"><option value="intelligence">A · Intelligence · 왼쪽 사이드바</option><option value="creator">B · Creator · 상단 내비게이션</option><option value="global">C · Global Analytics · 컴팩트 아이콘 레일</option><option value="operations">D · Executive · 오른쪽 사이드바</option></select><select id="header-locale" class="header-theme-select" aria-label="UI language" title="UI language"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><button class="btn icon-btn" id="settings-shortcut" title="화면 설정" aria-label="화면 설정">⚙</button><button class="btn icon-btn" id="logout" title="로그아웃" aria-label="로그아웃">⏻</button><span class="avatar" aria-hidden="true">${esc((session.user.email||'N').trim().slice(0,1).toUpperCase())}</span></div></header><div class="notice" id="notice" role="status"></div>
 <section class="view active" id="view-dashboard"><div class="view-head dashboard-toolbar"><div><h2>Global Intelligence</h2><p>전 세계 시장의 트렌드 흐름과 국가별 차이를 분석하고, 검증된 기회를 선택해 AI Content Studio로 연결합니다.</p></div><div class="toolbar"><select id="workspace-choice" aria-label="워크스페이스 선택"></select><button class="btn" id="sample-toggle">샘플 데이터 미리보기</button><button class="btn" id="refresh">새로고침</button></div></div><div id="global-intelligence-root"><div class="empty">Global Intelligence Radar를 준비하고 있습니다.</div></div><div class="nexus-global-banner" id="nexus-global-banner"><div class="ngb-copy"><div class="ngb-kicker">NEXUS GLOBAL INTELLIGENCE NETWORK</div><h2>세상의 흐름을 읽고,<br>다음 기회를 먼저 포착합니다.</h2><p>실제 관측된 국가별 신호와 시장 간 공통 주제를 바탕으로 콘텐츠 기회를 발견하세요.</p><div class="ngb-stats"><div><b id="ngb-markets">—</b><small>관측 시장</small></div><div><b id="ngb-signals">—</b><small>실제 수집 신호</small></div><div><b id="ngb-sources">—</b><small>관측 출처</small></div></div><button class="btn primary" type="button" id="ngb-discover">글로벌 트렌드 탐색 →</button></div><div class="ngb-visual" aria-hidden="true"><svg viewBox="0 0 460 330"><defs><radialGradient id="ngbEarth"><stop offset="0" stop-color="#60a5fa" stop-opacity=".52"/><stop offset=".68" stop-color="#2563eb" stop-opacity=".2"/><stop offset="1" stop-color="#312e81" stop-opacity=".08"/></radialGradient><filter id="ngbBlur"><feGaussianBlur stdDeviation="12"/></filter></defs><circle cx="240" cy="160" r="118" fill="#38bdf8" opacity=".16" filter="url(#ngbBlur)"/><circle cx="240" cy="160" r="104" fill="url(#ngbEarth)" stroke="#67e8f9" stroke-opacity=".7"/><ellipse cx="240" cy="160" rx="104" ry="40" fill="none" stroke="#67e8f9" stroke-opacity=".38"/><ellipse cx="240" cy="160" rx="50" ry="104" fill="none" stroke="#67e8f9" stroke-opacity=".3"/><path d="M137 160h206M240 56v208M157 111q83 48 166 0M157 209q83-48 166 0" fill="none" stroke="#93c5fd" stroke-opacity=".28"/><path d="M185 102l24 8 9 18-12 12-6 24-18 2-13-25 5-24zM259 93l32 6 22 19-8 20-25 4-7 23-17-4-7-22-19-11 4-24zM257 178l25 6 11 20-18 24-17-8-9-21z" fill="#67e8f9" fill-opacity=".3" stroke="#a5f3fc" stroke-opacity=".45"/><g fill="#c4b5fd"><circle cx="319" cy="103" r="5"/><circle cx="173" cy="180" r="4"/><circle cx="269" cy="219" r="4"/></g><g fill="#67e8f9"><circle cx="205" cy="111" r="4"/><circle cx="293" cy="154" r="5"/><circle cx="154" cy="139" r="4"/></g><g stroke="#67e8f9" stroke-opacity=".55" stroke-dasharray="4 5"><path d="M240 160L319 103M240 160L173 180M240 160L269 219M240 160L154 139"/></g><circle cx="240" cy="160" r="7" fill="#e0f2fe"/></svg><span class="ngb-orbit-label">COUNTRY SIGNALS · MARKET INTELLIGENCE</span></div></div><div class="market-hero"><article class="card"><div class="view-head"><div><h2>Global Trend Intelligence</h2><p>국가별 Google Trends·News·Hacker News 신호 · 관측 이력이 없으면 성장률을 만들지 않습니다.</p></div><span class="pill" id="market-freshness">데이터 확인 중</span></div><div class="market-countries" id="market-countries"></div><div class="notice" id="market-operational-status" role="status"></div></article><article class="card"><h3>Hot Signals · 출처별 순위 신호 (국가 간 종합 순위 아님)</h3><div class="market-feed" id="market-hot-signals"><div class="empty">실제 트렌드 데이터를 불러오는 중입니다.</div></div></article></div><div class="global-analysis-grid"><article class="card"><h3>Global Market Coverage · 글로벌 빅데이터 관측 범위</h3><div class="global-kpis" id="global-market-kpis"><div class="global-kpi"><b>—</b><small>관측 시장</small></div></div><p class="muted" id="global-coverage-note">실제 수집 결과를 확인 중입니다.</p><details class="coverage-details" open><summary>국가·시장별 수집 상태 전체 보기</summary><div class="coverage-list" id="country-coverage-list"></div></details></article><article class="card"><h3>Cross-market Signals · 국가 간 공통 트렌드</h3><p class="muted">동일 주제가 여러 시장에서 함께 관측된 경우만 표시합니다. 국가별 원천 순위를 임의로 합산하지 않습니다.</p><div class="list" id="cross-market-topics"><div class="empty">분석 데이터를 불러오는 중입니다.</div></div></article><article class="card"><h3>Category Intelligence · 콘텐츠 카테고리 관심도</h3><p class="muted">실제 수집된 트렌드를 NEXUS 콘텐츠 카테고리로 묶어 시장 수·출처 수와 함께 보여줍니다.</p><div class="list" id="category-breakdown"><div class="empty">카테고리 분석을 불러오는 중입니다.</div></div></article><article class="card"><h3>Global Trend Timeline · 글로벌 관측 추이</h3><p class="muted">저장된 관측 이력의 일별 신호량과 시장 수입니다. 인기도 점수로 환산하지 않습니다.</p><div class="bar-list" id="global-trend-timeline"></div></article><article class="card"><h3>Country Comparison · 국가별 비교</h3><p class="muted">각 시장의 실제 관측 신호·출처·성장 비교 가능 건수를 나란히 비교합니다.</p><div class="list" id="country-market-comparison"></div></article></div><div class="grid" id="metrics"></div>
 <div class="two section" id="dashboard-main"><article class="card"><h3>Production Queue · 최근 제작 작업</h3><div class="list" id="recent-jobs"></div></article><article class="card"><h3>채널 현황</h3><div id="channel-summary"></div><div class="section"><h3>워크스페이스</h3><div id="workspace-info"></div></div></article></div><div class="two section"><article class="card"><h3>Channel Performance · 최근 28일</h3><div id="dashboard-analytics" class="list"></div></article><article class="card"><h3>Content Mix · 채널별 제작량</h3><div id="content-mix" class="bar-list"></div></article></div><div class="three section"><article class="card"><h3>실시간 제작 상태</h3><div id="ops-summary"></div></article><article class="card"><h3>빠른 작업</h3><div class="list"><button class="btn" data-goto="discovery">트렌드 탐색</button><button class="btn" data-goto="studio">새 콘텐츠 제작</button><button class="btn" data-goto="review">승인 대기 확인</button></div></article></div></section>
 <section class="view" id="view-discovery"><div class="view-head"><div><h2>Country & Trend Discovery</h2><p>설정된 전체 국가·시장의 Google Trends·News 신호를 탐색하고, 국가별 차이와 공통 트렌드를 비교한 뒤 선택한 주제를 Studio로 전달합니다.</p></div><button class="btn" id="refresh-trends">트렌드 새로고침</button></div><div class="market-filter"><select id="trend-region-filter" aria-label="국가 필터"><option value="ALL">전체 국가</option><option value="KR">대한민국</option><option value="US">미국</option><option value="JP">일본</option><option value="GB">영국</option></select><input id="trend-search" placeholder="트렌드 키워드 검색" aria-label="트렌드 검색"><select id="trend-source-filter" aria-label="데이터 소스"><option value="ALL">전체 데이터 소스</option></select><select id="trend-period-filter" aria-label="기간"><option value="daily">일간 수집</option><option value="weekly">주간 수집</option></select></div><p class="muted">기간은 저장된 수집 주기입니다. 실시간 공개 피드 대체 경로는 현재 시점 스냅샷만 제공하며, 비교 가능한 과거 관측이 쌓이기 전에는 성장률을 표시하지 않습니다.</p><div class="two"><article class="card"><h3>Trend Radar · 공개 트렌드</h3><div class="muted" id="trend-scan-status">공개 트렌드 소스 상태 확인 대기</div><div class="list" id="trends"></div></article><article class="card"><h3>내 제작 주제 큐</h3><form class="form" id="topic-form"><input id="saved-topic" placeholder="보관할 콘텐츠 주제" maxlength="300"><button class="btn primary">주제 저장</button></form><div class="list" id="topic-list"></div></article></div></section>
@@ -904,7 +1096,7 @@ const localAgentApi=async(path,opts={})=>{
 };
 
 const say=(m,isErr=false)=>{$('notice').textContent=m;$('notice').classList.toggle('error',isErr)};
-function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Dashboard',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name;if(name==='settings'){syncSettings();void loadSocialAccounts()}if(name==='operations'||name==='review'){void loadApprovalGovernance()}const main=document.querySelector('.main');if(main)main.scrollTo({top:0,behavior:'auto'});document.documentElement.scrollTo({top:0,behavior:'auto'});window.scrollTo({top:0,behavior:'auto'});}
+function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Dashboard',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name;if(name==='settings'){syncSettings();void loadSocialAccounts()}if(name==='operations'||name==='review'){void loadApprovalGovernance()}const main=document.querySelector('.main');if(main)main.scrollTo({top:0,behavior:'auto'});document.documentElement.scrollTo({top:0,behavior:'auto'});window.scrollTo({top:0,behavior:'auto'});const modeGroup={dashboard:'dashboard',discovery:'dashboard',studio:'studio',review:'studio',analytics:'analytics',publishing:'analytics',operations:'operations',settings:'operations'};document.querySelectorAll('.top-modes button').forEach(b=>b.classList.toggle('is-active',b.dataset.goto===modeGroup[name]));}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>go(b.dataset.view));
 document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>go(b.dataset.goto));
 $('settings-shortcut').onclick=()=>go('settings');document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));$('refresh-accounts').onclick=()=>loadSocialAccounts();$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
@@ -913,7 +1105,7 @@ $('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspa
 const setMetric=(node,items)=>$(node).innerHTML=items.map(x=>'<article class="card metric"><span class="label">'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2]||'실제 워크스페이스 데이터')+'</small></article>').join('');
 function render(){
  const o=data.overview||{},jobs=data.jobs||[],channels=data.channels||[];
- const trendApprovalPending=(data.trendApprovals||[]).filter(x=>x.status==='pending').length;const m=samplePreview?[['Videos in Pipeline','24','샘플 미리보기'],['Trend Approval Pending','6','샘플 미리보기'],['Review Pending','5','샘플 미리보기'],['Scheduled Posts','8','샘플 미리보기']]:[['Videos in Pipeline',o.job_count||0,'전체 제작 작업'],['Trend Approval Pending',trendApprovalPending,'Discovery 1차 승인 대기'],['Review Pending',o.review_pending_count||0,'사람의 최종 검토'],['Published (Private)',o.published_count||0,'게시 완료 상태']];
+ const trendApprovalPending=(data.trendApprovals||[]).filter(x=>x.status==='pending').length;const reviewBadge=document.querySelector('[data-nav-badge="review"]');if(reviewBadge){const pendingCount=Number(o.review_pending_count||0)+Number(trendApprovalPending||0);reviewBadge.textContent=pendingCount>9?'9+':String(pendingCount);reviewBadge.hidden=pendingCount===0}const m=samplePreview?[['Videos in Pipeline','24','샘플 미리보기'],['Trend Approval Pending','6','샘플 미리보기'],['Review Pending','5','샘플 미리보기'],['Scheduled Posts','8','샘플 미리보기']]:[['Videos in Pipeline',o.job_count||0,'전체 제작 작업'],['Trend Approval Pending',trendApprovalPending,'Discovery 1차 승인 대기'],['Review Pending',o.review_pending_count||0,'사람의 최종 검토'],['Published (Private)',o.published_count||0,'게시 완료 상태']];
  setMetric('metrics',m);setMetric('publishing-metrics',[['연결 채널',channels.length],['게시 완료',o.published_count||0],['승인 대기',o.review_pending_count||0],['저장된 예약',(data.schedules||[]).filter(x=>x.status==='scheduled').length,'실행 워커 비활성']]);
  const an=data.analytics||{};const fmt=v=>v==null?'—':Number(v).toLocaleString('ko-KR',{maximumFractionDigits:1});const netSubscribers=an.subscribers_gained!=null&&an.subscribers_lost!=null?Number(an.subscribers_gained)-Number(an.subscribers_lost):null;setMetric('analytics-kpis',an.status==='connected'||an.status==='partial'?[['조회수 · 28일',fmt(an.views)],['시청 시간 · 분',fmt(an.watch_minutes)],['참여율',an.engagement_rate==null?'—':fmt(an.engagement_rate)+'%'],['구독자 수',fmt(an.subscriber_count)],['구독자 순증',fmt(netSubscribers)]]:[['연결 채널',channels.length],['콘텐츠 누적',o.job_count||0],['Analytics 상태',an.status==='scope_required'?'권한 필요':an.status==='reauth_required'?'재인증 필요':an.status==='error'?'조회 오류':'연동 대기'],['실제 성과','—','연결 확인 후 표시']]);$('analytics-status').textContent=an.note||'Analytics 데이터가 없습니다.';$('analytics-channels').innerHTML=(an.channels||[]).map(x=>'<div class="item"><div class="item-main"><b>'+esc(x.display_name||'YouTube')+'</b><div class="meta">'+esc(x.status||'unknown')+(x.snapshot_persisted===false?' · 스냅샷 저장 실패':x.snapshot_persisted===true?' · 스냅샷 저장됨':'')+'</div></div><span class="pill '+(x.status==='connected'?'green':'amber')+'">'+(x.status==='connected'?'연결됨':'확인 필요')+'</span></div>').join('')||empty('Analytics 계정 연결 대기');
  setMetric('operations-kpis',[['전체 작업',o.job_count||0],['제작 대기열',o.queued_count||0],['트렌드 승인 대기',trendApprovalPending],['최종 검수 대기',o.review_pending_count||0],['활성 채널',o.active_channel_count||0]]);
