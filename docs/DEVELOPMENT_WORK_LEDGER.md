@@ -1,3 +1,14 @@
+## NEXUS-SHORTS-MUSIC-AUDIO-INTEREST-20261216
+
+- **Status: IMPLEMENTED — awaiting exact-head CI.** Branch: `feat/shorts-music-audio-interest-20261216`, stacked on PR #199 branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Product finding:** music, songs, covers, karaoke, remixing, and music production are major Shorts viewer interests, but the taxonomy previously folded generic music topics into the broad people/culture category.
+- **Change:** introduced a dedicated `music_audio` audience-interest category with English, Korean, and Japanese terms; retained K-pop/performer/celebrity terms under people/culture; added localized UI labels for KO/EN/JA.
+- **Regression coverage:** added English, Korean, and Japanese music-topic cases and updated the Japanese idol/music case to the dedicated category. The recommendation gate remains evidence-based and unchanged.
+- **Validation:** not yet run on this branch. Awaiting NEXUS validation, UI/runtime browser checks, and Graphify.
+- **Safety:** Draft PR only. No merge, main write, production deployment, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-SHORTS-INTEREST-PR199-FULL-ACCEPTANCE-20261216
 
 - **Status: VERIFIED — full selected CI matrix passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
