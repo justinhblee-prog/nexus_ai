@@ -53,6 +53,27 @@ class DurableTopicQueueTests(unittest.TestCase):
         # Discovery may refresh radar data, but cannot enqueue renders without approval.
         self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
 
+    def test_legacy_auto_produce_entry_points_cannot_reopen_approval_bypass(self):
+        class BackgroundTasksSpy:
+            def __init__(self):
+                self.calls = []
+
+            def add_task(self, *args, **kwargs):
+                self.calls.append((args, kwargs))
+
+        self.api.AUTO_PRODUCE_ENABLED = False
+        self.assertEqual(self.api.auto_produce_top_trends(3), 0)
+
+        bg = BackgroundTasksSpy()
+        response = self.api.trigger_auto_produce(bg)
+        self.assertFalse(response["ok"])
+        self.assertFalse(response["enabled"])
+        self.assertEqual(bg.calls, [])
+
+        toggled = self.api.toggle_auto_produce(1)
+        self.assertFalse(toggled["enabled"])
+        self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
+
     def test_queue_worker_count_defaults_and_is_bounded(self):
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(self.api.configured_queue_worker_count(), 1)
