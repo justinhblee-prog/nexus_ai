@@ -1791,4 +1791,18 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   [/^진행 (\d+)%$/, percent=>`進行状況 ${percent}%`]
  );
 
+ // Studio timeline duration fitting and stale-project guards.
+ dictionaries.en["프로젝트가 변경되어 업로드한 미디어를 적용하지 않았습니다."]="The project changed, so the uploaded media was not applied.";
+ dictionaries.ja["프로젝트가 변경되어 업로드한 미디어를 적용하지 않았습니다."]="プロジェクトが変更されたため、アップロードしたメディアを適用しませんでした。";
+ dictionaries.en["프로젝트가 변경되어 더빙 결과를 적용하지 않았습니다."]="The project changed, so the dubbing result was not applied.";
+ dictionaries.ja["프로젝트가 변경되어 더빙 결과를 적용하지 않았습니다."]="プロジェクトが変更されたため、吹き替え結果を適用しませんでした。";
+ dictionaries.en["타임라인 길이가 최대 10분을 넘습니다. 클립이나 자막 구간을 줄인 뒤 다시 시도하세요."]="The timeline is longer than the 10-minute limit. Shorten clips or subtitle cues and try again.";
+ dictionaries.ja["타임라인 길이가 최대 10분을 넘습니다. 클립이나 자막 구간을 줄인 뒤 다시 시도하세요."]="タイムラインの長さが最大10分を超えています。クリップまたは字幕区間を短くしてから再試行してください。";
+ dictionaries.en["자막 구간 시간이 올바르지 않습니다. 종료 시간이 시작 시간보다 커야 합니다."]="Invalid subtitle timing. The end time must be greater than the start time.";
+ dictionaries.ja["자막 구간 시간이 올바르지 않습니다. 종료 시간이 시작 시간보다 커야 합니다."]="字幕区間の時間が正しくありません。終了時間は開始時間より後にしてください。";
+ dictionaries.en["프로젝트 저장 응답을 확인할 수 없습니다."]="Could not confirm the project save response.";
+ dictionaries.ja["프로젝트 저장 응답을 확인할 수 없습니다."]="プロジェクト保存の応答を確認できませんでした。";
+ dictionaries.en["자막 구문 분석기를 불러오지 못했습니다."]="Could not load the subtitle parser.";
+ dictionaries.ja["자막 구문 분석기를 불러오지 못했습니다."]="字幕パーサーを読み込めませんでした。";
+
 })();
