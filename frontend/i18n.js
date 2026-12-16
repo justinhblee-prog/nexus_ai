@@ -1378,6 +1378,8 @@ dictionaries.en["비즈니스·금융"] = "Business & Finance";
 dictionaries.ja["비즈니스·금융"] = "ビジネス・金融";
 dictionaries.en["자동차"] = "Automotive";
 dictionaries.ja["자동차"] = "自動車";
+dictionaries.en["음악·오디오"] = "Music & Audio";
+dictionaries.ja["음악·오디오"] = "音楽・オーディオ";
 
 // Locale-aware count units and Korean-source map accessibility labels.
 dictionaries.en["개국"] = "markets";
