@@ -1,3 +1,15 @@
+## NEXUS-WORKSPACE-LOCALIZATION-COVERAGE-20261216
+
+- **Status: IMPLEMENTED_UNVERIFIED — local tests passed; GitHub push blocked before exact-head CI.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, based on verified head `8bcf62ccbcff82da006f95b1aac3ea9bb2cdf8cc`.
+- **Local commit:** `dedced0d3c2a304dbe5b0387bb32a997b838016f` — added EN/JA dictionary entries for 39 remaining workspace empty, status, metric, and error-copy strings (including `조회수`, `구독자 수`, `구독자 순증`, `콘텐츠 누적`, `영상 제작 중`, `실패 · 확인 필요`, `연결 가능`, `운영자 설정 필요`, `연동 준비 중`, `실제 데이터로 돌아가기`, `현재 검토할 콘텐츠가 없습니다.`, `현재 실제 데이터가 관측된 시장이 없습니다.`, `현재 확인 가능한 트렌드 신호가 없습니다. 실제 데이터를 임의로 채우지 않습니다.`, `Creator Inbox 신규 전달은 운영자 설정과 TikTok 앱 권한 확인이 끝날 때까지 비활성화되어 있습니다.`).
+- **Dynamic patterns:** added EN/JA translation patterns for error/status prefixes `제작 시작 검토 실패:`, `트렌드 검토 실패:`, `제작 시작 승인 요청을 불러오지 못했습니다:`, `트렌드 승인 요청을 불러오지 못했습니다:`, `QA 오류 `.
+- **Regression test:** `tests/test_workspace_localization_coverage.py` asserts each new source string exists in `workspace.html` with matching EN/JA translations, and that both locale dynamic patterns are registered.
+- **Local verification (this workspace):** `python -m unittest discover -s tests -p "test_*.py"` — 1,351 tests OK; `node --check frontend/i18n.js` — OK; Node runtime check confirmed EN/JA translations for literals and dynamic prefixes, with KO unchanged.
+- **Blocker:** GitHub writes are currently denied for this session's token: `git push` returned HTTP 403 (`Permission to justinhblee-prog/nexus_ai.git denied to justinhblee-prog.`) and a PR body PATCH returned HTTP 403 `Resource not accessible by integration`. No remote commit, PR update, or exact-head CI run exists for `dedced0d`. Retry push when GitHub write access is restored, then verify CI.
+- **Safety:** no merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, force-push, or history rewrite.
+
+---
+
 ## NEXUS-CUMULATIVE-MUSIC-STUDIO-ACCEPTANCE-20261216
 
 - **Status: VERIFIED — exact code/test HEAD passed the full selected CI matrix.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, cumulative candidate over the approved global-map and multilingual audience-interest stack.
