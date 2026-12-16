@@ -1,3 +1,17 @@
+## NEXUS-CUMULATIVE-MUSIC-STUDIO-ACCEPTANCE-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed the selected full CI matrix.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, cumulative candidate over PR #206 and its approved audience-interest stack.
+- **Exact code/test HEAD:** `ae63db3287695bce959deaf4adf3d7575c5b8738`.
+- **NEXUS validation** run `49729607922`: **SUCCESS** — **1,345 Python tests passed** and frontend syntax passed.
+- **NEXUS UI/runtime** run `49729607919`: **SUCCESS** — browser interaction suites passed; production runtime image built; real MP4 render/inspection integration passed; Windows encrypted backup and isolated restore passed. Desktop/mobile screenshot artifact: `16967358216`.
+- **Graphify Local Knowledge Graph Validation** run `49729607930`: **SUCCESS**.
+- **Integration findings:** PR #206 already carried byte-identical subtitle/encoder implementation and regression tests from PR #191, plus the Studio media-bin API/UI and lifecycle coverage. Avoided duplicate code-porting; added the missing current-contract UI regression tests, locale-aware media size formatting, locale-change refresh, and complete Japanese media-bin loading/error/preview translations.
+- **Test correction:** the first added static UI test used obsolete names and copy from the earlier media-bin implementation. CI exposed the mismatch; the test was aligned to the current implementation, and the final exact code/test HEAD passed.
+- **Vercel:** no deployment attempted. Existing Vercel status is the known deployment-rate cap, not a code-test failure; no retry or paid upgrade.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, force-push, or history rewrite.
+
+---
+
 ## NEXUS-INTEGRATED-STUDIO-RUNTIME-ON-MUSIC-APPROVAL-20261216
 
 - **Status: Draft integration candidate; exact-head CI pending.** PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, stacked on PR #206 head `1ee3a46eca7a9f7a73362685e2bfcc561f451bb1`.
