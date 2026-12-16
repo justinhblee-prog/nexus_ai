@@ -1028,12 +1028,13 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
             ("family_parenting", "가족·육아"),
             ("business_finance", "비즈니스·금융"),
             ("automotive", "자동차"),
+            ("music_audio", "음악·오디오"),
         ):
             with self.subTest(category=category_id):
                 self.assertIn(f'{category_id}: "{korean_label}"', self.js)
                 self.assertIn(korean_label, self.i18n)
         dictionaries = parse_locale_dictionaries(self.i18n)
-        for korean_label in ("영화·애니·TV", "가족·육아", "비즈니스·금융", "자동차"):
+        for korean_label in ("영화·애니·TV", "가족·육아", "비즈니스·금융", "자동차", "음악·오디오"):
             with self.subTest(label=korean_label):
                 self.assertIn(korean_label, dictionaries["en"])
                 self.assertIn(korean_label, dictionaries["ja"])
