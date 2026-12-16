@@ -625,10 +625,77 @@ try {
       }
     }
   }
+  // 2026-12-17 release brief: four selectable themes, five core menus, the
+  // AI Studio bridge and the Naver Blog SEO package must work on the same page.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+  const coreMenus = await page.$$eval(".nav [data-menu]", nodes => nodes.map(node => node.dataset.menu));
+  if (coreMenus.join(",") !== "intelligence,studio,approve,insights,setup") {
+    throw new Error("Workspace did not expose the five core menus in work order: " + coreMenus.join(","));
+  }
+  const navDestinations = await page.$$eval(".nav [data-view]", nodes => nodes.map(node => node.dataset.view));
+  if (navDestinations.length !== 8) throw new Error("Workspace navigation lost a legacy destination: " + navDestinations.join(","));
+  const themeNames = await page.$$eval("[data-theme-choice]", nodes => nodes.map(node => node.dataset.themeChoice));
+  if (themeNames.join(",") !== "modern-dark,clean-light,warm-amber,deep-blue") {
+    throw new Error("Theme selector does not expose the four requested themes: " + themeNames.join(","));
+  }
+  for (const [theme, background, accent] of [
+    ["modern-dark", "#121417", "#34d399"],
+    ["clean-light", "#f8fafc", "#4f46e5"],
+    ["warm-amber", "#1b1917", "#f0b23f"],
+    ["deep-blue", "#050811", "#4d8dff"]
+  ]) {
+    await page.locator('[data-theme-choice="' + theme + '"]').click();
+    await page.waitForFunction(value => document.documentElement.dataset.nexusTheme === value, theme);
+    const applied = await page.evaluate(() => ({
+      surface: getComputedStyle(document.documentElement).getPropertyValue("--bg").trim(),
+      accent: getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      stored: window.localStorage.getItem("nexus-theme")
+    }));
+    if (applied.surface !== background || applied.accent.toLowerCase() !== accent || applied.stored !== theme) {
+      throw new Error("Theme " + theme + " did not apply and persist: " + JSON.stringify(applied));
+    }
+  }
+  await page.locator('[data-theme-choice="modern-dark"]').click();
+  for (const [menu, view] of [["studio", "view-studio"], ["approve", "view-review"], ["insights", "view-analytics"], ["setup", "view-settings"], ["intelligence", "view-dashboard"]]) {
+    await page.locator('.nav [data-menu="' + menu + '"]').click();
+    await page.waitForFunction(target => document.querySelector("#" + target)?.classList.contains("active"), view);
+    const groupState = await page.locator('.nav [data-menu="' + menu + '"]').evaluate(node => node.classList.contains("is-group-active"));
+    if (!groupState) throw new Error("Core menu did not stay highlighted: " + menu);
+  }
+  // AI Studio bridge: an unreachable server degrades to the sample preview without errors.
+  await page.route("http://127.0.0.1:8000/**", route => route.abort());
+  await page.locator('.nav [data-menu="studio"]').click();
+  await page.locator("#ai-studio-workspace").fill("nexus-studio");
+  await page.locator("#ai-studio-load").click();
+  await page.waitForFunction(() => document.querySelectorAll("#ai-studio-assets .ai-studio-sample-tag").length === 3, null, { timeout: 20000 });
+  if (!(await page.locator("#ai-studio-status").innerText()).includes("샘플")) {
+    throw new Error("AI Studio offline fallback did not explain the sample preview");
+  }
+  // Naver Blog SEO package from the studio material.
+  await page.locator("#topic").fill("AI 크리에이터 트렌드");
+  await page.locator("#studio-title").fill("AI 크리에이터 트렌드 정리");
+  await page.locator("#studio-script").fill("Hook\nAI 크리에이터 시장이 빠르게 커지고 있습니다.\n\nBody\n국내외 크리에이터가 같은 도구를 씁니다. 편집 자동화가 핵심입니다.");
+  await page.locator("#studio-scenes").fill("장면 1 · 오프닝 / 시장 그래프\n장면 2 · 핵심 설명 / 편집 자동화 화면");
+  await page.locator("#naver-blog-generate").click();
+  await page.waitForFunction(() => document.querySelectorAll("#naver-blog-result .naver-title").length >= 3);
+  const naverState = await page.evaluate(() => ({
+    titles: [...document.querySelectorAll("#naver-blog-result .naver-title b")].map(node => node.textContent.trim()),
+    hashtags: document.querySelectorAll("#naver-blog-result .naver-hashtag").length,
+    sections: document.querySelectorAll("#naver-blog-result .naver-section").length,
+    exportTitles: document.querySelectorAll("#naver-blog-export-result .naver-title").length
+  }));
+  if (naverState.titles.some(title => Array.from(title).length > 32) || naverState.hashtags < 10 || naverState.hashtags > 15 ||
+      naverState.sections < 3 || naverState.exportTitles < 3) {
+    throw new Error("Naver Blog SEO package is incomplete: " + JSON.stringify(naverState));
+  }
+  await page.locator('[data-view="dashboard"]').click();
+
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
   }
-  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", privateMediaLifecycle: "passed", privateMediaUpload: "passed", mobileMarketLayout: "passed" }, null, 2));
+  process.stdout.write(JSON.stringify({ result: "passed", marketCountries: 4, responsiveViewports: viewportChecks, trendToStudio: "passed", liveStoryboard: "passed", voicePreviewApi: "passed", privateMediaLifecycle: "passed", privateMediaUpload: "passed", mobileMarketLayout: "passed", coreMenus: coreMenus.join(","), themes: themeNames, aiStudioOfflineFallback: "passed", naverBlogPackage: naverState }, null, 2));
 } finally {
   await browser.close();
 }
