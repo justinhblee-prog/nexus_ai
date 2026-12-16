@@ -345,6 +345,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.close()
         self.assertIn("youtube_video_id", columns)
         self.assertIn("privacy_status", columns)
+        self.assertIn("upload_claimed_at", columns)
 
     def test_concurrent_connections_cannot_claim_the_same_queue_item(self):
         self.api.enqueue_topic("Future Leak | one shared queue item", source="test")

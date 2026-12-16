@@ -4,7 +4,7 @@ import plotly.express as px
 import sqlite3, os
 from streamlit_auth import auth_enabled, is_auth_configured, verify_streamlit_password
 from audit_log import safe_record_event as record_event
-from review_workflow import claim_upload, job_deletable, final_qa_gate, upload_result_stage
+from review_workflow import claim_upload, job_deletable, final_qa_gate, recover_stale_uploads, upload_result_stage
 from upload_safety import evaluate_private_upload
 from video_qa import validate_video
 from datetime import datetime, timedelta
@@ -34,9 +34,27 @@ if auth_enabled():
         st.stop()
 
 # Reuse the FastAPI-owned durable queue; do not render inside Streamlit callbacks.
-from api_server import enqueue_job_regeneration, enqueue_topic, init_app_db
+from api_server import enqueue_job_regeneration, enqueue_topic, get_db, init_app_db
 from fastapi import HTTPException
 init_app_db()
+
+
+def recover_interrupted_uploads():
+    """Quarantine uploads left in flight by a previous Streamlit process."""
+    conn = get_db()
+    try:
+        recovered = recover_stale_uploads(conn)
+        conn.commit()
+    finally:
+        conn.close()
+    for job_id in recovered:
+        record_event("upload.stuck_claim_quarantined", entity_type="pipeline_job", entity_id=job_id,
+                     payload={"reason": "stale_upload_claim", "source": "streamlit",
+                              "target_stage": "업로드 상태 확인 필요"})
+    return recovered
+
+
+recover_interrupted_uploads()
 
 st.markdown("""
 <style>
@@ -382,7 +400,7 @@ with t3:
                                          payload={"channel": ch_n, "video_id": video_id,
                                                   "privacy_status": privacy_status, "source": "streamlit"})
                             conn.execute(
-                                "UPDATE pipeline_jobs SET title=?, stage=?, youtube_video_id=?, privacy_status=? WHERE id=?",
+                                "UPDATE pipeline_jobs SET title=?, stage=?, youtube_video_id=?, privacy_status=?, upload_claimed_at=NULL WHERE id=?",
                                 (et, upload_result_stage(ok, privacy_unverified), video_id, privacy_status, int(jb["id"])),
                             )
                             conn.commit()

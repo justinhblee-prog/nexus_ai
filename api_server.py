@@ -27,7 +27,7 @@ from audit_log import safe_record_event as record_event, list_events, get_ops_me
 from video_qa import validate_video
 from upload_safety import parse_upload_result
 from script_templates import split_manual_script
-from review_workflow import claim_upload, upload_result_stage
+from review_workflow import claim_upload, recover_stale_uploads, upload_result_stage
 from platform_delivery_store import (
     DeliverySessionConflict,
     create_delivery_session,
@@ -3095,6 +3095,33 @@ def hosted_production_plan(workspace_id: str, req: HostedProductionPlanReq, requ
         _hosted_rest_error(exc)
 
 
+APPROVAL_PENDING_JOB_STAGE = "production_approval_pending"
+QUEUED_FOR_RENDER_STATUS = "queued_for_render"
+
+
+def reconcile_batch_execution_status(stored_status, job_stages=None):
+    """Report the live approval state instead of a stale stored batch status.
+
+    ``shorts_production_batches.status`` is written once when the batch is
+    created, while editor jobs sit in ``production_approval_pending`` until a
+    separate production-start decision. Replaying that batch with the same
+    idempotency key must not report the stored value when the jobs say
+    otherwise. When the live stages cannot be read, the stored status stands.
+    """
+    stages = [str(stage) for stage in (job_stages or []) if stage]
+    requiring_approval = sum(1 for stage in stages if stage == APPROVAL_PENDING_JOB_STAGE)
+    if requiring_approval:
+        return APPROVAL_PENDING_JOB_STAGE, requiring_approval
+    if stored_status == APPROVAL_PENDING_JOB_STAGE:
+        # Nothing is waiting for approval any more; a stale approval-pending
+        # batch must not keep reading as approval-pending.
+        if QUEUED_FOR_RENDER_STATUS in stages:
+            return QUEUED_FOR_RENDER_STATUS, 0
+        if stages:
+            return stored_status, 0
+    return stored_status or QUEUED_FOR_RENDER_STATUS, 0
+
+
 @app.post("/api/hosted/workspaces/{workspace_id}/production-batches")
 def hosted_create_production_batch(
     workspace_id: str, req: HostedProductionBatchReq, request: Request
@@ -3252,17 +3279,32 @@ def hosted_generate_production_batch(
         }) or []
         if existing:
             saved = existing[0]
+            stored_status = saved.get("status") or QUEUED_FOR_RENDER_STATUS
+            job_ids = [str(job_id) for job_id in (saved.get("job_ids") or []) if job_id]
+            job_stages = None
+            if job_ids:
+                job_rows = client.select("shorts_jobs", {
+                    "select": "job_id,stage",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": "in.(" + ",".join(job_ids) + ")",
+                }) or []
+                job_stages = [row.get("stage") for row in job_rows]
+            execution_status, jobs_requiring_approval = reconcile_batch_execution_status(
+                stored_status, job_stages
+            )
             return {
                 "batch": {
                     "batch_id": saved["batch_id"],
                     "job_ids": saved.get("job_ids") or [],
                     "job_count": saved.get("job_count") or 0,
                     "variant_count": saved.get("variant_count") or 0,
-                    "status": saved.get("status") or "queued_for_render",
+                    "status": execution_status,
+                    "stored_status": stored_status,
                     "idempotent_replay": True,
                 },
                 "plan": saved.get("plan") or {},
-                "execution_status": saved.get("status") or "queued_for_render",
+                "execution_status": execution_status,
+                "jobs_requiring_approval": jobs_requiring_approval,
                 "publishing_status": "requires_human_approval",
                 "generation": {"provider": "existing_batch", "reused": True},
             }
@@ -4599,6 +4641,7 @@ def init_app_db():
             stage TEXT NOT NULL DEFAULT '최종컨펌 대기',
             youtube_video_id TEXT,
             privacy_status TEXT,
+            upload_claimed_at INTEGER,
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_pipeline_jobs_created
@@ -4656,6 +4699,8 @@ def init_app_db():
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN youtube_video_id TEXT")
     if "privacy_status" not in pipeline_columns:
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN privacy_status TEXT")
+    if "upload_claimed_at" not in pipeline_columns:
+        db.execute("ALTER TABLE pipeline_jobs ADD COLUMN upload_claimed_at INTEGER")
     db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
     initialize_delivery_session_schema(db)
     db.commit()
@@ -5263,6 +5308,11 @@ def startup_event():
         "Delivery-session startup reconciliation checked=%s invalidated=%s",
         recovery["checked"], recovery["invalidated"],
     )
+    stuck_uploads = reconcile_stale_uploads()
+    if stuck_uploads:
+        logger.warning(
+            "Interrupted upload claims quarantined for operator review ids=%s", stuck_uploads,
+        )
     radar_db = trend_radar.init_radar_db()
     radar_db.close()
     threading.Thread(
@@ -5688,6 +5738,29 @@ def reconcile_pending_delivery_sessions():
         db.close()
 
 
+def reconcile_stale_uploads():
+    """Quarantine upload claims that a restarted local app can no longer own.
+
+    A local upload that was interrupted leaves the job in ``업로드 진행 중``
+    forever, which blocks both upload and delete. Recovery moves it to
+    ``업로드 상태 확인 필요`` so an operator checks the provider first: the job is
+    never re-uploaded automatically and never deleted.
+    """
+    db = get_db()
+    try:
+        recovered = recover_stale_uploads(db)
+        db.commit()
+    finally:
+        db.close()
+    for job_id in recovered:
+        record_event(
+            "upload.stuck_claim_quarantined", entity_type="pipeline_job",
+            entity_id=job_id,
+            payload={"reason": "stale_upload_claim", "target_stage": "업로드 상태 확인 필요"},
+        )
+    return recovered
+
+
 @app.post("/api/delivery-sessions")
 def create_platform_delivery_session(req: DeliverySessionCreateReq):
     """Create an immutable local delivery plan; never contact a provider."""
@@ -5861,7 +5934,7 @@ def approve_job(job_id: int):
     db = get_db()
     try:
         db.execute(
-            "UPDATE pipeline_jobs SET stage=?, youtube_video_id=?, privacy_status=? WHERE id=?",
+            "UPDATE pipeline_jobs SET stage=?, youtube_video_id=?, privacy_status=?, upload_claimed_at=NULL WHERE id=?",
             (upload_result_stage(ok, privacy_unverified), video_id, privacy_status, job_id),
         )
         db.commit()

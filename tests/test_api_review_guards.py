@@ -269,6 +269,37 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(self._stage(4), "업로드 진행 중")
         self.assertEqual(self._stage(5), "재제작 대기")
 
+    def test_startup_recovery_quarantines_interrupted_uploads_and_keeps_them_undeletable(self):
+        # Job 4 was left in flight by a previous local process (claim before the
+        # restart); startup recovery must quarantine it without re-uploading.
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET upload_claimed_at=? WHERE id=4", (1,))
+            db.commit()
+        finally:
+            db.close()
+        with patch.object(self.api.yt_uploader, "upload_to_youtube", create=True) as upload:
+            recovered = self.api.reconcile_stale_uploads()
+        self.assertEqual(recovered, [4])
+        self.assertEqual(self._stage(4), "업로드 상태 확인 필요")
+        upload.assert_not_called()
+        # The quarantined job stays reviewable and no longer blocks a delete.
+        with self.assertRaises(HTTPException) as approving:
+            self.api.approve_job(4)
+        self.assertEqual(approving.exception.status_code, 409)
+        self.assertEqual(self.api.delete_job(4)["ok"], True)
+
+    def test_startup_recovery_leaves_a_fresh_upload_claim_running(self):
+        import time as _time
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET upload_claimed_at=? WHERE id=4", (int(_time.time()),))
+            db.commit()
+        finally:
+            db.close()
+        self.assertEqual(self.api.reconcile_stale_uploads(), [])
+        self.assertEqual(self._stage(4), "업로드 진행 중")
+
     def _bind_review_video(self, job_id, name, content=b"x" * 2048):
         os.makedirs("output", exist_ok=True)
         path = os.path.join("output", name)
