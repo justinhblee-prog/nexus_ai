@@ -1,36 +1,39 @@
-# nexus_ai 다음 주기 인수인계 (2026-12-16, 3번째 주기)
+# nexus_ai 다음 주기 인수인계 (2026-12-16, 4번째 주기)
 
 ## 현재 상태
 - 저장소: `justinhblee-prog/nexus_ai`
-- 로컬 작업 브랜치: `work/nexus-207`(현재 `6821ad90`). 원격 브랜치 `feat/nexus-integrated-studio-subtitle-runtime-20261216`(PR #207, Draft/Open/Unmerged)로 fast-forward push 완료했습니다.
-- 원격 head: `6821ad90`. 원격 브랜치에는 이전 remote head `8bcf62cc` 위에 `dedced0d`, `4540e259`, `6821ad90` 3개 커밋이 올라가 있습니다.
-- **워크플로 파일 권한 제약**: GitHub App 연결에 `workflows` 권한이 없어 `.github/workflows/nexus-ui-checks.yml` 1줄 변경(`node --check frontend/studio-cue-state.js`)이 포함된 푸시가 거부되었습니다. 그래서 푸시한 체인에서는 이 워크플로 파일 변경만 제외했고, 해당 변경을 포함한 전체 트리는 로컬 브랜치 `backup/workflow-change`(`7dc1a175`)에 보존했습니다. 사용자가 GitHub 연결에서 workflows 쓰기 권한을 열면 이 줄을 다시 반영해 주세요.
+- 로컬 작업 브랜치: `work/nexus-207`. 원격 브랜치 `feat/nexus-integrated-studio-subtitle-runtime-20261216`(PR #207, Draft/Open/Unmerged)로 fast-forward push 완료했습니다.
+- 이번 주기 애플리케이션/테스트 커밋: `c7663c4b`(원격 head). 이 문서와 ledger를 기록하는 문서 전용 커밋이 그 뒤에 올라갑니다.
+- **워크플로 파일 권한 제약(재확인)**: 이번 주기에도 `.github/workflows/nexus-ui-checks.yml` 1줄 변경(`node --check frontend/studio-cue-state.js`)을 포함한 푸시가 `without workflows permission`으로 거부되었습니다. 해당 줄이 포함된 최신 트리는 로컬 브랜치 `backup/workflow-change-c7663c4b`(`a7a8f27e`)에 보존했고, 이전 주기의 `backup/workflow-change`(`7dc1a175`)도 유지합니다. GitHub 연결에 workflows 쓰기 권한이 열리면 그 줄을 반영해 주세요.
 - 로컬 테스트 환경: `/workspace/.venv-nexus` (Python 3.12, requirements 설치됨), Node `/workspace/tmp/node-v22.14.0-linux-x64/bin/node`, `TMPDIR=/workspace/.tmp` 필수(/가 tmpfs 1M).
-- 로컬 검증: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → **1,376 tests OK** (이번 주기 시작 baseline 1,359). `node --check frontend/i18n.js`, `frontend/studio-cue-state.js`, `workspace.html` inline script 모두 통과.
+- 로컬 검증: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → **1,380 tests OK** (이번 주기 시작 baseline 1,376). `node --check` on `frontend/i18n.js`, `frontend/studio-cue-state.js`, `workspace.html` inline script 모두 통과.
+- exact-head CI (`c7663c4b`): NEXUS validation run `49747765592` SUCCESS(1,380 Python tests + frontend syntax), NEXUS UI/runtime run `49747765541` SUCCESS(validate, real MP4 render integration, Windows encrypted backup/isolated restore), Graphify run `49747765623` SUCCESS. push-event runs `49747757481`, `49747757704` SUCCESS.
 
-## 이번 주기 완료
-1. **대시보드·검토 카드 메타 한 줄 KO/EN/JA 패턴 보완 (이전 주기 우선순위 1)**
-   - `frontend/i18n.js`: ` · `로 합쳐진 단일 텍스트 노드용 EN/JA 패턴 추가. 검토 카드 `<stage> · 최종 승인 대기`(+ ` · 요청자 본인 승인 금지`), 출처 순위 메타(`출처 내 순위`, `출처 내 상대순위`, `원천 점수`, `동일 출처 성장`, `출처 순위`, `이전 수집 데이터(출처 갱신 실패)` + 전체 조합 줄), `연결됨 N개`, `연결 계정 N개`, 예약 메타(`<date> · 예약 실행 대기/중/완료/실패 · 워커 비활성`, `<date> · 취소됨`), 스냅샷 저장 상태, 채널/계정 메타, 시장 목록 수(`개 시장`, `개 출처`, `개국`, 성장 비교, 관측 수), 신선도 줄(provenance · scan · time), 승인 감사 라벨, 위임 범위/만료 줄, TikTok 전달 메타, 파이프라인 카운트, 작업 이벤트 QA/시도/진행/메타 줄.
-   - `tests/test_workspace_dynamic_localization.py`: 실제 `frontend/i18n.js` Node 실행으로 조합 메타 42건 EN/JA 렌더링 + KO 원문 유지 + 소스 프래그먼트 + 가드 문구 사전 확인.
-2. **`studio-dub-generate` 미저장 자막 편집 가드 (이전 주기 우선순위 2)**
-   - `workspace.html`: 더빙 생성 전 `studioCueRowsDirty()` 확인 후 기존 확인 문구로 중단/계속 선택. 취소 시 편집 내용 유지 및 상태 문구 표시(EN/JA 번역 포함). 오류 복구 시 이전 캡션 트랙 선택/`studio-caption-language`/큐 행 복원.
-3. **이슈 #54 타임라인·자막·더빙 추가 품질 수정 (우선순위 3)**
-   - SRT/VTT 내보내기가 저장된 트랙 큐 대신 화면의 미저장 편집 초안을 내보내도록 `studioCueRowsForExport` 도입.
-   - 다른 Studio 프로젝트로 전환(`loadStudioProject`) 시 미저장 자막 편집이 있으면 확인.
-   - 로컬 WhisperX ASR: 기존 확인 문구를 `studioMediaText`로 번역 적용, 미저장 편집 포함 확인, 감지 언어의 기존 트랙을 재사용할 때 그 트랙의 기존 큐를 덮어쓰기 전에 별도 확인(취소 시 유지).
-   - `tests/test_studio_timeline_commands.py`(신규): `apply_timeline_command` 계약 테스트 11건(move/trim/split/delete, rate 스케일 분할, 반복 분할, 경계/중복 ID/길이 초과/잘못된 명령 거부).
-   - `tests/test_hosted_studio_project_api.py`: 오래된 `expected_revision` 타임라인 명령이 저장 전 HTTP 409로 거부되는 테스트 추가.
-   - `tests/test_studio_cue_state.py`: 더빙 가드 순서/복구, 내보내기 초안, 프로젝트 전환/ASR 가드 배선 검증.
+## 이번 주기 완료 (4번째 주기)
+1. **미저장 자막 편집 판정을 서버 저장 스냅샷 기준으로 변경**
+   - `frontend/studio-cue-state.js`: `captionCueSnapshot(tracks)` 추가 — 언어별 첫 caption 트랙의 큐를 detached 사본으로 캡처(원본 트랙을 나중에 바꿔도 영향 없음).
+   - `workspace.html`: `studioCueRowsDirty()`가 in-memory caption track이 아니라 마지막으로 불러오거나 저장에 성공한 revision의 `studioSavedCues[언어]`와 화면 초안을 비교합니다. 큐 추가/삭제/가져오기/실패한 저장처럼 in-memory track만 먼저 바뀌던 경로에서 dirty가 false로 돌아가 가드가 우회되고 전환·재로드·클립 명령 시 편집이 사라지던 결함을 수정했습니다.
+   - `rememberStudioSavedCues`는 프로젝트 로드, 저장 성공, 타임라인 명령 성공 뒤에만 갱신합니다. 트랙 전환에서 버리기를 확인하면 `restoreStudioSavedCues`로 in-memory track도 스냅샷으로 되돌립니다.
+2. **SRT/VTT 가져오기·트랙 추가 가드**
+   - 가져오기 시 기존 구간 또는 미저장 편집이 있으면 교체 확인, 취소하면 기존 자막 유지 + 상태 문구 표시. 파일을 읽는 동안 프로젝트/언어가 바뀌면 적용하지 않고 오류를 표시합니다.
+   - `언어 트랙 추가` 버튼은 `syncStudioCueDrafts()`로 미저장 편집을 보존한 뒤 다시 그립니다.
+3. **다른 편집 경로의 초안 보존과 stale 응답 가드**
+   - 타임라인 클립 명령(move/trim/split/delete)이 미저장 자막 초안을 덮어쓰지 않고 명령 결과 위에 다시 적용합니다.
+   - 미디어 업로드는 시작 시 초안을 동기화해 실패 시 복원본에 포함합니다. 같은 프로젝트를 다시 클릭해도 미저장 편집이 있으면 확인합니다.
+   - `loadStudioProject`에 `studioProjectLoadRequestId` stale 응답 무시, 저장·명령 응답의 프로젝트/워크스페이스 변경 가드 추가. 새 프로젝트 생성 시 자막 언어 선택을 `ko`로 초기화.
+4. 새 안내 문구 KO/EN/JA 사전 추가 및 테스트
+   - `tests/test_studio_cue_state.py`: `captionCueSnapshot` detached 사본·언어 우선순위, add→dirty→save→clean→edit→dirty→restore 시나리오 Node 실행, 가져오기/트랙 추가/업로드/클립 명령/재로드 가드 마커.
+   - `tests/test_workspace_dynamic_localization.py`: 새 가드 문구 EN/JA 및 `가져오기 실패: 프로젝트가 변경되어 자막을 가져오지 않았습니다.` 조합 렌더링 검증.
 
-## 다음 우선순위 작업
-1. PR #207 exact-head CI(NEXUS validation, NEXUS UI/runtime, Graphify) 결과를 확인하고 실패 시 수정·재푸시. 통과 결과는 PR #207 본문과 이 문서/ledger에 기록.
-2. 남은 KO/EN/JA 감사 항목(마이크로 범위):
-   - 작업 카드 메타 `<stage code> · <date>`의 날짜(`오전/오후`)와 `region · source_name`처럼 동적 데이터 조각은 여전히 원문 유지(내부 코드/고유명사라 번역 대상에서 제외한 기존 방침).
-   - 데모 데이터 주제 문자열(`모바일 커머스 경험`, `지속가능 소비`)과 워드클라우드 불용어 목록은 UI 문구가 아니므로 번역 제외 유지.
-3. 외부 한도/체크(코드 문제 아님으로 계속 구분 기록): Vercel 무료 일일 100배포 한도(HTTP 402 `api-deployments-free-per-day`), Cloudflare Workers Builds 실패(Wrangler 설정 없음).
-4. 인증된 실제 세션 수동 acceptance(호스팅 Studio 저장/재불러오기·비공개 미디어 수명주기, Global Intelligence 400 재현, Windows/Ollama/WhisperX/Qwen3-TTS 기기 검증, 명시적으로 허용된 비공개 전용 YouTube E2E).
+## 판정: 내부 작업 완료 · 외부/수동 검증 대기
+- open issue(#54, #24, #2, #3, #4)와 open Draft PR(#207 포함)을 재조회하고 이번 주기 Studio 편집 경로를 점검한 결과, 누적 후보(#207)에서 외부 한도/권한/수동 실기기 검증 외에 추가로 개발·수정할 내부 결함은 이번 주기 수정분 외에 확인되지 않았습니다. **내부 작업 완료 · 외부/수동 검증 대기** 상태이므로 메인에서 5분 주기를 일시정지해도 됩니다.
+- 남은 항목은 모두 외부 한도/사용자 조치입니다.
+  1. GitHub 연결 `workflows` 쓰기 권한(워크플로 1줄 반영) — 위 제약 참조.
+  2. Vercel 무료 일일 100배포 한도(HTTP 402 `api-deployments-free-per-day`), Cloudflare Workers Builds(Wrangler 설정 없음).
+  3. 인증된 실제 세션 수동 acceptance(호스팅 Studio 저장/재불러오기·비공개 미디어 수명주기, Global Intelligence 400 재현, Windows/Ollama/WhisperX/Qwen3-TTS 기기 검증, 명시적으로 허용된 비공개 전용 YouTube E2E).
+  4. Owner 승인 live Supabase 마이그레이션 적용 및 별도 승인 trend-worker 활성화.
 
 ## 안전 규칙 (AGENTS.md / 이슈 #24)
 - main 직접 수정·PR merge·Production 배포·live Supabase 변경·worker activation·실제 업로드·유료 API/인프라 호출 금지.
 - 모든 PR Draft/Open/Unmerged 유지, force-push/history rewrite 금지.
-- 실행하지 않은 테스트/CI를 통과했다고 기록하지 않음. 로컬 테스트는 통과했지만 exact-head CI 결과는 push 후 확인하여 PR #207 본문에 기록.
+- 실행하지 않은 테스트/CI를 통과했다고 기록하지 않음. 로컬 테스트는 통과했고, push 후 exact-head CI 결과를 확인해 PR #207 본문에 기록합니다.
