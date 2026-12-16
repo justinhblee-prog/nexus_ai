@@ -212,7 +212,7 @@ class StudioCueStateHelperTests(unittest.TestCase):
             "function studioCueRowsDirty(){const cues=studioSavedCues[$('studio-caption-track').value||'ko']||[]",
             "if(result.project){activeStudioProject=result.project;rememberStudioSavedCues(activeStudioProject);",
             "activeStudioProject=result.project;rememberStudioSavedCues(activeStudioProject);renderStudioTimelineVisual();",
-            "if(activeStudioProjectJobId!==jobId||active.workspace_id!==workspaceId||activeStudioProject!==project)return false;activeStudioProject=result.project;rememberStudioSavedCues(activeStudioProject);",
+            "if(activeStudioProject!==project)return command?.type==='delete'?result.project:false;activeStudioProject=result.project;rememberStudioSavedCues(activeStudioProject);",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, workspace)
@@ -275,7 +275,7 @@ class StudioCueStateHelperTests(unittest.TestCase):
             "$('studio-caption-track-add').onclick=()=>{if(!activeStudioProjectEditable||!activeStudioProject)return;const language=$('studio-caption-track').value;syncStudioCueDrafts();syncStudioCaptionLanguageSelect(language);renderStudioCues();",
             "if(studioCueRowsDirty()){if(!window.confirm(studioMediaText('저장되지 않은 자막 수정은 취소됩니다. 계속할까요?'))){$('studio-caption-track').value=studioCaptionTrackLanguage;return}restoreStudioSavedCues(studioCaptionTrackLanguage)}syncStudioCaptionLanguageSelect(language);renderStudioCues()};",
             "!activeStudioProjectJobId)return;syncStudioCueDrafts();const button=$('studio-media-upload'),originalProject=",
-            "const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject,language=$('studio-caption-track').value||'ko',drafts=studioCueRowsDirty()?studioCueDrafts():null;",
+            "const jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject,previous=cloneStudioProject(studioLastSavedSnapshot||project),language=$('studio-caption-track').value||'ko',drafts=studioCueRowsDirty()?studioCueDrafts():null,deletedAssetId=",
             "if(drafts&&($('studio-caption-track').value||'ko')===language){const target=activeCaptionTrack(true);if(target)target.cues=drafts.map(draft=>({id:draft.id,start_ms:Number(draft.start_ms),end_ms:Number(draft.end_ms),text:String(draft.text||'').trim()}))}",
             "const requestId=++studioProjectLoadRequestId,workspaceId=active.workspace_id;",
             "if(requestId!==studioProjectLoadRequestId||workspaceId!==active.workspace_id)return;",
@@ -393,8 +393,8 @@ class StudioCueStateHelperTests(unittest.TestCase):
             "originalProject=JSON.parse(JSON.stringify(activeStudioProject)),jobId=activeStudioProjectJobId,workspaceId=active.workspace_id,project=activeStudioProject,stillCurrent=()=>activeStudioProjectJobId===jobId&&active.workspace_id===workspaceId&&activeStudioProject===project",
             "if(!stillCurrent())throw Error(studioMediaText('프로젝트가 변경되어 업로드한 미디어를 적용하지 않았습니다.'));",
             "const stale=!stillCurrent(),staleSave=saveAttempted&&stale;if(!stale){activeStudioProject=originalProject;",
-            "if(uploadedAssetId&&!staleSave)try{await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/jobs/'+encodeURIComponent(jobId)+'/studio-assets/'+encodeURIComponent(uploadedAssetId)",
-            "saveAttempted=true;if(!await saveStudioProject(false))throw Error('미디어는 업로드됐지만 프로젝트 저장에 실패했습니다.');",
+            "if(!staleSave)await cleanupUploaded()",
+            "saveAttempted=true;const projectSaved=await saveStudioProject(false);if(projectSaved===null){uploadedAssetId=null;return}if(!projectSaved)throw Error('미디어는 업로드됐지만 프로젝트 저장에 실패했습니다.');",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, upload)
@@ -406,7 +406,7 @@ class StudioCueStateHelperTests(unittest.TestCase):
             "if(!stillCurrent())throw staleProjectError();",
             "const stale=!stillCurrent(),staleSave=saveAttempted&&stale;if(!stale){activeStudioProject=originalProject;",
             "if(!staleSave)for(const assetId of assetIds)try{await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/jobs/'+encodeURIComponent(jobId)+'/studio-assets/'+encodeURIComponent(assetId)",
-            "saveAttempted=true;if(!await saveStudioProject(false))throw new Error('더빙 트랙 프로젝트 저장에 실패했습니다.');",
+            "saveAttempted=true;const projectSaved=await saveStudioProject(false);if(projectSaved===null){assetIds.length=0;return}if(!projectSaved)throw new Error('더빙 트랙 프로젝트 저장에 실패했습니다.');",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, dub)

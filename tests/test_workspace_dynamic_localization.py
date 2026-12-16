@@ -392,7 +392,7 @@ class WorkspaceDynamicLocalizationTests(unittest.TestCase):
             "'실제 저장 신호를 표시 중입니다. '",
             "'아직 저장된 트렌드 스캔이 없습니다. '",
             "'데이터 동기화 완료 · '+freshness",
-            "'타임라인 편집 저장 · REV '+activeStudioProject.revision",
+            "tr('타임라인 편집 저장')+' · REV '+activeStudioProject.revision",
             "'음성 생성 및 저장 중 · '",
             "'개 자막 구간 생성 · '",
             "'개 구간 가져옴 · 저장을 눌러 반영'",

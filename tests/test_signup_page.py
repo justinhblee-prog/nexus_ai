@@ -236,8 +236,9 @@ class HostedSignupPageContractTests(unittest.TestCase):
     def test_main_workspace_settings_exposes_account_and_channel_management(self):
         workspace = WORKSPACE.read_text(encoding="utf-8")
         self.assertIn('id="view-settings"', workspace)
-        self.assertIn("['settings','☷','Workspace Settings']", workspace)
-        self.assertIn("Workspace Settings", workspace)
+        # Navigation labels ship as Korean source copy and are localized by frontend/i18n.js.
+        self.assertIn("['settings','☷','워크스페이스 설정']", workspace)
+        self.assertIn("워크스페이스 설정", workspace)
         self.assertIn("계정 및 채널 관리", workspace)
         self.assertNotIn('href="/signup?manage=1"', workspace)
         self.assertIn('data-open-account-management', workspace)
