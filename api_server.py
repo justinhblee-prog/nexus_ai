@@ -5522,18 +5522,15 @@ def create_single(req: CreateReq):
 
 @app.post("/api/create-all")
 def create_all():
-    db = get_db()
-    try:
-        channels = db.execute("SELECT * FROM channels").fetchall()
-    finally:
-        db.close()
-    queued = 0
-    for ch in channels:
-        queued += enqueue_topic(
-            f"{ch['name']} | 오늘의 글로벌 핵심 트렌드",
-            source="api_create_all",
-        )
-    return {"ok": True, "queued": queued, "msg": f"전 채널 제작 요청 {queued}건을 내구성 큐에 등록했습니다."}
+    # This legacy bulk shortcut invents a generic topic for every channel and
+    # has no durable per-trend approval record. Keep it closed so it cannot
+    # bypass the mandatory first human approval gate.
+    return {
+        "ok": False,
+        "enabled": False,
+        "queued": 0,
+        "msg": "각 트렌드의 첫 사람 승인 후 제작을 시작해야 합니다.",
+    }
 
 @app.post("/api/queue")
 def save_queue(req: QueueReq):
