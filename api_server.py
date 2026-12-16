@@ -6177,7 +6177,15 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         except SupabaseRestError as exc:
             # The additive migration may not yet be installed in hosted Supabase.
             # Keep the dashboard available, but fail closed with no directional arcs.
-            if exc.status_code != 404:
+            # A confirmed missing-column response is also migration drift; do not
+            # hide unrelated PostgREST 400s such as malformed filters.
+            missing_relationship_column = (
+                exc.status_code == 400
+                and exc.provider_code in {"42703", "PGRST204"}
+                and exc.table == "public_trend_market_relationships"
+                and exc.operation == "GET"
+            )
+            if exc.status_code != 404 and not missing_relationship_column:
                 raise
         items = trend_data.get("items") or []
         rows = [{
