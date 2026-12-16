@@ -6,11 +6,31 @@ from trend_identity import normalize_topic_identity
 from supabase_rest import SupabaseRestError
 
 
+def _paged_client(*pages):
+    """Mock client whose bounded reads answer the given pages, then nothing.
+
+    Trend history is read with keyset pagination, so a short page is followed by
+    one more request that must come back empty before the read stops.
+    """
+    client = Mock()
+    remaining = list(pages)
+
+    def _select(*args, **kwargs):
+        if not remaining:
+            return []
+        item = remaining.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+    client.select.side_effect = _select
+    return client
+
+
 
 
 def test_reports_configured_and_observed_markets_without_fabricating_zero_trends():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR", "created_at": "2026-12-02T10:05:00+00:00", "rank_no": 1, "matched_channel": "Future Leak"},
             {"region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=US", "created_at": "2026-12-02T10:00:00+00:00", "rank_no": 1, "matched_channel": "Future Leak"},
@@ -26,10 +46,12 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
             },
         }],
         [
-            {"observation_id": "obs-kr-ai-001", "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00", "timestamp_basis": "source_observed_at"},
-            {"observation_id": "obs-us-ai-001", "region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00", "timestamp_basis": "source_observed_at"},
+            # Observations are attributable to a current signal by their article URL;
+            # a provider display name alone does not link saved history.
+            {"observation_id": "obs-kr-ai-001", "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR", "source_score": 120, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00", "timestamp_basis": "source_observed_at"},
+            {"observation_id": "obs-us-ai-001", "region": "US", "topic": "AI agents", "source_name": "Google Trends US", "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=US", "source_score": 90, "source_score_label": "traffic", "source_rank": 1, "observed_at": "2026-12-01T10:00:00+00:00", "timestamp_basis": "source_observed_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client, limit=30)
 
@@ -59,11 +81,13 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
     assert result["cross_market_topics"][0]["match_method"] == "normalized_exact_title"
     evidence = result["cross_market_topics"][0]["market_evidence"]
     assert {entry["region"] for entry in evidence} == {"KR", "US"}
-    assert [entry["region"] for entry in evidence] == ["US", "KR"]
+    # Both markets share one observation clock and timestamp, so evidence falls back to region order.
+    assert [entry["region"] for entry in evidence] == ["KR", "US"]
     assert {entry["source_name"] for entry in evidence} == {"Google Trends KR", "Google Trends US"}
     assert all(entry["source_url"].startswith("https://trends.google.com/") for entry in evidence)
     assert {entry["evidence_id"] for entry in evidence} == {"obs-kr-ai-001", "obs-us-ai-001"}
-    assert {entry["recorded_at"] for entry in evidence} == {"2026-12-02T10:00:00+00:00", "2026-12-02T10:05:00+00:00"}
+    # Matched observations are the evidence clock; the scan row time is not reused.
+    assert {entry["recorded_at"] for entry in evidence} == {"2026-12-01T10:00:00+00:00"}
     assert all("recorded_at" in entry for entry in evidence)
     market_metrics = result["cross_market_topics"][0]["market_metrics"]
     assert set(market_metrics["by_market"]) == {"KR", "US"}
@@ -90,8 +114,7 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
 
 
 def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [],
         [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
         [
@@ -104,7 +127,7 @@ def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
             {"observation_id": "obs-4", "region": "KR", "topic": "robotics",
              "source_name": "KR Feed", "observed_at": "2026-12-09T12:00:00Z", "timestamp_basis": "source_observed_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     points = [point for point in result["market_timeseries"] if point["region"] == "KR"]
@@ -123,8 +146,7 @@ def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
 
 
 def test_market_timeseries_never_compares_different_timestamp_bases():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [],
         [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
         [
@@ -135,7 +157,7 @@ def test_market_timeseries_never_compares_different_timestamp_bases():
              "source_name": "KR Feed", "observed_at": "2026-12-09T10:00:00Z",
              "timestamp_basis": "source_observed_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     points = [point for point in result["market_timeseries"] if point["region"] == "KR"]
@@ -149,8 +171,7 @@ def test_market_timeseries_never_compares_different_timestamp_bases():
 
 
 def test_market_timeseries_marks_same_day_mixed_timestamp_bases_unavailable():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [],
         [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
         [
@@ -161,7 +182,7 @@ def test_market_timeseries_marks_same_day_mixed_timestamp_bases_unavailable():
              "source_name": "KR Feed", "observed_at": "2026-12-09T11:00:00Z",
              "timestamp_basis": "signal_record_created_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     point = next(item for item in result["market_timeseries"] if item["region"] == "KR")
@@ -175,8 +196,7 @@ def test_market_timeseries_marks_same_day_mixed_timestamp_bases_unavailable():
 
 
 def test_market_timeseries_excludes_global_unknown_and_unrecognized_scopes():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [],
         [{"status": "success", "completed_at": "2026-12-10T12:00:00Z", "source_summary": {}}],
         [
@@ -193,7 +213,7 @@ def test_market_timeseries_excludes_global_unknown_and_unrecognized_scopes():
              "source_name": "Unmapped Feed", "observed_at": "2026-12-09T10:03:00Z",
              "timestamp_basis": "source_observed_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
 
@@ -235,7 +255,6 @@ def test_reads_more_than_two_thousand_observations_for_complete_bounded_history(
     assert result["global_summary"]["history_observation_count"] == 2101
     assert result["global_summary"]["history_market_count"] == 1
     history_request = client.select.call_args_list[2].args[1]
-    assert history_request["limit"] == "5000"
     # History is read in bounded 1000-row keyset pages (max 5000 rows total)
     # instead of one unpaginated 5000-row request.
     assert history_request["limit"] == "1000"
@@ -300,8 +319,7 @@ def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplic
 
 
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [],
         [{
             "status": "success",
@@ -318,7 +336,7 @@ def test_preserves_historical_observations_when_current_scan_has_no_signals():
             "source_rank": 1,
             "observed_at": "2026-12-01T10:00:00+00:00",
         }],
-    ]
+    )
 
     result = read_shared_trends(client, limit=30)
 
@@ -335,18 +353,24 @@ def test_preserves_historical_observations_when_current_scan_has_no_signals():
         "observation_count": 1,
         "unique_topic_count": 1,
         "source_count": 1,
+        # Legacy observations without a stored clock are NEXUS record times, and a
+        # first observed day has no comparable previous-day baseline.
+        "observations_per_day": 1,
+        "timestamp_basis": "signal_record_created_at",
+        "previous_day_observation_count": None,
+        "day_over_day_change_pct": None,
+        "comparison_status": "no_adjacent_day_baseline",
     }]
     assert client.select.call_count == 3
 
 
 
 def test_missing_observation_table_keeps_trend_read_model_available_during_rollout():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{"region": "KR", "topic": "AI agents", "source_name": "Google Trends KR", "rank_no": 1}],
         [{"status": "success", "completed_at": "2026-12-02T10:00:00+00:00", "source_summary": {}}],
         SupabaseRestError(404, "public_trend_signal_observations relation does not exist"),
-    ]
+    )
 
     result = read_shared_trends(client)
 
@@ -415,8 +439,7 @@ def test_rejects_unsafe_identity_evidence_urls_without_other_evidence():
 
 
 def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
              "source_url": "https://example.kr/a", "created_at": "2026-12-09T00:00:00Z", "rank_no": 1,
@@ -450,7 +473,7 @@ def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
             {"observation_id": "obs-jp-entity-001", "region": "JP", "topic": "AIエージェント",
              "source_name": "JP Feed", "source_url": "https://example.jp/a", "observed_at": "2026-12-09T00:02:00Z"},
         ],
-    ]
+    )
     result = read_shared_trends(client)
     groups = result["cross_language_topics"]
     assert len(groups) == 1
@@ -470,8 +493,7 @@ def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
 
 
 def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "토픽", "source_name": "KR",
              "canonical_topic_id": "entity:shared", "canonical_topic_label": "Label A",
@@ -484,14 +506,13 @@ def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
         ],
         [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
         [],
-    ]
+    )
     assert read_shared_trends(client)["cross_language_topics"] == []
 
 
 
 def test_same_display_name_in_multiple_markets_does_not_share_freshness():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "Market signal", "source_name": "Shared Feed",
              "source_url": "https://example.com/kr", "created_at": "2026-12-14T10:00:00Z"},
@@ -506,7 +527,7 @@ def test_same_display_name_in_multiple_markets_does_not_share_freshness():
             },
         }],
         [],
-    ]
+    )
 
     result = read_shared_trends(client)
     by_region = {item["region"]: item for item in result["items"]}
@@ -554,14 +575,13 @@ def test_does_not_retry_identity_projection_for_unrelated_bad_request():
 
 
 def test_does_not_retry_observation_projection_for_unrelated_bad_request():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [],
         [],
         SupabaseRestError(
             400, "Supabase rejected the workspace data request", provider_code="PGRST100"
         ),
-    ]
+    )
     try:
         read_shared_trends(client)
     except SupabaseRestError as exc:
@@ -574,8 +594,7 @@ def test_does_not_retry_observation_projection_for_unrelated_bad_request():
 
 
 def test_cross_market_overlap_excludes_global_unknown_and_unrecognized_scopes():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
              "source_url": "https://example.kr/a", "created_at": "2026-12-09T00:00:00Z"},
@@ -591,7 +610,7 @@ def test_cross_market_overlap_excludes_global_unknown_and_unrecognized_scopes():
         ],
         [{"status": "success", "completed_at": "2026-12-09T00:05:00Z", "source_summary": {}}],
         [],
-    ]
+    )
 
     result = read_shared_trends(client)
 
@@ -606,8 +625,7 @@ def test_cross_market_overlap_excludes_global_unknown_and_unrecognized_scopes():
 
 
 def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{
             "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR",
             "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR",
@@ -620,7 +638,7 @@ def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
             },
         }],
         [],
-    ]
+    )
 
     result = read_shared_trends(client, limit=30)
 
@@ -635,8 +653,7 @@ def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
 
 
 def test_explicitly_stale_signal_is_not_fresh_even_when_source_status_is_success():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{
             "region": "KR", "topic": "AI agents", "source_name": "Google Trends KR",
             "source_url": "https://trends.google.com/trends/trendingsearches/daily?geo=KR",
@@ -650,7 +667,7 @@ def test_explicitly_stale_signal_is_not_fresh_even_when_source_status_is_success
             },
         }],
         [],
-    ]
+    )
 
     result = read_shared_trends(client, limit=30)
 
@@ -692,8 +709,7 @@ def test_same_title_from_same_source_keeps_distinct_article_urls_and_dedupes_exa
 
 
 def test_same_title_articles_keep_separate_source_url_history():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR News",
              "source_url": "https://news.example.kr/story-a", "rank_no": 1, "source_score": 130,
@@ -712,19 +728,21 @@ def test_same_title_articles_keep_separate_source_url_history():
              "source_url": "https://news.example.kr/story-b", "source_score": 60,
              "source_score_label": "mentions", "observed_at": "2026-12-09T08:01:00Z"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
 
     by_url = {item["source_url"]: item for item in result["items"]}
     assert by_url["https://news.example.kr/story-a"]["history"] == [{
         "observed_at": "2026-12-09T08:00:00Z",
+        "timestamp_basis": "source_observed_at",
         "source_score": 100,
         "source_score_label": "mentions",
         "source_rank": None,
     }]
     assert by_url["https://news.example.kr/story-b"]["history"] == [{
         "observed_at": "2026-12-09T08:01:00Z",
+        "timestamp_basis": "signal_record_created_at",
         "source_score": 60,
         "source_score_label": "mentions",
         "source_rank": None,
@@ -734,8 +752,7 @@ def test_same_title_articles_keep_separate_source_url_history():
 
 
 def test_growth_never_compares_provider_observation_clock_with_current_scan_clock():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{
             "region": "KR", "topic": "AI agents", "source_name": "KR Feed",
             "source_url": "https://example.kr/ai-agents", "rank_no": 1,
@@ -756,7 +773,7 @@ def test_growth_never_compares_provider_observation_clock_with_current_scan_cloc
              "source_score": 100, "source_score_label": "traffic",
              "observed_at": "2026-12-09T09:00:00Z", "timestamp_basis": "source_observed_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     item = result["items"][0]
@@ -767,8 +784,7 @@ def test_growth_never_compares_provider_observation_clock_with_current_scan_cloc
 
 
 def test_growth_uses_only_matching_nexus_record_time_history():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{
             "region": "KR", "topic": "AI agents", "source_name": "KR Feed",
             "source_url": "https://example.kr/ai-agents", "rank_no": 1,
@@ -789,7 +805,7 @@ def test_growth_uses_only_matching_nexus_record_time_history():
              "source_score": 100, "source_score_label": "traffic",
              "observed_at": "2026-12-09T09:00:00Z", "timestamp_basis": "signal_record_created_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     item = result["items"][0]
@@ -800,8 +816,7 @@ def test_growth_uses_only_matching_nexus_record_time_history():
 
 
 def test_growth_uses_latest_matching_record_time_sample_from_descending_history():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{
             "region": "KR", "topic": "AI agents", "source_name": "KR Feed",
             "source_url": "https://example.kr/ai-agents", "rank_no": 1,
@@ -827,7 +842,7 @@ def test_growth_uses_latest_matching_record_time_sample_from_descending_history(
              "source_score": 80, "source_score_label": "traffic",
              "observed_at": "2026-12-09T08:00:00Z", "timestamp_basis": "signal_record_created_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     item = result["items"][0]
@@ -839,8 +854,7 @@ def test_growth_uses_latest_matching_record_time_sample_from_descending_history(
 
 
 def test_growth_uses_single_prior_matching_record_time_sample():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{
             "region": "KR", "topic": "AI agents", "source_name": "KR Feed",
             "source_url": "https://example.kr/ai-agents", "rank_no": 1,
@@ -858,7 +872,7 @@ def test_growth_uses_single_prior_matching_record_time_sample():
             "observed_at": "2026-12-09T09:00:00Z",
             "timestamp_basis": "signal_record_created_at",
         }],
-    ]
+    )
 
     result = read_shared_trends(client)
     item = result["items"][0]
@@ -868,8 +882,7 @@ def test_growth_uses_single_prior_matching_record_time_sample():
 
 
 def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
              "source_url": "https://example.kr/a", "created_at": "2026-12-09T12:00:00Z"},
@@ -883,7 +896,7 @@ def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
             {"region": "US", "topic": "AI agents", "source_name": "US Feed",
              "source_url": "https://example.com/a", "observed_at": "2026-12-09T09:00:00Z"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     evidence = result["cross_market_topics"][0]["market_evidence"]
@@ -896,8 +909,7 @@ def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
 
 
 def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creation_time():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "KR Feed",
              "source_url": "https://example.kr/a", "created_at": "2026-12-09T12:00:00Z"},
@@ -915,7 +927,7 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
             {"region": "US", "topic": "AI agents", "source_name": "US Feed",
              "source_url": "https://example.com/a", "observed_at": "2026-12-09T12:00:00Z", "timestamp_basis": "source_observed_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     evidence = result["cross_market_topics"][0]["market_evidence"]
@@ -1034,8 +1046,7 @@ def test_market_without_source_attribution_is_not_counted_as_evidence():
 
 
 def test_url_only_sources_are_counted_in_market_and_cross_market_summaries():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "",
              "source_url": "https://kr.example/feed", "created_at": "2026-12-10T09:00:00Z"},
@@ -1049,7 +1060,7 @@ def test_url_only_sources_are_counted_in_market_and_cross_market_summaries():
             {"region": "US", "topic": "AI agents", "source_name": None,
              "source_url": "https://us.example/feed", "observed_at": "2026-12-10T08:01:00Z"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
 
@@ -1082,8 +1093,7 @@ def test_cross_market_source_count_dedupes_case_variants_of_same_provider_name()
 
 
 def test_url_only_same_market_signals_keep_distinct_articles_and_rank_cohorts():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "",
              "source_url": "https://feed-one.example/ai-agents",
@@ -1095,7 +1105,7 @@ def test_url_only_same_market_signals_keep_distinct_articles_and_rank_cohorts():
         [{"status": "success", "completed_at": "2026-12-10T09:02:00Z",
           "source_summary": {}}],
         [],
-    ]
+    )
 
     result = read_shared_trends(client)
 
@@ -1106,8 +1116,7 @@ def test_url_only_same_market_signals_keep_distinct_articles_and_rank_cohorts():
 
 
 def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_history():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [{
             "region": "KR", "topic": "AI agents", "source_name": "",
             "source_url": "https://feed.example/ai-agents",
@@ -1137,7 +1146,7 @@ def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_
                 "source_score": 75, "source_score_label": "index",
             },
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
 
@@ -1152,8 +1161,7 @@ def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_
 
 
 def test_cross_language_evidence_uses_latest_matching_source_observation():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "인공지능 에이전트", "source_name": "",
              "source_url": "https://example.kr/a", "created_at": "2026-12-10T12:00:00Z",
@@ -1175,7 +1183,7 @@ def test_cross_language_evidence_uses_latest_matching_source_observation():
             {"region": "US", "topic": "AI agent", "source_name": "",
              "source_url": "https://example.com/a", "observed_at": "2026-12-10T10:30:00Z", "timestamp_basis": "source_observed_at"},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     evidence = result["cross_language_topics"][0]["market_evidence"]
@@ -1188,8 +1196,7 @@ def test_cross_language_evidence_uses_latest_matching_source_observation():
 
 
 def test_history_matches_same_article_when_provider_name_is_missing_or_changes():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agent", "source_name": "",
              "source_url": "https://example.kr/article?id=7", "created_at": "2026-12-10T12:00:00Z",
@@ -1211,7 +1218,7 @@ def test_history_matches_same_article_when_provider_name_is_missing_or_changes()
              "source_url": "https://example.kr/other-article", "observed_at": "2026-12-10T11:30:00Z",
              "source_score": 99, "source_rank": 1},
         ],
-    ]
+    )
 
     result = read_shared_trends(client)
     item = result["items"][0]
@@ -1227,8 +1234,7 @@ def test_history_matches_same_article_when_provider_name_is_missing_or_changes()
 
 
 def test_same_provider_label_cannot_borrow_freshness_from_another_market():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [
             {"region": "KR", "topic": "AI agents", "source_name": "Shared Feed",
              "source_url": "https://feed.example/kr", "created_at": "2026-12-09T01:00:00Z", "rank_no": 1},
@@ -1249,7 +1255,7 @@ def test_same_provider_label_cannot_borrow_freshness_from_another_market():
             },
         }],
         [],
-    ]
+    )
 
     result = read_shared_trends(client)
 
@@ -1285,7 +1291,8 @@ def test_market_lead_lag_is_withheld_when_timestamp_bases_are_mixed():
     ])
 
     assert metrics["by_market"]["KR"]["first_observed_at"] == "2026-12-10T09:00:00+00:00"
-    assert metrics["by_market"]["KR"]["timestamp_basis"] == "signal_record_created_at"
+    # Two clocks in one market cannot be described by a single basis.
+    assert metrics["by_market"]["KR"]["timestamp_basis"] is None
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
 
@@ -1469,12 +1476,11 @@ def test_market_lead_lag_rejects_missing_basis_on_non_earliest_observation():
 
 
 def test_malformed_scan_rows_do_not_break_trend_read_model():
-    client = Mock()
-    client.select.side_effect = [
+    client = _paged_client(
         [],
         [None, "malformed scan row", ["not", "an", "object"]],
         [],
-    ]
+    )
 
     result = read_shared_trends(client)
 

@@ -643,7 +643,9 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             ), {})
         status = source_status.get("status") if isinstance(source_status, dict) else None
         item["source_status"] = status or "unknown"
-        item["stale"] = status != "success"
+        # A row the provider/store already flagged stale must never be reported as
+        # fresh, even when the current scan reports its source as successful.
+        item["stale"] = bool(item.get("stale")) or status != "success"
         # Reuse the same URL-first, source-fallback key used for indexing.
         key = history_key(item)
         all_history = history_by_key.get(key, []) if key else []
