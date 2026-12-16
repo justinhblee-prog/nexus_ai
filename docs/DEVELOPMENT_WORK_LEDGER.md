@@ -1699,7 +1699,7 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 ## Local daily-radar approval bypass guard — 2026-12-16
 
 - Finding: the legacy local scheduler called `auto_produce_top_trends()` after its daily scan and inserted `daily_radar` items directly into `topic_queue`. Queue workers rendered pending items without consulting `workspace_trend_approvals`. This was separate from the hosted production endpoint, which validates an approved trend ID and matching topic/region/category/source evidence.
-- Change: default-disabled legacy daily-radar auto-production. Daily and weekly trend discovery remains enabled; explicit user-created queue entries and hosted production approval checks are unchanged. The discovery-to-render shortcut stays disabled until it requires a durable approved trend record and carries that approval through the queue.
-- Regression: added a queue-suite assertion that this automatic production path remains disabled.
+- Change: default-disabled legacy daily-radar auto-production. Follow-up route audit found two additional bypasses: `/api/radar/auto-produce-now` could schedule the same unapproved queue path, and `/api/radar/toggle-auto/1` could re-enable it. The function now returns before discovery/enqueue when disabled; the manual trigger is closed and the legacy toggle cannot enable it. Daily/weekly trend discovery and explicit user-created queue entries remain available; hosted production approval checks remain unchanged.
+- Regression: tests assert the function does not enqueue, the manual endpoint schedules no background task, and the legacy toggle cannot re-enable auto-production.
 - Safety: no queue worker activation, database mutation, render, publication, merge, or deployment.
-- Validation: pending exact-head NEXUS, UI/runtime, render, backup/restore, and Graphify workflows.
+- Validation: exact-head UI/runtime, render, backup/restore, and Graphify workflows queued/running; final result pending.
