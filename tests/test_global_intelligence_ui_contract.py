@@ -1292,7 +1292,7 @@ def test_shorts_interest_category_and_evidence_gate_are_visible_on_trend_cards()
     assert ".ngi-interest-category" in styles
     assert ".ngi-interest-status" in styles
     for label in (
-        "동물·자연", "음식·요리", "기술·AI", "공익·사건",
+        "동물·자연", "음식·요리", "기술·AI", "음악·오디오", "공익·사건",
         "영상 성과 확인 필요", "Shorts 형식 확인 필요",
         "일반 Shorts 소재 제외", "분류 검토 필요",
     ):

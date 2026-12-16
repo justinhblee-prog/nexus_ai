@@ -14,6 +14,7 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             "World Cup football highlights": "sports_gaming",
             "Amazing space science fact": "knowledge_discovery",
             "K-pop singer concert": "people_culture",
+            "Music video and song covers": "music_audio",
             "Unboxing product review": "products_shopping",
             "Funny dance challenge meme": "entertainment",
         }
@@ -21,6 +22,8 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             with self.subTest(topic=topic):
                 result = classify_shorts_topic(topic)
                 self.assertEqual(result["content_category"], expected)
+                if expected == "music_audio":
+                    self.assertEqual(result["content_category_label"], "Music & Audio")
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
@@ -33,7 +36,9 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             "東京旅行おすすめカフェ": "travel_lifestyle",
             "プロ野球ハイライト": "sports_gaming",
             "宇宙の科学雑学": "knowledge_discovery",
-            "人気アイドル音楽": "people_culture",
+            "人気アイドル音楽": "music_audio",
+            "노래 커버와 뮤직비디오": "music_audio",
+            "音楽制作とカラオケ": "music_audio",
             "商品レビューと開封": "products_shopping",
             "面白いダンスチャレンジ": "entertainment",
         }
@@ -98,6 +103,32 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 result = classify_shorts_topic(topic)
                 self.assertEqual(result["content_category"], expected)
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_music_terms_cover_live_rap_vocal_and_instrument_interests(self):
+        cases = {
+            "Hip hop rap music": "music_audio",
+            "Live music festival highlights": "music_audio",
+            "Instrumental music performance": "music_audio",
+            "Beatboxing and DJ set": "music_audio",
+            "음원 발매와 보컬 라이브": "music_audio",
+            "비트박스 공연과 악기 연주": "music_audio",
+            "音源リリースとボーカルライブ": "music_audio",
+            "ライブ音楽フェスと演奏": "music_audio",
+            "ビートボックスとDJセット": "music_audio",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
+    def test_music_terms_do_not_match_incidental_korean_or_japanese_substrings(self):
+        for topic in ("랩탑 추천과 사용법", "曲線の描き方", "曲率の計算"):
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertNotEqual(result["content_category"], "music_audio")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
     def test_ai_acronym_is_recognized_at_topic_boundaries(self):

@@ -49,6 +49,31 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_daily_radar_auto_production_is_disabled_without_human_approval_binding(self):
+        # Discovery may refresh radar data, but cannot enqueue renders without approval.
+        self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
+
+    def test_legacy_auto_produce_entry_points_cannot_reopen_approval_bypass(self):
+        class BackgroundTasksSpy:
+            def __init__(self):
+                self.calls = []
+
+            def add_task(self, *args, **kwargs):
+                self.calls.append((args, kwargs))
+
+        self.api.AUTO_PRODUCE_ENABLED = False
+        self.assertEqual(self.api.auto_produce_top_trends(3), 0)
+
+        bg = BackgroundTasksSpy()
+        response = self.api.trigger_auto_produce(bg)
+        self.assertFalse(response["ok"])
+        self.assertFalse(response["enabled"])
+        self.assertEqual(bg.calls, [])
+
+        toggled = self.api.toggle_auto_produce(1)
+        self.assertFalse(toggled["enabled"])
+        self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
+
     def test_queue_worker_count_defaults_and_is_bounded(self):
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(self.api.configured_queue_worker_count(), 1)
@@ -379,7 +404,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.close()
         self.assertIn("lease_token", columns)
 
-    def test_daily_radar_picks_enter_durable_queue_before_rendering(self):
+    def test_daily_radar_does_not_enqueue_without_human_approval(self):
         db = self.api.get_db()
         try:
             db.execute("""CREATE TABLE trend_recommendations (
@@ -403,24 +428,11 @@ class DurableTopicQueueTests(unittest.TestCase):
                  "status": "partial",
                  "source_summary": {"Google News KR": {"status": "success"}},
              }, create=True), \
-             patch.object(self.api, "run_make_video", side_effect=AssertionError("must use durable queue")):
-            self.assertEqual(self.api.auto_produce_top_trends(count=3), 1)
+             patch.object(self.api, "run_make_video", side_effect=AssertionError("must not render")):
+            self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
             self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
 
-        row = self._rows()[0]
-        self.assertEqual(row["source"], "daily_radar")
-        self.assertEqual(row["status"], "pending")
-        claimed = self.api.claim_next_topic()
-        self.assertEqual(claimed["topic"], "AI technology trend")
-        self.assertTrue(self.api.finish_topic(claimed["id"], claimed["lease_token"]))
-        db = self.api.get_db()
-        try:
-            produced = db.execute(
-                "SELECT topic FROM auto_produced_topics WHERE topic='AI technology trend'"
-            ).fetchone()
-        finally:
-            db.close()
-        self.assertIsNotNone(produced)
+        self.assertEqual(self._rows(), [])
 
     def test_auto_produce_skips_stale_sources_after_partial_scan(self):
         db = self.api.get_db()
@@ -638,8 +650,9 @@ class DurableTopicQueueTests(unittest.TestCase):
             self.api.trend_radar, "init_radar_db", side_effect=lambda: sqlite3.connect(radar_path), create=True
         ):
             queued = self.api.auto_produce_top_trends(count=10)
-        self.assertEqual(queued, 1)
-        self.assertEqual([row["topic"] for row in self._rows()], ["Cute cats"])
+        # Daily radar remains discovery-only until a durable human approval is bound.
+        self.assertEqual(queued, 0)
+        self.assertEqual(self._rows(), [])
 
 if __name__ == "__main__":
     unittest.main()

@@ -1677,3 +1677,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - No merge, production deployment, live database mutation, worker activation, or provider publishing was performed.
 
 - Parent UI/runtime workflow now runs browser checks, real MP4 render integration, and Windows backup/restore for every PR targeting the sports-interest parent; exact-head rerun follows this ledger sync.
+
+
+## 2026-12-16 — Music taxonomy and human-approval integration stack
+
+- Added multilingual music/audio audience-interest classification and precise KO/EN/JA terms; removed ambiguous substring matches that caused laptop/curve false positives.
+- Preserved the ordinary audience-interest scope for Shorts recommendations and retained evidence-gated classification; short-duration YouTube videos remain format-unverified unless verified by platform evidence.
+- Closed the legacy local daily-radar auto-production bypass: daily radar no longer enqueues production work without explicit human approval; explicit user-created queue entries remain available.
+- Candidate integration PR #206 layers the music/audio, false-positive, and human-approval changes on the fully validated audience-interest base. Full exact-head Python, browser/runtime, MP4 render, Windows backup/restore, and Graphify checks are required before integration.
