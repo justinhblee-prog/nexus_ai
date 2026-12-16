@@ -1666,3 +1666,12 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Added Korean and Japanese equivalents and regression tests across English, Korean, and Japanese topics.
 - Recognized topics remain candidates until real video-performance evidence and verified Shorts format are available. Unknown topics remain review-required; public-interest violence/disaster topics remain excluded from ordinary Shorts recommendations.
 - PR #199 extension: add running, athletics, boxing, martial arts, wrestling, fishing, chess, board games, puzzle games, and their Korean/Japanese terms. Include plural board/puzzle games, speedruns, Formula One variants, and AI acronym boundary tests. Keep recommendation eligibility gated on real video-performance evidence plus verified Shorts format.
+
+
+## 2026-12-16 — Shorts audience-interest stack rebuilt on current parent
+
+- Reconstructed the validated multilingual audience-interest discovery changes on `feat/shorts-sports-after-map-localization-20261216` without rewriting branch history.
+- Candidate PR: #204 (`fix/shorts-interest-depth-rebased-v2-20261216`). The original #199 and intermediate #203 remain open as audit references; #204 is the clean integration candidate.
+- Preserved taxonomy, KO/EN/JA localization, trend-radar evidence gates, YouTube discovery safeguards, regression tests, and prior ledger entries.
+- Updated the parent branch CI triggers so child PRs run Python validation, browser/runtime acceptance, render integration, Windows backup/restore, and Graphify. Final exact-head results are pending.
+- No merge, production deployment, live database mutation, worker activation, or provider publishing was performed.
