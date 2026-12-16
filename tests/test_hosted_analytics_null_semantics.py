@@ -4,7 +4,10 @@ import types
 import unittest
 from unittest.mock import Mock, patch
 
-import api_server
+try:
+    import api_server
+except ModuleNotFoundError as exc:  # lightweight CI installs omit provider/generation deps
+    raise unittest.SkipTest(f"api_server runtime dependency missing: {exc}") from exc
 
 
 WORKSPACE_ID = "wsp_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"

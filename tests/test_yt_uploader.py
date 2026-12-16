@@ -4,8 +4,11 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import yt_uploader
-from oauth_config import UPLOAD_SCOPES
+try:
+    import yt_uploader
+    from oauth_config import UPLOAD_SCOPES
+except ModuleNotFoundError as exc:  # lightweight CI installs omit the Google SDKs
+    raise unittest.SkipTest(f"yt_uploader runtime dependency missing: {exc}") from exc
 
 
 class _FakeCreds:

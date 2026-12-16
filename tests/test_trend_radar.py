@@ -646,7 +646,10 @@ class TrendRadarSmokeTests(unittest.TestCase):
 
 
     def test_radar_api_exposes_interest_and_shorts_evidence_gates_for_persisted_rows(self):
-        import api_server
+        try:
+            import api_server
+        except ModuleNotFoundError as exc:  # lightweight CI installs omit provider deps
+            self.skipTest(f"api_server runtime dependency missing: {exc}")
 
         with tempfile.TemporaryDirectory() as directory:
             previous_path = trend_radar.DB_PATH

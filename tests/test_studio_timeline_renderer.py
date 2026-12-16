@@ -7,7 +7,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from studio_timeline_renderer import render_studio_timeline
+try:
+    from studio_timeline_renderer import render_studio_timeline
+except ModuleNotFoundError as exc:  # lightweight CI installs omit the video encoder
+    raise unittest.SkipTest(f"studio_timeline_renderer runtime dependency missing: {exc}") from exc
 
 
 @unittest.skipUnless(
