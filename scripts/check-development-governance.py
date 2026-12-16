@@ -152,6 +152,8 @@ def main() -> None:
         "fix/youtube-shorts-metric-integrity-20261215",
         # Explicit stack base for the multilingual sports/gaming taxonomy expansion.
         "feat/shorts-sports-after-map-localization-20261216",
+        # Explicit stack base for the multilingual music and audio audience-interest expansion.
+        "feat/shorts-interest-depth-after-map-localization-20261216",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
