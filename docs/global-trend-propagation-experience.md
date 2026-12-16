@@ -179,3 +179,53 @@ This adapter is not connected to the scheduled collector, does not write to SQLi
 10. Creating a content brief transfers provenance and data-gap notes into the Studio draft; it does not publish.
 11. The four approved themes preserve all labels, controls, and evidence semantics.
 12. Tests cover empty coverage, partial coverage, source failure, conflicting timestamps, duplicate topics, unsupported relationship claims, and insufficient forecast samples.
+
+
+## Evidence-gated multilingual topic identity
+
+The read model now supports an optional canonical identity contract for source observations. A row can participate only when it includes a validated canonical topic ID, canonical label, BCP-47-style language tag, an allowlisted match method (`curated_alias_registry`, `human_verified`, or namespaced `provider_entity_id`), and a non-empty evidence note or safe HTTPS evidence URL.
+
+- Cross-language groups require the same explicit canonical ID across at least two configured country markets and at least two language tags; `GLOBAL` source scope and unknown regions are excluded from country counts.
+- Conflicting canonical labels or match methods are withheld rather than silently reconciled.
+- Each member retains its localized topic, market, source, observation timestamp, and identity evidence.
+- The relationship label is `verified_entity_identity_only`; it does not claim that one market caused another market's trend.
+- Exact-title overlap remains a separate, weaker match method. Translation, transliteration, semantic similarity, and simultaneous appearance never create canonical identity automatically.
+- The schema migration is additive and optional. The API read model falls back to legacy columns until the migration is applied; null identity metadata is not treated as a match.
+
+No existing rows are backfilled, no aliases are fabricated, and no database migration is applied to the hosted project by this change.
+
+
+## Cross-language identity candidate mining and human review
+
+The collector now creates a separate review queue from fresh, source-attributed observations. It extracts explicit Latin-script named-entity/model tokens (for example, a brand or model string) and proposes a pair only when the exact token appears in two different configured markets with different language tags, safe HTTPS source links, and compatible broad channel classification.
+
+- These are **candidate pairs**, not verified topic matches. The shared token may be a company, product, person, or model mentioned in unrelated stories.
+- The candidate payload preserves each localized title, language, market, source name, source URL, and scan period. It carries no canonical ID and no propagation edge.
+- The candidate queue is append-only/idempotent. Repeated scans do not overwrite review status or notes.
+- Local review endpoints are `GET /api/radar/identity-candidates` and `POST /api/radar/identity-candidates/{candidate_id}/review`; both reject non-loopback clients.
+- Approval requires a reviewer ID, a substantive review note, a canonical ID and label, and an exact match to every current source observation. Approval stamps `human_verified` metadata onto those precise SQLite signal rows; rejection never assigns identity.
+- The hosted collector forwards only normalized, human-verified metadata to current signal and observation tables. Pending candidates are never promoted automatically.
+- This first pass deliberately favors high-precision explicit entity strings over translation guesses. It currently scans only explicit Latin-script brand/model-style tokens, suppresses common headline boilerplate and country codes, and caps each token at 24 evidence rows to bound fan-out. Non-Latin-only names may be missed. It does not perform transliteration, machine translation, embedding similarity, or causal propagation inference.
+
+
+## Evidence-led chronology emphasis (current UI increment)
+
+For each market/source/article evidence row, the timeline uses the **earliest available persisted `observed_at` timestamp** within the bounded observation window, not the most recent repeat observation. This is the first recorded appearance in the available history window; it is not necessarily the article publication time or the trend's true origin. When no matching observation exists, the signal row's `created_at` is used and explicitly labelled as a fallback.
+
+The selected-trend observation ledger now distinguishes three descriptive states without drawing a directional route:
+
+- **Earliest observed record:** the first valid timestamp in the available evidence set. This is not labelled as the trend's origin.
+- **First observation in this market:** the earliest timestamp for each market represented in the evidence set.
+- **Additional observation:** subsequent records for a market already represented in the ledger.
+
+Where timestamps are parseable, the UI shows elapsed time from the earliest recorded observation. Missing or malformed timestamps remain explicitly un-timed and are sorted after valid records. This elapsed duration is a display calculation over recorded timestamps, not a transmission delay or causal propagation metric. The earliest record and market-first entries receive restrained visual emphasis; reduced-motion preferences are respected. The test suite covers these labels and presentation hooks.
+
+## Persisted market-history replay (UI increment)
+
+The global observation timeline now has a date-step replay control driven by the API's persisted `market_timeseries` rows. Each selected date lists only markets with stored observations for that date; selecting a market focuses the existing map selection, and markets represented in that day's history receive a temporary map pulse.
+
+- The replay uses daily observation counts, not views, popularity, or a normalized trend score.
+- It does not interpolate missing dates or markets as zero and does not infer an unobserved path between markets.
+- The replay window is bounded to the latest 14 dates represented in the returned history and at most 5,000 rows.
+- This is a descriptive history browser, not a forecast or causal propagation animation.
+- Reduced-motion preferences disable the repeating market pulse.

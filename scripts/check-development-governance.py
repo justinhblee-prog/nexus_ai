@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Fail-closed checks for the NEXUS development governance contract."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+REQUIRED_FILES = (
+    "docs/DEVELOPMENT_OPERATING_PROCESS.md",
+    "docs/DEVELOPMENT_WORK_LEDGER.md",
+    "docs/BUILD_STATUS.md",
+    "docs/PROJECT_HANDOVER_CURRENT.md",
+)
+REQUIRED_PROCESS_MARKERS = (
+    "inspect before answering or acting",
+    "source-of-truth hierarchy",
+    "dependency analysis and parallel execution",
+    "integration and final verification",
+    "safety and user authorization boundaries",
+    "session-start checklist",
+)
+REQUIRED_LEDGER_MARKERS = (
+    "acceptance criteria",
+    "dependencies",
+    "exact branch + commit sha",
+    "exact github actions run ids",
+    "blocker and next safe action",
+)
+DISABLED_DEFAULTS = (
+    "NEXUS_HOSTED_WORKER_ENABLED=false",
+    "NEXUS_HOSTED_UPLOAD_ENABLED=false",
+    "NEXUS_TREND_WORKER_ENABLED=false",
+    "NEXUS_TREND_ON_DEMAND_ENABLED=false",
+    "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED=false",
+)
+
+
+def fail(message: str) -> None:
+    print(f"FAIL: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def verify_pull_request_checkout() -> None:
+    expected_head = os.getenv("PR_HEAD_SHA", "").strip().lower()
+    expected_base = os.getenv("PR_BASE_SHA", "").strip().lower()
+    if not expected_head or not expected_base:
+        fail("PR head/base commit SHAs must be supplied by the GitHub pull_request event")
+    for label, sha in (("head", expected_head), ("base", expected_base)):
+        if len(sha) != 40 or any(char not in "0123456789abcdef" for char in sha):
+            fail(f"PR {label} SHA from the GitHub event is malformed")
+
+    checkout = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if checkout.returncode != 0:
+        fail("could not inspect the checked-out pull request commit")
+    if checkout.stdout.strip().lower() == expected_head:
+        # actions/checkout can check out the PR head directly for same-repository PRs.
+        return
+
+    commit_object = subprocess.run(
+        ["git", "cat-file", "-p", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if commit_object.returncode != 0:
+        fail("could not inspect the checked-out pull request merge commit")
+    parent_shas = [
+        line.split()[1].lower()
+        for line in commit_object.stdout.splitlines()
+        if line.startswith("parent ") and len(line.split()) == 2
+    ]
+    if len(parent_shas) != 2:
+        fail("CI checkout commit does not contain the exact PR head SHA (checkout SHA mismatch)")
+    if parent_shas[1] != expected_head:
+        fail("CI checkout merge commit does not contain the exact pull_request event head SHA")
+
+    # GitHub may refresh the base branch while a workflow is queued. Accept a
+    # merge commit whose first parent has advanced from the event base, but
+    # never accept a different PR head or an unrelated base history.
+    if parent_shas[0] != expected_base:
+        ancestry = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", expected_base, parent_shas[0]],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if ancestry.returncode != 0:
+            fail("CI checkout merge base is not the event base or its descendant")
+
+
+def main() -> None:
+    missing = [name for name in REQUIRED_FILES if not (ROOT / name).is_file()]
+    if missing:
+        fail("required governance documents missing: " + ", ".join(missing))
+
+    process = (ROOT / REQUIRED_FILES[0]).read_text(encoding="utf-8").lower()
+    ledger = (ROOT / REQUIRED_FILES[1]).read_text(encoding="utf-8").lower()
+    for marker in REQUIRED_PROCESS_MARKERS:
+        if marker not in process:
+            fail(f"operating process is missing required rule: {marker}")
+    for marker in REQUIRED_LEDGER_MARKERS:
+        if marker not in ledger:
+            fail(f"work ledger is missing required evidence field: {marker}")
+
+    draft = os.getenv("PR_DRAFT", "").strip().lower()
+    base_ref = os.getenv("PR_BASE_REF", "").strip()
+    head_ref = os.getenv("PR_HEAD_REF", "").strip()
+    if draft != "true":
+        fail("NEXUS pull requests must remain Draft until explicitly approved")
+    # The onboarding branch is an explicitly permitted stack base for
+    # provider-capability follow-up PRs that depend on its social-account schema.
+    allowed_base_refs = {
+        # Current Vercel-free hosted API integration base for trend-source reconciliation.
+        "fix/nexus-platform-neutral-hosted-api-20261209",
+        "fix/nexus-vercel-runtime-trend-recovery-20261210",
+        "integration/nexus-combined-runtime-studio-20261210",
+        "integration/nexus-full-stack-20261127",
+        "feat/nexus-user-onboarding-web-oauth-20261127",
+        # Explicit stack base for NEXUS delivery feature PRs; never allow main writes.
+        "feat/nexus-job-event-progress-20261201",
+        "integration/nexus-parallel-stack-reconcile-20261202",
+        # Isolated visual/product baseline for the global command-center feature stack.
+        "feat/nexus-frontend-theme-layout-20261203",
+        # Explicit command-center integration base for the source-backed intelligence stack.
+        "feat/nexus-global-command-center-20261203",
+        # Explicit stack base for the PC-first full-width world-map presentation pass.
+        "integration/nexus-global-intelligence-safe-rebase-20261203",
+        # Explicit stack base for the read-only demo-preview pass on the world-map branch.
+        "feat/nexus-global-world-map-wide-20261203",
+        # Explicit stacked base for the command-center dashboard detail panels.
+        "feat/nexus-demo-preview-safe-20261204",
+        # Explicit stack base for the restored Vercel runtime and global trend pipeline.
+        "feat/nexus-global-intelligence-command-center-20261208",
+        # Explicit stacked base for audience-interest UI built on the taxonomy/API PR.
+        "feat/shorts-audience-trend-discovery-20261215",
+        "feat/shorts-interest-ui-verify-20261215",
+        "feat/shorts-interest-filters-20261215",
+        "fix/shorts-public-interest-queue-gate-20261215",
+        "feat/shorts-interest-discovery-coverage-20261215",
+        "fix/youtube-shorts-metric-integrity-20261215",
+        # Explicit stack base for the multilingual sports/gaming taxonomy expansion.
+        "feat/shorts-sports-after-map-localization-20261216",
+        # Explicit stack base for the multilingual music and audio audience-interest expansion.
+        "feat/shorts-interest-depth-after-map-localization-20261216",
+        # Explicit stack base for multilingual music taxonomy false-positive hardening.
+        "feat/shorts-music-audio-interest-20261216",
+        # Explicit stack base for the human-approval gate before local auto-production.
+        "fix/shorts-multilingual-music-false-positives-20261216",
+        # Forward-port Studio subtitle and encoder runtime hardening onto the approved music candidate.
+        "feat/nexus-shorts-music-approval-integrated-20261216",
+        # Explicit stack base for the integrated audience-interest and Studio runtime candidate.
+        "feat/nexus-integrated-studio-subtitle-runtime-20261216",
+    }
+    # A release-integration PR may target main directly: its only effect is to stage the
+    # integration candidate for a human-approved main merge. main itself stays out of the
+    # allowlist so ordinary feature PRs still cannot open against it.
+    release_integration_head = head_ref.startswith("integration/nexus-release-main-")
+    if base_ref == "main" and release_integration_head:
+        pass
+    elif base_ref not in allowed_base_refs:
+        fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
+    if not head_ref or head_ref in {"main", "master"}:
+        fail("development work must use a dedicated non-main branch")
+
+    verify_pull_request_checkout()
+
+    tracked_env = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", ".env"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if tracked_env.returncode == 0:
+        fail(".env is tracked by Git; remove secrets from version control")
+
+    env_example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    for setting in DISABLED_DEFAULTS:
+        if setting not in env_example:
+            fail(f".env.example must keep {setting} disabled by default")
+    for setting in (
+        "NEXUS_HOSTED_WORKER_ENABLED: ${NEXUS_HOSTED_WORKER_ENABLED:-false}",
+        "NEXUS_HOSTED_UPLOAD_ENABLED: ${NEXUS_HOSTED_UPLOAD_ENABLED:-false}",
+        "NEXUS_TREND_WORKER_ENABLED: ${NEXUS_TREND_WORKER_ENABLED:-false}",
+        "NEXUS_TREND_ON_DEMAND_ENABLED: ${NEXUS_TREND_ON_DEMAND_ENABLED:-false}",
+        "NEXUS_ACCOUNT_DELETION_WORKER_ENABLED: ${NEXUS_ACCOUNT_DELETION_WORKER_ENABLED:-false}",
+    ):
+        if setting not in compose:
+            fail(f"Compose must keep {setting.split(':', 1)[0]} disabled by default")
+
+    print("PASS: NEXUS governance documents, Draft PR policy, secret hygiene, and worker safety defaults")
+
+
+if __name__ == "__main__":
+    main()

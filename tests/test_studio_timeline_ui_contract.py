@@ -47,9 +47,12 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("if(initialized!==true)", self.workspace)
         self.assertIn("새 프로젝트를 저장하지 못했습니다. 다시 시도해 주세요.", self.workspace)
     def test_subtitle_import_rejects_malformed_blocks_instead_of_silently_dropping_them(self):
-        self.assertIn("if(i<0){const header=lines[0]?.trim()||''", self.workspace)
-        self.assertIn("throw Error('자막 블록 형식 오류')", self.workspace)
-        self.assertIn("/^(?:WEBVTT|NOTE|STYLE|REGION)(?:\\s|$)/", self.workspace)
+        # Parsing now lives in the shared cue-state module, which rejects a malformed
+        # block instead of dropping it (see tests/test_studio_cue_state.py); the editor
+        # must surface that failure rather than importing a partial file.
+        self.assertIn("if(!helper?.parseSubtitleFile)throw Error('자막 구문 분석기를 불러오지 못했습니다.');", self.workspace)
+        self.assertIn("const cues=helper.parseSubtitleFile(raw).map(cue=>({id:crypto.randomUUID(),start_ms:cue.start_ms,end_ms:cue.end_ms,text:cue.text}));", self.workspace)
+        self.assertIn("$('studio-project-status').textContent='가져오기 실패: '+error.message", self.workspace)
 
     def test_switching_caption_languages_preserves_unsaved_visible_cue_edits(self):
         self.assertIn("function syncStudioCueRowsToTrack(language=studioRenderedCaptionLanguage)", self.workspace)
@@ -73,12 +76,15 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         self.assertIn("beginStudioProjectWrite();try{const result=await api('/api/hosted/workspaces/'", self.workspace)
 
     def test_asr_result_language_uses_its_own_caption_track(self):
-        self.assertIn("syncStudioCueRowsToTrack();const targetJobId=activeStudioProjectJobId", self.workspace)
-        self.assertIn("sourceLanguage=track.language", self.workspace)
-        self.assertIn("let resultTrack=activeStudioProject.tracks.find(item=>item.kind==='caption'&&item.language===result.language)", self.workspace)
-        self.assertIn("if(resultTrack!==track&&resultTrack.cues.length&&!window.confirm", self.workspace)
-        self.assertIn("resultTrack.cues=(result.cues||[]).map(cue=>", self.workspace)
-        self.assertIn("sourceLanguage,result.language", self.workspace)
+        # The detected language is routed through the shared cue-state resolver so a
+        # result never overwrites the subtitle track of another language.
+        self.assertIn("const asrCaptionTrack=resolveStudioAsrCaptionTrack(track,result.language)", self.workspace)
+        self.assertIn("const targetJobId=activeStudioProjectJobId,targetWorkspaceId=active.workspace_id,targetProject=activeStudioProject,track=activeCaptionTrack(true)", self.workspace)
+        self.assertIn("helper.resolveCaptionTrack(activeStudioProject.tracks,language,currentTrack.id)", self.workspace)
+        self.assertIn("if(!resolution.reuse_existing)target.language=language;", self.workspace)
+        self.assertIn("if(asrCaptionTrack!==track&&asrCaptionTrack.cues.length&&!window.confirm", self.workspace)
+        self.assertIn("asrCaptionTrack.cues=(result.cues||[]).map((cue,index)=>({", self.workspace)
+        self.assertIn("[...(activeStudioProject.language_variants||[]),result.language]", self.workspace)
 
     def test_project_and_timeline_use_hosted_api(self):
         for marker in (
@@ -297,16 +303,16 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         labels = {
             "미디어가 없습니다.": ("No media available.", "メディアはありません。"),
             "편집할 프로젝트가 없습니다.": ("No project is available to edit.", "編集できるプロジェクトがありません。"),
-            "성과 데이터 연결 대기": ("Waiting for analytics data connection", "分析データの接続待ち"),
+            "성과 데이터 연결 대기": ("Waiting for performance data connection", "実績データの接続待ち"),
             "조회수 · 28일": ("Views · 28 days", "視聴回数 · 28日"),
             "시청 시간 · 분": ("Watch time · minutes", "総再生時間 · 分"),
             "참여율": ("Engagement rate", "エンゲージメント率"),
-            "먼저 채널을 연결하세요": ("Connect a channel first", "先にチャンネルを接続してください"),
+            "먼저 채널을 연결하세요": ("Connect a channel first", "先にチャンネルを連携してください"),
             "승인된 비공개 작업 선택": ("Select an approved private job", "承認済みの非公開ジョブを選択"),
-            "트렌드 승인 요청을 불러오는 중입니다.": ("Loading trend approval requests…", "トレンド承認リクエストを読み込み中です…"),
-            "제작 시작 승인 요청을 불러오는 중입니다.": ("Loading production-start approval requests…", "制作開始承認リクエストを読み込み中です…"),
-            "승인 이력을 불러오는 중입니다.": ("Loading approval history…", "承認履歴を読み込み中です…"),
-            "위임 내역을 불러오는 중입니다.": ("Loading delegation history…", "委任履歴を読み込み中です…"),
+            "트렌드 승인 요청을 불러오는 중입니다.": ("Loading trend approval requests…", "トレンド承認リクエストを読み込んでいます…"),
+            "제작 시작 승인 요청을 불러오는 중입니다.": ("Loading production-start approval requests…", "制作開始の承認リクエストを読み込んでいます…"),
+            "승인 이력을 불러오는 중입니다.": ("Loading approval history…", "承認履歴を読み込んでいます…"),
+            "위임 내역을 불러오는 중입니다.": ("Loading delegation records…", "委任記録を読み込んでいます…"),
             "로컬 NEXUS API(8503)에 연결할 수 없습니다. 로컬 서버와 Ollama 실행 상태를 확인하세요.": ("Cannot connect to the local NEXUS API (8503). Check that the local server and Ollama are running.", "ローカルNEXUS API（8503）に接続できません。ローカルサーバーとOllamaの起動状態を確認してください。"),
             "선택한 트렌드와 국가·출처·원천 지표를 Studio 제작 브리프에 연결했습니다.": ("The selected trend, country, source, and original metrics are linked to the Studio production brief.", "選択したトレンド、国、ソース、元の指標をStudio制作ブリーフに紐付けました。"),
         }
