@@ -44,6 +44,7 @@ on:
       - "feat/shorts-interest-discovery-coverage-20261215"
       - "fix/youtube-shorts-metric-integrity-20261215"
       - "fix/youtube-counter-size-bound-20261215"
+      - "feat/shorts-music-audio-interest-20261216"
 jobs:
   validate:
     runs-on: ubuntu-latest
