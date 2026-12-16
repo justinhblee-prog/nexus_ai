@@ -58,3 +58,9 @@ def test_equal_observation_timestamps_are_not_accepted_as_directed_source_order(
     sql = (ROOT / "supabase" / "migrations" / "20261213180000_nexus_preserve_relationship_evidence.sql").read_text(encoding="utf-8")
     assert "earliest_from_observed_at >= earliest_to_observed_at" in sql
     assert "earliest_from_observed_at > earliest_to_observed_at" not in sql
+
+try:
+    from unittest_compat import load_tests_for
+except ImportError:  # imported as tests.<module> from the repository root
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())

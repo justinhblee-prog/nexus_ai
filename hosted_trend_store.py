@@ -968,37 +968,3 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         "growth_series_available": growth_available,
         "ranking_basis": "source_local_rank",
     }
-
-def _cross_market_observation_metrics(evidence):
-    """Compare first observations only when every represented market shares one clock."""
-    if not isinstance(evidence, (list, tuple)) or not evidence:
-        return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
-    by_market = {}
-    for entry in evidence:
-        if not isinstance(entry, dict):
-            return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
-        region = str(entry.get("region") or "").strip().upper()
-        basis = entry.get("timestamp_basis")
-        stamp = _parse_timestamp(entry.get("recorded_at"))
-        if not region or basis not in {"source_observed_at", "signal_record_created_at"} or stamp is None:
-            return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
-        current = by_market.get(region)
-        if current is None or stamp < current[0]:
-            by_market[region] = (stamp, basis)
-    if len(by_market) < 2 or len({basis for _, basis in by_market.values()}) != 1:
-        return {"first_observation_gap": None, "first_observation_gap_status": "mixed_or_missing_timestamp_basis"}
-    ordered = sorted((stamp, region) for region, (stamp, _) in by_market.items())
-    earlier_stamp, earlier_market = ordered[0]
-    later_stamp, later_market = ordered[1]
-    elapsed = (later_stamp - earlier_stamp).total_seconds() / 3600
-    return {
-        "first_observation_gap": {
-            "earlier_market": earlier_market,
-            "later_market": later_market,
-            "elapsed_hours": round(elapsed, 1),
-            "basis": next(iter({basis for _, basis in by_market.values()})),
-            "interpretation": "descriptive_only_not_causal",
-        },
-        "first_observation_gap_status": "comparable_timestamp_basis",
-    }
-

@@ -1791,4 +1791,48 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   [/^진행 (\d+)%$/, percent=>`進行状況 ${percent}%`]
  );
 
+ // Studio timeline duration fitting and stale-project guards.
+ dictionaries.en["프로젝트가 변경되어 업로드한 미디어를 적용하지 않았습니다."]="The project changed, so the uploaded media was not applied.";
+ dictionaries.ja["프로젝트가 변경되어 업로드한 미디어를 적용하지 않았습니다."]="プロジェクトが変更されたため、アップロードしたメディアを適用しませんでした。";
+ dictionaries.en["프로젝트가 변경되어 더빙 결과를 적용하지 않았습니다."]="The project changed, so the dubbing result was not applied.";
+ dictionaries.ja["프로젝트가 변경되어 더빙 결과를 적용하지 않았습니다."]="プロジェクトが変更されたため、吹き替え結果を適用しませんでした。";
+ dictionaries.en["타임라인 길이가 최대 10분을 넘습니다. 클립이나 자막 구간을 줄인 뒤 다시 시도하세요."]="The timeline is longer than the 10-minute limit. Shorten clips or subtitle cues and try again.";
+ dictionaries.ja["타임라인 길이가 최대 10분을 넘습니다. 클립이나 자막 구간을 줄인 뒤 다시 시도하세요."]="タイムラインの長さが最大10分を超えています。クリップまたは字幕区間を短くしてから再試行してください。";
+ dictionaries.en["자막 구간 시간이 올바르지 않습니다. 종료 시간이 시작 시간보다 커야 합니다."]="Invalid subtitle timing. The end time must be greater than the start time.";
+ dictionaries.ja["자막 구간 시간이 올바르지 않습니다. 종료 시간이 시작 시간보다 커야 합니다."]="字幕区間の時間が正しくありません。終了時間は開始時間より後にしてください。";
+ dictionaries.en["프로젝트 저장 응답을 확인할 수 없습니다."]="Could not confirm the project save response.";
+ dictionaries.ja["프로젝트 저장 응답을 확인할 수 없습니다."]="プロジェクト保存の応答を確認できませんでした。";
+ dictionaries.en["자막 구문 분석기를 불러오지 못했습니다."]="Could not load the subtitle parser.";
+ dictionaries.ja["자막 구문 분석기를 불러오지 못했습니다."]="字幕パーサーを読み込めませんでした。";
+ // Global Intelligence observation-gap, provider, and identity-method copy (composed in frontend/global-intelligence.js).
+ dictionaries.en["썸트렌드 (Sometrend)"] = "Sometrend";
+ dictionaries.ja["썸트렌드 (Sometrend)"] = "サムトレンド (Sometrend)";
+ dictionaries.en["최초 관측 차이"] = "Earliest observation gap";
+ dictionaries.ja["최초 관측 차이"] = "初回観測の差";
+ dictionaries.en["기술적 순서, 인과관계 아님"] = "technical sequence, not causation";
+ dictionaries.ja["기술적 순서, 인과관계 아님"] = "技術的な順序であり、因果関係ではありません";
+ dictionaries.en["(기술적 순서, 인과관계 아님)"] = "(technical sequence, not causation)";
+ dictionaries.ja["(기술적 순서, 인과관계 아님)"] = "（技術的な順序であり、因果関係ではありません）";
+ dictionaries.en["공통 고유명사"] = "Shared proper noun";
+ dictionaries.ja["공통 고유명사"] = "共通の固有名詞";
+ dictionaries.en["curated_alias_registry"] = "Curated alias registry";
+ dictionaries.ja["curated_alias_registry"] = "キュレーション済み別名レジストリ";
+ dictionaries.en["human_verified"] = "Human verified";
+ dictionaries.ja["human_verified"] = "人による検証済み";
+ dictionaries.en["provider_entity_id"] = "Provider entity ID";
+ dictionaries.ja["provider_entity_id"] = "プロバイダーのエンティティID";
+ dictionaries.en["normalized_exact_title"] = "Normalized exact title";
+ dictionaries.ja["normalized_exact_title"] = "正規化タイトル完全一致";
+ dictionaries.en["· 동일 엔티티 식별이며 전파 인과관계가 아닙니다"] = "· identifies the same entity; it does not establish propagation causality";
+ dictionaries.ja["· 동일 엔티티 식별이며 전파 인과관계가 아닙니다"] = "· 同一エンティティの識別であり、拡散の因果関係を示すものではありません";
+ const gapHoursLabel=value=>String(value)
+  .replace(/([\d.]+)천/, (_,n)=>String(Number(n)*1000))
+  .replace(/([\d.]+)만/, (_,n)=>String(Number(n)*10000));
+ dynamicPatterns.en.push(
+  [/^(.+) → (.+) · 최초 관측 차이 (.+?)시간 · (출처 관측 시각 기준|NEXUS 저장 시각 기준) \(기술적 순서, 인과관계 아님\)$/, (earlier,later,hours,basis)=>`${earlier} → ${later} · earliest observation gap ${gapHoursLabel(hours)} hours · ${translateText(basis)} (technical sequence, not causation)`]
+ );
+ dynamicPatterns.ja.push(
+  [/^(.+) → (.+) · 최초 관측 차이 (.+?)시간 · (출처 관측 시각 기준|NEXUS 저장 시각 기준) \(기술적 순서, 인과관계 아님\)$/, (earlier,later,hours,basis)=>`${earlier} → ${later} · 初回観測の差 ${gapHoursLabel(hours)}時間 · ${translateText(basis)}（技術的な順序であり、因果関係ではありません）`]
+ );
+
 })();
