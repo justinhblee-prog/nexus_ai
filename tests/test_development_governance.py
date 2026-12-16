@@ -263,6 +263,48 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS:", result.stdout)
 
+    def test_governance_guard_accepts_a_release_integration_pr_targeting_main(self):
+        env = os.environ.copy()
+        base_sha, head_sha = current_pr_shas()
+        env.update({
+            "PR_DRAFT": "true",
+            "PR_BASE_REF": "main",
+            "PR_HEAD_REF": "integration/nexus-release-main-20261216",
+            "PR_BASE_SHA": base_sha,
+            "PR_HEAD_SHA": head_sha,
+        })
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS:", result.stdout)
+
+    def test_governance_guard_rejects_a_non_release_pr_targeting_main(self):
+        env = os.environ.copy()
+        base_sha, head_sha = current_pr_shas()
+        env.update({
+            "PR_DRAFT": "true",
+            "PR_BASE_REF": "main",
+            "PR_HEAD_REF": "feat/nexus-release-candidate-20261216",
+            "PR_BASE_SHA": base_sha,
+            "PR_HEAD_SHA": head_sha,
+        })
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT)],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected PR base branch", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

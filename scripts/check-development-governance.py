@@ -163,7 +163,13 @@ def main() -> None:
         # Explicit stack base for the integrated audience-interest and Studio runtime candidate.
         "feat/nexus-integrated-studio-subtitle-runtime-20261216",
     }
-    if base_ref not in allowed_base_refs:
+    # A release-integration PR may target main directly: its only effect is to stage the
+    # integration candidate for a human-approved main merge. main itself stays out of the
+    # allowlist so ordinary feature PRs still cannot open against it.
+    release_integration_head = head_ref.startswith("integration/nexus-release-main-")
+    if base_ref == "main" and release_integration_head:
+        pass
+    elif base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")
     if not head_ref or head_ref in {"main", "master"}:
         fail("development work must use a dedicated non-main branch")
