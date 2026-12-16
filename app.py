@@ -4,7 +4,9 @@ import plotly.express as px
 import sqlite3, os
 from streamlit_auth import auth_enabled, is_auth_configured, verify_streamlit_password
 from audit_log import safe_record_event as record_event
-from review_workflow import claim_upload, upload_result_stage
+from review_workflow import claim_upload, job_deletable, final_qa_gate, upload_result_stage
+from upload_safety import evaluate_private_upload
+from video_qa import validate_video
 from datetime import datetime, timedelta
 import yt_uploader
 
@@ -32,7 +34,8 @@ if auth_enabled():
         st.stop()
 
 # Reuse the FastAPI-owned durable queue; do not render inside Streamlit callbacks.
-from api_server import enqueue_topic, init_app_db
+from api_server import enqueue_job_regeneration, enqueue_topic, init_app_db
+from fastapi import HTTPException
 init_app_db()
 
 st.markdown("""
@@ -284,18 +287,19 @@ with t3:
                 et = st.text_input("유튜브 업로드 제목", value=jb["title"])
                 edited_script = st.text_area("전체 내레이션 대본 확인", value=jb["script"], height=320)
                 if st.button("💾 검수 내용 저장", use_container_width=True):
-                    resubmitted = jb["stage"] == "반려(수정 필요)"
-                    if resubmitted:
-                        conn.execute("UPDATE pipeline_jobs SET title=?, script=?, stage='최종컨펌 대기' WHERE id=?",
-                                     (et, edited_script, int(jb["id"])))
-                    else:
-                        conn.execute("UPDATE pipeline_jobs SET title=?, script=? WHERE id=?",
-                                     (et, edited_script, int(jb["id"])))
-                    conn.commit()
-                    if resubmitted:
-                        record_event("review.resubmitted", entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                     payload={"channel": ch_n, "source": "streamlit"})
-                    st.success("검수 내용이 저장되었습니다.")
+                    # An edited script must never ride on the previously rendered video:
+                    # queue the exact revision for re-render, QA and a new human approval.
+                    try:
+                        queue_id = enqueue_job_regeneration(int(jb["id"]), et, edited_script)
+                    except HTTPException as exc:
+                        st.error(str(exc.detail))
+                        st.stop()
+                    except ValueError as exc:
+                        st.error(f"대본을 다시 확인해 주세요: {exc}")
+                        st.stop()
+                    record_event("review.resubmitted", entity_type="pipeline_job", entity_id=int(jb["id"]),
+                                 payload={"channel": ch_n, "source": "streamlit", "queue_id": queue_id})
+                    st.success("수정한 대본으로 재제작을 등록했습니다. 새 영상의 품질검수 후 다시 최종 승인을 요청합니다.")
                     st.rerun()
                 c1 = st.checkbox("AI 생성 콘텐츠 라벨 적용 및 1차 비공개(Private) 안전 업로드 동의", value=True)
                 safe_channel = "".join(ch for ch in ch_n if ch.isalnum() or ch in ("-", "_"))
@@ -352,6 +356,15 @@ with t3:
                             if os.path.commonpath([output_root, video_path]) != output_root or not os.path.isfile(video_path):
                                 st.error("output 폴더 안의 실제 영상 파일만 업로드할 수 있습니다.")
                                 st.stop()
+                            # Same final gate as the API path: QA the exact bytes again
+                            # immediately before the human approval reaches the provider.
+                            qa = validate_video(video_path)
+                            if not final_qa_gate(qa):
+                                record_event("upload.blocked_qa", entity_type="pipeline_job", entity_id=int(jb["id"]),
+                                             payload={"channel": ch_n, "source": "streamlit",
+                                                      "errors": list(qa.get("errors") or [])})
+                                st.error("업로드 직전 영상 품질검사에 실패했습니다. 업로드를 차단했습니다.")
+                                st.stop()
                             if not claim_upload(conn, int(jb["id"])):
                                 st.error("다른 요청에서 이미 검수 또는 업로드를 처리하고 있습니다.")
                                 st.rerun()
@@ -360,12 +373,18 @@ with t3:
                                          payload={"channel": ch_n, "approval_source": "streamlit"})
                             with st.spinner("YouTube Studio로 영상 전송 중..."):
                                 ok, msg = yt_uploader.upload_to_youtube(ch_n, jb["video_path"], et, jb["script"])
-                            privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
+                            verdict = evaluate_private_upload(ok, msg)
+                            ok, msg = verdict["ok"], verdict["message"]
+                            privacy_unverified = verdict["privacy_unverified"]
+                            video_id, privacy_status = verdict["video_id"], verdict["privacy_status"]
                             event_type = "upload.completed" if ok else ("upload.privacy_unverified" if privacy_unverified else "upload.failed")
                             record_event(event_type, entity_type="pipeline_job", entity_id=int(jb["id"]),
-                                         payload={"channel": ch_n, "privacy_status": "private" if ok else "unverified"})
-                            conn.execute("UPDATE pipeline_jobs SET title=?, stage=? WHERE id=?",
-                                         (et, upload_result_stage(ok, privacy_unverified), int(jb["id"])))
+                                         payload={"channel": ch_n, "video_id": video_id,
+                                                  "privacy_status": privacy_status, "source": "streamlit"})
+                            conn.execute(
+                                "UPDATE pipeline_jobs SET title=?, stage=?, youtube_video_id=?, privacy_status=? WHERE id=?",
+                                (et, upload_result_stage(ok, privacy_unverified), video_id, privacy_status, int(jb["id"])),
+                            )
                             conn.commit()
                             if ok:
                                 st.success(msg)
@@ -394,8 +413,15 @@ with t3:
                 else:
                     st.warning("영상 파일이 존재하지 않습니다.")
                 if st.button("🗑️ 현재 작업 삭제", use_container_width=True):
-                    conn.execute("DELETE FROM pipeline_jobs WHERE id=?", (int(jb["id"]),))
+                    if not job_deletable(jb["stage"]):
+                        st.error("업로드 또는 재제작이 진행 중인 작업은 삭제할 수 없습니다.")
+                        st.stop()
+                    cur = conn.execute("DELETE FROM pipeline_jobs WHERE id=? AND stage NOT IN ('업로드 진행 중','재제작 대기')",
+                                       (int(jb["id"]),))
                     conn.commit()
+                    if cur.rowcount != 1:
+                        st.error("업로드 또는 재제작이 진행 중인 작업은 삭제할 수 없습니다.")
+                        st.stop()
                     record_event("pipeline_job.deleted", entity_type="pipeline_job", entity_id=int(jb["id"]),
                                  payload={"channel": ch_n, "source": "streamlit"})
                     st.rerun()

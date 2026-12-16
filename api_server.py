@@ -25,6 +25,7 @@ else:
     import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
 from video_qa import validate_video
+from upload_safety import parse_upload_result
 from script_templates import split_manual_script
 from review_workflow import claim_upload, upload_result_stage
 from platform_delivery_store import (
@@ -3200,10 +3201,18 @@ def hosted_create_production_batch(
             if isinstance(result, dict) and result.get("error") == "idempotency_conflict":
                 raise HTTPException(status_code=409, detail="Idempotency key was already used for a different batch")
             raise HTTPException(status_code=403, detail="Workspace production batch creation was denied")
+        # Editor jobs wait for a separate production-start decision; report that
+        # instead of claiming they are already queued for render.
+        jobs_requiring_approval = int(result.get("jobs_requiring_approval") or 0)
+        execution_status = (
+            "production_approval_pending" if jobs_requiring_approval > 0
+            else result.get("execution_status") or "queued_for_render"
+        )
         return {
             "batch": result,
             "plan": plan,
-            "execution_status": "queued_for_render",
+            "execution_status": execution_status,
+            "jobs_requiring_approval": jobs_requiring_approval,
             "publishing_status": "requires_human_approval",
         }
     except HTTPException:
@@ -5606,18 +5615,12 @@ def save_queue(req: QueueReq):
 
 def _upload_result_metadata(ok: bool, message: str):
     """Extract only the provider-confirmed video ID and privacy state from the upload adapter result."""
+    parsed = parse_upload_result(message)
+    video_id = parsed["video_id"]
     if ok:
-        marker = "영상 ID: "
-        video_id = message.split(marker, 1)[1].split()[0] if marker in message else None
-        return video_id, "private" if video_id else "unknown"
-    if message.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:"):
-        parts = message.split(":", 2)
-        video_id = parts[1] if len(parts) > 1 and parts[1] != "unknown" else None
-        reported_privacy = parts[2] if len(parts) > 2 else "unknown"
-        privacy = reported_privacy if reported_privacy in ("private", "public", "unlisted", "unknown") else "unknown"
-        return video_id, privacy
-    if message.startswith("UPLOAD_RESULT_UNCERTAIN:"):
-        return None, "unknown"
+        return video_id, ("private" if video_id else "unknown")
+    if parsed["outcome"] == "uncertain" or parsed["privacy_unverified"]:
+        return video_id, parsed["privacy_status"] or "unknown"
     return None, None
 
 
@@ -5822,6 +5825,18 @@ def approve_job(job_id: int):
         record_event("upload.blocked_qa", entity_type="pipeline_job", entity_id=job_id,
                      payload={"errors": qa.get("errors", [])})
         raise HTTPException(status_code=409, detail="업로드 직전 영상 품질검사에 실패했습니다.")
+    # QA is bound to the inspected bytes: refuse to upload a file that changed
+    # after the final quality check (fail closed when the digest is unavailable).
+    qa_digest = (qa.get("metadata") or {}).get("sha256")
+    if qa_digest:
+        current_digest = _sha256_file(video_path)
+        if current_digest != qa_digest:
+            record_event("upload.blocked_qa", entity_type="pipeline_job", entity_id=job_id,
+                         payload={"errors": ["video_file_changed_after_qa"]})
+            raise HTTPException(
+                status_code=409,
+                detail="품질검사 이후 영상 파일이 변경되어 업로드를 차단했습니다. 다시 검수해 주세요.",
+            )
     db = get_db()
     try:
         if not claim_upload(db, job_id):

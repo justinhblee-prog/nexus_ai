@@ -60,7 +60,9 @@ test -n "$youtube_channel"
 
 job_id="$("${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel', 'Variant inventory integration test',
@@ -73,7 +75,9 @@ test -n "$job_id"
 
 replayed_job_id="$("${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
@@ -92,7 +96,9 @@ single_job_count="$("${psql_base[@]}" --command "
 test "$single_job_count" = "1"
 single_job_conflict="$("${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'variant-integration-job-0001', '$youtube_channel',
@@ -212,7 +218,9 @@ test "$foreign_variant_count" = "0"
 
 if "${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'variant-invalid-locale-key-0001', '$youtube_channel', 'Mismatched locale attempt',
@@ -226,7 +234,9 @@ fi
 
 if "${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'variant-invalid-syntax-key-0001', '$youtube_channel', 'Invalid locale syntax attempt',
@@ -253,7 +263,9 @@ fi
 
 if "${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_b', 'variant-foreign-workspace-key-0001', '$youtube_channel', 'Foreign workspace attempt',
@@ -423,7 +435,9 @@ test "$rollback_batches" = "0"
 # parent job is awaiting human review; the worker will claim the parent again.
 retry_job_id="$("${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT (public.create_hosted_shorts_job(
     '$workspace_a', 'variant-retry-job-key-0001', '$youtube_channel', 'Failed variant retry integration test',
@@ -489,7 +503,9 @@ fi
 collision_key="revision-collision-key-20261202"
 normal_collision_job_id="$("${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', '$collision_key', '$youtube_channel',
@@ -502,7 +518,9 @@ test -n "$normal_collision_job_id"
 
 rejected_parent_job_id="$("${psql_base[@]}" --command "
   BEGIN;
-  SET LOCAL ROLE authenticated;
+  -- create_hosted_shorts_job is server-only; API clients must use the
+  -- approval-gated wrappers, so this fixture seeds jobs with the service role.
+  SET LOCAL ROLE service_role;
   SET LOCAL request.jwt.claims = '{\"sub\":\"$user_a\",\"role\":\"authenticated\"}';
   SELECT public.create_hosted_shorts_job(
     '$workspace_a', 'revision-parent-job-key-0001', '$youtube_channel',
