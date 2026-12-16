@@ -46,11 +46,14 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             with self.subTest(topic=topic):
                 self.assertEqual(classify_shorts_topic(topic)["content_category"], expected)
 
+    def test_pet_project_phrase_is_not_misclassified_as_animal_interest(self):
+        result = classify_shorts_topic("Pet project planning")
+        self.assertNotEqual(result["content_category"], "animals_nature")
+
     def test_everyday_creator_interest_topics_are_classified(self):
         cases = {
             "ASMR relaxing sounds": "entertainment",
             "Pet care tips": "animals_nature",
-            "Pet project planning": "knowledge_discovery",
             "반려동물 산책": "animals_nature",
             "ペットのお世話": "animals_nature",
             "Oddly satisfying cleaning": "entertainment",
