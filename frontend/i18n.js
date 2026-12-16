@@ -1370,7 +1370,14 @@ dictionaries.en["데이터 불러오는 중…"] = "Loading data…";
   dictionaries.ja["전체 검증 상태"] = "すべての検証状態";
   dictionaries.en["전체 관심 분야"] = "All audience interests";
   dictionaries.ja["전체 관심 분야"] = "すべての視聴者関心分野";
-})();
+dictionaries.en["영화·애니·TV"] = "Movies, Anime & TV";
+ dictionaries.ja["영화·애니·TV"] = "映画・アニメ・テレビ";
+ dictionaries.en["가족·육아"] = "Family & Parenting";
+dictionaries.ja["가족·육아"] = "家族・子育て";
+dictionaries.en["비즈니스·금융"] = "Business & Finance";
+dictionaries.ja["비즈니스·금융"] = "ビジネス・金融";
+dictionaries.en["자동차"] = "Automotive";
+dictionaries.ja["자동차"] = "自動車";
 
 // Locale-aware count units and Korean-source map accessibility labels.
 dictionaries.en["개국"] = "markets";
@@ -1403,3 +1410,4 @@ dictionaries.ja["전체 관측"] = "総観測数";
 dictionaries.ja["글로벌 시장 지도"] = "グローバル市場マップ";
 dictionaries.ja["동일 주제가 관측된 시장"] = "同じトピックが観測された市場";
 dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
+})();
