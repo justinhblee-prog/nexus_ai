@@ -8,7 +8,7 @@
 - **Exact-head NEXUS UI/runtime** run [49689977762](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977762): **SUCCESS** — validate job passed. Render integration and Windows encrypted backup/restore were **skipped by workflow conditions**, not passed.
 - **Exact-head Graphify** run [49689977819](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977819): **SUCCESS** — Windows code-only graph build.
 - **Vercel:** Preview check is blocked by the Hobby build-rate limit; no paid upgrade or Production deployment was attempted.
-- **CI matrix follow-up:** PR #200 base-branch workflow was updated to include this stacked fix branch in the render-integration and Windows backup/restore job conditions; a fresh PR-head run is required to pick up the base-workflow change.
+- **CI matrix follow-up:** PR #200 base-branch workflow now explicitly enables both render-integration and Windows encrypted backup/restore for this stacked fix branch. The latest PR-head rerun will verify the updated base workflow.
 - **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
 
 ---
