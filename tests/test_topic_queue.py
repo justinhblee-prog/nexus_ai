@@ -49,6 +49,10 @@ class DurableTopicQueueTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_daily_radar_auto_production_is_disabled_without_human_approval_binding(self):
+        # Discovery may refresh radar data, but cannot enqueue renders without approval.
+        self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
+
     def test_queue_worker_count_defaults_and_is_bounded(self):
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(self.api.configured_queue_worker_count(), 1)
