@@ -81,10 +81,18 @@ _CATEGORY_TERMS = {
         "映画", "映画レビュー", "ドラマ", "ドラマレビュー", "アニメ", "漫画", "マンガ",
         "ウェブトゥーン", "韓国ドラマ", "映画鑑賞", "配信シリーズ", "Netflix",
     ),
+    "music_audio": (
+        "music", "song", "songs", "music video", "music videos", "album", "soundtrack",
+        "cover song", "singing", "karaoke", "remix", "music production", "beat making",
+        "음악", "노래", "노래 커버", "커버곡", "뮤직비디오", "발라드", "힙합", "랩",
+        "노래방", "작곡", "편곡", "악기 연주",
+        "音楽", "歌", "曲", "カバー曲", "歌ってみた", "カラオケ", "作曲", "編曲",
+        "音楽制作", "ミュージックビデオ", "ヒップホップ", "J-POP",
+    ),
     "people_culture": (
-        "celebrity", "actor", "singer", "music", "k-pop", "concert", "연예인",
-        "아이돌", "가수", "배우", "음악", "케이팝", "문화",
-        "芸能人", "アイドル", "歌手", "俳優", "音楽", "K-POP", "文化", "コンサート",
+        "celebrity", "actor", "singer", "k-pop", "concert", "연예인",
+        "아이돌", "가수", "배우", "케이팝", "문화",
+        "芸能人", "アイドル", "歌手", "俳優", "K-POP", "文化", "コンサート",
     ),
     "products_shopping": (
         "product review", "unboxing", "shopping", "deal", "gadget review",
