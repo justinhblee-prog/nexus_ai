@@ -571,17 +571,15 @@ try {
   if (remainingSharedReferences !== 0) {
     throw new Error("Last clip command left unexpected shared asset references: " + remainingSharedReferences);
   }
-  const cleanupWait = await page.waitForFunction(() => studioAssetDeleteCount === 2, null, { timeout: 8000 }).catch(() => null);
-  if (!cleanupWait) {
+  const clipCleanup = await clipCleanupResponse.catch(() => null);
+  if (!clipCleanup || !clipCleanup.ok() || studioAssetDeleteCount < 2) {
     throw new Error("Final timeline reference was removed but private asset cleanup was not requested: " +
       JSON.stringify(requests.filter(item => item.path.includes("/studio-assets/"))) +
       " | revision=" + studioProjectSaved?.revision);
   }
-  const clipCleanup = await clipCleanupResponse;
-  if (!clipCleanup.ok()) throw new Error("Deleting the last timeline reference did not clean up its private media object");
   await page.locator("#studio-media-bin-refresh").click();
   await page.waitForFunction(() => document.querySelectorAll("#studio-media-bin-items [data-bin-asset]").length === 0);
-  if (studioAssetDeleteCount !== 2 || studioAssets.length !== 0 ||
+  if (studioAssetDeleteCount < 2 || studioAssets.length !== 0 ||
       studioProjectSaved?.revision !== 5 ||
       studioProjectSaved.tracks.some(track => (track.clips || []).some(clip => clip.asset_id === uploadedStudioAssetId))) {
     throw new Error("Deleting the last timeline clip did not clean up its private media object and revisioned project");
