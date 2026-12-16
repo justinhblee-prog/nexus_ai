@@ -1791,4 +1791,35 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   [/^진행 (\d+)%$/, percent=>`進行状況 ${percent}%`]
  );
 
+ // Global Intelligence observation-gap, provider, and identity-method copy (composed in frontend/global-intelligence.js).
+ dictionaries.en["썸트렌드 (Sometrend)"] = "Sometrend";
+ dictionaries.ja["썸트렌드 (Sometrend)"] = "サムトレンド (Sometrend)";
+ dictionaries.en["최초 관측 차이"] = "Earliest observation gap";
+ dictionaries.ja["최초 관측 차이"] = "初回観測の差";
+ dictionaries.en["기술적 순서, 인과관계 아님"] = "technical sequence, not causation";
+ dictionaries.ja["기술적 순서, 인과관계 아님"] = "技術的な順序であり、因果関係ではありません";
+ dictionaries.en["(기술적 순서, 인과관계 아님)"] = "(technical sequence, not causation)";
+ dictionaries.ja["(기술적 순서, 인과관계 아님)"] = "（技術的な順序であり、因果関係ではありません）";
+ dictionaries.en["공통 고유명사"] = "Shared proper noun";
+ dictionaries.ja["공통 고유명사"] = "共通の固有名詞";
+ dictionaries.en["curated_alias_registry"] = "Curated alias registry";
+ dictionaries.ja["curated_alias_registry"] = "キュレーション済み別名レジストリ";
+ dictionaries.en["human_verified"] = "Human verified";
+ dictionaries.ja["human_verified"] = "人による検証済み";
+ dictionaries.en["provider_entity_id"] = "Provider entity ID";
+ dictionaries.ja["provider_entity_id"] = "プロバイダーのエンティティID";
+ dictionaries.en["normalized_exact_title"] = "Normalized exact title";
+ dictionaries.ja["normalized_exact_title"] = "正規化タイトル完全一致";
+ dictionaries.en["· 동일 엔티티 식별이며 전파 인과관계가 아닙니다"] = "· identifies the same entity; it does not establish propagation causality";
+ dictionaries.ja["· 동일 엔티티 식별이며 전파 인과관계가 아닙니다"] = "· 同一エンティティの識別であり、拡散の因果関係を示すものではありません";
+ const gapHoursLabel=value=>String(value)
+  .replace(/([\d.]+)천/, (_,n)=>String(Number(n)*1000))
+  .replace(/([\d.]+)만/, (_,n)=>String(Number(n)*10000));
+ dynamicPatterns.en.push(
+  [/^(.+) → (.+) · 최초 관측 차이 (.+?)시간 · (출처 관측 시각 기준|NEXUS 저장 시각 기준) \(기술적 순서, 인과관계 아님\)$/, (earlier,later,hours,basis)=>`${earlier} → ${later} · earliest observation gap ${gapHoursLabel(hours)} hours · ${translateText(basis)} (technical sequence, not causation)`]
+ );
+ dynamicPatterns.ja.push(
+  [/^(.+) → (.+) · 최초 관측 차이 (.+?)시간 · (출처 관측 시각 기준|NEXUS 저장 시각 기준) \(기술적 순서, 인과관계 아님\)$/, (earlier,later,hours,basis)=>`${earlier} → ${later} · 初回観測の差 ${gapHoursLabel(hours)}時間 · ${translateText(basis)}（技術的な順序であり、因果関係ではありません）`]
+ );
+
 })();

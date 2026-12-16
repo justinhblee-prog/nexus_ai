@@ -312,6 +312,43 @@ COMPOSED_META_LINES = {
 }
 
 
+GLOBAL_INTELLIGENCE_GAP_PROVIDER_IDENTITY_COPY = {
+    "썸트렌드 (Sometrend)": ("Sometrend", "サムトレンド (Sometrend)"),
+    "KR → US · 최초 관측 차이 12시간 · 출처 관측 시각 기준 (기술적 순서, 인과관계 아님)": (
+        "KR → US · earliest observation gap 12 hours · Based on source-observed time (technical sequence, not causation)",
+        "KR → US · 初回観測の差 12時間 · 情報源の観測時刻基準（技術的な順序であり、因果関係ではありません）",
+    ),
+    "US → JP · 최초 관측 차이 3.5시간 · NEXUS 저장 시각 기준 (기술적 순서, 인과관계 아님)": (
+        "US → JP · earliest observation gap 3.5 hours · Based on NEXUS record time (technical sequence, not causation)",
+        "US → JP · 初回観測の差 3.5時間 · NEXUSの記録時刻基準（技術的な順序であり、因果関係ではありません）",
+    ),
+    "KR → US · 최초 관측 차이 1.2천시간 · NEXUS 저장 시각 기준 (기술적 순서, 인과관계 아님)": (
+        "KR → US · earliest observation gap 1200 hours · Based on NEXUS record time (technical sequence, not causation)",
+        "KR → US · 初回観測の差 1200時間 · NEXUSの記録時刻基準（技術的な順序であり、因果関係ではありません）",
+    ),
+    "검증 방식: 공통 고유명사 · 동일 엔티티 식별이며 전파 인과관계가 아닙니다": (
+        "Verification: Shared proper noun · entity identity only; not propagation causality",
+        "検証方法: 共通の固有名詞 · エンティティの同一性のみを示し、伝播の因果関係ではありません",
+    ),
+    "검증 방식: curated_alias_registry · 동일 엔티티 식별이며 전파 인과관계가 아닙니다": (
+        "Verification: Curated alias registry · entity identity only; not propagation causality",
+        "検証方法: キュレーション済み別名レジストリ · エンティティの同一性のみを示し、伝播の因果関係ではありません",
+    ),
+    "검증 방식: human_verified · 동일 엔티티 식별이며 전파 인과관계가 아닙니다": (
+        "Verification: Human verified · entity identity only; not propagation causality",
+        "検証方法: 人による検証済み · エンティティの同一性のみを示し、伝播の因果関係ではありません",
+    ),
+    "검증 방식: provider_entity_id · 동일 엔티티 식별이며 전파 인과관계가 아닙니다": (
+        "Verification: Provider entity ID · entity identity only; not propagation causality",
+        "検証方法: プロバイダーのエンティティID · エンティティの同一性のみを示し、伝播の因果関係ではありません",
+    ),
+    "· 동일 엔티티 식별이며 전파 인과관계가 아닙니다": (
+        "· identifies the same entity; it does not establish propagation causality",
+        "· 同一エンティティの識別であり、拡散の因果関係を示すものではありません",
+    ),
+}
+
+
 def parse_locale_dictionaries(content):
     dictionary_line = next(
         line for line in content.splitlines() if line.strip().startswith("const dictionaries=")
@@ -452,6 +489,41 @@ class WorkspaceDynamicLocalizationTests(unittest.TestCase):
         japanese = js_probe.translate_all([text], "ja")[0]
         self.assertEqual(english, "Import failed: The project changed, so the subtitles were not imported.")
         self.assertIn("字幕を読み込みませんでした", japanese)
+    def test_global_intelligence_gap_provider_and_identity_copy_renders_in_english_and_japanese(self):
+        if self.english is None:
+            self.skipTest("no Node runtime available for the i18n runtime probe")
+        cases = GLOBAL_INTELLIGENCE_GAP_PROVIDER_IDENTITY_COPY
+        english = js_probe.translate_all(list(cases), "en")
+        japanese = js_probe.translate_all(list(cases), "ja")
+        korean = js_probe.translate_all(list(cases), "ko")
+        self.assertEqual(korean, list(cases))
+        for text, english_text, japanese_text in zip(cases, english, japanese):
+            with self.subTest(source=text):
+                self.assertEqual(english_text, cases[text][0])
+                self.assertEqual(japanese_text, cases[text][1])
+
+    def test_global_intelligence_gap_provider_and_identity_sources_use_localized_keys(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        for fragment in (
+            'tr("썸트렌드 (Sometrend)")',
+            "최초 관측 차이 ${number(gap.elapsed_hours)}시간",
+            '(기술적 순서, 인과관계 아님)',
+            '검증 방식: ${esc(item.match_method)} · 동일 엔티티 식별이며 전파 인과관계가 아닙니다',
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, source)
+
+    def test_global_intelligence_tr_keys_exist_in_english_and_japanese_dictionaries(self):
+        source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+        keys = {
+            json.loads('"' + match.group(1) + '"')
+            for match in re.finditer(r'\btr\("((?:\\.|[^"\\])*)"\)', source)
+        }
+        self.assertIn("썸트렌드 (Sometrend)", keys)
+        for key in sorted(keys):
+            with self.subTest(key=key):
+                self.assertIn(key, self.dictionaries["en"])
+                self.assertIn(key, self.dictionaries["ja"])
 
 
 if __name__ == "__main__":
