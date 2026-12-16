@@ -46,6 +46,7 @@ on:
       - fix/global-intelligence-locale-completeness-20261216
       - feat/shorts-sports-after-map-localization-20261216
       - feat/shorts-interest-depth-after-map-localization-20261216
+      - feat/shorts-music-audio-interest-20261216
 
 permissions:
   contents: read
