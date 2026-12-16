@@ -4511,7 +4511,9 @@ if not is_hosted_auth_enabled():
     app.mount("/output", StaticFiles(directory="output"), name="output")
 
 RADAR_INTERVAL_SEC = 300
-AUTO_PRODUCE_ENABLED = True
+# Daily radar discovery must not bypass the first human trend approval.
+# Keep legacy auto-enqueue disabled until it can bind a durable approved trend record.
+AUTO_PRODUCE_ENABLED = False
 
 def get_db():
     os.makedirs("data", exist_ok=True)
