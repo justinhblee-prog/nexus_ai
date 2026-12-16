@@ -105,6 +105,13 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_music_terms_do_not_match_incidental_korean_or_japanese_substrings(self):
+        for topic in ("랩탑 추천과 사용법", "曲線の描き方", "曲率の計算"):
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertNotEqual(result["content_category"], "music_audio")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_ai_acronym_is_recognized_at_topic_boundaries(self):
         for topic in ("AI tools for creators", "AI", "AI-powered camera review"):
             with self.subTest(topic=topic):
