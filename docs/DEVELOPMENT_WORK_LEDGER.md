@@ -1,12 +1,13 @@
 ## NEXUS-CUMULATIVE-MUSIC-STUDIO-ACCEPTANCE-20261216
 
-- **Status: VERIFIED — exact code/test HEAD passed the selected full CI matrix.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, cumulative candidate over the approved global-map and multilingual audience-interest stack.
-- **Exact code/test HEAD:** `d55929433ae7009712acb81f579afb66eeab137c`.
-- **NEXUS validation** run `49730420686`: **SUCCESS** — **1,346 Python tests passed** and frontend syntax passed.
-- **NEXUS UI/runtime** run `49730420562`: **SUCCESS** — browser interaction suites passed; production runtime image built; real MP4 render/inspection integration passed; Windows encrypted backup and isolated restore passed. Desktop/mobile screenshot artifact: `16967153637`.
-- **Graphify Local Knowledge Graph Validation** run `49730420529`: **SUCCESS**.
-- **Audience-interest coverage:** retained multilingual sports, gaming, music/audio, everyday creator topics, and the mandatory human-approval gate. Added EN/KO/JA pet-care classification; avoided broad `pet` substring matching so figurative phrases such as “pet project” are not misclassified as animal-interest topics.
+- **Status: VERIFIED — exact code/test HEAD passed the full selected CI matrix.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, cumulative candidate over the approved global-map and multilingual audience-interest stack.
+- **Exact code/test HEAD:** `f48bb2b880e71102929ed415e9bf9de3407a320e`.
+- **NEXUS validation** run `49730874564`: **SUCCESS** — **1,348 Python tests passed** and frontend syntax passed.
+- **NEXUS UI/runtime** run `49730874447`: **SUCCESS** — browser interaction suites passed; production runtime image built; real MP4 render/inspection integration passed; Windows encrypted backup and isolated restore passed. Desktop/mobile screenshot artifact: `16968610387`.
+- **Graphify Local Knowledge Graph Validation** run `49730874485`: **SUCCESS**.
+- **Audience-interest coverage:** retained multilingual sports, gaming, music/audio, everyday creator topics, and the mandatory human-approval gate. Added EN/KO/JA pet-care classification with a false-positive guard against figurative “pet project” phrases.
 - **Studio integration:** PR #206 already carried byte-identical subtitle/encoder implementation and tests from PR #191, plus private media-bin API/UI and lifecycle coverage. Added current-contract UI regression tests, locale-aware file-size formatting, locale-change refresh, and complete Japanese media-bin dynamic loading/error/preview translations.
+- **Global Intelligence HTTP 400 hardening:** the relationship query now fails closed with no directional arcs only for confirmed missing-column responses (`PGRST204` / `42703`) on the relationship table's GET projection. Unrelated PostgREST 400 responses still propagate. Regression tests cover both paths. This is a narrow schema-drift mitigation, **not proof that the previously reported authenticated-session 400 has been reproduced or resolved**.
 - **Vercel:** no deployment attempted. Existing status is the known deployment-rate cap, not a code-test failure; no retry or paid upgrade. Deployment remains deferred until all project tracks are complete.
 - **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, force-push, or history rewrite.
 
