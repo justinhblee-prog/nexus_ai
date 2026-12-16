@@ -19,3 +19,9 @@ def test_pyproject_declares_vercel_asgi_entrypoint():
         config = tomllib.load(project_file)
 
     assert config["tool"]["vercel"]["entrypoint"] == "main:app"
+
+try:
+    from unittest_compat import load_tests_for
+except ImportError:  # imported as tests.<module> from the repository root
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())

@@ -24,7 +24,7 @@ def test_directed_relationship_requires_one_recognized_timestamp_basis():
 def test_directed_relationship_chronology_is_checked_only_after_basis_validation():
     sql = MIGRATION.read_text(encoding="utf-8")
 
-    basis_guard = sql.index("directed source relationships require one comparable timestamp basis")
+    basis_guard = sql.index("directed source relationships require complete evidence timestamps with one comparable basis")
     chronology_guard = sql.index("earliest_from_observed_at >= earliest_to_observed_at")
     assert basis_guard < chronology_guard
     assert "NEW.relationship_kind = 'source_link'" in sql
@@ -34,7 +34,7 @@ def test_documented_association_does_not_require_or_infer_chronology():
     sql = MIGRATION.read_text(encoding="utf-8")
 
     source_link_guard = sql.index("IF NEW.relationship_kind = 'source_link' THEN")
-    chronology_guard = sql.index("IF earliest_from_observed_at >= earliest_to_observed_at THEN")
+    chronology_guard = sql.index("earliest_from_observed_at >= earliest_to_observed_at")
     assert source_link_guard < chronology_guard
     assert "NEW.relationship_kind = 'documented_association'" not in sql
     assert "FOR SHARE" in sql
@@ -54,3 +54,9 @@ def test_directed_relationship_rejects_null_timestamp_even_when_other_basis_is_v
     assert "evidence_timestamp_basis_present_count <> cardinality(NEW.evidence_observation_ids)" in sql
     assert "evidence_observed_at_present_count <> cardinality(NEW.evidence_observation_ids)" in sql
     assert "earliest_from_observed_at IS NULL OR earliest_to_observed_at IS NULL" in sql
+
+try:
+    from unittest_compat import load_tests_for
+except ImportError:  # imported as tests.<module> from the repository root
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())
