@@ -49,6 +49,9 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
     def test_everyday_creator_interest_topics_are_classified(self):
         cases = {
             "ASMR relaxing sounds": "entertainment",
+            "Pet care tips": "animals_nature",
+            "반려동물 산책": "animals_nature",
+            "ペットのお世話": "animals_nature",
             "Oddly satisfying cleaning": "entertainment",
             "Home organization and room makeover": "travel_lifestyle",
             "Desk setup and daily routine": "travel_lifestyle",
