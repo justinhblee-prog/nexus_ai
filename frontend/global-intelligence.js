@@ -80,7 +80,7 @@
     entertainment: "엔터테인먼트", animals_nature: "동물·자연", food_cooking: "음식·요리",
     beauty_fashion: "뷰티·패션", technology_ai: "기술·AI", travel_lifestyle: "여행·라이프스타일",
     sports_gaming: "스포츠·게임", knowledge_discovery: "지식·발견", people_culture: "인물·문화",
-    products_shopping: "제품·쇼핑", movies_anime_tv: "영화·애니·TV", family_parenting: "가족·육아", business_finance: "비즈니스·금융",
+    products_shopping: "제품·쇼핑", movies_anime_tv: "영화·애니·TV", music_audio: "음악·오디오", family_parenting: "가족·육아", business_finance: "비즈니스·금융",
     automotive: "자동차", public_interest: "공익·사건", unclassified: "관심 분야 미분류"
   })[category] || "관심 분야 미분류");
   const shortsEvidenceStatusLabel = (status) => tr(({
