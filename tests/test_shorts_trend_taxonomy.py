@@ -22,6 +22,8 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             with self.subTest(topic=topic):
                 result = classify_shorts_topic(topic)
                 self.assertEqual(result["content_category"], expected)
+                if expected == "music_audio":
+                    self.assertEqual(result["content_category_label"], "Music & Audio")
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
