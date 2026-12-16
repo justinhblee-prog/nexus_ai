@@ -113,6 +113,23 @@ class HostedStudioProjectApiTests(unittest.TestCase):
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_expected_revision"], 1)
         self.assertEqual(client.rpc.call_args_list[1].args[1]["p_document"]["tracks"][0]["clips"][0]["timeline_start_ms"], 500)
 
+    def test_timeline_command_rejects_stale_expected_revision_before_save(self):
+        current = self.project()
+        client = Mock()
+        client.rpc.return_value = current
+        req = self.api.HostedStudioTimelineCommandReq(
+            expected_revision=2,
+            command={"type": "move", "track_id": "video", "clip_id": "clip-1", "timeline_start_ms": 500},
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_studio_project_command(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(raised.exception.status_code, 409)
+        self.assertIn("reload the latest revision", raised.exception.detail)
+        client.rpc.assert_called_once_with("load_hosted_studio_project", {
+            "p_workspace_id": WORKSPACE_ID, "p_job_id": str(JOB_ID),
+        })
+
     def test_project_frame_rate_rejects_huge_integer_without_float_overflow(self):
         project = self.project()
         project["profile"]["fps_num"] = 10 ** 1000

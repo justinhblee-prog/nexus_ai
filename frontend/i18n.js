@@ -1516,4 +1516,273 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   [/^트렌드 승인 요청을 불러오지 못했습니다: (.+)$/, message=>`トレンド承認リクエストを読み込めませんでした: ${translateText(message)}`],
   [/^QA 오류 (.+)$/, codes=>`QA エラー: ${codes}`]
  );
+ // Dynamic composed status, sync, error-prefix, and studio runtime copy (KO source -> EN/JA).
+ dictionaries.en["정보 없음"] = "Unknown";
+ dictionaries.ja["정보 없음"] = "情報なし";
+ dictionaries.en["수집 워커 활성 설정(프로세스 상태 미확인)"] = "Collection worker enabled in settings (process status unverified)";
+ dictionaries.ja["수집 워커 활성 설정(프로세스 상태 미확인)"] = "収集ワーカーは設定で有効（プロセス状態は未確認）";
+ dictionaries.en["계획 계산 실패"] = "Plan calculation failed";
+ dictionaries.ja["계획 계산 실패"] = "計画の計算に失敗";
+ dictionaries.en["업로드 오류"] = "Upload error";
+ dictionaries.ja["업로드 오류"] = "アップロードエラー";
+ dictionaries.en["상태 미정"] = "Status undetermined";
+ dictionaries.ja["상태 미정"] = "状態未定";
+ dictionaries.en["자막 구간 오류"] = "Subtitle cue error";
+ dictionaries.ja["자막 구간 오류"] = "字幕区間のエラー";
+ dictionaries.en["자막 트랙을 준비할 수 없습니다."] = "Could not prepare the subtitle track.";
+ dictionaries.ja["자막 트랙을 준비할 수 없습니다."] = "字幕トラックを準備できません。";
+ dictionaries.en["음성 구간 타임코드"] = "audio-segment timecodes";
+ dictionaries.ja["음성 구간 타임코드"] = "音声区間のタイムコード";
+ dictionaries.en["정렬 모델 타임코드"] = "alignment-model timecodes";
+ dictionaries.ja["정렬 모델 타임코드"] = "整列モデルのタイムコード";
+ dictionaries.en["unavailable"] = "unavailable";
+ dictionaries.en["not_scanned"] = "not scanned";
+ dictionaries.en["success"] = "completed";
+ dictionaries.en["completed"] = "completed";
+ dictionaries.en["failed"] = "failed";
+ dictionaries.ja["unavailable"] = "利用不可";
+ dictionaries.ja["not_scanned"] = "未スキャン";
+ dictionaries.ja["success"] = "完了";
+ dictionaries.ja["completed"] = "完了";
+ dictionaries.ja["failed"] = "失敗";
+
+ const dubLanguageNames = {en:{KO:"Korean",EN:"English",JA:"Japanese"},ja:{KO:"韓国語",EN:"英語",JA:"日本語"}};
+
+ dynamicPatterns.en.push(
+  [/^스캔: (.+) · 완료 (.+) · 수집 (\d+)건 · 성장률은 비교 가능한 이력이 있을 때만 표시$/, (status,completed,count)=>`Scan: ${translateText(status)} · completed ${translateText(completed)} · ${count} collected · growth is shown only when comparable history exists`],
+  [/^실제 저장 신호를 표시 중입니다\. (.+)\.$/, worker=>`Showing saved live signals. ${translateText(worker)}.`],
+  [/^실제 트렌드 신호가 없습니다\. (.+)\.$/, worker=>`No live trend signals. ${translateText(worker)}.`],
+  [/^아직 저장된 트렌드 스캔이 없습니다\. (.+)\. 샘플 데이터는 실제 수집 데이터와 구분됩니다\.$/, worker=>`No saved trend scan yet. ${translateText(worker)}. Sample data is kept separate from real collection data.`],
+  [/^보충 (.+)$/, status=>`Fallback ${translateText(status)}`],
+  [/^데이터 동기화 완료 · (.+)$/, time=>`Data synchronization complete · ${time}`],
+  [/^기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다\. (.+)$/, detail=>`Core data was refreshed; failed secondary sections keep their last known-good data. ${detail.split(" · ").map(item=>translateText(item)).join(" · ")}`],
+  [/^핵심 워크스페이스 데이터를 갱신하지 못했습니다: (.*)\. 마지막 정상 동기화 (.+) 데이터가 유지됩니다\.$/, (message,time)=>`Could not refresh core workspace data: ${translateText(message)}. Last successful sync ${time}. Data is retained.`],
+  [/^핵심 워크스페이스 데이터를 갱신하지 못했습니다: (.*)\. 아직 정상 동기화 기록이 없습니다\.$/, message=>`Could not refresh core workspace data: ${translateText(message)}. No successful sync has been recorded yet.`],
+  [/^핵심 워크스페이스 데이터를 갱신하지 못했습니다: (.+)$/, message=>`Could not refresh core workspace data: ${translateText(message)}`],
+  [/^마지막 전체 정상 동기화 (.+)$/, time=>`Last full successful sync ${time}`],
+  [/^마지막 정상 동기화 (.+) 데이터가 유지됩니다\.$/, time=>`Last successful sync ${time}. Data is retained.`],
+  [/^계정 및 채널 상태 동기화 완료 · (.+)$/, time=>`Account and channel status synchronized · ${time}`],
+  [/^일부 계정 정보만 불러왔습니다\. (.+)$/, detail=>`Only part of the account data was loaded. ${detail.split(" · ").map(item=>translateText(item)).join(" · ")}`],
+  [/^브라우저 임시 저장은 유지했습니다\. 서버 저장은 실패했습니다: (.+)$/, message=>`Your local browser copy was kept. Server save failed: ${translateText(message)}`],
+  [/^타임라인 편집 저장 · REV (\d+)$/, revision=>`Timeline edit saved · REV ${revision}`],
+  [/^REV (\d+) 저장 완료$/, revision=>`REV ${revision} saved`],
+  [/^음성 생성 및 저장 중 · (\d+) \/ (\d+)$/, (index,total)=>`Generating and saving speech · ${index} / ${total}`],
+  [/^(KO|EN|JA) 더빙 (\d+)개 구간을 오디오 트랙에 저장했습니다\.$/, (language,count)=>`${dubLanguageNames.en[language]||language} dubbing: ${count} segments saved to the audio track.`],
+  [/^(\d+)개 자막 구간 생성 · (정렬 모델 타임코드|음성 구간 타임코드) · 프로젝트 저장 완료$/, (count,source)=>`${count} subtitle cues created · ${translateText(source)} · project saved`],
+  [/^(\d+)개 구간 가져옴 · 저장을 눌러 반영$/, count=>`${count} segments imported · press Save to apply`],
+  [/^음성 샘플 생성 완료 · 실제 렌더 전 미리듣기 · 재생 버튼을 눌러 들으세요\.$/, ()=>`Voice sample ready · preview before final render · press play to listen.`],
+  [/^음성 샘플 생성 완료 · 실제 렌더 전 미리듣기$/, ()=>`Voice sample ready · preview before final render`],
+  [/^회수됨 · (.+)$/, time=>`Revoked · ${time}`],
+  [/^Analytics 새로고침 실패: (.+) · 기존에 확인된 분석 데이터는 유지됩니다\.$/, message=>`Analytics refresh failed: ${translateText(message)} · previously verified analytics data is retained.`],
+  [/^Analytics 조회 실패: (.+)$/, message=>`Could not load Analytics: ${translateText(message)}`],
+  [/^Global Intelligence Radar 조회 실패: (.+)$/, message=>`Global Intelligence Radar query failed: ${translateText(message)}`],
+  [/^기간별 트렌드 조회 실패: (.+)$/, message=>`Could not load trends by period: ${translateText(message)}`],
+  [/^생산 계획 계산 실패: (.+)$/, message=>`Could not calculate the production plan: ${translateText(message)}`],
+  [/^자동 배치 생성 실패: (.+)$/, message=>`Could not create the automated batch: ${translateText(message)}`],
+  [/^승인 정책 저장 실패: (.+)$/, message=>`Could not save the approval policy: ${translateText(message)}`],
+  [/^위임 권한 부여 실패: (.+)$/, message=>`Could not grant delegation: ${translateText(message)}`],
+  [/^예약 목록 조회 실패: (.+)$/, message=>`Could not load scheduled jobs: ${translateText(message)}`],
+  [/^주제 큐 조회 실패: (.+)$/, message=>`Could not load the topic queue: ${translateText(message)}`],
+  [/^트렌드 승인 목록 조회 실패: (.+)$/, message=>`Could not load trend approvals: ${translateText(message)}`],
+  [/^트렌드 조회 실패: (.+)$/, message=>`Could not load trends: ${translateText(message)}`],
+  [/^트렌드 승인 요청 실패: (.+)$/, message=>`Failed to request trend approval: ${translateText(message)}`],
+  [/^프로젝트 조회 실패: (.+)$/, message=>`Could not load the project: ${translateText(message)}`],
+  [/^타임라인 편집 실패: (.+)$/, message=>`Could not save the timeline edit: ${translateText(message)}`],
+  [/^저장 실패: (.+)$/, message=>`Save failed: ${translateText(message)}`],
+  [/^더빙 생성 실패: (.+)$/, message=>`Could not generate dubbing: ${translateText(message)}`],
+  [/^음성 샘플 생성 실패: (.+)$/, message=>`Could not generate the voice sample: ${translateText(message)}`],
+  [/^클립은 삭제됐지만 미디어 정리는 실패했습니다: (.+)$/, message=>`Clip deleted, but media cleanup failed: ${translateText(message)}`],
+  [/^로컬 ASR 오류: (.+)$/, message=>`Local ASR error: ${translateText(message)}`],
+  [/^가져오기 실패: (.+)$/, message=>`Import failed: ${translateText(message)}`],
+  [/^로컬 에이전트 요청 실패 \((\d+)\)$/, status=>`Local agent request failed (${status})`],
+  [/^요청 실패 \((\d+)\)$/, status=>`Request failed (${status})`]
+ );
+ dynamicPatterns.ja.push(
+  [/^스캔: (.+) · 완료 (.+) · 수집 (\d+)건 · 성장률은 비교 가능한 이력이 있을 때만 표시$/, (status,completed,count)=>`スキャン: ${translateText(status)} · 完了 ${translateText(completed)} · 収集 ${count}件 · 成長率は比較可能な履歴がある場合のみ表示`],
+  [/^실제 저장 신호를 표시 중입니다\. (.+)\.$/, worker=>`保存された実シグナルを表示しています。${translateText(worker)}。`],
+  [/^실제 트렌드 신호가 없습니다\. (.+)\.$/, worker=>`実際のトレンドシグナルはありません。${translateText(worker)}。`],
+  [/^아직 저장된 트렌드 스캔이 없습니다\. (.+)\. 샘플 데이터는 실제 수집 데이터와 구분됩니다\.$/, worker=>`保存されたトレンドスキャンはまだありません。${translateText(worker)}。サンプルデータは実際の収集データと区別されます。`],
+  [/^보충 (.+)$/, status=>`補完 ${translateText(status)}`],
+  [/^데이터 동기화 완료 · (.+)$/, time=>`データ同期完了 · ${time}`],
+  [/^기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다\. (.+)$/, detail=>`基本データは更新され、失敗した補助領域は最後の正常データを保持しています。${detail.split(" · ").map(item=>translateText(item)).join(" · ")}`],
+  [/^핵심 워크스페이스 데이터를 갱신하지 못했습니다: (.*)\. 마지막 정상 동기화 (.+) 데이터가 유지됩니다\.$/, (message,time)=>`コアワークスペースデータを更新できませんでした: ${translateText(message)}。最後の正常同期 ${time} のデータを保持します。`],
+  [/^핵심 워크스페이스 데이터를 갱신하지 못했습니다: (.*)\. 아직 정상 동기화 기록이 없습니다\.$/, message=>`コアワークスペースデータを更新できませんでした: ${translateText(message)}。正常な同期記録はまだありません。`],
+  [/^핵심 워크스페이스 데이터를 갱신하지 못했습니다: (.+)$/, message=>`コアワークスペースデータを更新できませんでした: ${translateText(message)}`],
+  [/^마지막 전체 정상 동기화 (.+)$/, time=>`最後の全体正常同期 ${time}`],
+  [/^마지막 정상 동기화 (.+) 데이터가 유지됩니다\.$/, time=>`最後の正常同期 ${time} のデータを保持します。`],
+  [/^계정 및 채널 상태 동기화 완료 · (.+)$/, time=>`アカウントとチャンネルの状態同期完了 · ${time}`],
+  [/^일부 계정 정보만 불러왔습니다\. (.+)$/, detail=>`一部のアカウント情報のみ読み込みました。${detail.split(" · ").map(item=>translateText(item)).join(" · ")}`],
+  [/^브라우저 임시 저장은 유지했습니다\. 서버 저장은 실패했습니다: (.+)$/, message=>`ブラウザの一時保存は保持しました。サーバー保存に失敗しました: ${translateText(message)}`],
+  [/^타임라인 편집 저장 · REV (\d+)$/, revision=>`タイムライン編集を保存 · REV ${revision}`],
+  [/^REV (\d+) 저장 완료$/, revision=>`REV ${revision} 保存完了`],
+  [/^음성 생성 및 저장 중 · (\d+) \/ (\d+)$/, (index,total)=>`音声を生成・保存中 · ${index} / ${total}`],
+  [/^(KO|EN|JA) 더빙 (\d+)개 구간을 오디오 트랙에 저장했습니다\.$/, (language,count)=>`${dubLanguageNames.ja[language]||language}の吹き替え: ${count}区間をオーディオトラックに保存しました。`],
+  [/^(\d+)개 자막 구간 생성 · (정렬 모델 타임코드|음성 구간 타임코드) · 프로젝트 저장 완료$/, (count,source)=>`字幕区間を${count}件生成 · ${translateText(source)} · プロジェクト保存完了`],
+  [/^(\d+)개 구간 가져옴 · 저장을 눌러 반영$/, count=>`${count}区間を取り込みました · 保存を押して反映`],
+  [/^음성 샘플 생성 완료 · 실제 렌더 전 미리듣기 · 재생 버튼을 눌러 들으세요\.$/, ()=>`音声サンプルの生成完了 · 本番レンダリング前の試聴 · 再生ボタンで聞いてください。`],
+  [/^음성 샘플 생성 완료 · 실제 렌더 전 미리듣기$/, ()=>`音声サンプルの生成完了 · 本番レンダリング前の試聴`],
+  [/^회수됨 · (.+)$/, time=>`回収済み · ${time}`],
+  [/^Analytics 새로고침 실패: (.+) · 기존에 확인된 분석 데이터는 유지됩니다\.$/, message=>`Analytics の更新に失敗しました: ${translateText(message)} · 確認済みの分析データは保持されます。`],
+  [/^Analytics 조회 실패: (.+)$/, message=>`Analytics を読み込めませんでした: ${translateText(message)}`],
+  [/^Global Intelligence Radar 조회 실패: (.+)$/, message=>`Global Intelligence Radar の照会に失敗しました: ${translateText(message)}`],
+  [/^기간별 트렌드 조회 실패: (.+)$/, message=>`期間別トレンドを読み込めませんでした: ${translateText(message)}`],
+  [/^생산 계획 계산 실패: (.+)$/, message=>`生産計画を計算できませんでした: ${translateText(message)}`],
+  [/^자동 배치 생성 실패: (.+)$/, message=>`自動バッチを作成できませんでした: ${translateText(message)}`],
+  [/^승인 정책 저장 실패: (.+)$/, message=>`承認ポリシーを保存できませんでした: ${translateText(message)}`],
+  [/^위임 권한 부여 실패: (.+)$/, message=>`委任権限を付与できませんでした: ${translateText(message)}`],
+  [/^예약 목록 조회 실패: (.+)$/, message=>`予約一覧を読み込めませんでした: ${translateText(message)}`],
+  [/^주제 큐 조회 실패: (.+)$/, message=>`トピックキューを読み込めませんでした: ${translateText(message)}`],
+  [/^트렌드 승인 목록 조회 실패: (.+)$/, message=>`トレンド承認一覧を読み込めませんでした: ${translateText(message)}`],
+  [/^트렌드 조회 실패: (.+)$/, message=>`トレンドを読み込めませんでした: ${translateText(message)}`],
+  [/^트렌드 승인 요청 실패: (.+)$/, message=>`トレンド承認の申請に失敗しました: ${translateText(message)}`],
+  [/^프로젝트 조회 실패: (.+)$/, message=>`プロジェクトを読み込めませんでした: ${translateText(message)}`],
+  [/^타임라인 편집 실패: (.+)$/, message=>`タイムライン編集を保存できませんでした: ${translateText(message)}`],
+  [/^저장 실패: (.+)$/, message=>`保存に失敗しました: ${translateText(message)}`],
+  [/^더빙 생성 실패: (.+)$/, message=>`吹き替えを生成できませんでした: ${translateText(message)}`],
+  [/^음성 샘플 생성 실패: (.+)$/, message=>`音声サンプルを生成できませんでした: ${translateText(message)}`],
+  [/^클립은 삭제됐지만 미디어 정리는 실패했습니다: (.+)$/, message=>`クリップは削除されましたが、メディア整理に失敗しました: ${translateText(message)}`],
+  [/^로컬 ASR 오류: (.+)$/, message=>`ローカル ASR エラー: ${translateText(message)}`],
+  [/^가져오기 실패: (.+)$/, message=>`取り込みに失敗しました: ${translateText(message)}`],
+  [/^로컬 에이전트 요청 실패 \((\d+)\)$/, status=>`ローカルエージェントのリクエストに失敗しました (${status})`],
+  [/^요청 실패 \((\d+)\)$/, status=>`リクエストに失敗しました (${status})`]
+ );
+ // Approval cards and audit lines keep names and timestamps while translating the labels around them.
+ dictionaries.en["QA 통과"] = "QA passed";
+ dictionaries.ja["QA 통과"] = "QA 合格";
+ dictionaries.en["QA 실패"] = "QA failed";
+ dictionaries.ja["QA 실패"] = "QA 不合格";
+ dynamicPatterns.en.push(
+  [/^요청자 (.+) · (.+)$/, (requester,time)=>`Requested by ${requester} · ${time}`],
+  [/^작업 (.+) · 처리자 (.+)$/, (job,actor)=>`Job ${job} · processed by ${actor}`],
+  [/^트렌드 (.+) · 처리자 (.+)$/, (trend,actor)=>`Trend ${trend} · processed by ${actor}`]
+ );
+ dynamicPatterns.ja.push(
+  [/^요청자 (.+) · (.+)$/, (requester,time)=>`申請者 ${requester} · ${time}`],
+  [/^작업 (.+) · 처리자 (.+)$/, (job,actor)=>`ジョブ ${job} · 処理者 ${actor}`],
+  [/^트렌드 (.+) · 처리자 (.+)$/, (trend,actor)=>`トレンド ${trend} · 処理者 ${actor}`]
+ );
+
+ // Global Intelligence market-metric and relationship lines (composed in frontend/global-intelligence.js).
+ dictionaries.en["NAVER 검색 관심도 조회에 실패했습니다."] = "Could not load NAVER search interest.";
+ dictionaries.ja["NAVER 검색 관심도 조회에 실패했습니다."] = "NAVER 検索の関心度を取得できませんでした。";
+ dictionaries.en["비교할 최신 관측 트렌드가 없어 조회할 수 없습니다."] = "There is no recent observed trend to compare, so it cannot be loaded.";
+ dictionaries.ja["비교할 최신 관측 트렌드가 없어 조회할 수 없습니다."] = "比較できる最新の観測トレンドがないため照会できません。";
+ dictionaries.en["시장별 관측 시간 분석"] = "Observation timing by market";
+ dictionaries.ja["시장별 관측 시간 분석"] = "市場別の観測時間分析";
+ dictionaries.en["최초 시각 미확인"] = "First observed time unverified";
+ dictionaries.ja["최초 시각 미확인"] = "初回観測時刻は未確認";
+ dictionaries.en["관측 횟수 미제공"] = "Observation count unavailable";
+ dictionaries.ja["관측 횟수 미제공"] = "観測回数は未提供";
+ dynamicPatterns.en.push(
+  [/^([\d,]+)회 관측$/, count=>`${count} observations`],
+  [/^(.+) — (.+) · 문서화된 연관 관계 · ([\d,]+)개 근거$/, (from,to,count)=>`${from} — ${to} · documented relationship · ${count} evidence items`]
+ );
+ dynamicPatterns.ja.push(
+  [/^([\d,]+)회 관측$/, count=>`${count}件の観測`],
+  [/^(.+) — (.+) · 문서화된 연관 관계 · ([\d,]+)개 근거$/, (from,to,count)=>`${from} — ${to} · 文書化された関連 · 根拠 ${count}件`]
+ );
+
+ // Composed meta lines joined with " · " (dashboard cards, review cards, market lists, schedules, approvals).
+ dictionaries.en["더빙 생성을 취소했습니다. 저장되지 않은 자막 수정은 유지됩니다."]="Dubbing generation canceled. Your unsaved subtitle edits are kept.";
+ dictionaries.ja["더빙 생성을 취소했습니다. 저장되지 않은 자막 수정은 유지됩니다."]="吹き替えの生成をキャンセルしました。保存されていない字幕の編集は保持されています。";
+ dictionaries.en["감지된 언어의 기존 자막 구간을 자동 생성 결과로 교체할까요?"]="Replace the existing subtitle segments for the detected language with the generated result?";
+ dictionaries.ja["감지된 언어의 기존 자막 구간을 자동 생성 결과로 교체할까요?"]="検出された言語の既存の字幕セグメントを自動生成結果に置き換えますか？";
+ dictionaries.en["자동 자막 적용을 취소했습니다. 기존 자막은 유지됩니다."]="Automatic subtitle application canceled. Existing subtitles are kept.";
+ dictionaries.ja["자동 자막 적용을 취소했습니다. 기존 자막은 유지됩니다."]="自動字幕の適用をキャンセルしました。既存の字幕は保持されます。";
+ function translateComposedLine(text){return String(text).split(" · ").map(part=>translateText(part)).join(" · ");}
+ dictionaries.en["이전 수집 데이터(출처 갱신 실패)"]="Previous collection data (source refresh failed)";
+ dictionaries.ja["이전 수집 데이터(출처 갱신 실패)"]="以前の収集データ（ソース更新失敗）";
+ dictionaries.en["예약 실행 대기"]="Scheduled execution queued";
+ dictionaries.ja["예약 실행 대기"]="予約実行待ち";
+ dictionaries.en["예약 실행 중"]="Scheduled execution running";
+ dictionaries.ja["예약 실행 중"]="予約実行中";
+ dictionaries.en["예약 완료"]="Scheduled execution complete";
+ dictionaries.ja["예약 완료"]="予約完了";
+ dictionaries.en["예약 실행 실패"]="Scheduled execution failed";
+ dictionaries.ja["예약 실행 실패"]="予約実行失敗";
+ dictionaries.en["승인 콘텐츠"]="Approved content";
+ dictionaries.ja["승인 콘텐츠"]="承認済みコンテンツ";
+ dictionaries.en["활성 채널 중복"]="Duplicate active channel";
+ dictionaries.ja["활성 채널 중복"]="有効チャンネルの重複";
+ dynamicPatterns.en.push(
+  [/^(.+) · 최종 승인 대기( · 요청자 본인 승인 금지)?$/, (stage,self)=>`${translateText(stage)} · Awaiting final approval${self?' · Requesters cannot approve their own requests':''}`],
+  [/^(.+ · 출처 내 순위 .+)$/, line=>translateComposedLine(line)],
+  [/^(.+ · 출처 순위 .+)$/, line=>translateComposedLine(line)],
+  [/^(.+ · 원천 점수 .+)$/, line=>translateComposedLine(line)],
+  [/^출처 내 순위 (.+)$/, rank=>`Source rank ${rank}`],
+  [/^출처 내 상대순위 (.+)$/, value=>`Relative rank within source ${value}`],
+  [/^원천 점수 (.+)$/, score=>`Source score ${score}`],
+  [/^동일 출처 성장 (.+)%$/, pct=>`Same-source growth ${pct}%`],
+  [/^출처 순위 (.+)$/, rank=>`Source rank ${rank}`],
+  [/^연결됨 (\d+)개$/, count=>`${count} connected`],
+  [/^연결 계정 (\d+)개$/, count=>`${count} connected accounts`],
+  [/^(.+) · 연결 계정 (\d+)개$/, (detail,count)=>`${translateText(detail)} · ${count} connected accounts`],
+  [/^(.+) · 예약 (실행 대기|실행 중|완료|실행 실패)( · 워커 비활성)?$/, (time,status,worker)=>`${time} · ${translateText('예약 '+status)}${worker?' · Worker inactive':''}`],
+  [/^(.+) · 취소됨$/, time=>`${time} · Canceled`],
+  [/^(.+) · 스냅샷 (저장 실패|저장됨)$/, (status,state)=>`${status} · Snapshot ${state==='저장 실패'?'save failed':'saved'}`],
+  [/^(.+) · (활성|비활성)$/, (name,state)=>`${translateText(name)} · ${translateText(state)}`],
+  [/^(.+) · 활성 채널 중복$/, platform=>`${platform} · Duplicate active channel`],
+  [/^(.+) · 계정$/, name=>`${name} · Account`],
+  [/^(.+) · 채널$/, name=>`${name} · Channel`],
+  [/^(\d+)개 대기$/, count=>`${count} queued`],
+  [/^(\d+)개 승인 대기$/, count=>`${count} awaiting approval`],
+  [/^(\d+)개 게시 완료$/, count=>`${count} published`],
+  [/^· (.+)$/, rest=>`· ${translateComposedLine(rest)}`],
+  [/^(.+) · ([A-Z]{2})$/, (name,code)=>`${translateText(name)} · ${code}`],
+  [/^관측 신호 · (\d+)개 출처$/, count=>`Observed signals · ${count} sources`],
+  [/^비교 성장 신호 · (\d+)개$/, count=>`Comparison growth signals · ${count}`],
+  [/^(.+) · (\d+)개 시장 · (\d+)개 출처$/, (regions,markets,sources)=>`${translateComposedLine(regions)} · ${markets} markets · ${sources} sources`],
+  [/^([\d,]+) · ([\d,]+)개국$/, (observations,markets)=>`${observations} · ${markets} markets`],
+  [/^(.+) · (\d+)개 출처 · 성장 비교 (\d+)건$/, (region,sources,growth)=>`${translateText(region)} · ${sources} sources · growth comparison ${growth}`],
+  [/^관측 (\d+)$/, count=>`Observed ${count}`],
+  [/^(DEMO 샘플 데이터|저장 \+ 실시간 공개 피드|실시간 공개 피드|저장된 트렌드 스캔) · (.+) · (.+)$/, (provenance,scan,time)=>`${translateText(provenance)} · ${translateComposedLine(scan)} · ${translateText(time)}`],
+  [/^(승인|반려) · (최종 검수|트렌드 1차 승인|제작 시작 승인)$/, (decision,stage)=>`${decision==='승인'?'Approved':'Rejected'} · ${translateText(stage)}`],
+  [/^범위 (.+) · 만료 (.+) · (.+)$/, (scope,expires,note)=>`Scope ${scope} · expires ${expires} · ${translateText(note)}`],
+  [/^상태 · (.+)$/, rest=>`Status · ${translateComposedLine(rest)}`],
+  [/^TikTok · (.+) · 승인 콘텐츠$/, locale=>`TikTok · ${translateText(locale)} · Approved content`],
+  [/^QA 통과 (\d+) \/ 실패 (\d+)$/, (passed,failed)=>`QA passed ${passed} / failed ${failed}`],
+  [/^시도 (\d+)$/, count=>`Attempt ${count}`],
+  [/^진행 (\d+)%$/, percent=>`Progress ${percent}%`]
+ );
+ dynamicPatterns.ja.push(
+  [/^(.+) · 최종 승인 대기( · 요청자 본인 승인 금지)?$/, (stage,self)=>`${translateText(stage)} · 最終承認待ち${self?' · 申請者本人は承認できません':''}`],
+  [/^(.+ · 출처 내 순위 .+)$/, line=>translateComposedLine(line)],
+  [/^(.+ · 출처 순위 .+)$/, line=>translateComposedLine(line)],
+  [/^(.+ · 원천 점수 .+)$/, line=>translateComposedLine(line)],
+  [/^출처 내 순위 (.+)$/, rank=>`ソース内順位 ${rank}`],
+  [/^출처 내 상대순위 (.+)$/, value=>`ソース内相対順位 ${value}`],
+  [/^원천 점수 (.+)$/, score=>`元スコア ${score}`],
+  [/^동일 출처 성장 (.+)%$/, pct=>`同一ソース成長 ${pct}%`],
+  [/^출처 순위 (.+)$/, rank=>`ソース順位 ${rank}`],
+  [/^연결됨 (\d+)개$/, count=>`接続済み ${count}件`],
+  [/^연결 계정 (\d+)개$/, count=>`接続アカウント ${count}件`],
+  [/^(.+) · 연결 계정 (\d+)개$/, (detail,count)=>`${translateText(detail)} · 接続アカウント ${count}件`],
+  [/^(.+) · 예약 (실행 대기|실행 중|완료|실행 실패)( · 워커 비활성)?$/, (time,status,worker)=>`${time} · ${translateText('예약 '+status)}${worker?' · ワーカー停止中':''}`],
+  [/^(.+) · 취소됨$/, time=>`${time} · キャンセル済み`],
+  [/^(.+) · 스냅샷 (저장 실패|저장됨)$/, (status,state)=>`${status} · スナップショット${state==='저장 실패'?'保存失敗':'保存済み'}`],
+  [/^(.+) · (활성|비활성)$/, (name,state)=>`${translateText(name)} · ${translateText(state)}`],
+  [/^(.+) · 활성 채널 중복$/, platform=>`${platform} · 有効チャンネルの重複`],
+  [/^(.+) · 계정$/, name=>`${name} · アカウント`],
+  [/^(.+) · 채널$/, name=>`${name} · チャンネル`],
+  [/^(\d+)개 대기$/, count=>`${count}件待機`],
+  [/^(\d+)개 승인 대기$/, count=>`${count}件承認待ち`],
+  [/^(\d+)개 게시 완료$/, count=>`${count}件公開完了`],
+  [/^· (.+)$/, rest=>`· ${translateComposedLine(rest)}`],
+  [/^(.+) · ([A-Z]{2})$/, (name,code)=>`${translateText(name)} · ${code}`],
+  [/^관측 신호 · (\d+)개 출처$/, count=>`観測シグナル · ${count}ソース`],
+  [/^비교 성장 신호 · (\d+)개$/, count=>`比較成長シグナル · ${count}件`],
+  [/^(.+) · (\d+)개 시장 · (\d+)개 출처$/, (regions,markets,sources)=>`${translateComposedLine(regions)} · ${markets}市場 · ${sources}ソース`],
+  [/^([\d,]+) · ([\d,]+)개국$/, (observations,markets)=>`${observations} · ${markets}か国`],
+  [/^(.+) · (\d+)개 출처 · 성장 비교 (\d+)건$/, (region,sources,growth)=>`${translateText(region)} · ${sources}ソース · 成長比較 ${growth}件`],
+  [/^관측 (\d+)$/, count=>`観測 ${count}`],
+  [/^(DEMO 샘플 데이터|저장 \+ 실시간 공개 피드|실시간 공개 피드|저장된 트렌드 스캔) · (.+) · (.+)$/, (provenance,scan,time)=>`${translateText(provenance)} · ${translateComposedLine(scan)} · ${translateText(time)}`],
+  [/^(승인|반려) · (최종 검수|트렌드 1차 승인|제작 시작 승인)$/, (decision,stage)=>`${decision==='승인'?'承認':'却下'} · ${translateText(stage)}`],
+  [/^범위 (.+) · 만료 (.+) · (.+)$/, (scope,expires,note)=>`範囲 ${scope} · 期限 ${expires} · ${translateText(note)}`],
+  [/^상태 · (.+)$/, rest=>`状態 · ${translateComposedLine(rest)}`],
+  [/^TikTok · (.+) · 승인 콘텐츠$/, locale=>`TikTok · ${translateText(locale)} · 承認済みコンテンツ`],
+  [/^QA 통과 (\d+) \/ 실패 (\d+)$/, (passed,failed)=>`QA 合格 ${passed} / 失敗 ${failed}`],
+  [/^시도 (\d+)$/, count=>`試行 ${count}`],
+  [/^진행 (\d+)%$/, percent=>`進行状況 ${percent}%`]
+ );
+
 })();

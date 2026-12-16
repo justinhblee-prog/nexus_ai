@@ -1721,3 +1721,40 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Vercel Production deployment was attempted once for project `neural-network` using the exact candidate SHA above. Vercel rejected the request with HTTP 402 `payment_required`, resource `api-deployments-free-per-day` (100 deployments/day limit; retry after approximately 24 hours). No deployment was created. Do not retry before the stated reset window and do not use paid sandbox, plan upgrade, or alternate paid infrastructure without explicit approval.
 - Deployment remains pending the Vercel daily quota reset. The user's prior Production deployment approval remains limited to the final NEXUS Production deployment; it does not authorize PR merge/main writes, live Supabase changes, worker activation, credential/Auth/ACL changes, or provider uploads/publication.
 - Owner-controlled acceptance remains: authenticated hosted Studio save/reload and private-media lifecycle; reproduce authenticated Global Intelligence HTTP 400 on the current preview; review/approve pending live migrations; separately authorize trend-worker activation and real trend persistence; device-level Windows/Ollama/WhisperX/Qwen3-TTS acceptance; and explicitly authorized private-only YouTube end-to-end testing. Google OAuth is complete; human approval remains mandatory before publishing.
+
+## 2026-12-16 — Workspace dynamic localization coverage and Studio subtitle track integrity
+
+- Audited Korean UI copy that reaches the DOM as a composed string. The locale layer translates whole text nodes, so every interpolated status or error line stayed Korean in English/Japanese even when its fragments were in the dictionary.
+- `frontend/i18n.js`: added 52 dynamic composition patterns per locale (104 total) for trend scan status (`스캔: … · 완료 …`), collection-worker operational status (`실제 저장 신호를 표시 중입니다. …`), workspace sync freshness/partial-failure notices, 23 error-prefix messages (`… 실패: {message}`), Studio timeline/dubbing/subtitle status lines, approval-card labels, and Global Intelligence market metrics. Added fixed status words and status codes (`정보 없음`, worker-enabled label, `계획 계산 실패`, `자막 트랙을 준비할 수 없습니다.`, `자막 구간 오류`, `QA 통과`/`QA 실패`, scan status codes).
+- Added `tests/test_workspace_dynamic_localization.py` (executes the shipped `frontend/i18n.js` in Node with a DOM stub and asserts the English/Japanese rendering of 45 composed workspace/Studio strings plus 8 Global Intelligence strings, and that the Korean locale returns the source unchanged) and `tests/js_probe.py` (shared probe helper; the test skips when no Node runtime is available, as CI provides Node 20).
+- Studio subtitle defects found while auditing issue #54 items:
+  - Switching the subtitle language track silently discarded unsaved cue edits although the confirmation copy already existed in the dictionary; the track selector now compares the rendered cue rows with the saved track through the new `frontend/studio-cue-state.js` helper and asks before switching.
+  - Adding or deleting a cue re-rendered from the saved track and dropped edits made in other rows; both actions now merge the rendered rows into the track first.
+  - WhisperX ASR labelled the selected caption track with the detected language even when a track for that language already existed, which could leave two same-language caption tracks and render the wrong one; ASR now targets the existing track for the detected language and leaves the selected track intact.
+- `tests/test_studio_cue_state.py` verifies the pure helpers in Node (dirty detection, trim-insensitive comparison, track resolution) and the workspace wiring.
+- CI: `nexus-ui-checks.yml` now runs `node --check frontend/studio-cue-state.js`.
+- Local verification: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → 1,359 tests OK (baseline before this cycle 1,351); `node --check frontend/i18n.js`, `frontend/studio-cue-state.js`, and the extracted `workspace.html` inline script all pass. Exact-head CI is not verified because GitHub write access is still denied (see NEXT_HANDOFF.md).
+- No merge, production deployment, live Supabase change, worker activation, or provider upload was performed.
+
+## 2026-12-16 — Composed meta-line localization, Studio subtitle guards, and timeline command coverage
+
+- GitHub write access was restored during this cycle (push dry-run confirmed). Local `work/nexus-207` commits are pushed to `feat/nexus-integrated-studio-subtitle-runtime-20261216`; PR #207 remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase change, worker activation, or provider upload was performed.
+- `frontend/i18n.js`: added EN/JA dynamic patterns and entries for the remaining ` · `-joined meta text nodes whose whole-node lookup previously stayed Korean:
+  - review cards `<stage> · 최종 승인 대기` and ` · 요청자 본인 승인 금지` suffix;
+  - source-rank trend meta (`출처 내 순위`, `출처 내 상대순위`, `원천 점수`, `동일 출처 성장`, `출처 순위`, `이전 수집 데이터(출처 갱신 실패)`) including full composed hot-signal/trend/Studio source-context lines;
+  - `연결됨 N개`, `연결 계정 N개`, platform detail line;
+  - schedule meta (`<date> · 예약 실행 대기/중/완료/실패 · 워커 비활성`, `<date> · 취소됨`);
+  - analytics snapshot lines, channel/account meta, market list counts (`개 시장`, `개 출처`, `개국`, growth comparison, coverage counts), freshness line, approval audit labels, delegation scope/expiry line, TikTok delivery meta, pipeline counts, and job-event QA/attempt/progress/event-meta lines;
+  - dictionary copy for the new Studio subtitle guard prompts and cancellation status.
+- `workspace.html` Studio subtitle/dubbing integrity fixes:
+  - `studio-dub-generate` now runs `studioCueRowsDirty()` before generation and confirms before discarding unsaved cue edits (including dub language switching); cancelling keeps edits and shows localized status. Failure recovery restores the previous caption-track selection and re-renders cue rows.
+  - SRT/VTT export now exports rendered cue drafts when dirty (`studioCueRowsForExport`) instead of stale saved cues.
+  - `loadStudioProject` confirms before switching projects while subtitle cue edits are unsaved.
+  - Local WhisperX ASR confirmation now covers unsaved edits, uses `studioMediaText` for the prompts, and re-checks the resolved detected-language track before overwriting its existing cues.
+- Tests:
+  - `tests/test_workspace_dynamic_localization.py`: 42 composed meta-line cases verified through the shipped i18n runtime in EN/JA plus KO identity, source-fragment assertions, and guard-copy dictionary checks.
+  - `tests/test_studio_cue_state.py`: dub guard ordering and recovery wiring, export draft wiring, project-switch and ASR guard markers.
+  - `tests/test_studio_timeline_commands.py` (new): `apply_timeline_command` contract for move/trim/split/delete, rate-scaled split offsets, repeated splits, boundary, duplicate-id, duration overflow, and malformed-command rejection.
+  - `tests/test_hosted_studio_project_api.py`: stale `expected_revision` rejection for the timeline command endpoint (HTTP 409 before save).
+- Local verification: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → 1,376 tests OK (baseline 1,359); `node --check` on `frontend/i18n.js`, `frontend/studio-cue-state.js`, and the workspace inline script passes.
+- Exact-head CI results are recorded in PR #207 body after the push. Previous-cycle local changes had never been validated by exact-head CI while GitHub writes were blocked; this push runs the full NEXUS validation, UI/runtime, MP4 render, Windows backup/restore, and Graphify workflows against the final SHA.
