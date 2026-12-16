@@ -135,7 +135,7 @@ jobs:
             python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
 
   windows-backup-restore:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/shorts-interest-depth-after-map-localization-20261216') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/shorts-music-audio-interest-20261216')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/shorts-interest-depth-after-map-localization-20261216') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feat/shorts-music-audio-interest-20261216') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/shorts-multilingual-music-false-positives-20261216')
     name: Windows encrypted backup and isolated restore
     runs-on: windows-latest
     timeout-minutes: 15
