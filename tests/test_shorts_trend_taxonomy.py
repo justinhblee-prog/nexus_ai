@@ -105,6 +105,25 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
                 self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
                 self.assertFalse(result["shorts_recommendation_eligible"])
 
+    def test_music_terms_cover_live_rap_vocal_and_instrument_interests(self):
+        cases = {
+            "Hip hop rap music": "music_audio",
+            "Live music festival highlights": "music_audio",
+            "Instrumental music performance": "music_audio",
+            "Beatboxing and DJ set": "music_audio",
+            "음원 발매와 보컬 라이브": "music_audio",
+            "비트박스 공연과 악기 연주": "music_audio",
+            "音源リリースとボーカルライブ": "music_audio",
+            "ライブ音楽フェスと演奏": "music_audio",
+            "ビートボックスとDJセット": "music_audio",
+        }
+        for topic, expected in cases.items():
+            with self.subTest(topic=topic):
+                result = classify_shorts_topic(topic)
+                self.assertEqual(result["content_category"], expected)
+                self.assertEqual(result["shorts_recommendation_status"], "candidate_requires_video_evidence")
+                self.assertFalse(result["shorts_recommendation_eligible"])
+
     def test_music_terms_do_not_match_incidental_korean_or_japanese_substrings(self):
         for topic in ("랩탑 추천과 사용법", "曲線の描き方", "曲率の計算"):
             with self.subTest(topic=topic):
