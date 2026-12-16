@@ -1412,4 +1412,15 @@ dictionaries.ja["전체 관측"] = "総観測数";
 dictionaries.ja["글로벌 시장 지도"] = "グローバル市場マップ";
 dictionaries.ja["동일 주제가 관측된 시장"] = "同じトピックが観測された市場";
 dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
+
+ // Complete Japanese coverage for dynamic Studio media-bin status and error copy.
+ dictionaries.en["비공개 미디어 목록을 불러오는 중…"] = "Loading private media list…";
+ dictionaries.ja["비공개 미디어 목록을 불러오는 중…"] = "非公開メディア一覧を読み込み中…";
+ dictionaries.en["미디어 목록을 불러오지 못했습니다:"] = "Could not load media list:";
+ dictionaries.ja["미디어 목록을 불러오지 못했습니다:"] = "メディア一覧を読み込めませんでした:";
+ dictionaries.en["비공개 미디어 미리보기 링크를 생성하고 있습니다…"] = "Creating a private media preview link…";
+ dictionaries.ja["비공개 미디어 미리보기 링크를 생성하고 있습니다…"] = "非公開メディアのプレビューリンクを作成中…";
+ dictionaries.en["미리보기 실패:"] = "Preview failed:";
+ dictionaries.ja["미리보기 실패:"] = "プレビューに失敗しました:";
+ dictionaries.ja["삭제할 수 없습니다: 타임라인에서 사용 중이거나 권한이 없습니다."] = "削除できません: タイムラインで使用中か、権限がありません。";
 })();
