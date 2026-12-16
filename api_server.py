@@ -4511,7 +4511,9 @@ if not is_hosted_auth_enabled():
     app.mount("/output", StaticFiles(directory="output"), name="output")
 
 RADAR_INTERVAL_SEC = 300
-AUTO_PRODUCE_ENABLED = True
+# Daily radar discovery must not bypass the first human trend approval.
+# Keep legacy auto-enqueue disabled until it can bind a durable approved trend record.
+AUTO_PRODUCE_ENABLED = False
 
 def get_db():
     os.makedirs("data", exist_ok=True)
@@ -4705,7 +4707,9 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
         raise
 
 def auto_produce_top_trends(count=3):
-    """Queue fresh daily source-ranked picks durably; the queue worker performs the renders."""
+    """Legacy discovery-to-render shortcut; disabled until durable human approval is bound."""
+    if not AUTO_PRODUCE_ENABLED:
+        return 0
     daily_scan = trend_radar.get_scan_status("daily")
     if not daily_scan or daily_scan.get("status") == "failed":
         return 0
@@ -4753,6 +4757,11 @@ def auto_produce_top_trends(count=3):
     for trend in top_rows:
         if queued_count >= count:
             break
+        source_name = str(trend.get("source_name") or "")
+        # YouTube mostPopular supplies popular short-duration videos, not verified
+        # Shorts. Keep these as discovery evidence until the video format is proven.
+        if source_name.casefold().startswith("youtube mostpopular"):
+            continue
         topic = trend["topic"]
         classification = classify_shorts_topic(topic)
         # Auto-discovery may enqueue only recognizable audience-interest topics.
@@ -5404,6 +5413,16 @@ def get_radar(period: str = "daily"):
         row["source_status"] = source_state.get("status", "unknown")
         row["source_error"] = source_state.get("error")
         row["source_is_stale"] = row["source_status"] != "success"
+        source_name = str(row.get("source_name") or "")
+        is_youtube_performance_feed = source_name.casefold().startswith("youtube mostpopular")
+        # The radar table is the persisted discovery boundary. Enrich its API
+        # response here so consumers receive the same interest/safety contract
+        # as the live discovery adapter, without requiring a schema migration.
+        row.update(classify_shorts_topic(
+            row.get("topic"),
+            has_video_performance_evidence=is_youtube_performance_feed,
+            video_format_verified=False,
+        ))
     data_status = "not_scanned" if not scan else (
         "fresh" if scan["status"] == "success" else ("partial" if scan["status"] == "partial" else "stale")
     )
@@ -5467,14 +5486,15 @@ def review_radar_identity_candidate(candidate_id: str, req: RadarIdentityCandida
 
 @app.post("/api/radar/auto-produce-now")
 def trigger_auto_produce(bg: BackgroundTasks):
-    bg.add_task(auto_produce_top_trends, 3)
-    return {"ok": True, "msg": "지역별 원천 순위 후보 최대 3건을 제작 큐에 등록합니다."}
+    # Keep the legacy manual shortcut closed too: it has no durable approval ID.
+    return {"ok": False, "enabled": False, "msg": "사람의 트렌드 승인을 거친 뒤 제작을 시작해야 합니다."}
 
 @app.post("/api/radar/toggle-auto/{enabled}")
 def toggle_auto_produce(enabled: int):
     global AUTO_PRODUCE_ENABLED
-    AUTO_PRODUCE_ENABLED = bool(enabled)
-    return {"ok": True, "enabled": AUTO_PRODUCE_ENABLED, "msg": "자동 제작 설정 변경 완료"}
+    # Do not allow this legacy setting endpoint to reopen the approval bypass.
+    AUTO_PRODUCE_ENABLED = False
+    return {"ok": True, "enabled": False, "msg": "사람의 트렌드 승인 연결 전까지 자동 제작은 비활성화됩니다."}
 
 @app.post("/api/radar/interval/{minutes}")
 def set_radar_interval(minutes: int):

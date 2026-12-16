@@ -57,9 +57,40 @@ class YouTubeShortsDiscoveryTests(unittest.TestCase):
         self.assertEqual(rows[0]["engagement_rate"], 0.055)
         self.assertEqual(rows[0]["video_format"], "short_duration_candidate")
         self.assertFalse(rows[0]["video_format_verified"])
+        self.assertEqual(rows[0]["content_category"], "animals_nature")
+        self.assertEqual(rows[0]["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertFalse(rows[0]["shorts_recommendation_eligible"])
         self.assertEqual(rows[0]["source_url"], "https://www.youtube.com/watch?v=short123")
         self.assertEqual(get.call_args.kwargs["params"]["chart"], "mostPopular")
         self.assertEqual(get.call_args.kwargs["params"]["regionCode"], "KR")
+
+    def test_discovery_classifies_interest_and_excludes_public_interest_from_recommendation(self):
+        payload = {"items": [
+            {
+                "id": "finance1",
+                "snippet": {"title": "Personal finance budgeting tips"},
+                "contentDetails": {"duration": "PT45S"},
+                "statistics": {"viewCount": "1500"},
+            },
+            {
+                "id": "crime123",
+                "snippet": {"title": "Murder investigation update"},
+                "contentDetails": {"duration": "PT45S"},
+                "statistics": {"viewCount": "2500"},
+            },
+        ]}
+        class Response:
+            def raise_for_status(self): pass
+            def json(self): return payload
+
+        with patch.object(discovery.requests, "get", return_value=Response()):
+            rows, error = discovery.fetch_market_shorts("US", api_key="test-key")
+        self.assertIsNone(error)
+        self.assertEqual([row["content_category"] for row in rows], ["business_finance", "public_interest"])
+        self.assertEqual(rows[0]["shorts_recommendation_status"], "short_form_candidate_format_unverified")
+        self.assertFalse(rows[0]["shorts_recommendation_eligible"])
+        self.assertEqual(rows[1]["shorts_recommendation_status"], "excluded_public_interest")
+        self.assertFalse(rows[1]["shorts_recommendation_eligible"])
 
     def test_source_rank_preserves_original_provider_chart_position(self):
         payload = {"items": [

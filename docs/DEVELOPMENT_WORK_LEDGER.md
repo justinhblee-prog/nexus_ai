@@ -1,3 +1,67 @@
+## NEXUS-SHORTS-INTEREST-PR199-FULL-ACCEPTANCE-20261216
+
+- **Status: VERIFIED — full selected CI matrix passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Application/test HEAD:** `8dd0bed7f1b52d967755b69cfe301fe988eb547f`. Subsequent branch commits `3336c6f` and `6f4a3e9` adjust only CI workflow conditions; no application code changed after the tested code HEAD.
+- **NEXUS validation** run `49663507523`: **SUCCESS**, 1,333 Python tests and frontend syntax.
+- **NEXUS UI/runtime** run `49663519165`: **SUCCESS**. All four Playwright browser suites passed; production runtime Docker image built; real MP4 render/inspection integration passed (**3 integration tests**); Windows encrypted backup/isolated restore passed (**8 tests**). Desktop/mobile screenshot artifact: `16938391052`.
+- **Graphify** run `49663519503`: **SUCCESS**.
+- **Vercel Preview:** exact CI workflow HEAD `6f4a3e92f3fca6ace358f1d5f0c55194acce572f` is **READY** at `https://neural-network-3o0r9zve8-justinhblee-9540.vercel.app`. This is a Preview deployment only. The last 30-minute runtime-log query for this deployment returned no records; this is not evidence of an authenticated user-session test.
+- **Not claimed:** no live Supabase migration/RLS mutation, authenticated production-user E2E, provider upload/publication, or Production deployment was performed.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-PLAYWRIGHT-LOCALE-SCOPE-STUDIO-MEDIA-SEARCH-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Audience-interest expansion:** added the dedicated `movies_anime_tv` category for film, anime, TV/drama and streaming topics across English, Korean and Japanese; added localized Korean/English/Japanese UI labels and regression coverage.
+- **Browser verification was enabled on pull requests** (previously Playwright ran only on manual dispatch). The first run exposed two real defects: the locale-count dictionary assignments sat outside the `i18n.js` module closure, and Studio media-bin search/refresh controls stayed disabled after selecting a project.
+- **Fixes:** moved the locale dictionary closure to the end of the module; added a scope regression test; enable media-bin search/refresh only when a valid Studio project/workspace is selected and disable them when no project is selected; added a UI contract regression test.
+- **Exact code/test HEAD:** `8dd0bed7f1b52d967755b69cfe301fe988eb547f`.
+- **Exact-head CI:** NEXUS validation run `49662759369` — **SUCCESS**, 1,333 Python tests and frontend syntax; NEXUS UI/runtime run `49662768885` — **SUCCESS**, all four Playwright browser suites passed (`ui_smoke`, hosted OAuth return, workspace/Studio lifecycle, and hosted Global Intelligence map); Graphify run `49662769103` — **SUCCESS**. Desktop/mobile screenshot artifact: `16936023700`.
+- **Not claimed:** render-integration and Windows encrypted backup/restore jobs were skipped by workflow conditions; they were not run in this validation.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-SHORTS-MOVIES-ANIME-TV-INTEREST-TAXONOMY-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding:** the interest-first Shorts taxonomy covered sports, gaming, food, beauty, family, finance and other creator topics, but did not separately classify movies, anime, television and streaming fandom. These are mainstream viewer-interest topics and were falling into unclassified/review-required.
+- **Change:** added the `movies_anime_tv` audience category with English, Korean and Japanese topic terms; added Korean UI label `영화·애니·TV` and EN/JA translations; integrated the category into the Global Intelligence interest label map.
+- **Regression coverage:** seven English/Korean/Japanese topic examples assert the normalized category and preserve the evidence gate (candidate only; no recommendation eligibility without verified video performance and Shorts format). UI tests assert label and locale coverage.
+- **Exact code/test HEAD:** `69cb4fdac4ba99ea91890aa105874c4e92f307a1`.
+- **Exact-head CI:** NEXUS validation run `49661426566` — **SUCCESS**, 1,331 Python tests and frontend syntax; NEXUS UI/runtime run `49661432109` — **SUCCESS**; Graphify validation run `49661432310` — **SUCCESS**. Browser interaction, render integration, and Windows backup/restore steps were skipped by workflow conditions; they are not claimed as passed.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-SHORTS-INTEREST-UI-APPROVAL-HANDOFF-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding 1 — taxonomy display gap:** backend classification already emitted `family_parenting`, `business_finance`, and `automotive`, but Global Intelligence's category label map and locale dictionaries did not include them. Added visible Korean labels and English/Japanese translations.
+- **Finding 2 — first-stage approval category loss:** the Global Intelligence selection callback sent `trend.category` (provider-native category) to `/trend-approvals`, while the Shorts audience taxonomy is `trend.content_category`. The approved Studio context could therefore lose the normalized audience category. The handoff now prefers `content_category`, falls back to provider `category`, and retains the normalized category in the approved Studio brief.
+- **Regression coverage:** added UI assertions for the three taxonomy labels and EN/JA dictionary coverage, plus the first-stage approval → approved Studio brief handoff category contract.
+- **Exact code/test HEAD:** `674bec7469fc62455fcf6d21d22456e2b1faf9ea`.
+- **Exact-head CI:** NEXUS validation run `49601062319` — **SUCCESS**, 1,330 Python tests and frontend syntax; NEXUS UI/runtime run `49601073572` — **SUCCESS**; Graphify validation run `49601073607` — **SUCCESS**. Windows backup/restore and render-integration jobs were skipped by workflow conditions; they were not rerun.
+- **Vercel:** no deployment was triggered. The branch's previous Preview remains stale and Vercel has a build-rate-limit check; final deployment remains deferred until integrated frontend/backend acceptance.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-SHORTS-RADAR-API-EVIDENCE-CONTRACT-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding:** persisted YouTube mostPopular records were visible through the radar endpoint without the same Shorts interest classification and evidence-gate fields emitted by the discovery adapter. The frontend could therefore fall back to an unclassified/review-required presentation despite the stored source being recognized.
+- **Change:** `GET /api/radar/{period}` now enriches persisted rows with `content_category`, `content_category_label`, `shorts_recommendation_status`, `shorts_recommendation_eligible`, `shorts_recommendation_reason`, `video_performance_evidence`, and `video_format_verified`. YouTube mostPopular rows retain performance evidence but remain format-unverified and ineligible; public-interest topics remain excluded. No schema migration or live database write was introduced.
+- **Regression coverage:** added a radar API test covering a consumer-interest video and a public-interest video, including the closed Shorts-format gate.
+- **Governance correction:** the approved stacked base `feat/shorts-sports-after-map-localization-20261216` was added to the development governance allowlist and CI PR-base filters. An earlier UI workflow run failed only because that intended stack base was not yet allowlisted; the subsequent exact code/test run passed.
+- **Code/test HEAD:** `b0fdc61568c1a4f27ab5b6be73789b8a14668388`.
+- **Exact-head CI:** NEXUS validation run `49594423869` — **SUCCESS**, **1,328 Python tests passed** and frontend syntax passed; NEXUS UI/runtime run `49594440806` — **SUCCESS**; Graphify run `49594440686` — **SUCCESS**.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, live Supabase mutation, worker activation, provider upload/publication, production deployment, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-PR187-EXACT-HEAD-RECONCILIATION-20261216
 
 - **Status: VERIFIED.** PR #187 branch `feat/map-first-dashboard-forwardport-20261215`, current branch HEAD `05cc5255690afce8c23ab7513c34f6c1fec50851`.
@@ -1601,3 +1665,32 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Expanded interest-first Shorts classification with tennis, volleyball, badminton, table tennis, golf, swimming, surfing, skateboarding, skiing, snowboarding, cycling, motorsport, Formula 1, Minecraft, Roblox, Fortnite, gameplay, and speedruns.
 - Added Korean and Japanese equivalents and regression tests across English, Korean, and Japanese topics.
 - Recognized topics remain candidates until real video-performance evidence and verified Shorts format are available. Unknown topics remain review-required; public-interest violence/disaster topics remain excluded from ordinary Shorts recommendations.
+- PR #199 extension: add running, athletics, boxing, martial arts, wrestling, fishing, chess, board games, puzzle games, and their Korean/Japanese terms. Include plural board/puzzle games, speedruns, Formula One variants, and AI acronym boundary tests. Keep recommendation eligibility gated on real video-performance evidence plus verified Shorts format.
+
+
+## 2026-12-16 — Shorts audience-interest stack rebuilt on current parent
+
+- Reconstructed the validated multilingual audience-interest discovery changes on `feat/shorts-sports-after-map-localization-20261216` without rewriting branch history.
+- Candidate PR: #204 (`fix/shorts-interest-depth-rebased-v2-20261216`). The original #199 and intermediate #203 remain open as audit references; #204 is the clean integration candidate.
+- Preserved taxonomy, KO/EN/JA localization, trend-radar evidence gates, YouTube discovery safeguards, regression tests, and prior ledger entries.
+- Updated the parent branch CI triggers so child PRs run Python validation, browser/runtime acceptance, render integration, Windows backup/restore, and Graphify. Final exact-head results are pending.
+- No merge, production deployment, live database mutation, worker activation, or provider publishing was performed.
+
+- Parent UI/runtime workflow now runs browser checks, real MP4 render integration, and Windows backup/restore for every PR targeting the sports-interest parent; exact-head rerun follows this ledger sync.
+
+
+## 2026-12-16 — Music taxonomy and human-approval integration stack
+
+- Added multilingual music/audio audience-interest classification and precise KO/EN/JA terms; removed ambiguous substring matches that caused laptop/curve false positives.
+- Preserved the ordinary audience-interest scope for Shorts recommendations and retained evidence-gated classification; short-duration YouTube videos remain format-unverified unless verified by platform evidence.
+- Closed the legacy local daily-radar auto-production bypass: daily radar no longer enqueues production work without explicit human approval; explicit user-created queue entries remain available.
+- Candidate integration PR #206 layers the music/audio, false-positive, and human-approval changes on the fully validated audience-interest base. Full exact-head Python, browser/runtime, MP4 render, Windows backup/restore, and Graphify checks are required before integration.
+
+
+## 2026-12-16 — Cumulative Shorts candidate validation and Production deployment gate
+
+- Current cumulative candidate: PR #206, branch `feat/nexus-shorts-music-approval-integrated-20261216`, exact tested head `a1b0d7d7ad05ac917e3801e908ed576a1dd28bf4`. PR #206 remains open/draft and mergeable; its parent chain is PR #195 (map localization) → PR #198 (sports/gaming interests) → PR #206 (music/audio interests and human-approval gate). No PR in this chain has been merged.
+- Exact-head CI for PR #206 passed: NEXUS Python validation, frontend syntax, browser UI/runtime, real MP4 render integration, Windows encrypted backup/isolated restore, and Graphify. These results apply to the exact SHA above; any later code change requires a fresh exact-head validation.
+- Vercel Production deployment was attempted once for project `neural-network` using the exact candidate SHA above. Vercel rejected the request with HTTP 402 `payment_required`, resource `api-deployments-free-per-day` (100 deployments/day limit; retry after approximately 24 hours). No deployment was created. Do not retry before the stated reset window and do not use paid sandbox, plan upgrade, or alternate paid infrastructure without explicit approval.
+- Deployment remains pending the Vercel daily quota reset. The user's prior Production deployment approval remains limited to the final NEXUS Production deployment; it does not authorize PR merge/main writes, live Supabase changes, worker activation, credential/Auth/ACL changes, or provider uploads/publication.
+- Owner-controlled acceptance remains: authenticated hosted Studio save/reload and private-media lifecycle; reproduce authenticated Global Intelligence HTTP 400 on the current preview; review/approve pending live migrations; separately authorize trend-worker activation and real trend persistence; device-level Windows/Ollama/WhisperX/Qwen3-TTS acceptance; and explicitly authorized private-only YouTube end-to-end testing. Google OAuth is complete; human approval remains mandatory before publishing.
