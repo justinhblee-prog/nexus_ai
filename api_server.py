@@ -4753,6 +4753,11 @@ def auto_produce_top_trends(count=3):
     for trend in top_rows:
         if queued_count >= count:
             break
+        source_name = str(trend.get("source_name") or "")
+        # YouTube mostPopular supplies popular short-duration videos, not verified
+        # Shorts. Keep these as discovery evidence until the video format is proven.
+        if source_name.casefold().startswith("youtube mostpopular"):
+            continue
         topic = trend["topic"]
         classification = classify_shorts_topic(topic)
         # Auto-discovery may enqueue only recognizable audience-interest topics.
@@ -5404,6 +5409,16 @@ def get_radar(period: str = "daily"):
         row["source_status"] = source_state.get("status", "unknown")
         row["source_error"] = source_state.get("error")
         row["source_is_stale"] = row["source_status"] != "success"
+        source_name = str(row.get("source_name") or "")
+        is_youtube_performance_feed = source_name.casefold().startswith("youtube mostpopular")
+        # The radar table is the persisted discovery boundary. Enrich its API
+        # response here so consumers receive the same interest/safety contract
+        # as the live discovery adapter, without requiring a schema migration.
+        row.update(classify_shorts_topic(
+            row.get("topic"),
+            has_video_performance_evidence=is_youtube_performance_feed,
+            video_format_verified=False,
+        ))
     data_status = "not_scanned" if not scan else (
         "fresh" if scan["status"] == "success" else ("partial" if scan["status"] == "partial" else "stale")
     )
