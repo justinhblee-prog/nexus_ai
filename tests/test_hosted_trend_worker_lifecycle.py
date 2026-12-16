@@ -33,7 +33,7 @@ class HostedTrendWorkerLifecycleTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "NEXUS_TREND_WORKER_ENABLED": "true",
             "NEXUS_TREND_WORKER_POLL_SECONDS": "1",
-        }), patch.object(worker, "SupabaseAdminRestClient", return_value=admin), \
+        }), patch.object(worker, "_require_persistent_storage", return_value="/mnt/test/studio_data.db"), patch.object(worker, "SupabaseAdminRestClient", return_value=admin), \
              patch.object(worker, "run_once", return_value={"daily": 2, "weekly": 3}) as run_once, \
              patch.object(worker.time, "sleep", side_effect=StopPolling) as sleep:
             with self.assertRaises(StopPolling):
@@ -46,7 +46,7 @@ class HostedTrendWorkerLifecycleTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "NEXUS_TREND_WORKER_ENABLED": "yes",
             "NEXUS_TREND_WORKER_POLL_SECONDS": "999999",
-        }), patch.object(worker, "SupabaseAdminRestClient", return_value=admin), \
+        }), patch.object(worker, "_require_persistent_storage", return_value="/mnt/test/studio_data.db"), patch.object(worker, "SupabaseAdminRestClient", return_value=admin), \
              patch.object(worker, "run_once", return_value={}) as run_once, \
              patch.object(worker.time, "sleep", side_effect=StopPolling) as sleep:
             with self.assertRaises(StopPolling):
@@ -59,7 +59,7 @@ class HostedTrendWorkerLifecycleTests(unittest.TestCase):
         with patch.dict(os.environ, {
             "NEXUS_TREND_WORKER_ENABLED": "true",
             "NEXUS_TREND_WORKER_POLL_SECONDS": "not-a-number",
-        }), patch.object(worker, "SupabaseAdminRestClient", return_value=admin), \
+        }), patch.object(worker, "_require_persistent_storage", return_value="/mnt/test/studio_data.db"), patch.object(worker, "SupabaseAdminRestClient", return_value=admin), \
              patch.object(worker, "run_once", return_value={}) as run_once, \
              patch.object(worker.time, "sleep", side_effect=StopPolling) as sleep:
             with self.assertRaises(StopPolling):

@@ -6,6 +6,8 @@ from trend_identity import normalize_topic_identity
 from supabase_rest import SupabaseRestError
 
 
+
+
 def test_reports_configured_and_observed_markets_without_fabricating_zero_trends():
     client = Mock()
     client.select.side_effect = [
@@ -86,6 +88,7 @@ def test_reports_configured_and_observed_markets_without_fabricating_zero_trends
 
 
 
+
 def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
     client = Mock()
     client.select.side_effect = [
@@ -118,6 +121,7 @@ def test_market_timeseries_reports_adjacent_day_observation_velocity_only():
     assert points[1]["comparison_status"] == "comparable_adjacent_day"
 
 
+
 def test_market_timeseries_never_compares_different_timestamp_bases():
     client = Mock()
     client.select.side_effect = [
@@ -143,6 +147,7 @@ def test_market_timeseries_never_compares_different_timestamp_bases():
     assert points[1]["day_over_day_change_pct"] is None
 
 
+
 def test_market_timeseries_marks_same_day_mixed_timestamp_bases_unavailable():
     client = Mock()
     client.select.side_effect = [
@@ -165,6 +170,7 @@ def test_market_timeseries_marks_same_day_mixed_timestamp_bases_unavailable():
     assert point["comparison_status"] == "mixed_or_missing_timestamp_basis"
     assert point["previous_day_observation_count"] is None
     assert point["day_over_day_change_pct"] is None
+
 
 
 
@@ -201,6 +207,7 @@ def test_market_timeseries_excludes_global_unknown_and_unrecognized_scopes():
 
 
 
+
 def test_reads_more_than_two_thousand_observations_for_complete_bounded_history():
     client = Mock()
     observations = [
@@ -229,6 +236,11 @@ def test_reads_more_than_two_thousand_observations_for_complete_bounded_history(
     assert result["global_summary"]["history_market_count"] == 1
     history_request = client.select.call_args_list[2].args[1]
     assert history_request["limit"] == "5000"
+    # History is read in bounded 1000-row keyset pages (max 5000 rows total)
+    # instead of one unpaginated 5000-row request.
+    assert history_request["limit"] == "1000"
+    assert history_request["order"] == "observed_at.desc,observation_id.asc"
+
 
 def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplicates():
     observations = [
@@ -286,6 +298,7 @@ def test_keyset_pagination_survives_insert_between_pages_without_skips_or_duplic
     assert all(cursor is not None for cursor in client.page_requests[1:])
 
 
+
 def test_preserves_historical_observations_when_current_scan_has_no_signals():
     client = Mock()
     client.select.side_effect = [
@@ -326,6 +339,7 @@ def test_preserves_historical_observations_when_current_scan_has_no_signals():
     assert client.select.call_count == 3
 
 
+
 def test_missing_observation_table_keeps_trend_read_model_available_during_rollout():
     client = Mock()
     client.select.side_effect = [
@@ -341,6 +355,7 @@ def test_missing_observation_table_keeps_trend_read_model_available_during_rollo
     assert result["observations_available"] is False
     assert result["observation_store_available"] is False
     assert result["global_timeseries"] == []
+
 
 
 from trend_identity import normalize_topic_identity
@@ -365,6 +380,7 @@ def test_normalizes_only_explicit_evidence_backed_canonical_identity():
     }
 
 
+
 def test_rejects_identity_without_method_language_or_evidence():
     base = {
         "canonical_topic_id": "wikidata:q42",
@@ -381,6 +397,7 @@ def test_rejects_identity_without_method_language_or_evidence():
     assert normalize_topic_identity({**base, "canonical_topic_match_method": "provider_entity_id", "canonical_topic_id": "bare-id"}) is None
 
 
+
 def test_rejects_unsafe_identity_evidence_urls_without_other_evidence():
     base = {
         "canonical_topic_id": "entity:42",
@@ -394,6 +411,7 @@ def test_rejects_unsafe_identity_evidence_urls_without_other_evidence():
         **base, "canonical_topic_evidence": "note",
         "canonical_topic_evidence_url": "http://example.org/evidence",
     })["canonical_topic_evidence_url"] is None
+
 
 
 def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
@@ -450,6 +468,7 @@ def test_cross_language_topic_requires_explicit_identity_and_distinct_markets():
     assert result["items"][-1].get("canonical_topic_id") is None
 
 
+
 def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
     client = Mock()
     client.select.side_effect = [
@@ -467,6 +486,7 @@ def test_conflicting_canonical_labels_are_withheld_from_cross_language_groups():
         [],
     ]
     assert read_shared_trends(client)["cross_language_topics"] == []
+
 
 
 def test_same_display_name_in_multiple_markets_does_not_share_freshness():
@@ -497,6 +517,7 @@ def test_same_display_name_in_multiple_markets_does_not_share_freshness():
     assert by_region["US"]["stale"] is True
 
 
+
 def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     client = Mock()
     missing_column = lambda: SupabaseRestError(
@@ -516,6 +537,7 @@ def test_falls_back_to_legacy_select_when_identity_migration_is_not_applied():
     assert client.select.call_count == 5
 
 
+
 def test_does_not_retry_identity_projection_for_unrelated_bad_request():
     client = Mock()
     client.select.side_effect = SupabaseRestError(
@@ -528,6 +550,7 @@ def test_does_not_retry_identity_projection_for_unrelated_bad_request():
     else:
         raise AssertionError("unrelated PostgREST 400 must propagate")
     assert client.select.call_count == 1
+
 
 
 def test_does_not_retry_observation_projection_for_unrelated_bad_request():
@@ -546,6 +569,7 @@ def test_does_not_retry_observation_projection_for_unrelated_bad_request():
     else:
         raise AssertionError("unrelated observation PostgREST 400 must propagate")
     assert client.select.call_count == 3
+
 
 
 
@@ -580,6 +604,7 @@ def test_cross_market_overlap_excludes_global_unknown_and_unrecognized_scopes():
 
 
 
+
 def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
     client = Mock()
     client.select.side_effect = [
@@ -607,6 +632,7 @@ def test_stale_only_market_is_not_mislabeled_as_freshly_observed():
     assert result["global_summary"]["observed_market_count"] == 1
     assert result["global_summary"]["fresh_observed_market_count"] == 0
     assert result["global_summary"]["stale_only_market_count"] == 1
+
 
 def test_explicitly_stale_signal_is_not_fresh_even_when_source_status_is_success():
     client = Mock()
@@ -637,6 +663,7 @@ def test_explicitly_stale_signal_is_not_fresh_even_when_source_status_is_success
     assert result["global_summary"]["stale_only_market_count"] == 1
 
 
+
 def test_same_title_from_same_source_keeps_distinct_article_urls_and_dedupes_exact_repeats():
     client = Mock()
     rows = [
@@ -662,6 +689,7 @@ def test_same_title_from_same_source_keeps_distinct_article_urls_and_dedupes_exa
         "https://news.example.kr/story-b",
     }
     assert result["country_coverage"][0]["signal_count"] == 2
+
 
 def test_same_title_articles_keep_separate_source_url_history():
     client = Mock()
@@ -704,6 +732,7 @@ def test_same_title_articles_keep_separate_source_url_history():
 
 
 
+
 def test_growth_never_compares_provider_observation_clock_with_current_scan_clock():
     client = Mock()
     client.select.side_effect = [
@@ -736,6 +765,7 @@ def test_growth_never_compares_provider_observation_clock_with_current_scan_cloc
     assert {entry["timestamp_basis"] for entry in item["history"]} == {"source_observed_at"}
 
 
+
 def test_growth_uses_only_matching_nexus_record_time_history():
     client = Mock()
     client.select.side_effect = [
@@ -766,6 +796,7 @@ def test_growth_uses_only_matching_nexus_record_time_history():
 
     assert item["growth_pct"] == 20.0
     assert {entry["timestamp_basis"] for entry in item["history"]} == {"signal_record_created_at"}
+
 
 
 def test_growth_uses_latest_matching_record_time_sample_from_descending_history():
@@ -806,6 +837,7 @@ def test_growth_uses_latest_matching_record_time_sample_from_descending_history(
     assert item["growth_pct"] == 20.0
 
 
+
 def test_growth_uses_single_prior_matching_record_time_sample():
     client = Mock()
     client.select.side_effect = [
@@ -834,6 +866,7 @@ def test_growth_uses_single_prior_matching_record_time_sample():
     assert item["growth_pct"] == 20.0
 
 
+
 def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
     client = Mock()
     client.select.side_effect = [
@@ -859,6 +892,7 @@ def test_legacy_observation_rows_are_never_mislabeled_as_source_observed_time():
     gap = result["cross_market_topics"][0]["market_metrics"]["first_observation_gap"]
     assert gap["basis"] == "signal_record_created_at"
     assert result["cross_market_topics"][0]["market_metrics"]["first_observation_gap_status"] == "comparable_timestamp_basis"
+
 
 
 def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creation_time():
@@ -892,6 +926,7 @@ def test_cross_market_evidence_uses_source_observation_time_not_signal_row_creat
     assert all(entry["timestamp_basis"] == "source_observed_at" for entry in evidence)
 
 
+
 def test_falls_back_to_legacy_projection_for_postgres_undefined_column_sqlstate():
     client = Mock()
     missing_column = lambda: SupabaseRestError(
@@ -909,6 +944,7 @@ def test_falls_back_to_legacy_projection_for_postgres_undefined_column_sqlstate(
     assert result["cross_language_topics"] == []
     assert result["canonical_identity_metadata_available"] is False
     assert client.select.call_count == 5
+
 
 
 
@@ -954,6 +990,7 @@ def test_fallback_market_signals_join_exact_title_overlap_without_claiming_sourc
     assert existing[0]["regions"] == ["KR", "US"]
 
 
+
 def test_url_only_source_counts_as_attributed_source_and_malformed_count_is_safe():
     existing = [{
         "topic": "URL only source",
@@ -972,6 +1009,7 @@ def test_url_only_source_counts_as_attributed_source_and_malformed_count_is_safe
     topic = next(item for item in merged if item["topic"] == "URL only source")
     assert topic["markets_without_source_evidence"] == ["US"]
     assert topic["source_count"] == 1
+
 
 
 def test_market_without_source_attribution_is_not_counted_as_evidence():
@@ -993,6 +1031,7 @@ def test_market_without_source_attribution_is_not_counted_as_evidence():
     topic = next(item for item in merged if item["topic"] == "Sparse provenance")
     assert topic["markets_without_source_evidence"] == ["KR", "US"]
     assert topic["market_count"] == 2
+
 
 def test_url_only_sources_are_counted_in_market_and_cross_market_summaries():
     client = Mock()
@@ -1023,6 +1062,7 @@ def test_url_only_sources_are_counted_in_market_and_cross_market_summaries():
     assert result["global_summary"]["observed_source_count"] == 2
     assert result["category_summary"][0]["source_count"] == 2
 
+
 def test_cross_market_source_count_dedupes_case_variants_of_same_provider_name():
     existing = [{
         "topic": "Case-insensitive source",
@@ -1039,6 +1079,7 @@ def test_cross_market_source_count_dedupes_case_variants_of_same_provider_name()
     topic = next(item for item in merged if item["topic"] == "Case-insensitive source")
     assert topic["source_count"] == 1
     assert topic["markets_without_source_evidence"] == []
+
 
 def test_url_only_same_market_signals_keep_distinct_articles_and_rank_cohorts():
     client = Mock()
@@ -1062,6 +1103,7 @@ def test_url_only_same_market_signals_keep_distinct_articles_and_rank_cohorts():
     assert result["market_summary"]["KR"]["signal_count"] == 2
     assert result["market_summary"]["KR"]["source_count"] == 2
     assert [item["source_rank_percentile"] for item in result["items"]] == [None, None]
+
 
 def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_history():
     client = Mock()
@@ -1108,6 +1150,7 @@ def test_url_only_observations_are_counted_in_timeseries_and_attached_to_signal_
 
 
 
+
 def test_cross_language_evidence_uses_latest_matching_source_observation():
     client = Mock()
     client.select.side_effect = [
@@ -1141,6 +1184,7 @@ def test_cross_language_evidence_uses_latest_matching_source_observation():
         ("US", "2026-12-10T10:30:00Z", "source_observed_at"),
         ("KR", "2026-12-10T11:30:00Z", "source_observed_at"),
     ]
+
 
 
 def test_history_matches_same_article_when_provider_name_is_missing_or_changes():
@@ -1178,6 +1222,7 @@ def test_history_matches_same_article_when_provider_name_is_missing_or_changes()
     ]
     assert [entry["source_score"] for entry in item["history"]] == [10, 15]
     assert result["market_summary"]["KR"]["observation_count"] == 3
+
 
 
 
@@ -1219,6 +1264,7 @@ def test_same_provider_label_cannot_borrow_freshness_from_another_market():
 
 
 
+
 def test_market_lead_lag_is_withheld_when_timestamp_bases_are_mixed():
     metrics = _cross_market_observation_metrics([
         {
@@ -1244,6 +1290,7 @@ def test_market_lead_lag_is_withheld_when_timestamp_bases_are_mixed():
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
 
 
+
 def test_market_lead_lag_rejects_equal_earliest_timestamps_with_mixed_clock_bases():
     metrics = _cross_market_observation_metrics([
         {
@@ -1266,6 +1313,7 @@ def test_market_lead_lag_rejects_equal_earliest_timestamps_with_mixed_clock_base
     assert metrics["by_market"]["KR"]["timestamp_basis"] is None
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
 
 
 def test_market_lead_lag_checks_timestamp_basis_for_every_included_market():
@@ -1293,6 +1341,7 @@ def test_market_lead_lag_checks_timestamp_basis_for_every_included_market():
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
 
 
+
 def test_market_lead_lag_rejects_unknown_but_matching_timestamp_basis():
     metrics = _cross_market_observation_metrics([
         {
@@ -1309,6 +1358,7 @@ def test_market_lead_lag_rejects_unknown_but_matching_timestamp_basis():
 
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
 
 
 def test_market_lead_lag_ignores_malformed_observation_rows_and_clock_basis_values():
@@ -1328,6 +1378,7 @@ def test_market_lead_lag_ignores_malformed_observation_rows_and_clock_basis_valu
     assert metrics["by_market"]["US"]["timestamp_basis"] == "source_observed_at"
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
+
 
 
 def test_market_lead_lag_uses_basis_of_earliest_observation():
@@ -1353,6 +1404,7 @@ def test_market_lead_lag_uses_basis_of_earliest_observation():
     assert metrics["first_observation_gap"]["basis"] == "source_observed_at"
     assert metrics["first_observation_gap_status"] == "comparable_timestamp_basis"
 
+
 def test_naive_market_evidence_timestamp_is_not_assumed_to_be_utc():
     metrics = _cross_market_observation_metrics([
         {"region": "KR", "recorded_at": "2026-12-10T10:00:00",
@@ -1365,6 +1417,7 @@ def test_naive_market_evidence_timestamp_is_not_assumed_to_be_utc():
     assert metrics["by_market"]["US"]["first_observed_at"] == "2026-12-10T11:00:00+00:00"
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "insufficient_markets"
+
 
 
 def test_market_lead_lag_rejects_later_observations_with_a_different_clock_basis():
@@ -1391,6 +1444,7 @@ def test_market_lead_lag_rejects_later_observations_with_a_different_clock_basis
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
 
 
+
 def test_market_lead_lag_rejects_missing_basis_on_non_earliest_observation():
     metrics = _cross_market_observation_metrics([
         {
@@ -1413,6 +1467,7 @@ def test_market_lead_lag_rejects_missing_basis_on_non_earliest_observation():
     assert metrics["first_observation_gap"] is None
     assert metrics["first_observation_gap_status"] == "mixed_or_missing_timestamp_basis"
 
+
 def test_malformed_scan_rows_do_not_break_trend_read_model():
     client = Mock()
     client.select.side_effect = [
@@ -1426,3 +1481,11 @@ def test_malformed_scan_rows_do_not_break_trend_read_model():
     assert result["available"] is True
     assert result["scan"]["status"] == "not_scanned"
     assert result["scan"]["source_summary"] == {}
+
+
+
+try:  # imported as a top-level module from the tests directory
+    from unittest_compat import load_tests_for
+except ImportError:  # imported as tests.<module> from the repository root
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())
