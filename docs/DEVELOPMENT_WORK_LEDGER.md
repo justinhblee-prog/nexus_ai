@@ -1675,3 +1675,5 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Preserved taxonomy, KO/EN/JA localization, trend-radar evidence gates, YouTube discovery safeguards, regression tests, and prior ledger entries.
 - Updated the parent branch CI triggers so child PRs run Python validation, browser/runtime acceptance, render integration, Windows backup/restore, and Graphify. Final exact-head results are pending.
 - No merge, production deployment, live database mutation, worker activation, or provider publishing was performed.
+
+- Parent UI/runtime workflow now runs browser checks, real MP4 render integration, and Windows backup/restore for every PR targeting the sports-interest parent; exact-head rerun follows this ledger sync.
