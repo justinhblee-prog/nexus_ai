@@ -404,7 +404,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.close()
         self.assertIn("lease_token", columns)
 
-    def test_daily_radar_picks_enter_durable_queue_before_rendering(self):
+    def test_daily_radar_does_not_enqueue_without_human_approval(self):
         db = self.api.get_db()
         try:
             db.execute("""CREATE TABLE trend_recommendations (
@@ -428,24 +428,11 @@ class DurableTopicQueueTests(unittest.TestCase):
                  "status": "partial",
                  "source_summary": {"Google News KR": {"status": "success"}},
              }, create=True), \
-             patch.object(self.api, "run_make_video", side_effect=AssertionError("must use durable queue")):
-            self.assertEqual(self.api.auto_produce_top_trends(count=3), 1)
+             patch.object(self.api, "run_make_video", side_effect=AssertionError("must not render")):
+            self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
             self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
 
-        row = self._rows()[0]
-        self.assertEqual(row["source"], "daily_radar")
-        self.assertEqual(row["status"], "pending")
-        claimed = self.api.claim_next_topic()
-        self.assertEqual(claimed["topic"], "AI technology trend")
-        self.assertTrue(self.api.finish_topic(claimed["id"], claimed["lease_token"]))
-        db = self.api.get_db()
-        try:
-            produced = db.execute(
-                "SELECT topic FROM auto_produced_topics WHERE topic='AI technology trend'"
-            ).fetchone()
-        finally:
-            db.close()
-        self.assertIsNotNone(produced)
+        self.assertEqual(self._rows(), [])
 
     def test_auto_produce_skips_stale_sources_after_partial_scan(self):
         db = self.api.get_db()
