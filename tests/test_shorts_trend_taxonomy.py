@@ -14,6 +14,7 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             "World Cup football highlights": "sports_gaming",
             "Amazing space science fact": "knowledge_discovery",
             "K-pop singer concert": "people_culture",
+            "Music video and song covers": "music_audio",
             "Unboxing product review": "products_shopping",
             "Funny dance challenge meme": "entertainment",
         }
@@ -33,7 +34,9 @@ class ShortsTrendTaxonomyTests(unittest.TestCase):
             "東京旅行おすすめカフェ": "travel_lifestyle",
             "プロ野球ハイライト": "sports_gaming",
             "宇宙の科学雑学": "knowledge_discovery",
-            "人気アイドル音楽": "people_culture",
+            "人気アイドル音楽": "music_audio",
+            "노래 커버와 뮤직비디오": "music_audio",
+            "音楽制作とカラオケ": "music_audio",
             "商品レビューと開封": "products_shopping",
             "面白いダンスチャレンジ": "entertainment",
         }
