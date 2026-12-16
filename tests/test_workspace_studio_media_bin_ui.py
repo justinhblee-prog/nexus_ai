@@ -57,6 +57,7 @@ class StudioMediaBinUiTests(unittest.TestCase):
         self.assertIn("window.NEXUS_I18N?.getLocale?.()", self.workspace)
         self.assertIn("unit:'megabyte'", self.workspace)
         self.assertIn("studioMediaSize(a.size_bytes)", self.workspace)
+        self.assertIn("nexus:localechange", self.workspace)
 
     def test_media_bin_copy_is_available_in_english_and_japanese(self):
         for marker in (
@@ -64,9 +65,9 @@ class StudioMediaBinUiTests(unittest.TestCase):
             'dictionaries.ja["미디어 보관함"]',
             'dictionaries.en["미디어 보관함 검색"]',
             'dictionaries.ja["미디어 보관함 검색"]',
-            '"업로드된 미디어가 없습니다."',
-            '"비공개 미디어 목록을 불러오는 중…"',
-            '"미디어 보관함 조회 실패:"',
+            '"업로드된 미디어가 없습니다.":',
+            '"비공개 미디어 목록을 불러오는 중…":',
+            '"미디어 보관함 조회 실패:":',
         ):
             self.assertIn(marker, self.i18n)
 
