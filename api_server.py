@@ -3160,10 +3160,18 @@ def hosted_create_production_batch(
             if isinstance(result, dict) and result.get("error") == "idempotency_conflict":
                 raise HTTPException(status_code=409, detail="Idempotency key was already used for a different batch")
             raise HTTPException(status_code=403, detail="Workspace production batch creation was denied")
+        # Editor jobs wait for a separate production-start decision; report that
+        # instead of claiming they are already queued for render.
+        jobs_requiring_approval = int(result.get("jobs_requiring_approval") or 0)
+        execution_status = (
+            "production_approval_pending" if jobs_requiring_approval > 0
+            else result.get("execution_status") or "queued_for_render"
+        )
         return {
             "batch": result,
             "plan": plan,
-            "execution_status": "queued_for_render",
+            "execution_status": execution_status,
+            "jobs_requiring_approval": jobs_requiring_approval,
             "publishing_status": "requires_human_approval",
         }
     except HTTPException:

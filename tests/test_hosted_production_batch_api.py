@@ -370,6 +370,34 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 )
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+
+    def test_editor_batch_reports_that_jobs_await_production_approval(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            self.channel_rows(),
+        ]
+        client.rpc.return_value = {
+            "batch_id": "99999999-9999-4999-8999-999999999999",
+            "job_ids": [YOUTUBE_CHANNEL],
+            "job_count": 21,
+            "variant_count": 30,
+            "status": "queued_for_render",
+            "execution_status": "production_approval_pending",
+            "jobs_requiring_approval": 21,
+            "idempotent_replay": False,
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            result = self.api.hosted_create_production_batch(
+                WORKSPACE_ID, self.build_request(), self.request()
+            )
+        self.assertEqual(result["execution_status"], "production_approval_pending")
+        self.assertEqual(result["jobs_requiring_approval"], 21)
+        self.assertEqual(result["publishing_status"], "requires_human_approval")
+        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job_batch")
 
 
 if __name__ == "__main__":
