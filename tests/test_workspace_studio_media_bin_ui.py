@@ -66,6 +66,7 @@ class StudioMediaBinUiTests(unittest.TestCase):
             'dictionaries.en["미디어 보관함 검색"]',
             'dictionaries.ja["미디어 보관함 검색"]',
             'dictionaries.en["보관함이 비어 있습니다. 미디어를 업로드해 보세요."]',
+            'dictionaries.ja["보관함이 비어 있습니다. 미디어를 업로드해 보세요."]',
             'dictionaries.en["비공개 미디어 목록을 불러오는 중…"]',
             'dictionaries.en["미디어 목록을 불러오지 못했습니다:"]',
             'dictionaries.ja["미디어 목록을 불러오지 못했습니다:"]',
