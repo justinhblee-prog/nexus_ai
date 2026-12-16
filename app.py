@@ -146,15 +146,8 @@ with st.sidebar:
         st.session_state.pop("nexus_streamlit_authenticated", None)
         st.rerun()
     st.divider()
-    if st.button("⚡ 전 채널 1편씩 제작 큐 등록", type="primary", use_container_width=True):
-        queued = 0
-        for _, r in df.iterrows():
-            queued += enqueue_topic(
-                f"{r['name']} | 오늘의 글로벌 핵심 트렌드",
-                source="streamlit_create_all",
-            )
-        st.success(f"{queued}건을 내구성 제작 큐에 등록했습니다.")
-        st.rerun()
+    if st.button("⚡ 전 채널 제작 요청 (승인 게이트)", type="primary", use_container_width=True):
+        st.warning("각 트렌드의 첫 사람 승인 후 제작을 시작할 수 있습니다. 승인되지 않은 공통 주제는 제작 큐에 등록하지 않습니다.")
     st.markdown("")
     with st.expander("🔑 글로벌 API 키 설정"):
         yk = st.text_input("YouTube Data API Key", value=get_set("yt"), type="password")
