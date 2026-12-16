@@ -147,6 +147,7 @@ _LABELS = {
     "sports_gaming": "Sports & Gaming",
     "knowledge_discovery": "Knowledge & Discovery",
     "movies_anime_tv": "Movies, Anime & TV",
+    "music_audio": "Music & Audio",
     "people_culture": "People & Culture",
     "products_shopping": "Products & Shopping",
     "family_parenting": "Family & Parenting",
