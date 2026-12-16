@@ -1738,7 +1738,8 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 
 ## 2026-12-16 — Composed meta-line localization, Studio subtitle guards, and timeline command coverage
 
-- GitHub write access was restored during this cycle (push dry-run confirmed). Local `work/nexus-207` commits are pushed to `feat/nexus-integrated-studio-subtitle-runtime-20261216`; PR #207 remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase change, worker activation, or provider upload was performed.
+- GitHub write access was restored during this cycle. Fast-forward push of `8bcf62cc..6821ad90` to `feat/nexus-integrated-studio-subtitle-runtime-20261216` succeeded; PR #207 remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase change, worker activation, or provider upload was performed.
+- Push workaround: the GitHub App connection lacks the `workflows` permission, so the earlier local commit's one-line `.github/workflows/nexus-ui-checks.yml` change (`node --check frontend/studio-cue-state.js`) was rejected with `refusing to allow a GitHub App to create or update workflow ... without workflows permission`. The pushed chain (`dedced0d`, `4540e259`, `6821ad90`) excludes that workflow-file line; the full tree including the workflow line is preserved on local branch `backup/workflow-change` (`7dc1a175`). Re-apply that line once the GitHub connection has workflows write permission, then re-run exact-head CI.
 - `frontend/i18n.js`: added EN/JA dynamic patterns and entries for the remaining ` · `-joined meta text nodes whose whole-node lookup previously stayed Korean:
   - review cards `<stage> · 최종 승인 대기` and ` · 요청자 본인 승인 금지` suffix;
   - source-rank trend meta (`출처 내 순위`, `출처 내 상대순위`, `원천 점수`, `동일 출처 성장`, `출처 순위`, `이전 수집 데이터(출처 갱신 실패)`) including full composed hot-signal/trend/Studio source-context lines;

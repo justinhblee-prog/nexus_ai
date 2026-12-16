@@ -2,8 +2,9 @@
 
 ## 현재 상태
 - 저장소: `justinhblee-prog/nexus_ai`
-- 로컬 작업 브랜치: `work/nexus-207`. 원격 브랜치 `feat/nexus-integrated-studio-subtitle-runtime-20261216`(PR #207, Draft/Open/Unmerged)로 fast-forward push했습니다. 로컬 `work/nexus-207`은 계속 이 브랜치의 작업 사본입니다.
-- 직전 remote head는 `8bcf62cc`였고, 그 위에 2번째·3번째 주기 로컬 커밋(`dedced0d`, `4540e259`, `6e4d9c7d` 및 이번 주기 커밋)이 올라갑니다.
+- 로컬 작업 브랜치: `work/nexus-207`(현재 `6821ad90`). 원격 브랜치 `feat/nexus-integrated-studio-subtitle-runtime-20261216`(PR #207, Draft/Open/Unmerged)로 fast-forward push 완료했습니다.
+- 원격 head: `6821ad90`. 원격 브랜치에는 이전 remote head `8bcf62cc` 위에 `dedced0d`, `4540e259`, `6821ad90` 3개 커밋이 올라가 있습니다.
+- **워크플로 파일 권한 제약**: GitHub App 연결에 `workflows` 권한이 없어 `.github/workflows/nexus-ui-checks.yml` 1줄 변경(`node --check frontend/studio-cue-state.js`)이 포함된 푸시가 거부되었습니다. 그래서 푸시한 체인에서는 이 워크플로 파일 변경만 제외했고, 해당 변경을 포함한 전체 트리는 로컬 브랜치 `backup/workflow-change`(`7dc1a175`)에 보존했습니다. 사용자가 GitHub 연결에서 workflows 쓰기 권한을 열면 이 줄을 다시 반영해 주세요.
 - 로컬 테스트 환경: `/workspace/.venv-nexus` (Python 3.12, requirements 설치됨), Node `/workspace/tmp/node-v22.14.0-linux-x64/bin/node`, `TMPDIR=/workspace/.tmp` 필수(/가 tmpfs 1M).
 - 로컬 검증: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → **1,376 tests OK** (이번 주기 시작 baseline 1,359). `node --check frontend/i18n.js`, `frontend/studio-cue-state.js`, `workspace.html` inline script 모두 통과.
 
