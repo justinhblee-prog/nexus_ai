@@ -11,9 +11,11 @@ from typing import Any
 # Conservative multilingual terms. Unknown or ambiguous phrases remain reviewable.
 _CATEGORY_TERMS = {
     "animals_nature": (
-        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal", "pet", "pets", "pet care",
-        "동물", "고양이", "강아지", "반려견", "반려묘", "반려동물", "반려동물 케어", "야생동물", "자연",
-        "猫", "犬", "子犬", "子猫", "動物", "ペット", "ペットケア", "野生動物", "自然",
+        "cat", "cats", "dog", "dogs", "puppy", "kitten", "wildlife", "animal",
+        "pet care", "pet grooming", "pet training", "pet adoption", "pet food", "pet health",
+        "cute pets", "pets compilation", "pet vlog", "pet rescue", "dog training", "cat care",
+        "동물", "고양이", "강아지", "반려견", "반려묘", "반려동물", "반려동물 케어", "반려견 훈련", "반려묘 돌봄", "야생동물", "자연",
+        "猫", "犬", "子犬", "子猫", "動物", "ペットケア", "ペットのお世話", "犬のしつけ", "猫の飼い方", "野生動物", "自然",
     ),
     "food_cooking": (
         "recipe", "cooking", "food", "먹방", "요리", "레시피", "맛집", "디저트",
