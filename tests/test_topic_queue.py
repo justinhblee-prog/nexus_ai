@@ -567,13 +567,13 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(rows[0]["channel_name"], "Future Leak")
         self.assertEqual(rows[0]["topic"], "API queued topic")
 
-    def test_create_all_queues_every_channel_without_inline_render(self):
+    def test_legacy_create_all_cannot_bypass_first_human_approval(self):
         result = self.api.create_all()
-        self.assertEqual(result["queued"], 10)
-        rows = self._rows()
-        self.assertEqual(len(rows), 10)
-        self.assertEqual({row["source"] for row in rows}, {"api_create_all"})
-        self.assertEqual({row["status"] for row in rows}, {"pending"})
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["enabled"])
+        self.assertEqual(result["queued"], 0)
+        self.assertIn("첫 사람 승인", result["msg"])
+        self.assertEqual(self._rows(), [])
 
     def test_legacy_file_import_is_idempotent_and_clears_after_commit(self):
         with open("topics.txt", "w", encoding="utf-8") as handle:
