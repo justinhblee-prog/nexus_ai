@@ -307,7 +307,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "region": geo,
             "source_url": url,
             "item_count": len(rows),
-            "error": None if succeeded else (str(error or "no_items")[:300]),
+            "error": None if succeeded else _redact_string_value(str(error or "no_items"))[:300],
         }
         if not succeeded:
             continue
@@ -342,7 +342,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "region": "GLOBAL",
         "source_url": "https://news.ycombinator.com/",
         "item_count": len(hn_items),
-        "error": None if hn_succeeded else (str(hn_error or "no_items")[:300]),
+        "error": None if hn_succeeded else _redact_string_value(str(hn_error or "no_items"))[:300],
     }
     for rank, row in enumerate(hn_items, start=1):
         _region, topic, source_name, source_url, source_score = row
@@ -386,7 +386,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                     "status": "success" if error is None else "failed",
                     "region": code,
                     "item_count": len(video_rows),
-                    "error": error,
+                    "error": None if error is None else _redact_string_value(str(error or "no_items"))[:300],
                 }
                 for video in video_rows:
                     video.update(classify_shorts_topic(
@@ -591,15 +591,12 @@ def scan_global_trends(period_type="daily"):
                     "viral_score": None,
                 })
 
-        market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
-        identity_candidates = build_cross_language_candidates(all_items, market_languages, period_type=period_type)
         conn = init_radar_db()
         try:
             successful_sources = 0
             failed_sources = 0
             source_summary = {}
             now = datetime.now().isoformat(timespec="seconds")
-            persist_identity_candidates(conn, identity_candidates, now)
             for region, source_name, source_url, items, error in source_results:
                 # A valid empty RSS response is a successful observation, not a source failure.
                 # Keep "no signals" distinct from transport, HTTP, or parse errors.
@@ -618,6 +615,56 @@ def scan_global_trends(period_type="daily"):
                 successful_sources += int(success)
                 failed_sources += int(not success)
 
+            # Optional YouTube short-duration performance feed is included in the
+            # persisted radar only when explicitly enabled. A <=180s duration is
+            # a candidate, never proof of Shorts format; taxonomy gates remain closed.
+            if youtube_shorts_discovery_enabled():
+                configured = os.getenv("NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS", "KR,US,JP,GB,CA,AU,DE,FR,SG,IN")
+                requested = [part.strip().upper() for part in configured.split(",") if part.strip()]
+                try:
+                    limit = max(1, min(int(os.getenv("NEXUS_YOUTUBE_SHORTS_MARKETS_PER_SCAN", "10")), 20))
+                except (TypeError, ValueError):
+                    limit = 10
+                supported = {row[0] for row in MARKET_REGIONS}
+                markets = [code for code in dict.fromkeys(requested) if code in supported][:limit]
+                with ThreadPoolExecutor(max_workers=min(5, max(1, len(markets)))) as pool:
+                    futures = {code: pool.submit(fetch_market_shorts, code) for code in markets}
+                    for code, future in futures.items():
+                        try:
+                            video_rows, error = future.result()
+                        except Exception as exc:
+                            video_rows, error = [], type(exc).__name__
+                        source_name = f"YouTube mostPopular {code}"
+                        source_url = "https://www.youtube.com/feed/trending"
+                        success = error is None
+                        source_summary[source_name] = {
+                            "region": code, "status": "success" if success else "failed",
+                            "item_count": len(video_rows), "error": error,
+                        }
+                        record_source_health(conn, code, source_name, source_url, success,
+                                             len(video_rows), error=error, now=now)
+                        for video in video_rows:
+                            classification = classify_shorts_topic(
+                                video.get("topic"), has_video_performance_evidence=True,
+                                video_format_verified=False,
+                            )
+                            all_items.append({
+                                **video, **classification, "region": code,
+                                "source_name": source_name,
+                                "rank_no": video.get("source_rank") or 1,
+                                "is_global_top10": 0,
+                                "matched_channel": classification["content_category"],
+                                "est_views": None, "avg_cat_views": None,
+                                "growth_pct": None, "viral_score": None,
+                                "ai_reason": classification["shorts_recommendation_reason"],
+                            })
+                        successful_sources += int(success)
+                        failed_sources += int(not success)
+    
+            market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
+            identity_candidates = build_cross_language_candidates(all_items, market_languages, period_type=period_type)
+            persist_identity_candidates(conn, identity_candidates, now)
+
             # Replace rows for every successfully checked source, including valid empty
             # feeds. Failed feeds retain their last good rows and are marked stale.
             for source_name, details in source_summary.items():
@@ -627,7 +674,7 @@ def scan_global_trends(period_type="daily"):
                         (period_type, source_name),
                     )
             for item in all_items:
-                reason = f"[{item['region']}] {item['source_name']} source order #{item['source_rank']}"
+                reason = item.get("ai_reason") or ("[" + str(item.get("region")) + "] " + str(item.get("source_name")) + " source order #" + str(item.get("source_rank")))
                 conn.execute(
                     """INSERT INTO trend_recommendations
                     (period_type, region, rank_no, source_rank, is_global_top10, topic,

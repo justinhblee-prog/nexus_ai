@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy, math
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
@@ -25,8 +25,9 @@ else:
     import video_maker, trend_radar, youtube_analytics, yt_uploader
 from audit_log import safe_record_event as record_event, list_events, get_ops_metrics
 from video_qa import validate_video
+from upload_safety import parse_upload_result
 from script_templates import split_manual_script
-from review_workflow import claim_upload, upload_result_stage
+from review_workflow import claim_upload, recover_stale_uploads, upload_result_stage
 from platform_delivery_store import (
     DeliverySessionConflict,
     create_delivery_session,
@@ -2347,6 +2348,24 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         _hosted_rest_error(exc)
 
 
+def _optional_youtube_metric(value, *, integer=False):
+    """Return a provider metric value, or None when the provider did not report it.
+
+    A missing column, an empty report row, or a non-numeric value is uncollected
+    data. It must stay null instead of being coerced to 0 (which would claim
+    measured zero performance).
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number):
+        return None
+    return int(number) if integer else number
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/analytics")
 def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: bool = False):
     """Return real YouTube Analytics metrics for connections owned by this workspace."""
@@ -2506,13 +2525,6 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         from googleapiclient.discovery import build
 
         channel_results = []
-        totals = {key: 0.0 for key in (
-            "views", "watch_minutes", "likes", "comments", "shares",
-            "subscribers_gained", "subscribers_lost",
-        )}
-        weighted_duration = 0.0
-        total_views = 0.0
-        subscribers = []
         for connection in connections:
             connection_id = str(connection["connection_id"])
             if connection.get("status") == "reauth_required":
@@ -2588,15 +2600,15 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 stats = stats_item.get("statistics") or {}
                 provider_channel_id = str(stats_item.get("id") or "")
                 metric = {
-                    "views": int(float(values.get("views") or 0)),
-                    "watch_minutes": float(values.get("estimatedMinutesWatched") or 0),
-                    "average_view_duration_seconds": float(values.get("averageViewDuration") or 0),
-                    "likes": int(float(values.get("likes") or 0)),
-                    "comments": int(float(values.get("comments") or 0)),
-                    "shares": int(float(values.get("shares") or 0)),
-                    "subscribers_gained": int(float(values.get("subscribersGained") or 0)),
-                    "subscribers_lost": int(float(values.get("subscribersLost") or 0)),
-                    "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else int(stats.get("subscriberCount") or 0),
+                    "views": _optional_youtube_metric(values.get("views"), integer=True),
+                    "watch_minutes": _optional_youtube_metric(values.get("estimatedMinutesWatched")),
+                    "average_view_duration_seconds": _optional_youtube_metric(values.get("averageViewDuration")),
+                    "likes": _optional_youtube_metric(values.get("likes"), integer=True),
+                    "comments": _optional_youtube_metric(values.get("comments"), integer=True),
+                    "shares": _optional_youtube_metric(values.get("shares"), integer=True),
+                    "subscribers_gained": _optional_youtube_metric(values.get("subscribersGained"), integer=True),
+                    "subscribers_lost": _optional_youtube_metric(values.get("subscribersLost"), integer=True),
+                    "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else _optional_youtube_metric(stats.get("subscriberCount"), integer=True),
                     "period_start": start_text,
                     "period_end": end_text,
                     "provider_channel_id": provider_channel_id,
@@ -2631,12 +2643,6 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                             "Hosted Analytics snapshot persistence failed (%s)",
                             type(snapshot_exc).__name__,
                         )
-                for key in totals:
-                    totals[key] += metric[key]
-                weighted_duration += metric["average_view_duration_seconds"] * metric["views"]
-                total_views += metric["views"]
-                if metric["subscriber_count"] is not None:
-                    subscribers.append(metric["subscriber_count"])
                 channel_results.append({
                     "connection_id": connection_id,
                     "display_name": connection.get("display_name") or "YouTube",
@@ -2703,7 +2709,43 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 "source": None, "updated_at": None, "channels": channel_results,
                 "note": "Analytics 권한을 확인하거나 YouTube 계정을 다시 연결해 주세요. 실제 수치는 추정하지 않습니다.",
             }
-        engagement = (totals["likes"] + totals["comments"] + totals["shares"]) / total_views * 100 if total_views else 0.0
+        # Aggregate only complete provider data. A metric reported by some but not
+        # all connected channels, or an undefined ratio (no views), stays null
+        # just like the saved-snapshot path instead of presenting fabricated zeros.
+        connected_results = [item for item in channel_results if item["status"] == "connected"]
+        totals = {}
+        for key in (
+            "views", "watch_minutes", "likes", "comments", "shares",
+            "subscribers_gained", "subscribers_lost",
+        ):
+            values_for_key = [item.get(key) for item in connected_results]
+            totals[key] = (
+                sum(values_for_key)
+                if values_for_key and all(value is not None for value in values_for_key)
+                else None
+            )
+        duration_inputs = [
+            item for item in connected_results
+            if item.get("views") is not None and item.get("average_view_duration_seconds") is not None
+        ]
+        duration_views = sum(item["views"] for item in duration_inputs)
+        average_view_duration = (
+            sum(item["average_view_duration_seconds"] * item["views"] for item in duration_inputs) / duration_views
+            if len(duration_inputs) == len(connected_results) and duration_views > 0
+            else None
+        )
+        engagement_inputs = [totals["views"], totals["likes"], totals["comments"], totals["shares"]]
+        engagement = (
+            (totals["likes"] + totals["comments"] + totals["shares"]) / totals["views"] * 100
+            if all(value is not None for value in engagement_inputs) and totals["views"] > 0
+            else None
+        )
+        subscriber_values = [item.get("subscriber_count") for item in connected_results]
+        subscriber_count = (
+            sum(subscriber_values)
+            if subscriber_values and all(value is not None for value in subscriber_values)
+            else None
+        )
         return {
             "status": "partial" if failed_count or snapshot_persistence_failed else "connected",
             "snapshot_persistence": "partial" if snapshot_persistence_failed else "saved",
@@ -2711,8 +2753,8 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             "period_start": start_text,
             "period_end": end_text,
             **totals,
-            "average_view_duration_seconds": weighted_duration / total_views if total_views else 0.0,
-            "subscriber_count": sum(subscribers) if subscribers else None,
+            "average_view_duration_seconds": average_view_duration,
+            "subscriber_count": subscriber_count,
             "engagement_rate": engagement,
             "source": "YouTube Analytics API",
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -3053,6 +3095,33 @@ def hosted_production_plan(workspace_id: str, req: HostedProductionPlanReq, requ
         _hosted_rest_error(exc)
 
 
+APPROVAL_PENDING_JOB_STAGE = "production_approval_pending"
+QUEUED_FOR_RENDER_STATUS = "queued_for_render"
+
+
+def reconcile_batch_execution_status(stored_status, job_stages=None):
+    """Report the live approval state instead of a stale stored batch status.
+
+    ``shorts_production_batches.status`` is written once when the batch is
+    created, while editor jobs sit in ``production_approval_pending`` until a
+    separate production-start decision. Replaying that batch with the same
+    idempotency key must not report the stored value when the jobs say
+    otherwise. When the live stages cannot be read, the stored status stands.
+    """
+    stages = [str(stage) for stage in (job_stages or []) if stage]
+    requiring_approval = sum(1 for stage in stages if stage == APPROVAL_PENDING_JOB_STAGE)
+    if requiring_approval:
+        return APPROVAL_PENDING_JOB_STAGE, requiring_approval
+    if stored_status == APPROVAL_PENDING_JOB_STAGE:
+        # Nothing is waiting for approval any more; a stale approval-pending
+        # batch must not keep reading as approval-pending.
+        if QUEUED_FOR_RENDER_STATUS in stages:
+            return QUEUED_FOR_RENDER_STATUS, 0
+        if stages:
+            return stored_status, 0
+    return stored_status or QUEUED_FOR_RENDER_STATUS, 0
+
+
 @app.post("/api/hosted/workspaces/{workspace_id}/production-batches")
 def hosted_create_production_batch(
     workspace_id: str, req: HostedProductionBatchReq, request: Request
@@ -3159,10 +3228,18 @@ def hosted_create_production_batch(
             if isinstance(result, dict) and result.get("error") == "idempotency_conflict":
                 raise HTTPException(status_code=409, detail="Idempotency key was already used for a different batch")
             raise HTTPException(status_code=403, detail="Workspace production batch creation was denied")
+        # Editor jobs wait for a separate production-start decision; report that
+        # instead of claiming they are already queued for render.
+        jobs_requiring_approval = int(result.get("jobs_requiring_approval") or 0)
+        execution_status = (
+            "production_approval_pending" if jobs_requiring_approval > 0
+            else result.get("execution_status") or "queued_for_render"
+        )
         return {
             "batch": result,
             "plan": plan,
-            "execution_status": "queued_for_render",
+            "execution_status": execution_status,
+            "jobs_requiring_approval": jobs_requiring_approval,
             "publishing_status": "requires_human_approval",
         }
     except HTTPException:
@@ -3202,17 +3279,32 @@ def hosted_generate_production_batch(
         }) or []
         if existing:
             saved = existing[0]
+            stored_status = saved.get("status") or QUEUED_FOR_RENDER_STATUS
+            job_ids = [str(job_id) for job_id in (saved.get("job_ids") or []) if job_id]
+            job_stages = None
+            if job_ids:
+                job_rows = client.select("shorts_jobs", {
+                    "select": "job_id,stage",
+                    "workspace_id": f"eq.{workspace_id}",
+                    "job_id": "in.(" + ",".join(job_ids) + ")",
+                }) or []
+                job_stages = [row.get("stage") for row in job_rows]
+            execution_status, jobs_requiring_approval = reconcile_batch_execution_status(
+                stored_status, job_stages
+            )
             return {
                 "batch": {
                     "batch_id": saved["batch_id"],
                     "job_ids": saved.get("job_ids") or [],
                     "job_count": saved.get("job_count") or 0,
                     "variant_count": saved.get("variant_count") or 0,
-                    "status": saved.get("status") or "queued_for_render",
+                    "status": execution_status,
+                    "stored_status": stored_status,
                     "idempotent_replay": True,
                 },
                 "plan": saved.get("plan") or {},
-                "execution_status": saved.get("status") or "queued_for_render",
+                "execution_status": execution_status,
+                "jobs_requiring_approval": jobs_requiring_approval,
                 "publishing_status": "requires_human_approval",
                 "generation": {"provider": "existing_batch", "reused": True},
             }
@@ -4511,7 +4603,9 @@ if not is_hosted_auth_enabled():
     app.mount("/output", StaticFiles(directory="output"), name="output")
 
 RADAR_INTERVAL_SEC = 300
-AUTO_PRODUCE_ENABLED = True
+# Daily radar discovery must not bypass the first human trend approval.
+# Keep legacy auto-enqueue disabled until it can bind a durable approved trend record.
+AUTO_PRODUCE_ENABLED = False
 
 def get_db():
     os.makedirs("data", exist_ok=True)
@@ -4547,6 +4641,7 @@ def init_app_db():
             stage TEXT NOT NULL DEFAULT '최종컨펌 대기',
             youtube_video_id TEXT,
             privacy_status TEXT,
+            upload_claimed_at INTEGER,
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_pipeline_jobs_created
@@ -4604,6 +4699,8 @@ def init_app_db():
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN youtube_video_id TEXT")
     if "privacy_status" not in pipeline_columns:
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN privacy_status TEXT")
+    if "upload_claimed_at" not in pipeline_columns:
+        db.execute("ALTER TABLE pipeline_jobs ADD COLUMN upload_claimed_at INTEGER")
     db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
     initialize_delivery_session_schema(db)
     db.commit()
@@ -4705,7 +4802,9 @@ def run_make_video(ch_name: str, persona: str, topic: str, queue_id: int | None 
         raise
 
 def auto_produce_top_trends(count=3):
-    """Queue fresh daily source-ranked picks durably; the queue worker performs the renders."""
+    """Legacy discovery-to-render shortcut; disabled until durable human approval is bound."""
+    if not AUTO_PRODUCE_ENABLED:
+        return 0
     daily_scan = trend_radar.get_scan_status("daily")
     if not daily_scan or daily_scan.get("status") == "failed":
         return 0
@@ -4753,6 +4852,11 @@ def auto_produce_top_trends(count=3):
     for trend in top_rows:
         if queued_count >= count:
             break
+        source_name = str(trend.get("source_name") or "")
+        # YouTube mostPopular supplies popular short-duration videos, not verified
+        # Shorts. Keep these as discovery evidence until the video format is proven.
+        if source_name.casefold().startswith("youtube mostpopular"):
+            continue
         topic = trend["topic"]
         classification = classify_shorts_topic(topic)
         # Auto-discovery may enqueue only recognizable audience-interest topics.
@@ -5204,6 +5308,11 @@ def startup_event():
         "Delivery-session startup reconciliation checked=%s invalidated=%s",
         recovery["checked"], recovery["invalidated"],
     )
+    stuck_uploads = reconcile_stale_uploads()
+    if stuck_uploads:
+        logger.warning(
+            "Interrupted upload claims quarantined for operator review ids=%s", stuck_uploads,
+        )
     radar_db = trend_radar.init_radar_db()
     radar_db.close()
     threading.Thread(
@@ -5375,7 +5484,7 @@ def overview():
         ).fetchall()
     finally:
         queue_db.close()
-    q_txt = "\\n".join(
+    q_txt = "\n".join(
         (f"{row['channel_name']} | " if row["channel_name"] else "") + row["topic"]
         for row in pending
     )
@@ -5404,6 +5513,16 @@ def get_radar(period: str = "daily"):
         row["source_status"] = source_state.get("status", "unknown")
         row["source_error"] = source_state.get("error")
         row["source_is_stale"] = row["source_status"] != "success"
+        source_name = str(row.get("source_name") or "")
+        is_youtube_performance_feed = source_name.casefold().startswith("youtube mostpopular")
+        # The radar table is the persisted discovery boundary. Enrich its API
+        # response here so consumers receive the same interest/safety contract
+        # as the live discovery adapter, without requiring a schema migration.
+        row.update(classify_shorts_topic(
+            row.get("topic"),
+            has_video_performance_evidence=is_youtube_performance_feed,
+            video_format_verified=False,
+        ))
     data_status = "not_scanned" if not scan else (
         "fresh" if scan["status"] == "success" else ("partial" if scan["status"] == "partial" else "stale")
     )
@@ -5467,14 +5586,15 @@ def review_radar_identity_candidate(candidate_id: str, req: RadarIdentityCandida
 
 @app.post("/api/radar/auto-produce-now")
 def trigger_auto_produce(bg: BackgroundTasks):
-    bg.add_task(auto_produce_top_trends, 3)
-    return {"ok": True, "msg": "지역별 원천 순위 후보 최대 3건을 제작 큐에 등록합니다."}
+    # Keep the legacy manual shortcut closed too: it has no durable approval ID.
+    return {"ok": False, "enabled": False, "msg": "사람의 트렌드 승인을 거친 뒤 제작을 시작해야 합니다."}
 
 @app.post("/api/radar/toggle-auto/{enabled}")
 def toggle_auto_produce(enabled: int):
     global AUTO_PRODUCE_ENABLED
-    AUTO_PRODUCE_ENABLED = bool(enabled)
-    return {"ok": True, "enabled": AUTO_PRODUCE_ENABLED, "msg": "자동 제작 설정 변경 완료"}
+    # Do not allow this legacy setting endpoint to reopen the approval bypass.
+    AUTO_PRODUCE_ENABLED = False
+    return {"ok": True, "enabled": False, "msg": "사람의 트렌드 승인 연결 전까지 자동 제작은 비활성화됩니다."}
 
 @app.post("/api/radar/interval/{minutes}")
 def set_radar_interval(minutes: int):
@@ -5502,18 +5622,15 @@ def create_single(req: CreateReq):
 
 @app.post("/api/create-all")
 def create_all():
-    db = get_db()
-    try:
-        channels = db.execute("SELECT * FROM channels").fetchall()
-    finally:
-        db.close()
-    queued = 0
-    for ch in channels:
-        queued += enqueue_topic(
-            f"{ch['name']} | 오늘의 글로벌 핵심 트렌드",
-            source="api_create_all",
-        )
-    return {"ok": True, "queued": queued, "msg": f"전 채널 제작 요청 {queued}건을 내구성 큐에 등록했습니다."}
+    # This legacy bulk shortcut invents a generic topic for every channel and
+    # has no durable per-trend approval record. Keep it closed so it cannot
+    # bypass the mandatory first human approval gate.
+    return {
+        "ok": False,
+        "enabled": False,
+        "queued": 0,
+        "msg": "각 트렌드의 첫 사람 승인 후 제작을 시작해야 합니다.",
+    }
 
 @app.post("/api/queue")
 def save_queue(req: QueueReq):
@@ -5548,18 +5665,12 @@ def save_queue(req: QueueReq):
 
 def _upload_result_metadata(ok: bool, message: str):
     """Extract only the provider-confirmed video ID and privacy state from the upload adapter result."""
+    parsed = parse_upload_result(message)
+    video_id = parsed["video_id"]
     if ok:
-        marker = "영상 ID: "
-        video_id = message.split(marker, 1)[1].split()[0] if marker in message else None
-        return video_id, "private" if video_id else "unknown"
-    if message.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:"):
-        parts = message.split(":", 2)
-        video_id = parts[1] if len(parts) > 1 and parts[1] != "unknown" else None
-        reported_privacy = parts[2] if len(parts) > 2 else "unknown"
-        privacy = reported_privacy if reported_privacy in ("private", "public", "unlisted", "unknown") else "unknown"
-        return video_id, privacy
-    if message.startswith("UPLOAD_RESULT_UNCERTAIN:"):
-        return None, "unknown"
+        return video_id, ("private" if video_id else "unknown")
+    if parsed["outcome"] == "uncertain" or parsed["privacy_unverified"]:
+        return video_id, parsed["privacy_status"] or "unknown"
     return None, None
 
 
@@ -5625,6 +5736,29 @@ def reconcile_pending_delivery_sessions():
         return {"checked": checked, "invalidated": invalidated}
     finally:
         db.close()
+
+
+def reconcile_stale_uploads():
+    """Quarantine upload claims that a restarted local app can no longer own.
+
+    A local upload that was interrupted leaves the job in ``업로드 진행 중``
+    forever, which blocks both upload and delete. Recovery moves it to
+    ``업로드 상태 확인 필요`` so an operator checks the provider first: the job is
+    never re-uploaded automatically and never deleted.
+    """
+    db = get_db()
+    try:
+        recovered = recover_stale_uploads(db)
+        db.commit()
+    finally:
+        db.close()
+    for job_id in recovered:
+        record_event(
+            "upload.stuck_claim_quarantined", entity_type="pipeline_job",
+            entity_id=job_id,
+            payload={"reason": "stale_upload_claim", "target_stage": "업로드 상태 확인 필요"},
+        )
+    return recovered
 
 
 @app.post("/api/delivery-sessions")
@@ -5764,6 +5898,18 @@ def approve_job(job_id: int):
         record_event("upload.blocked_qa", entity_type="pipeline_job", entity_id=job_id,
                      payload={"errors": qa.get("errors", [])})
         raise HTTPException(status_code=409, detail="업로드 직전 영상 품질검사에 실패했습니다.")
+    # QA is bound to the inspected bytes: refuse to upload a file that changed
+    # after the final quality check (fail closed when the digest is unavailable).
+    qa_digest = (qa.get("metadata") or {}).get("sha256")
+    if qa_digest:
+        current_digest = _sha256_file(video_path)
+        if current_digest != qa_digest:
+            record_event("upload.blocked_qa", entity_type="pipeline_job", entity_id=job_id,
+                         payload={"errors": ["video_file_changed_after_qa"]})
+            raise HTTPException(
+                status_code=409,
+                detail="품질검사 이후 영상 파일이 변경되어 업로드를 차단했습니다. 다시 검수해 주세요.",
+            )
     db = get_db()
     try:
         if not claim_upload(db, job_id):
@@ -5788,7 +5934,7 @@ def approve_job(job_id: int):
     db = get_db()
     try:
         db.execute(
-            "UPDATE pipeline_jobs SET stage=?, youtube_video_id=?, privacy_status=? WHERE id=?",
+            "UPDATE pipeline_jobs SET stage=?, youtube_video_id=?, privacy_status=?, upload_claimed_at=NULL WHERE id=?",
             (upload_result_stage(ok, privacy_unverified), video_id, privacy_status, job_id),
         )
         db.commit()
@@ -6157,7 +6303,15 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         except SupabaseRestError as exc:
             # The additive migration may not yet be installed in hosted Supabase.
             # Keep the dashboard available, but fail closed with no directional arcs.
-            if exc.status_code != 404:
+            # A confirmed missing-column response is also migration drift; do not
+            # hide unrelated PostgREST 400s such as malformed filters.
+            missing_relationship_column = (
+                exc.status_code == 400
+                and exc.provider_code in {"42703", "PGRST204"}
+                and exc.table == "public_trend_market_relationships"
+                and exc.operation == "GET"
+            )
+            if exc.status_code != 404 and not missing_relationship_column:
                 raise
         items = trend_data.get("items") or []
         rows = [{

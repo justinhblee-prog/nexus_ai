@@ -31,15 +31,21 @@ class FakeAnalytics:
 
 
 class FakeChannelList:
+    def __init__(self, statistics=None):
+        self.statistics = statistics if statistics is not None else {
+            "subscriberCount": "1500", "hiddenSubscriberCount": False,
+        }
+
     def list(self, **kwargs):
-        return FakeRequest({
-            "items": [{"statistics": {"subscriberCount": "1500", "hiddenSubscriberCount": False}}]
-        })
+        return FakeRequest({"items": [{"statistics": self.statistics}]})
 
 
 class FakeYouTube:
+    def __init__(self, statistics=None):
+        self.statistics = statistics
+
     def channels(self):
-        return FakeChannelList()
+        return FakeChannelList(self.statistics)
 
 
 class FakeCredentials:
@@ -124,6 +130,86 @@ class YouTubeAnalyticsTests(unittest.TestCase):
         self.assertEqual(first["views"], 42)
         self.assertEqual(second["views"], 42)
         self.assertEqual(build_clients.call_count, 1)
+
+    def test_empty_provider_report_keeps_metrics_null_instead_of_zero(self):
+        analytics = FakeAnalytics({"columnHeaders": [{"name": "views"}], "rows": []})
+        youtube = FakeYouTube()
+        with patch.object(youtube_analytics, "get_channel_token_path", return_value="channel-token.json"), \
+             patch.object(youtube_analytics.os.path, "isfile", return_value=True), \
+             patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()), \
+             patch.object(youtube_analytics, "_build_clients", return_value=(analytics, youtube)):
+            result = youtube_analytics.get_platform_metrics(["Brain Glitch"], force_refresh=True)
+
+        self.assertEqual(result["status"], "connected")
+        for key in (
+            "views", "views_28d", "watch_minutes_28d", "average_view_duration_seconds",
+            "likes_28d", "comments_28d", "shares_28d", "subscribers_gained_28d",
+            "subscribers_lost_28d", "engagement_rate",
+        ):
+            self.assertIsNone(result[key], key)
+        self.assertEqual(result["subscriber_count"], 1500)
+
+    def test_zero_views_do_not_fabricate_zero_engagement_or_duration(self):
+        headers = [
+            "views", "estimatedMinutesWatched", "averageViewDuration",
+            "likes", "comments", "shares", "subscribersGained", "subscribersLost",
+        ]
+        report = {
+            "columnHeaders": [{"name": name} for name in headers],
+            "rows": [[0, 0, 0, 0, 0, 0, 0, 0]],
+        }
+        analytics = FakeAnalytics(report)
+        youtube = FakeYouTube()
+        with patch.object(youtube_analytics, "get_channel_token_path", return_value="channel-token.json"), \
+             patch.object(youtube_analytics.os.path, "isfile", return_value=True), \
+             patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()), \
+             patch.object(youtube_analytics, "_build_clients", return_value=(analytics, youtube)):
+            result = youtube_analytics.get_platform_metrics(["Brain Glitch"], force_refresh=True)
+
+        self.assertEqual(result["views"], 0)
+        self.assertEqual(result["views_28d"], 0)
+        self.assertIsNone(result["engagement_rate"])
+        self.assertIsNone(result["average_view_duration_seconds"])
+
+    def test_partial_connected_channel_metrics_and_hidden_subscribers_stay_null(self):
+        headers = [
+            "views", "estimatedMinutesWatched", "averageViewDuration",
+            "likes", "comments", "shares", "subscribersGained", "subscribersLost",
+        ]
+        complete = FakeAnalytics({
+            "columnHeaders": [{"name": name} for name in headers],
+            "rows": [[1000, 500, 30, 100, 20, 10, 15, 3]],
+        })
+        missing = FakeAnalytics({"columnHeaders": [{"name": "views"}], "rows": []})
+        built = [(complete, FakeYouTube()), (missing, FakeYouTube({"hiddenSubscriberCount": False}))]
+        with patch.object(youtube_analytics, "get_channel_token_path", side_effect=lambda name: name + "-token.json"), \
+             patch.object(youtube_analytics.os.path, "isfile", return_value=True), \
+             patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()), \
+             patch.object(youtube_analytics, "_build_clients", side_effect=built):
+            result = youtube_analytics.get_platform_metrics(["Brain Glitch", "Future Leak"], force_refresh=True)
+
+        self.assertEqual(result["status"], "connected")
+        self.assertIsNone(result["views"])
+        self.assertIsNone(result["likes_28d"])
+        self.assertIsNone(result["average_view_duration_seconds"])
+        self.assertIsNone(result["engagement_rate"])
+        self.assertIsNone(result["subscriber_count"])
+        self.assertIsNone(result["subscribers"])
+
+    def test_hidden_subscriber_count_is_withheld_not_reported_as_zero(self):
+        analytics = FakeAnalytics({
+            "columnHeaders": [{"name": "views"}],
+            "rows": [[40]],
+        })
+        youtube = FakeYouTube({"hiddenSubscriberCount": True})
+        with patch.object(youtube_analytics, "get_channel_token_path", return_value="channel-token.json"), \
+             patch.object(youtube_analytics.os.path, "isfile", return_value=True), \
+             patch.object(youtube_analytics, "_load_credentials", return_value=FakeCredentials()), \
+             patch.object(youtube_analytics, "_build_clients", return_value=(analytics, youtube)):
+            result = youtube_analytics.get_platform_metrics(["Brain Glitch"], force_refresh=True)
+
+        self.assertIsNone(result["subscriber_count"])
+        self.assertEqual(result["views"], 40)
 
 
 if __name__ == "__main__":
