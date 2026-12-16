@@ -1,5 +1,6 @@
 import importlib
 import os
+from pathlib import Path
 import sqlite3
 import sys
 import tempfile
@@ -48,6 +49,31 @@ class DurableTopicQueueTests(unittest.TestCase):
             return db.execute("SELECT * FROM topic_queue ORDER BY id").fetchall()
         finally:
             db.close()
+
+    def test_daily_radar_auto_production_is_disabled_without_human_approval_binding(self):
+        # Discovery may refresh radar data, but cannot enqueue renders without approval.
+        self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
+
+    def test_legacy_auto_produce_entry_points_cannot_reopen_approval_bypass(self):
+        class BackgroundTasksSpy:
+            def __init__(self):
+                self.calls = []
+
+            def add_task(self, *args, **kwargs):
+                self.calls.append((args, kwargs))
+
+        self.api.AUTO_PRODUCE_ENABLED = False
+        self.assertEqual(self.api.auto_produce_top_trends(3), 0)
+
+        bg = BackgroundTasksSpy()
+        response = self.api.trigger_auto_produce(bg)
+        self.assertFalse(response["ok"])
+        self.assertFalse(response["enabled"])
+        self.assertEqual(bg.calls, [])
+
+        toggled = self.api.toggle_auto_produce(1)
+        self.assertFalse(toggled["enabled"])
+        self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
 
     def test_queue_worker_count_defaults_and_is_bounded(self):
         with patch.dict(os.environ, {}, clear=True):
@@ -319,6 +345,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.close()
         self.assertIn("youtube_video_id", columns)
         self.assertIn("privacy_status", columns)
+        self.assertIn("upload_claimed_at", columns)
 
     def test_concurrent_connections_cannot_claim_the_same_queue_item(self):
         self.api.enqueue_topic("Future Leak | one shared queue item", source="test")
@@ -379,7 +406,7 @@ class DurableTopicQueueTests(unittest.TestCase):
             db.close()
         self.assertIn("lease_token", columns)
 
-    def test_daily_radar_picks_enter_durable_queue_before_rendering(self):
+    def test_daily_radar_does_not_enqueue_without_human_approval(self):
         db = self.api.get_db()
         try:
             db.execute("""CREATE TABLE trend_recommendations (
@@ -403,24 +430,11 @@ class DurableTopicQueueTests(unittest.TestCase):
                  "status": "partial",
                  "source_summary": {"Google News KR": {"status": "success"}},
              }, create=True), \
-             patch.object(self.api, "run_make_video", side_effect=AssertionError("must use durable queue")):
-            self.assertEqual(self.api.auto_produce_top_trends(count=3), 1)
+             patch.object(self.api, "run_make_video", side_effect=AssertionError("must not render")):
+            self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
             self.assertEqual(self.api.auto_produce_top_trends(count=3), 0)
 
-        row = self._rows()[0]
-        self.assertEqual(row["source"], "daily_radar")
-        self.assertEqual(row["status"], "pending")
-        claimed = self.api.claim_next_topic()
-        self.assertEqual(claimed["topic"], "AI technology trend")
-        self.assertTrue(self.api.finish_topic(claimed["id"], claimed["lease_token"]))
-        db = self.api.get_db()
-        try:
-            produced = db.execute(
-                "SELECT topic FROM auto_produced_topics WHERE topic='AI technology trend'"
-            ).fetchone()
-        finally:
-            db.close()
-        self.assertIsNotNone(produced)
+        self.assertEqual(self._rows(), [])
 
     def test_auto_produce_skips_stale_sources_after_partial_scan(self):
         db = self.api.get_db()
@@ -555,13 +569,22 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(rows[0]["channel_name"], "Future Leak")
         self.assertEqual(rows[0]["topic"], "API queued topic")
 
-    def test_create_all_queues_every_channel_without_inline_render(self):
+    def test_legacy_create_all_cannot_bypass_first_human_approval(self):
         result = self.api.create_all()
-        self.assertEqual(result["queued"], 10)
-        rows = self._rows()
-        self.assertEqual(len(rows), 10)
-        self.assertEqual({row["source"] for row in rows}, {"api_create_all"})
-        self.assertEqual({row["status"] for row in rows}, {"pending"})
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["enabled"])
+        self.assertEqual(result["queued"], 0)
+        self.assertIn("첫 사람 승인", result["msg"])
+        self.assertEqual(self._rows(), [])
+
+    def test_streamlit_bulk_create_button_does_not_enqueue_without_trend_approval(self):
+        app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        start = app_source.index('if st.button("⚡ 전 채널 제작 요청 (승인 게이트)"')
+        end = app_source.index('st.markdown("")', start)
+        button_block = app_source[start:end]
+        self.assertIn("첫 사람 승인", button_block)
+        self.assertNotIn("enqueue_topic(", button_block)
+        self.assertNotIn("streamlit_create_all", app_source)
 
     def test_legacy_file_import_is_idempotent_and_clears_after_commit(self):
         with open("topics.txt", "w", encoding="utf-8") as handle:
@@ -623,19 +646,148 @@ class DurableTopicQueueTests(unittest.TestCase):
                     ("Murder investigation", "Future Leak", 1, "KR", "daily", "google"),
                     ("Unclassified phrase xyz", "Future Leak", 2, "KR", "daily", "google"),
                     ("Cute cats", "Future Leak", 3, "KR", "daily", "google"),
+                    ("Cute cats short candidate", "Future Leak", 4, "KR", "daily", "YouTube mostPopular KR"),
                 ],
             )
             radar.commit()
         finally:
             radar.close()
         with patch.object(self.api.trend_radar, "get_scan_status", return_value={
-            "status": "success", "source_summary": {"google": {"status": "success"}}
+            "status": "success", "source_summary": {
+                "google": {"status": "success"},
+                "YouTube mostPopular KR": {"status": "success"},
+            }
         }, create=True), patch.object(
             self.api.trend_radar, "init_radar_db", side_effect=lambda: sqlite3.connect(radar_path), create=True
         ):
             queued = self.api.auto_produce_top_trends(count=10)
-        self.assertEqual(queued, 1)
-        self.assertEqual([row["topic"] for row in self._rows()], ["Cute cats"])
+        # Daily radar remains discovery-only until a durable human approval is bound.
+        self.assertEqual(queued, 0)
+        self.assertEqual(self._rows(), [])
+
+    def test_overview_topic_text_uses_real_newlines_for_pending_queue(self):
+        self.api.enqueue_topic("Future Leak | first pending topic", source="manual")
+        self.api.enqueue_topic("Money Glitch | second pending topic", source="manual")
+        overview = self.api.overview()
+        self.assertEqual(
+            overview["topics_text"].splitlines(),
+            ["Future Leak | first pending topic", "Money Glitch | second pending topic"],
+        )
+        # A literal backslash-n must not leak into the newline-delimited queue text.
+        self.assertNotIn("\\n", overview["topics_text"])
+
+    def test_pipeline_queue_routes_are_registered_under_their_contract_paths(self):
+        registered = {
+            (route.path, tuple(sorted(getattr(route, "methods", None) or [])))
+            for route in self.api.app.routes
+        }
+        for path, method in (
+            ("/api/radar/auto-produce-now", "POST"),
+            ("/api/radar/toggle-auto/{enabled}", "POST"),
+            ("/api/create-all", "POST"),
+            ("/api/jobs/bulk-delete", "POST"),
+            ("/api/radar/identity-candidates", "GET"),
+        ):
+            self.assertIn((path, (method,)), registered)
+
+    def test_auto_produce_route_is_fail_closed_without_background_or_queue_work(self):
+        class BackgroundTasksSpy:
+            def __init__(self):
+                self.calls = []
+
+            def add_task(self, *args, **kwargs):
+                self.calls.append((args, kwargs))
+
+        background = BackgroundTasksSpy()
+        response = self.api.trigger_auto_produce(background)
+        self.assertFalse(response["ok"])
+        self.assertFalse(response["enabled"])
+        self.assertEqual(background.calls, [])
+        self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
+        self.assertEqual(self._rows(), [])
+        for enabled in (0, 1, "1"):
+            toggled = self.api.toggle_auto_produce(enabled)
+            self.assertFalse(toggled["enabled"])
+            self.assertFalse(self.api.AUTO_PRODUCE_ENABLED)
+        self.assertEqual(self._rows(), [])
+
+    def test_create_all_route_never_enqueues_or_creates_pipeline_jobs(self):
+        result = self.api.create_all()
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["enabled"])
+        self.assertEqual(result["queued"], 0)
+        self.assertEqual(self._rows(), [])
+        db = self.api.get_db()
+        try:
+            jobs = db.execute("SELECT COUNT(*) FROM pipeline_jobs").fetchone()[0]
+        finally:
+            db.close()
+        self.assertEqual(jobs, 0)
+
+    def test_bulk_delete_route_skips_in_progress_and_regeneration_jobs(self):
+        db = self.api.get_db()
+        try:
+            for title, stage in (
+                ("eligible review job", "최종컨펌 대기"),
+                ("eligible failed regeneration", "재제작 실패"),
+                ("uploading job", "업로드 진행 중"),
+                ("regenerating job", "재제작 대기"),
+            ):
+                db.execute(
+                    "INSERT INTO pipeline_jobs (channel_name,title,script,video_path,stage,created_at) VALUES (?,?,?,?,?,?)",
+                    ("Future Leak", title, "script", f"output/{title}.mp4", stage, "now"),
+                )
+            db.commit()
+            ids = [row["id"] for row in db.execute("SELECT id FROM pipeline_jobs ORDER BY id")]
+        finally:
+            db.close()
+        self.api.enqueue_topic("Future Leak | queued topic", source="manual")
+
+        result = self.api.bulk_delete_jobs(self.api.BulkDelReq(job_ids=ids + [999999]))
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["deleted"], 2)
+        self.assertEqual(result["skipped"], 3)
+        db = self.api.get_db()
+        try:
+            remaining = sorted(
+                row["title"] for row in db.execute("SELECT title FROM pipeline_jobs")
+            )
+        finally:
+            db.close()
+        self.assertEqual(remaining, ["regenerating job", "uploading job"])
+        # Queue rows are outside the pipeline_jobs delete contract.
+        self.assertEqual(len(self._rows()), 1)
+
+        self.assertEqual(
+            self.api.bulk_delete_jobs(self.api.BulkDelReq(job_ids=[])),
+            {"ok": False, "deleted": 0, "skipped": 0, "msg": "선택된 항목이 없습니다."},
+        )
+        with self.assertRaises(self.api.HTTPException) as invalid_ids:
+            self.api.bulk_delete_jobs(self.api.BulkDelReq(job_ids=[0, 1]))
+        self.assertEqual(invalid_ids.exception.status_code, 400)
+        with self.assertRaises(self.api.HTTPException) as too_many:
+            self.api.bulk_delete_jobs(self.api.BulkDelReq(job_ids=list(range(1, 102))))
+        self.assertEqual(too_many.exception.status_code, 400)
+
+    def test_radar_identity_candidates_route_is_loopback_only_and_validates_status(self):
+        remote = types.SimpleNamespace(client=types.SimpleNamespace(host="203.0.113.10"))
+        with self.assertRaises(self.api.HTTPException) as forbidden:
+            self.api.get_radar_identity_candidates(remote)
+        self.assertEqual(forbidden.exception.status_code, 403)
+
+        local = types.SimpleNamespace(client=types.SimpleNamespace(host="127.0.0.1"))
+        with self.assertRaises(self.api.HTTPException) as invalid:
+            self.api.get_radar_identity_candidates(local, status="bogus")
+        self.assertEqual(invalid.exception.status_code, 400)
+
+        with patch.object(
+            self.api.trend_radar, "get_identity_candidates",
+            return_value=[{"candidate_id": "c1"}], create=True,
+        ) as lookup:
+            result = self.api.get_radar_identity_candidates(local, status="pending_human_review")
+        self.assertEqual(result["count"], 1)
+        self.assertTrue(result["review_required"])
+        lookup.assert_called_once_with(status="pending_human_review", limit=100)
 
 if __name__ == "__main__":
     unittest.main()

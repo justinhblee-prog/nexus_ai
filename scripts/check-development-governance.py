@@ -150,6 +150,18 @@ def main() -> None:
         "fix/shorts-public-interest-queue-gate-20261215",
         "feat/shorts-interest-discovery-coverage-20261215",
         "fix/youtube-shorts-metric-integrity-20261215",
+        # Explicit stack base for the multilingual sports/gaming taxonomy expansion.
+        "feat/shorts-sports-after-map-localization-20261216",
+        # Explicit stack base for the multilingual music and audio audience-interest expansion.
+        "feat/shorts-interest-depth-after-map-localization-20261216",
+        # Explicit stack base for multilingual music taxonomy false-positive hardening.
+        "feat/shorts-music-audio-interest-20261216",
+        # Explicit stack base for the human-approval gate before local auto-production.
+        "fix/shorts-multilingual-music-false-positives-20261216",
+        # Forward-port Studio subtitle and encoder runtime hardening onto the approved music candidate.
+        "feat/nexus-shorts-music-approval-integrated-20261216",
+        # Explicit stack base for the integrated audience-interest and Studio runtime candidate.
+        "feat/nexus-integrated-studio-subtitle-runtime-20261216",
     }
     if base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

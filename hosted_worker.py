@@ -258,6 +258,12 @@ def _process_platform_variant(admin, job, variant, creator_id, validator, render
                     "Platform variant persistence outcome for job %s is uncertain; preserving private media (%s)",
                     job_id, type(exc).__name__,
                 )
+                # The review_pending write may have committed even though its response
+                # was lost. Downgrading the row to failed here would both hide a ready
+                # derivative from the human approval sync and invite a duplicate render,
+                # so leave the variant for reconciliation instead.
+                return {"platform_id": platform_id, "status": "persistence_uncertain",
+                        "error": type(exc).__name__}
             try:
                 admin.update_job_platform_variant(
                     variant_id, job_id, workspace_id,

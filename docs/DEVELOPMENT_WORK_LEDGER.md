@@ -1,3 +1,110 @@
+## NEXUS-BACKEND-03-ANALYTICS-DISCOVERY-OPS-AUDIT-20261216
+
+- **Status: IMPLEMENTED_UNVERIFIED — local exact-head suite passed (1,439 tests OK); no exact-head CI run exists yet for this branch.** Branch `feat/track-be3-analytics-20261216`, based on `5b2d3bba9bfcf584cd071d08b259d0527ae03bca` (Draft PR #207 head). Issue #4 (BACKEND-03 Analytics·Global Discovery·Operations API).
+- **Finding 1 — shadowed Global Discovery metric function:** `hosted_trend_store.py` defined `_cross_market_observation_metrics` twice. A stale duplicate at the end of the module (from commit `f95bd310e`) silently overrode the newer per-market implementation imported at line 27 (commit `becef3cbf`). As a result `cross_market_topics[].market_metrics.by_market` (per-market observation count/first/last timestamps) was always missing from the authenticated trends API, the `insufficient_markets` status consumed by `frontend/global-intelligence.js` could never be emitted, and a non-string `timestamp_basis` crashed with `TypeError` instead of being withheld. Removed the stale duplicate; the per-market implementation is now the single imported definition.
+- **Finding 2 — Analytics fresh-fetch path fabricated zeros:** `GET /api/hosted/workspaces/{id}/analytics` fresh provider fetch coerced missing columns, empty report rows, and hidden/missing provider values to `0` (`values.get(...) or 0`), computed `engagement_rate`/`average_view_duration_seconds` as `0.0` when there were no views, and summed partial subscriber counts as if complete. `youtube_analytics.get_platform_metrics` had the same coercion. This violated Issue #4's rule that uncollected metrics stay `null`. Both paths now use null-preserving parsing (`_optional_youtube_metric`, `youtube_analytics._number`), compute totals only when every connected channel reported the metric, and return `null` for undefined ratios and hidden subscriber counts. Saved-snapshot path already had these semantics.
+- **Finding 3 — HTTP evidence produced unapprovable identity candidates:** `trend_identity_candidates.build_cross_language_candidates` accepted `http://` source URLs, but approval validation (`trend_identity.normalize_topic_identity`) accepts only HTTPS evidence URLs, so such candidates could never be approved. Candidate mining now skips non-HTTPS evidence, matching the existing regression expectation.
+- **Finding 4 — on-demand discovery error redaction:** `trend_radar.fetch_public_trend_snapshot` returned raw per-source error strings through the authenticated trends fallback, while `get_scan_status`, `get_source_health`, and `get_ops_metrics` redact inline credentials at the read boundary. Added the same `_redact_string_value` sanitization to the on-demand snapshot source summary.
+- **Finding 5 — regression test files never executed by CI/local suite:** 11 `tests/test_*.py` files define 134 module-level pytest-style `test_*` functions and no `unittest.TestCase`; `python -m unittest discover -s tests -p "test_*.py"` collected zero tests from them and `pytest` is not a project dependency, so their ledger-cited evidence (e.g. `tests/test_hosted_trend_store.py`, `tests/test_trend_identity_candidates.py`, `tests/test_cross_market_timestamp_basis_guard.py`) was not actually running. Added `tests/unittest_compat.py` (a `load_tests` hook that collects plain `test_*` functions as `FunctionTestCase`, plus a minimal `raises` equivalent) and wired 8 backend/discovery/migration test modules into `unittest discover`: `test_hosted_trend_store.py` (18), `test_trend_identity_candidates.py` (11), `test_cross_market_timestamp_basis_guard.py` (3 + 2 new), `test_observation_timestamp_basis_migration.py` (1), `test_naver_search_trend_budget_migration.py` (1), `test_relationship_timestamp_basis_migration.py` (5), `test_market_relationship_migration.py` (6), `test_vercel_runtime_entrypoint.py` (2). Stale assertions in four of those modules were aligned to the current read-model/pagination/migration contracts (keyset history page limit `1000` and ordering, extra market-timeseries fields such as `timestamp_basis`/`comparison_status`, `history[].timestamp_basis`, explicit `source_observed_at` basis in the evidence fixture, and the stricter `...complete evidence timestamps with one comparable basis` SQL guard text).
+- **Not in this track:** three frontend-contract test files (`tests/test_global_intelligence_ui_contract.py` 77 functions, `tests/test_global_market_relationship_map.py` 7, `tests/test_workspace_theme_contract.py` 3) remain uncollected for now; when run they fail only on stale frontend string/fixture expectations (four fixed-theme/layout/theme phrases, `preserveMap`/`data-country`/localized count markup, and localized `tr(...)` strings) and should be reconciled by the frontend/i18n track rather than wired into the backend suite in a failing state.
+- **New regression tests:** `tests/test_hosted_analytics_null_semantics.py` (empty provider report stays null, zero views do not fabricate engagement/duration, partial channel coverage withholds totals, hidden subscriber count withheld, parser rejects bool/NaN/inf/non-numeric), `tests/test_youtube_analytics.py` (+4 null-integrity cases), `tests/test_cross_market_timestamp_basis_guard.py` (+2 per-market metrics/single-definition cases), `tests/test_trend_radar.py` (+1 on-demand redaction case).
+- **Local verification (this workspace):** `NEXUS_AUTH_ENABLED=true TMPDIR=/workspace/.tmp /workspace/.venv-nexus/bin/python -m unittest discover -s tests -p "test_*.py"` — **1,439 tests OK** (base `5b2d3bba` was 1,380). No frontend files changed; no Node syntax re-check needed.
+- **Blocker:** pushing `feat/track-be3-analytics-20261216` does not trigger the NEXUS workflows because `.github/workflows/nexus-validation.yml` and `nexus-ui-checks.yml` list only specific push/PR-base branches. Workflow files are out of scope (do not edit `.github/workflows/*.yml`); exact-head CI requires a manual `workflow_dispatch` or an owner add of the branch/base trigger.
+- **Safety:** Draft PR only, based on `feat/nexus-integrated-studio-subtitle-runtime-20261216`; no main write, merge, deployment, Cloudflare, live Supabase mutation, worker activation, provider/paid API call, force-push, or history rewrite.
+
+---
+
+## NEXUS-WORKSPACE-LOCALIZATION-COVERAGE-20261216
+
+- **Status: VERIFIED — reconciled: commit is now in cumulative PR #207 head and exact-head CI passed.** Originally recorded as IMPLEMENTED_UNVERIFIED because GitHub push was blocked at the time. `dedced0d3c2a304dbe5b0387bb32a997b838016f` is an ancestor of `5b2d3bba9bfcf584cd071d08b259d0527ae03bca`; exact-head CI: NEXUS validation `49748229421` SUCCESS (1,380 Python tests + frontend syntax), NEXUS UI/runtime `49748229326` SUCCESS, Graphify `49748229413` SUCCESS. `tests/test_workspace_localization_coverage.py` is a `unittest.TestCase` module and executes in that suite. Original record follows.
+- **Local commit:** `dedced0d3c2a304dbe5b0387bb32a997b838016f` — added EN/JA dictionary entries for 39 remaining workspace empty, status, metric, and error-copy strings (including `조회수`, `구독자 수`, `구독자 순증`, `콘텐츠 누적`, `영상 제작 중`, `실패 · 확인 필요`, `연결 가능`, `운영자 설정 필요`, `연동 준비 중`, `실제 데이터로 돌아가기`, `현재 검토할 콘텐츠가 없습니다.`, `현재 실제 데이터가 관측된 시장이 없습니다.`, `현재 확인 가능한 트렌드 신호가 없습니다. 실제 데이터를 임의로 채우지 않습니다.`, `Creator Inbox 신규 전달은 운영자 설정과 TikTok 앱 권한 확인이 끝날 때까지 비활성화되어 있습니다.`).
+- **Dynamic patterns:** added EN/JA translation patterns for error/status prefixes `제작 시작 검토 실패:`, `트렌드 검토 실패:`, `제작 시작 승인 요청을 불러오지 못했습니다:`, `트렌드 승인 요청을 불러오지 못했습니다:`, `QA 오류 `.
+- **Regression test:** `tests/test_workspace_localization_coverage.py` asserts each new source string exists in `workspace.html` with matching EN/JA translations, and that both locale dynamic patterns are registered.
+- **Local verification (this workspace):** `python -m unittest discover -s tests -p "test_*.py"` — 1,351 tests OK; `node --check frontend/i18n.js` — OK; Node runtime check confirmed EN/JA translations for literals and dynamic prefixes, with KO unchanged.
+- **Blocker:** GitHub writes are currently denied for this session's token: `git push` returned HTTP 403 (`Permission to justinhblee-prog/nexus_ai.git denied to justinhblee-prog.`) and a PR body PATCH returned HTTP 403 `Resource not accessible by integration`. No remote commit, PR update, or exact-head CI run exists for `dedced0d`. Retry push when GitHub write access is restored, then verify CI.
+- **Safety:** no merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, force-push, or history rewrite.
+
+---
+
+## NEXUS-CUMULATIVE-MUSIC-STUDIO-ACCEPTANCE-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed the full selected CI matrix.** Draft PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, cumulative candidate over the approved global-map and multilingual audience-interest stack.
+- **Exact code/test HEAD:** `f48bb2b880e71102929ed415e9bf9de3407a320e`.
+- **NEXUS validation** run `49730874564`: **SUCCESS** — **1,348 Python tests passed** and frontend syntax passed.
+- **NEXUS UI/runtime** run `49730874447`: **SUCCESS** — browser interaction suites passed; production runtime image built; real MP4 render/inspection integration passed; Windows encrypted backup and isolated restore passed. Desktop/mobile screenshot artifact: `16968610387`.
+- **Graphify Local Knowledge Graph Validation** run `49730874485`: **SUCCESS**.
+- **Audience-interest coverage:** retained multilingual sports, gaming, music/audio, everyday creator topics, and the mandatory human-approval gate. Added EN/KO/JA pet-care classification with a false-positive guard against figurative “pet project” phrases.
+- **Studio integration:** PR #206 already carried byte-identical subtitle/encoder implementation and tests from PR #191, plus private media-bin API/UI and lifecycle coverage. Added current-contract UI regression tests, locale-aware file-size formatting, locale-change refresh, and complete Japanese media-bin dynamic loading/error/preview translations.
+- **Global Intelligence HTTP 400 hardening:** the relationship query now fails closed with no directional arcs only for confirmed missing-column responses (`PGRST204` / `42703`) on the relationship table's GET projection. Unrelated PostgREST 400 responses still propagate. Regression tests cover both paths. This is a narrow schema-drift mitigation, **not proof that the previously reported authenticated-session 400 has been reproduced or resolved**.
+- **Vercel:** no deployment attempted. Existing status is the known deployment-rate cap, not a code-test failure; no retry or paid upgrade. Deployment remains deferred until all project tracks are complete.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, force-push, or history rewrite.
+
+---
+
+## NEXUS-SHORTS-INTEREST-PR199-FULL-ACCEPTANCE-20261216
+
+- **Status: VERIFIED — full selected CI matrix passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Application/test HEAD:** `8dd0bed7f1b52d967755b69cfe301fe988eb547f`. Subsequent branch commits `3336c6f` and `6f4a3e9` adjust only CI workflow conditions; no application code changed after the tested code HEAD.
+- **NEXUS validation** run `49663507523`: **SUCCESS**, 1,333 Python tests and frontend syntax.
+- **NEXUS UI/runtime** run `49663519165`: **SUCCESS**. All four Playwright browser suites passed; production runtime Docker image built; real MP4 render/inspection integration passed (**3 integration tests**); Windows encrypted backup/isolated restore passed (**8 tests**). Desktop/mobile screenshot artifact: `16938391052`.
+- **Graphify** run `49663519503`: **SUCCESS**.
+- **Vercel Preview:** exact CI workflow HEAD `6f4a3e92f3fca6ace358f1d5f0c55194acce572f` is **READY** at `https://neural-network-3o0r9zve8-justinhblee-9540.vercel.app`. This is a Preview deployment only. The last 30-minute runtime-log query for this deployment returned no records; this is not evidence of an authenticated user-session test.
+- **Not claimed:** no live Supabase migration/RLS mutation, authenticated production-user E2E, provider upload/publication, or Production deployment was performed.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-PLAYWRIGHT-LOCALE-SCOPE-STUDIO-MEDIA-SEARCH-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Audience-interest expansion:** added the dedicated `movies_anime_tv` category for film, anime, TV/drama and streaming topics across English, Korean and Japanese; added localized Korean/English/Japanese UI labels and regression coverage.
+- **Browser verification was enabled on pull requests** (previously Playwright ran only on manual dispatch). The first run exposed two real defects: the locale-count dictionary assignments sat outside the `i18n.js` module closure, and Studio media-bin search/refresh controls stayed disabled after selecting a project.
+- **Fixes:** moved the locale dictionary closure to the end of the module; added a scope regression test; enable media-bin search/refresh only when a valid Studio project/workspace is selected and disable them when no project is selected; added a UI contract regression test.
+- **Exact code/test HEAD:** `8dd0bed7f1b52d967755b69cfe301fe988eb547f`.
+- **Exact-head CI:** NEXUS validation run `49662759369` — **SUCCESS**, 1,333 Python tests and frontend syntax; NEXUS UI/runtime run `49662768885` — **SUCCESS**, all four Playwright browser suites passed (`ui_smoke`, hosted OAuth return, workspace/Studio lifecycle, and hosted Global Intelligence map); Graphify run `49662769103` — **SUCCESS**. Desktop/mobile screenshot artifact: `16936023700`.
+- **Not claimed:** render-integration and Windows encrypted backup/restore jobs were skipped by workflow conditions; they were not run in this validation.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-SHORTS-MOVIES-ANIME-TV-INTEREST-TAXONOMY-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding:** the interest-first Shorts taxonomy covered sports, gaming, food, beauty, family, finance and other creator topics, but did not separately classify movies, anime, television and streaming fandom. These are mainstream viewer-interest topics and were falling into unclassified/review-required.
+- **Change:** added the `movies_anime_tv` audience category with English, Korean and Japanese topic terms; added Korean UI label `영화·애니·TV` and EN/JA translations; integrated the category into the Global Intelligence interest label map.
+- **Regression coverage:** seven English/Korean/Japanese topic examples assert the normalized category and preserve the evidence gate (candidate only; no recommendation eligibility without verified video performance and Shorts format). UI tests assert label and locale coverage.
+- **Exact code/test HEAD:** `69cb4fdac4ba99ea91890aa105874c4e92f307a1`.
+- **Exact-head CI:** NEXUS validation run `49661426566` — **SUCCESS**, 1,331 Python tests and frontend syntax; NEXUS UI/runtime run `49661432109` — **SUCCESS**; Graphify validation run `49661432310` — **SUCCESS**. Browser interaction, render integration, and Windows backup/restore steps were skipped by workflow conditions; they are not claimed as passed.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-SHORTS-INTEREST-UI-APPROVAL-HANDOFF-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding 1 — taxonomy display gap:** backend classification already emitted `family_parenting`, `business_finance`, and `automotive`, but Global Intelligence's category label map and locale dictionaries did not include them. Added visible Korean labels and English/Japanese translations.
+- **Finding 2 — first-stage approval category loss:** the Global Intelligence selection callback sent `trend.category` (provider-native category) to `/trend-approvals`, while the Shorts audience taxonomy is `trend.content_category`. The approved Studio context could therefore lose the normalized audience category. The handoff now prefers `content_category`, falls back to provider `category`, and retains the normalized category in the approved Studio brief.
+- **Regression coverage:** added UI assertions for the three taxonomy labels and EN/JA dictionary coverage, plus the first-stage approval → approved Studio brief handoff category contract.
+- **Exact code/test HEAD:** `674bec7469fc62455fcf6d21d22456e2b1faf9ea`.
+- **Exact-head CI:** NEXUS validation run `49601062319` — **SUCCESS**, 1,330 Python tests and frontend syntax; NEXUS UI/runtime run `49601073572` — **SUCCESS**; Graphify validation run `49601073607` — **SUCCESS**. Windows backup/restore and render-integration jobs were skipped by workflow conditions; they were not rerun.
+- **Vercel:** no deployment was triggered. The branch's previous Preview remains stale and Vercel has a build-rate-limit check; final deployment remains deferred until integrated frontend/backend acceptance.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+
+---
+
+## NEXUS-SHORTS-RADAR-API-EVIDENCE-CONTRACT-20261216
+
+- **Status: VERIFIED — exact code/test HEAD passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
+- **Finding:** persisted YouTube mostPopular records were visible through the radar endpoint without the same Shorts interest classification and evidence-gate fields emitted by the discovery adapter. The frontend could therefore fall back to an unclassified/review-required presentation despite the stored source being recognized.
+- **Change:** `GET /api/radar/{period}` now enriches persisted rows with `content_category`, `content_category_label`, `shorts_recommendation_status`, `shorts_recommendation_eligible`, `shorts_recommendation_reason`, `video_performance_evidence`, and `video_format_verified`. YouTube mostPopular rows retain performance evidence but remain format-unverified and ineligible; public-interest topics remain excluded. No schema migration or live database write was introduced.
+- **Regression coverage:** added a radar API test covering a consumer-interest video and a public-interest video, including the closed Shorts-format gate.
+- **Governance correction:** the approved stacked base `feat/shorts-sports-after-map-localization-20261216` was added to the development governance allowlist and CI PR-base filters. An earlier UI workflow run failed only because that intended stack base was not yet allowlisted; the subsequent exact code/test run passed.
+- **Code/test HEAD:** `b0fdc61568c1a4f27ab5b6be73789b8a14668388`.
+- **Exact-head CI:** NEXUS validation run `49594423869` — **SUCCESS**, **1,328 Python tests passed** and frontend syntax passed; NEXUS UI/runtime run `49594440806` — **SUCCESS**; Graphify run `49594440686` — **SUCCESS**.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, live Supabase mutation, worker activation, provider upload/publication, production deployment, paid upgrade, force-push, or history rewrite.
+
+---
+
 ## NEXUS-PR187-EXACT-HEAD-RECONCILIATION-20261216
 
 - **Status: VERIFIED.** PR #187 branch `feat/map-first-dashboard-forwardport-20261215`, current branch HEAD `05cc5255690afce8c23ab7513c34f6c1fec50851`.
@@ -41,7 +148,7 @@
 
 ## NEXUS-STUDIO-TTS-WAVEFORM-NUMERIC-TYPE-VALIDATION-20261214
 
-- **Status: IMPLEMENTED — exact-head CI pending.** PR #174, branch `integration/nexus-combined-runtime-studio-20261210`.
+- **Status: VERIFIED — reconciled on cumulative PR #207 head `5b2d3bba9bfcf584cd071d08b259d0527ae03bca`.** Original record: PR #174, branch `integration/nexus-combined-runtime-studio-20261210`, IMPLEMENTED with exact-head CI pending. Implementation commits `164a7361` / test commit `278c774a` are ancestors of `5b2d3bba`; `tests/test_studio_tts.py` (`StudioTTSTests.test_rejects_non_finite_and_boolean_audio_samples`, a `unittest.TestCase` method) ran in exact-head NEXUS validation `49748229421` SUCCESS (1,380 tests).
 - Hardened local Qwen3-TTS waveform parsing to accept only real numeric sample values. Previously, numeric-looking strings and byte strings could be coerced to floats and silently accepted as audio samples; booleans, non-finite values, and invalid values are now rejected consistently.
 - Regression coverage adds numeric strings, byte strings, and complex values alongside the existing boolean/NaN/infinity cases.
 - No model download, local GPU execution, provider request, live DB write/migration, worker activation, deployment, merge, main write, force-push, history rewrite, or paid upgrade.
@@ -126,7 +233,7 @@
 
 ## NEXUS-MULTILINGUAL-IDENTITY-ATOMIC-REVIEW-20261209
 
-- **Status: IMPLEMENTED_UNVERIFIED — exact-head CI running; no live/provider action.**
+- **Status: IMPLEMENTED_UNVERIFIED — code/test commit is on base `5b2d3bba`, but its regression module was never executed by CI until the BACKEND-03 audit wired plain-function tests into unittest; local suite now passes (11/11 in `tests/test_trend_identity_candidates.py`), exact-head CI pending on `feat/track-be3-analytics-20261216`.** See `NEXUS-BACKEND-03-ANALYTICS-DISCOVERY-OPS-AUDIT-20261216`. Original record follows.
 - Scope: make human approval of a multilingual identity candidate atomic across every matched local trend row and the candidate review record. If any source row is stale/missing, roll back all identity stamps and retain `pending_human_review`.
 - Track: backend/data integrity; isolated write set `trend_identity_candidates.py` and `tests/test_trend_identity_candidates.py`.
 - Implementation commit: `c50a65876cc952ca800f725b2361b7b6737ff2ca`; regression-test commit / code+test head: `adcac78b559fcdcbd3ce057071f0105290d44a4d`.
@@ -1595,3 +1702,116 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Removed dynamic numeric text passed to the static translation lookup; dynamic counts now translate the unit separately.
 - Added regression coverage for locale-aware count composition, replay summaries, map accessibility labels, and relationship evidence labels. Static translation literal coverage is verified against both English and Japanese dictionaries.
 - PR #195 contains these changes. Exact-head NEXUS validation is in progress after the first run exposed five outdated test expectations; the tests were updated to assert the new localized contract.
+
+## Shorts audience-interest taxonomy expansion — 2026-12-16
+
+- Expanded interest-first Shorts classification with tennis, volleyball, badminton, table tennis, golf, swimming, surfing, skateboarding, skiing, snowboarding, cycling, motorsport, Formula 1, Minecraft, Roblox, Fortnite, gameplay, and speedruns.
+- Added Korean and Japanese equivalents and regression tests across English, Korean, and Japanese topics.
+- Recognized topics remain candidates until real video-performance evidence and verified Shorts format are available. Unknown topics remain review-required; public-interest violence/disaster topics remain excluded from ordinary Shorts recommendations.
+- PR #199 extension: add running, athletics, boxing, martial arts, wrestling, fishing, chess, board games, puzzle games, and their Korean/Japanese terms. Include plural board/puzzle games, speedruns, Formula One variants, and AI acronym boundary tests. Keep recommendation eligibility gated on real video-performance evidence plus verified Shorts format.
+
+
+## 2026-12-16 — Shorts audience-interest stack rebuilt on current parent
+
+- Reconstructed the validated multilingual audience-interest discovery changes on `feat/shorts-sports-after-map-localization-20261216` without rewriting branch history.
+- Candidate PR: #204 (`fix/shorts-interest-depth-rebased-v2-20261216`). The original #199 and intermediate #203 remain open as audit references; #204 is the clean integration candidate.
+- Preserved taxonomy, KO/EN/JA localization, trend-radar evidence gates, YouTube discovery safeguards, regression tests, and prior ledger entries.
+- Updated the parent branch CI triggers so child PRs run Python validation, browser/runtime acceptance, render integration, Windows backup/restore, and Graphify. Final exact-head results are pending.
+- No merge, production deployment, live database mutation, worker activation, or provider publishing was performed.
+
+- Parent UI/runtime workflow now runs browser checks, real MP4 render integration, and Windows backup/restore for every PR targeting the sports-interest parent; exact-head rerun follows this ledger sync.
+
+
+## 2026-12-16 — Music taxonomy and human-approval integration stack
+
+- Added multilingual music/audio audience-interest classification and precise KO/EN/JA terms; removed ambiguous substring matches that caused laptop/curve false positives.
+- Preserved the ordinary audience-interest scope for Shorts recommendations and retained evidence-gated classification; short-duration YouTube videos remain format-unverified unless verified by platform evidence.
+- Closed the legacy local daily-radar auto-production bypass: daily radar no longer enqueues production work without explicit human approval; explicit user-created queue entries remain available.
+- Candidate integration PR #206 layers the music/audio, false-positive, and human-approval changes on the fully validated audience-interest base. Full exact-head Python, browser/runtime, MP4 render, Windows backup/restore, and Graphify checks are required before integration.
+
+
+## 2026-12-16 — Cumulative Shorts candidate validation and Production deployment gate
+
+- Current cumulative candidate: PR #206, branch `feat/nexus-shorts-music-approval-integrated-20261216`, exact tested head `a1b0d7d7ad05ac917e3801e908ed576a1dd28bf4`. PR #206 remains open/draft and mergeable; its parent chain is PR #195 (map localization) → PR #198 (sports/gaming interests) → PR #206 (music/audio interests and human-approval gate). No PR in this chain has been merged.
+- Exact-head CI for PR #206 passed: NEXUS Python validation, frontend syntax, browser UI/runtime, real MP4 render integration, Windows encrypted backup/isolated restore, and Graphify. These results apply to the exact SHA above; any later code change requires a fresh exact-head validation.
+- Vercel Production deployment was attempted once for project `neural-network` using the exact candidate SHA above. Vercel rejected the request with HTTP 402 `payment_required`, resource `api-deployments-free-per-day` (100 deployments/day limit; retry after approximately 24 hours). No deployment was created. Do not retry before the stated reset window and do not use paid sandbox, plan upgrade, or alternate paid infrastructure without explicit approval.
+- Deployment remains pending the Vercel daily quota reset. The user's prior Production deployment approval remains limited to the final NEXUS Production deployment; it does not authorize PR merge/main writes, live Supabase changes, worker activation, credential/Auth/ACL changes, or provider uploads/publication.
+- Owner-controlled acceptance remains: authenticated hosted Studio save/reload and private-media lifecycle; reproduce authenticated Global Intelligence HTTP 400 on the current preview; review/approve pending live migrations; separately authorize trend-worker activation and real trend persistence; device-level Windows/Ollama/WhisperX/Qwen3-TTS acceptance; and explicitly authorized private-only YouTube end-to-end testing. Google OAuth is complete; human approval remains mandatory before publishing.
+
+## 2026-12-16 — Workspace dynamic localization coverage and Studio subtitle track integrity
+
+- Audited Korean UI copy that reaches the DOM as a composed string. The locale layer translates whole text nodes, so every interpolated status or error line stayed Korean in English/Japanese even when its fragments were in the dictionary.
+- `frontend/i18n.js`: added 52 dynamic composition patterns per locale (104 total) for trend scan status (`스캔: … · 완료 …`), collection-worker operational status (`실제 저장 신호를 표시 중입니다. …`), workspace sync freshness/partial-failure notices, 23 error-prefix messages (`… 실패: {message}`), Studio timeline/dubbing/subtitle status lines, approval-card labels, and Global Intelligence market metrics. Added fixed status words and status codes (`정보 없음`, worker-enabled label, `계획 계산 실패`, `자막 트랙을 준비할 수 없습니다.`, `자막 구간 오류`, `QA 통과`/`QA 실패`, scan status codes).
+- Added `tests/test_workspace_dynamic_localization.py` (executes the shipped `frontend/i18n.js` in Node with a DOM stub and asserts the English/Japanese rendering of 45 composed workspace/Studio strings plus 8 Global Intelligence strings, and that the Korean locale returns the source unchanged) and `tests/js_probe.py` (shared probe helper; the test skips when no Node runtime is available, as CI provides Node 20).
+- Studio subtitle defects found while auditing issue #54 items:
+  - Switching the subtitle language track silently discarded unsaved cue edits although the confirmation copy already existed in the dictionary; the track selector now compares the rendered cue rows with the saved track through the new `frontend/studio-cue-state.js` helper and asks before switching.
+  - Adding or deleting a cue re-rendered from the saved track and dropped edits made in other rows; both actions now merge the rendered rows into the track first.
+  - WhisperX ASR labelled the selected caption track with the detected language even when a track for that language already existed, which could leave two same-language caption tracks and render the wrong one; ASR now targets the existing track for the detected language and leaves the selected track intact.
+- `tests/test_studio_cue_state.py` verifies the pure helpers in Node (dirty detection, trim-insensitive comparison, track resolution) and the workspace wiring.
+- CI: `nexus-ui-checks.yml` now runs `node --check frontend/studio-cue-state.js`.
+- Local verification: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → 1,359 tests OK (baseline before this cycle 1,351); `node --check frontend/i18n.js`, `frontend/studio-cue-state.js`, and the extracted `workspace.html` inline script all pass. Exact-head CI is not verified because GitHub write access is still denied (see NEXT_HANDOFF.md).
+- No merge, production deployment, live Supabase change, worker activation, or provider upload was performed.
+
+## 2026-12-16 — Composed meta-line localization, Studio subtitle guards, and timeline command coverage
+
+- GitHub write access was restored during this cycle. Fast-forward push of `8bcf62cc..6821ad90` to `feat/nexus-integrated-studio-subtitle-runtime-20261216` succeeded; PR #207 remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase change, worker activation, or provider upload was performed.
+- Push workaround: the GitHub App connection lacks the `workflows` permission, so the earlier local commit's one-line `.github/workflows/nexus-ui-checks.yml` change (`node --check frontend/studio-cue-state.js`) was rejected with `refusing to allow a GitHub App to create or update workflow ... without workflows permission`. The pushed chain (`dedced0d`, `4540e259`, `6821ad90`) excludes that workflow-file line; the full tree including the workflow line is preserved on local branch `backup/workflow-change` (`7dc1a175`). Re-apply that line once the GitHub connection has workflows write permission, then re-run exact-head CI.
+- `frontend/i18n.js`: added EN/JA dynamic patterns and entries for the remaining ` · `-joined meta text nodes whose whole-node lookup previously stayed Korean:
+  - review cards `<stage> · 최종 승인 대기` and ` · 요청자 본인 승인 금지` suffix;
+  - source-rank trend meta (`출처 내 순위`, `출처 내 상대순위`, `원천 점수`, `동일 출처 성장`, `출처 순위`, `이전 수집 데이터(출처 갱신 실패)`) including full composed hot-signal/trend/Studio source-context lines;
+  - `연결됨 N개`, `연결 계정 N개`, platform detail line;
+  - schedule meta (`<date> · 예약 실행 대기/중/완료/실패 · 워커 비활성`, `<date> · 취소됨`);
+  - analytics snapshot lines, channel/account meta, market list counts (`개 시장`, `개 출처`, `개국`, growth comparison, coverage counts), freshness line, approval audit labels, delegation scope/expiry line, TikTok delivery meta, pipeline counts, and job-event QA/attempt/progress/event-meta lines;
+  - dictionary copy for the new Studio subtitle guard prompts and cancellation status.
+- `workspace.html` Studio subtitle/dubbing integrity fixes:
+  - `studio-dub-generate` now runs `studioCueRowsDirty()` before generation and confirms before discarding unsaved cue edits (including dub language switching); cancelling keeps edits and shows localized status. Failure recovery restores the previous caption-track selection and re-renders cue rows.
+  - SRT/VTT export now exports rendered cue drafts when dirty (`studioCueRowsForExport`) instead of stale saved cues.
+  - `loadStudioProject` confirms before switching projects while subtitle cue edits are unsaved.
+  - Local WhisperX ASR confirmation now covers unsaved edits, uses `studioMediaText` for the prompts, and re-checks the resolved detected-language track before overwriting its existing cues.
+- Tests:
+  - `tests/test_workspace_dynamic_localization.py`: 42 composed meta-line cases verified through the shipped i18n runtime in EN/JA plus KO identity, source-fragment assertions, and guard-copy dictionary checks.
+  - `tests/test_studio_cue_state.py`: dub guard ordering and recovery wiring, export draft wiring, project-switch and ASR guard markers.
+  - `tests/test_studio_timeline_commands.py` (new): `apply_timeline_command` contract for move/trim/split/delete, rate-scaled split offsets, repeated splits, boundary, duplicate-id, duration overflow, and malformed-command rejection.
+  - `tests/test_hosted_studio_project_api.py`: stale `expected_revision` rejection for the timeline command endpoint (HTTP 409 before save).
+- Local verification: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → 1,376 tests OK (baseline 1,359); `node --check` on `frontend/i18n.js`, `frontend/studio-cue-state.js`, and the workspace inline script passes.
+- Exact-head CI results are recorded in PR #207 body after the push. Previous-cycle local changes had never been validated by exact-head CI while GitHub writes were blocked; this push runs the full NEXUS validation, UI/runtime, MP4 render, Windows backup/restore, and Graphify workflows against the final SHA.
+
+## 2026-12-16 — Persisted Studio cue snapshot, subtitle import guard, and stale-load guard
+
+- `frontend/studio-cue-state.js`: added `captionCueSnapshot(tracks)` returning a detached per-language snapshot of caption cues (first caption track of each language wins, audio tracks ignored). Added Node probe coverage that mutates the source track after capture to prove the snapshot stays detached.
+- `workspace.html`: `studioCueRowsDirty()` now compares the rendered cue drafts against `studioSavedCues` (the snapshot of the last loaded or successfully saved revision) instead of the in-memory caption track. Cues added, deleted or imported were synced into the in-memory track before saving, so the previous comparison reported them clean and the unsaved-edit guard was bypassed (edits disappeared on track switch, project reload, clip command, or failed save). `rememberStudioSavedCues` refreshes the snapshot only after load, successful save, and successful timeline command; `restoreStudioSavedCues` reverts the in-memory track only when the user confirms discarding unsaved edits on track switch.
+- SRT/VTT import now confirms before replacing existing segments or unsaved edits (`현재 언어의 자막 구간을 가져온 자막으로 교체할까요? 기존 구간과 저장되지 않은 수정은 사라집니다.`), keeps existing subtitles on cancel, and rejects the result when the project or caption language changed while reading the file. The new copy is localized in KO/EN/JA.
+- Caption track add now preserves unsaved drafts via `syncStudioCueDrafts()`. Timeline clip commands reapply unsaved cue drafts after the command response instead of re-rendering over them. Media upload syncs cue drafts before cloning its rollback copy. Reloading the same project asks for confirmation when unsaved edits exist. `studioProjectLoadRequestId` discards stale project-load responses; save and command responses are ignored when the project or workspace changed mid-flight. New project creation resets the caption language select to `ko`.
+- Tests: `tests/test_studio_cue_state.py` (detached snapshot probe and language precedence, add→dirty→save→clean→edit→dirty→restore scenario executed in Node, guard markers for import/track-add/upload/clip-command/reload), `tests/test_workspace_dynamic_localization.py` (new guard copy EN/JA and composed `가져오기 실패: 프로젝트가 변경되어 자막을 가져오지 않았습니다.` rendering).
+- Local verification: `NEXUS_AUTH_ENABLED=true python -m unittest discover -s tests -p "test_*.py"` → 1,380 tests OK (baseline 1,376); `node --check` passed for `frontend/i18n.js`, `frontend/studio-cue-state.js`, and the extracted `workspace.html` inline script.
+- Exact-head CI for application/test commit `c7663c4b`: NEXUS validation run 49747765592 SUCCESS (1,380 Python tests + frontend syntax), NEXUS UI/runtime run 49747765541 SUCCESS (validate, real MP4 render integration, Windows encrypted backup/isolated restore), Graphify run 49747765623 SUCCESS; push-event runs 49747757481 and 49747757704 SUCCESS.
+- Workflow line retry: pushing the one-line `.github/workflows/nexus-ui-checks.yml` addition (`node --check frontend/studio-cue-state.js`) was rejected again with `refusing to allow a GitHub App to create or update workflow ... without workflows permission`. The tree with that line is preserved on local branch `backup/workflow-change-c7663c4b` (`a7a8f27e`); the pushed branch excludes only that workflow file line.
+- Status: **내부 작업 완료 · 외부/수동 검증 대기**. PR #207 remains Draft/Open/Unmerged. No merge, main write, production deployment, live Supabase change, worker activation, or provider upload was performed.
+
+## 2026-12-16 — Studio track #54: timeline duration fitting, stale project isolation, subtitle helper coverage
+
+- Parallel track branch `feat/track-studio-54-20261216` (based on `5b2d3bba`; isolated worktree `projects/nexus_worktrees/track-studio-54`). No workflow files, `main`, Cloudflare, paid APIs, live Supabase, or production deployments touched.
+- Timeline duration fitting: the hosted project validator rejects any clip or cue whose end passes `duration_ms`, and new projects start at 60,000 ms, so uploading a >60s clip, importing/adding cues past 60s, or trimming/moving a clip near the timeline end failed with HTTP 422 `clip_exceeds_project_duration` / `cue_exceeds_project_duration`. Added pure helpers in `frontend/studio-cue-state.js` (`fitProjectDuration`, `fitCommandDuration`, `cueDraftError`) that grow `duration_ms` up to the 600,000 ms (10-minute) limit. `saveStudioProject` fits duration before the PUT and refuses invalid cue ranges or overflow with localized status copy; `applyStudioClipCommand` predicts the command's extent, persists the extended duration first (with saved caption cues so unsaved subtitle drafts are not persisted by the extension), then posts the command against the new revision.
+- Cross-project/workspace isolation: `studio-media-upload` and `studio-dub-generate` now capture the originating job/workspace/project and re-check after every await; stale results no longer mutate or restore a different project, hosted calls and asset cleanup use the captured identifiers, and asset cleanup is skipped when a save outcome is indeterminate after a project switch (so a possibly persisted revision never loses a referenced asset). Media upload also re-renders the timeline/table on rollback.
+- Workspace switch: changing workspace now confirms when Studio subtitle drafts are unsaved (Cancel restores the selector), clears the Discovery trend context, and resets the Studio editor state (`resetStudioEditor`) so a previous tenant's job project/cues are not shown or editable under the new workspace. `renderStudioCues` disables all editor controls and resets the revision pill when no project is loaded.
+- Subtitles: the inline SRT/VTT parser and SRT/VTT serializers were moved into the testable pure helpers `parseSubtitleFile` and `formatSubtitles` (identical output and Korean error messages); Studio import/export call them.
+- Localization: added EN/JA dictionary copy for the new duration-overflow, invalid-cue, stale-project, save-response, and subtitle-parser guards.
+- Tests: `tests/test_studio_cue_state.py` Node probe now covers duration fit for clips/cues/scaled rates/commands/overflow, cross-checks the fitted durations against `studio_project.validate_project_document`, exercises SRT/VTT parsing (BOM, CRLF, NOTE blocks, short VTT timestamps, multi-line text, invalid stamps/ranges/empty) and export round-trips, and asserts the new stale-guard, workspace-switch reset, and helper wiring markers. `tests/test_workspace_dynamic_localization.py` verifies the six new EN/JA entries and the composed import error through the shipped i18n runtime.
+- Local verification: `NEXUS_AUTH_ENABLED=true TMPDIR=/workspace/.tmp python -m unittest discover -s tests -p "test_*.py"` → **1,387 tests OK** (baseline 1,380); `node --check` on `frontend/studio-cue-state.js`, `frontend/i18n.js`, `frontend/global-intelligence.js`, and the extracted `workspace.html` inline script passes. Playwright browser smoke was not run locally (Playwright not installed in this worktree); CI is expected to run it. No merge, main write, production deployment, live Supabase change, worker activation, or provider upload was performed.
+
+## 2026-12-16 — Track integration into PR #207 and the three remaining internal items
+
+- Parallel track PRs merged into `feat/nexus-integrated-studio-subtitle-runtime-20261216` (all now `MERGED`, none into `main`): #210 FE i18n `7c664176`; #211 Studio #54 `e6348ae5` after conflict resolution commit `f62b7d2e`; #212 BACKEND-03 `de1ac50d`; #209 BACKEND-01 `bd17348c` after `ce3e2781`; #208 BACKEND-02 `7bf91e37` after `9709b7b6`.
+  - Conflicts were resolved on the track branches and pushed, never by rewriting PR #207: `frontend/i18n.js` and `tests/test_workspace_dynamic_localization.py` (both tracks appended dictionary entries and test methods at the same position — both kept), and `scripts/check-development-governance.py` plus `tests/test_development_governance.py` (stack-base comment and the track's own `PR_HEAD_REF` fixture).
+- Front-end contract tests were silently skipped: `tests/test_global_intelligence_ui_contract.py` (77 module-level functions), `tests/test_global_market_relationship_map.py` (7), and `tests/test_workspace_theme_contract.py` (3) are pytest-style modules, so `unittest discover` collected only their `TestCase` classes (41 tests) and ran none of the 87 functions. All three now register through `tests/unittest_compat.load_tests_for`, and the drifted assertions were reconciled with the current approved UI:
+  - the release was locked to the approved NEXUS theme by `5cdaed69`, so the theme contract now guards the locked baseline (fixed `dataset.theme/card/density/chart`, `--accent:#4d8dff`, `appearance-customization hidden`, no `data-visual-theme`) plus the four `data-layout-choice` perspectives instead of the retired settings-driven theme;
+  - the map-first rewrite replaced `load(code, { preserveMap: true })` with `initialLoad = Boolean(options.initial) || !existingDetail` and an in-place `[data-map-detail]` refresh, so the map-preserving contract asserts that path, the `card.dataset.index` country filter, and `root.__nexusApplyTrendFilters?.()`;
+  - localized counts moved to `countLabel(value, unitKey)` and the map/detail aria-labels moved to the Korean source keys (`세계 시장 지도`, `동일 주제가 관측된 시장`, `시간순 출처 관측`, `개 국가 경계`, `개 수집 대상 시장`, `개 근거`), so the copy contracts assert those keys with their EN/JA dictionary entries;
+  - the propagation-experience doc assertions were re-pointed at the wording the doc actually uses ("observation order — not a propagation path", "gated on explicit source-linked relationships").
+- Local SQLite stuck-upload recovery (`BACKEND-02` deferral): `pipeline_jobs.upload_claimed_at` (INTEGER, added by `init_app_db` for existing databases), `claim_upload` stamps it, and `review_workflow.recover_stale_uploads` moves `업로드 진행 중` rows whose claim is older than `UPLOAD_CLAIM_STALE_SECONDS` (1 h) — or which carry no claim timestamp at all — to `업로드 상태 확인 필요`. It never re-uploads, never deletes, and never restores the approval stage; the API startup event and the Streamlit entry point both run it and record `upload.stuck_claim_quarantined`, and the upload-outcome updates clear the claim.
+- Auto-batch idempotent replay (`BACKEND-01`/`BACKEND-02` boundary): the replay branch returned the stored `shorts_production_batches.status` as both `batch.status` and `execution_status`, so a replayed batch could read `queued_for_render` while every job was `production_approval_pending`. `reconcile_batch_execution_status` now derives the reported status from the live `shorts_jobs.stage` values, returns `jobs_requiring_approval`, keeps the stored value as `batch.stored_status`, and drops a stale approval-pending batch status once no job is waiting.
+- Tests: `tests/test_review_workflow.py` (claim stamping, stale/recent/legacy-claim recovery, other stages untouched, idempotent replay), `tests/test_api_review_guards.py` (startup recovery quarantines an interrupted `업로드 진행 중` job without uploading and keeps it reviewable and deletable; a fresh claim is left running), `tests/test_hosted_production_batch_api.py` (replay reports live `production_approval_pending` + count, drops stale approval-pending, helper edge cases), `tests/test_topic_queue.py` (`upload_claimed_at` migration assertion).
+- Local verification: `NEXUS_AUTH_ENABLED=true TMPDIR=/workspace/.tmp python -m unittest discover -s tests -p "test_*.py"` → **1,607 tests OK** (baseline 1,509 before this cycle: +87 newly connected contract functions, +11 new tests); `python -m compileall` on every changed module passes; `scripts/check-development-governance.py` prints `PASS`.
+- Exact-head CI for `d0e644443db45d3ccc327b2cbe86f58daef1e674`: NEXUS validation run 49791798875 SUCCESS (`frontend-syntax`, `python-tests` 1,607 tests), NEXUS UI and runtime validation run 49791799001 SUCCESS (`validate`, `render-integration`, `Windows encrypted backup and isolated restore`), Supabase local migration validation run 49791798839 SUCCESS, Graphify run 49791798892 SUCCESS; push-event runs 49791789214 and 49791789282 SUCCESS.
+- Not run: `shorts-runtime-checks.yml` (no `workflow_dispatch` and this base branch is outside its branch filter; its compose/compile checks are covered by NEXUS validation) and `nexus-public-trend-collector.yml` (scheduled live-write collector — deliberately not dispatched).
+- Boundaries: no `main` write, no production deployment, no live Supabase migration or write, no Cloudflare work, no paid provider call, no worker activation, no upload, and no `.github/workflows` edit.

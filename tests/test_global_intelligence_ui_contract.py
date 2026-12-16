@@ -970,8 +970,8 @@ def test_evidence_backed_map_routes_and_relationship_copy_are_localized():
     assert 'url.protocol !== "https:"' in source
     assert 'class="ngi-propagation-route is-evidence-backed"' in source
     assert 'relationship?.status === "observed_relationship"' in source
-    assert 'aria-label="${esc(tr("Markets with the same observed topic"))}"' in source
-    assert 'aria-label="${esc(tr("Chronological source observations"))}"' in source
+    assert 'aria-label="${esc(tr("동일 주제가 관측된 시장"))}"' in source
+    assert 'aria-label="${esc(tr("시간순 출처 관측"))}"' in source
     assert '<strong>${esc(tr("관측 기록 타임라인"))}</strong>' in source
     assert '<strong>${esc(tr("관측 순서 탐색"))}</strong>' in source
     assert 'data-evidence-play ${rawEvidenceTimeline.length < 2 ? "disabled" : ""} aria-pressed="false">${esc(tr("재생"))}' in source
@@ -989,8 +989,9 @@ def test_market_replay_controls_and_map_overlay_are_localized():
 
 def test_propagation_experience_docs_do_not_describe_timestamp_routes():
     experience = (ROOT / "docs" / "global-trend-propagation-experience.md").read_text(encoding="utf-8")
-    assert "timestamps, first-observed order, exact-title overlap, and shared market presence never create map routes" in experience
-    assert "Only an explicit API relationship" in experience
+    assert "It does not draw directional arcs, infer a causal origin, or claim that an earlier recorded observation transmitted the topic to a later market." in experience
+    assert "Those capabilities remain gated on explicit source-linked relationships or defensible canonical topic/entity evidence." in experience
+    assert "This ledger is intentionally labelled **observation order — not a propagation path**." in experience
     assert "dashed animated paths represent chronological source-observation order" not in experience
 
 
@@ -1034,13 +1035,18 @@ def test_word_insight_dynamic_states_use_active_locale():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     locales = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
     for copy in (
-        "개 관측", "개 국가", "국가 정보 미제공",
+        "국가 정보 미제공",
         "연관 트렌드 정보가 없습니다.", "선택 단어",
         "이 단어와 연결된 개별 관측 신호가 없습니다.",
     ):
         assert f'tr("{copy}")' in source
         assert f'dictionaries.en["{copy}"]' in locales
         assert f'dictionaries.ja["{copy}"]' in locales
+    # Counting units stay dictionary keys through countLabel, never inline text.
+    for unit in ("개 관측", "개 국가"):
+        assert f'"{unit}")' in source
+        assert f'dictionaries.en["{unit}"]' in locales
+        assert f'dictionaries.ja["{unit}"]' in locales
 
 
 def test_market_keyword_empty_state_interpolates_localized_copy():
@@ -1208,10 +1214,13 @@ def test_propagation_timeline_localized_markup_interpolates_translations():
 def test_propagation_route_summary_uses_locale_dictionary():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     locale = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-    for label in ("출처 연결", "개 근거", "문서화된 연관 관계", "전체"):
+    for label in ("출처 연결", "문서화된 연관 관계", "전체"):
         assert f'tr("{label}")' in source
         assert f'dictionaries.en["{label}"]' in locale
         assert f'dictionaries.ja["{label}"]' in locale
+    assert 'countLabel(relationship.evidence_ids.length, "개 근거")' in source
+    assert 'dictionaries.en["개 근거"]' in locale
+    assert 'dictionaries.ja["개 근거"]' in locale
 
 def test_naver_prompt_requires_fresh_market_trends():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
@@ -1292,7 +1301,7 @@ def test_shorts_interest_category_and_evidence_gate_are_visible_on_trend_cards()
     assert ".ngi-interest-category" in styles
     assert ".ngi-interest-status" in styles
     for label in (
-        "동물·자연", "음식·요리", "기술·AI", "공익·사건",
+        "동물·자연", "음식·요리", "기술·AI", "음악·오디오", "공익·사건",
         "영상 성과 확인 필요", "Shorts 형식 확인 필요",
         "일반 Shorts 소재 제외", "분류 검토 필요",
     ):
@@ -1311,3 +1320,12 @@ def test_trend_cards_filter_by_audience_interest_and_shorts_evidence_state():
     assert 'shortsFilter.value = ""' in source
     for label in ("전체 관심 분야", "전체 검증 상태", "필터 초기화"):
         assert label in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+
+
+# pytest-style module contracts: register the plain ``test_*`` functions with
+# ``unittest discover`` so they actually execute in CI.
+try:
+    from unittest_compat import load_tests_for
+except ImportError:
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())

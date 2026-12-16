@@ -317,6 +317,7 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 "status": "queued_for_render",
                 "plan": {"daily_target": 2},
             }],
+            [{"job_id": YOUTUBE_CHANNEL, "stage": "queued_for_render"}],
         ]
         with patch.object(self.api, "_hosted_rest_client", return_value=client), \
              patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
@@ -329,7 +330,81 @@ class HostedProductionBatchApiTests(unittest.TestCase):
         self.assertTrue(result["batch"]["idempotent_replay"])
         self.assertEqual(result["generation"]["provider"], "existing_batch")
         generator.assert_not_called()
-        self.assertEqual(client.select.call_count, 2)
+        self.assertEqual(client.select.call_count, 3)
+        self.assertEqual(result["execution_status"], "queued_for_render")
+        self.assertEqual(result["jobs_requiring_approval"], 0)
+
+    def test_auto_batch_replay_reports_live_production_approval_pending(self):
+        """The stored batch row can still say queued_for_render while its jobs
+        wait for a separate production-start decision; the replay must say so."""
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{
+                "batch_id": "77777777-7777-4777-8777-777777777777",
+                "job_ids": [YOUTUBE_CHANNEL, WORKSPACE_ID],
+                "job_count": 2,
+                "variant_count": 3,
+                "status": "queued_for_render",
+                "plan": {"daily_target": 3},
+            }],
+            [
+                {"job_id": YOUTUBE_CHANNEL, "stage": "production_approval_pending"},
+                {"job_id": WORKSPACE_ID, "stage": "production_approval_pending"},
+            ],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("local_ollama.generate_short_content_batch") as generator:
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-batch-replay-approval",
+                platform_ids=["youtube", "tiktok"],
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+        generator.assert_not_called()
+        self.assertTrue(result["batch"]["idempotent_replay"])
+        self.assertEqual(result["execution_status"], "production_approval_pending")
+        self.assertEqual(result["batch"]["status"], "production_approval_pending")
+        self.assertEqual(result["batch"]["stored_status"], "queued_for_render")
+        self.assertEqual(result["jobs_requiring_approval"], 2)
+        self.assertEqual(result["publishing_status"], "requires_human_approval")
+
+    def test_auto_batch_replay_drops_a_stale_approval_pending_batch_status(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{
+                "batch_id": "77777777-7777-4777-8777-777777777777",
+                "job_ids": [YOUTUBE_CHANNEL],
+                "job_count": 1,
+                "variant_count": 1,
+                "status": "production_approval_pending",
+                "plan": {"daily_target": 1},
+            }],
+            [{"job_id": YOUTUBE_CHANNEL, "stage": "queued_for_render"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()), \
+             patch("local_ollama.generate_short_content_batch"):
+            req = self.api.HostedProductionAutoBatchReq(
+                idempotency_key="auto-batch-replay-approved",
+                platform_ids=["youtube", "tiktok"],
+            )
+            result = self.api.hosted_generate_production_batch(WORKSPACE_ID, req, self.request())
+        self.assertEqual(result["execution_status"], "queued_for_render")
+        self.assertEqual(result["jobs_requiring_approval"], 0)
+
+    def test_batch_execution_status_prefers_the_live_job_stages(self):
+        reconcile = self.api.reconcile_batch_execution_status
+        self.assertEqual(
+            reconcile("queued_for_render", ["production_approval_pending", "queued_for_render"]),
+            ("production_approval_pending", 1),
+        )
+        self.assertEqual(reconcile("queued_for_render", ["queued_for_render"]), ("queued_for_render", 0))
+        self.assertEqual(reconcile("production_approval_pending", []), ("production_approval_pending", 0))
+        # Unreadable live stages must not invent a status.
+        self.assertEqual(reconcile("queued_for_render", None), ("queued_for_render", 0))
+        self.assertEqual(reconcile(None, None), ("queued_for_render", 0))
 
     def test_auto_batch_fails_closed_when_local_ollama_is_unavailable(self):
         client = Mock()
@@ -370,6 +445,34 @@ class HostedProductionBatchApiTests(unittest.TestCase):
                 )
         self.assertEqual(raised.exception.status_code, 422)
         client.rpc.assert_not_called()
+        self.assertEqual(raised.exception.status_code, 422)
+        client.rpc.assert_not_called()
+
+    def test_editor_batch_reports_that_jobs_await_production_approval(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "editor"}],
+            self.channel_rows(),
+        ]
+        client.rpc.return_value = {
+            "batch_id": "99999999-9999-4999-8999-999999999999",
+            "job_ids": [YOUTUBE_CHANNEL],
+            "job_count": 21,
+            "variant_count": 30,
+            "status": "queued_for_render",
+            "execution_status": "production_approval_pending",
+            "jobs_requiring_approval": 21,
+            "idempotent_replay": False,
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), \
+             patch.object(self.api, "get_social_platform_catalog", return_value=self.catalog()):
+            result = self.api.hosted_create_production_batch(
+                WORKSPACE_ID, self.build_request(), self.request()
+            )
+        self.assertEqual(result["execution_status"], "production_approval_pending")
+        self.assertEqual(result["jobs_requiring_approval"], 21)
+        self.assertEqual(result["publishing_status"], "requires_human_approval")
+        self.assertEqual(client.rpc.call_args.args[0], "create_hosted_shorts_job_batch")
 
 
 if __name__ == "__main__":

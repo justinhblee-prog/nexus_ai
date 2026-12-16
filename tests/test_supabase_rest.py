@@ -95,6 +95,44 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
         self.assertEqual(http.call_args.kwargs["json"]["p_platform_ids"], ["youtube"])
 
+    def test_atomic_studio_job_create_rpc_is_allowlisted_and_uses_verified_user_jwt(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = {"job_id": "job-1", "idempotent_replay": False}
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        result = client.rpc("create_hosted_shorts_job_with_studio_settings", {
+            "p_workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+            "p_idempotency_key": "idem-key-1234567890",
+            "p_channel_id": "22222222-2222-4222-8222-222222222222",
+            "p_topic": "topic",
+            "p_title": "",
+            "p_script": "",
+            "p_platform_ids": ["youtube"],
+            "p_platform_locales": {},
+            "p_studio_settings": {},
+        })
+        self.assertEqual(result["job_id"], "job-1")
+        self.assertTrue(http.call_args.args[1].endswith(
+            "/rest/v1/rpc/create_hosted_shorts_job_with_studio_settings"
+        ))
+        self.assertEqual(http.call_args.kwargs["headers"]["Authorization"], "Bearer verified.user.jwt")
+
+    def test_every_user_rpc_called_by_api_server_is_in_the_client_allowlist(self):
+        # Hosted job creation always routes through the atomic Studio-settings RPC;
+        # a mocked client must not hide an allowlist drift that breaks the live route.
+        import pathlib
+        import re
+        from supabase_rest import _ALLOWED_RPCS
+
+        source = (pathlib.Path(__file__).resolve().parents[1] / "api_server.py").read_text(
+            encoding="utf-8"
+        )
+        referenced = set(re.findall(r'client\.rpc\(\s*"([a-z0-9_]+)"', source))
+        referenced |= set(re.findall(r'rpc_name = "([a-z0-9_]+)"', source))
+        self.assertTrue(referenced)
+        self.assertEqual(set(), referenced - set(_ALLOWED_RPCS))
+
     def test_atomic_job_review_rpc_is_allowlisted_and_uses_verified_user_jwt(self):
         http = Mock()
         response = Mock(status_code=200)

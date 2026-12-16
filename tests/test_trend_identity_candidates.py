@@ -1,6 +1,11 @@
 import json
 import sqlite3
 
+try:
+    from unittest_compat import raises
+except ImportError:
+    from tests.unittest_compat import raises
+
 from trend_identity_candidates import (
     build_cross_language_candidates,
     extract_entity_anchors,
@@ -134,8 +139,7 @@ def test_candidate_approval_requires_human_review_note_and_exact_source_matches(
             canonical_topic_evidence_url TEXT, source_url TEXT
         )""")
         persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
-        import pytest
-        with pytest.raises(ValueError):
+        with raises(ValueError):
             review_identity_candidate(
                 connection, candidates[0]["candidate_id"], "approve", "reviewer-01",
                 "short", "nexus:openai", "OpenAI",
@@ -194,8 +198,6 @@ def test_candidate_queue_is_idempotent_and_does_not_assign_canonical_identity():
 
 
 def test_candidate_approval_rolls_back_all_identity_stamps_when_any_evidence_is_stale():
-    import pytest
-
     items = [
         {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
          "source_url": "https://example.kr/story", "matched_channel": "Future Leak"},
@@ -218,7 +220,7 @@ def test_candidate_approval_rolls_back_all_identity_stamps_when_any_evidence_is_
         )
         persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
 
-        with pytest.raises(ValueError, match="every current source observation"):
+        with raises(ValueError, match="every current source observation"):
             review_identity_candidate(
                 connection, candidates[0]["candidate_id"], "approve", "reviewer-01",
                 "원문 두 건을 확인했으나 최신 근거가 누락되었습니다.",
@@ -239,8 +241,6 @@ def test_candidate_approval_rolls_back_all_identity_stamps_when_any_evidence_is_
 
 
 def test_human_approval_rejects_changed_source_url_even_when_topic_row_still_exists():
-    import pytest
-
     items = [
         {"region": "KR", "topic": "OpenAI 발표", "source_name": "KR Feed",
          "source_url": "https://example.kr/story", "matched_channel": "Future Leak"},
@@ -265,7 +265,7 @@ def test_human_approval_rejects_changed_source_url_even_when_topic_row_still_exi
             ("https://example.jp/revised-story",),
         )
         persist_identity_candidates(connection, candidates, "2026-12-09T00:00:00Z")
-        with pytest.raises(ValueError, match="every current source observation"):
+        with raises(ValueError, match="every current source observation"):
             review_identity_candidate(
                 connection, candidates[0]["candidate_id"], "approve", "reviewer-01",
                 "원문 링크가 후보 생성 이후 변경되어 재검증이 필요합니다.",
@@ -309,3 +309,9 @@ def test_candidate_mining_preserves_distinct_source_urls_for_same_market_observa
         "https://example.kr/story-b",
     }
     assert len({candidate["candidate_id"] for candidate in candidates}) == 2
+
+try:
+    from unittest_compat import load_tests_for
+except ImportError:  # imported as tests.<module> from the repository root
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())

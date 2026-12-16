@@ -69,7 +69,10 @@ def build_cross_language_candidates(
         if not region or not language or not topic or not source_name:
             continue
         url = normalize_source_url(raw.get("source_url"), 2048)
-        if not url:
+        # Review approval validates canonical evidence URLs as HTTPS only
+        # (trend_identity.normalize_topic_identity). An HTTP-only row could never
+        # be approved, so it must not produce an unactionable review candidate.
+        if not url or not url.startswith("https://"):
             continue
         anchors = extract_entity_anchors(topic)
         if not anchors:

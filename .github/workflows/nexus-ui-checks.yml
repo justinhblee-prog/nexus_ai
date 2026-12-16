@@ -26,6 +26,8 @@ on:
       - "feat/shorts-interest-discovery-coverage-20261215"
       - "fix/youtube-shorts-metric-integrity-20261215"
       - "fix/youtube-counter-size-bound-20261215"
+      - "feat/shorts-sports-after-map-localization-20261216"
+      - "feat/nexus-shorts-music-approval-integrated-20261216"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -42,6 +44,8 @@ on:
       - "feat/shorts-interest-discovery-coverage-20261215"
       - "fix/youtube-shorts-metric-integrity-20261215"
       - "fix/youtube-counter-size-bound-20261215"
+      - "feat/shorts-sports-after-map-localization-20261216"
+      - "feat/nexus-integrated-studio-subtitle-runtime-20261216"
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -88,12 +92,12 @@ jobs:
         run: python scripts/benchmark_nexus_daily_batch.py
 
       - name: Install Playwright browser automation
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Verify real browser interactions in the static preview
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
         run: |
           python -m http.server 4173 > /tmp/nexus-preview-http.log 2>&1 &
           SERVER_PID=$!
@@ -112,7 +116,7 @@ jobs:
           retention-days: 7
 
   render-integration:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'feat/shorts-sports-after-map-localization-20261216')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -130,7 +134,7 @@ jobs:
             python -m unittest discover -s integration_tests -p "test_*_integration.py" -v
 
   windows-backup-restore:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_name == 'feat/shorts-sports-after-map-localization-20261216')
     name: Windows encrypted backup and isolated restore
     runs-on: windows-latest
     timeout-minutes: 15

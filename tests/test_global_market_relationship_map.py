@@ -25,24 +25,30 @@ def test_global_map_draws_only_explicit_evidence_backed_relationships():
 
 def test_country_selection_keeps_world_map_mounted_and_updates_only_detail_panel():
     js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
-    assert 'load(code, { preserveMap: true })' in js
-    assert 'if (preserveMap) {\n          updateMapDetail(data, region);\n          return data;' in js
-    assert 'detail?.setAttribute("aria-busy", "true")' in js
+    # The map is only replaced on the first load; later market selections keep the
+    # mounted world map and refresh the live detail panel in place.
+    assert 'const initialLoad = Boolean(options.initial) || !existingDetail;' in js
+    assert 'existingDetail.setAttribute("aria-busy", "true")' in js
     assert 'root.innerHTML = \'<div class="ngi-loading ngi-loading-state"' in js
-    assert 'detail?.removeAttribute("aria-busy")' in js
+    assert 'detail.removeAttribute("aria-busy")' in js
+    assert 'nextDetail.removeAttribute("aria-busy")' in js
+    assert 'liveDetail.replaceWith(nextDetail)' in js
 
 def test_country_selection_filters_discovery_cards_without_replacing_map():
     js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
-    assert 'data-country="${esc(String(trend.country_code || "GLOBAL").toUpperCase())}"' in js
-    assert 'card.dataset.country === region' in js
-    assert 'countryFilter.value = region' in js
-    assert 'load(code, { preserveMap: true })' in js
+    # Discovery cards carry their trend index; the shared filter hides cards whose
+    # trend country does not match, so map selection never re-renders the map.
+    assert 'const item = trends[Number(card.dataset.index)];' in js
+    assert 'country && item.country_code !== country' in js
+    assert 'countryFilter.value = [...countryFilter.options].some((option) => option.value === normalizedRegion)' in js
+    assert 'root.__nexusApplyTrendFilters?.();' in js
 
 def test_global_map_accessible_region_label_is_localized_for_english_and_japanese():
     i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-    assert 'dictionaries.en["Interactive world market map"]="Interactive world market map"' in i18n
-    assert 'dictionaries.ja["Interactive world market map"]="世界市場マップ"' in i18n
-    assert 'aria-label="Interactive world market map"' in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'dictionaries.en["세계 시장 지도"]="World market map"' in i18n
+    assert 'dictionaries.ja["세계 시장 지도"]="世界市場マップ"' in i18n
+    assert 'aria-label="${esc(tr("세계 시장 지도"))}"' in js
 
 
 
@@ -60,9 +66,21 @@ def test_global_map_headings_and_regions_are_localized_for_supported_locales():
 def test_dynamic_map_coverage_counts_keep_localizable_text_nodes():
     ui = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     i18n = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
-    assert '${number(NEXUS_WORLD_COUNTRIES.length)}<span>개 국가 경계 ·</span>' in ui
-    assert '${number(mapPoints.length)}<span>개 수집 대상 시장</span>' in ui
-    assert 'dictionaries.en["개 국가 경계 ·"]="country boundaries ·"' in i18n
-    assert 'dictionaries.ja["개 국가 경계 ·"]="か国の国境 ·"' in i18n
+    # countLabel keeps the number and the unit separate so the unit stays a
+    # dictionary lookup in every locale (" · " joins the two counts).
+    assert 'countLabel(NEXUS_WORLD_COUNTRIES.length, "개 국가 경계")' in ui
+    assert 'countLabel(mapPoints.length, "개 수집 대상 시장")' in ui
+    assert 'const countLabel = (value, unitKey) => `${number(value)}${activeLocale() === "en" ? " " : ""}${tr(unitKey)}`;' in ui
+    assert 'dictionaries.en["개 국가 경계"]="country borders"' in i18n
+    assert 'dictionaries.ja["개 국가 경계"]="か国の境界"' in i18n
     assert 'dictionaries.en["개 수집 대상 시장"]="markets monitored"' in i18n
     assert 'dictionaries.ja["개 수집 대상 시장"]="監視対象市場"' in i18n
+
+
+# pytest-style module contracts: register the plain ``test_*`` functions with
+# ``unittest discover`` so they actually execute in CI.
+try:
+    from unittest_compat import load_tests_for
+except ImportError:
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())

@@ -269,6 +269,88 @@ class ApiReviewGuardTests(unittest.TestCase):
         self.assertEqual(self._stage(4), "업로드 진행 중")
         self.assertEqual(self._stage(5), "재제작 대기")
 
+    def test_startup_recovery_quarantines_interrupted_uploads_and_keeps_them_undeletable(self):
+        # Job 4 was left in flight by a previous local process (claim before the
+        # restart); startup recovery must quarantine it without re-uploading.
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET upload_claimed_at=? WHERE id=4", (1,))
+            db.commit()
+        finally:
+            db.close()
+        with patch.object(self.api.yt_uploader, "upload_to_youtube", create=True) as upload:
+            recovered = self.api.reconcile_stale_uploads()
+        self.assertEqual(recovered, [4])
+        self.assertEqual(self._stage(4), "업로드 상태 확인 필요")
+        upload.assert_not_called()
+        # The quarantined job stays reviewable and no longer blocks a delete.
+        with self.assertRaises(HTTPException) as approving:
+            self.api.approve_job(4)
+        self.assertEqual(approving.exception.status_code, 409)
+        self.assertEqual(self.api.delete_job(4)["ok"], True)
+
+    def test_startup_recovery_leaves_a_fresh_upload_claim_running(self):
+        import time as _time
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET upload_claimed_at=? WHERE id=4", (int(_time.time()),))
+            db.commit()
+        finally:
+            db.close()
+        self.assertEqual(self.api.reconcile_stale_uploads(), [])
+        self.assertEqual(self._stage(4), "업로드 진행 중")
+
+    def _bind_review_video(self, job_id, name, content=b"x" * 2048):
+        os.makedirs("output", exist_ok=True)
+        path = os.path.join("output", name)
+        with open(path, "wb") as handle:
+            handle.write(content)
+        db = self.api.get_db()
+        try:
+            db.execute("UPDATE pipeline_jobs SET video_path=? WHERE id=?", (path, job_id))
+            db.commit()
+        finally:
+            db.close()
+        return path
+
+    def test_video_changed_after_final_qa_is_blocked(self):
+        self._bind_review_video(1, "swapped.mp4")
+        stale_qa = {"ok": True, "checks": {}, "errors": [], "metadata": {"sha256": "0" * 64}}
+        with patch.object(self.api, "validate_video", return_value=stale_qa), \
+             patch.object(self.api.yt_uploader, "upload_to_youtube", create=True) as upload:
+            with self.assertRaises(HTTPException) as caught:
+                self.api.approve_job(1)
+        self.assertEqual(caught.exception.status_code, 409)
+        self.assertEqual(self._stage(1), "최종컨펌 대기")
+        upload.assert_not_called()
+        db = self.api.get_db()
+        try:
+            blocked = db.execute(
+                "SELECT payload_json FROM audit_events WHERE event_type='upload.blocked_qa' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        finally:
+            db.close()
+        self.assertIsNotNone(blocked)
+        self.assertIn("video_file_changed_after_qa", blocked["payload_json"])
+
+    def test_unchanged_qa_bound_bytes_are_uploaded_once(self):
+        import hashlib
+
+        path = self._bind_review_video(1, "bound.mp4")
+        with open(path, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        qa = {"ok": True, "checks": {}, "errors": [], "metadata": {"sha256": digest}}
+        with patch.object(self.api, "validate_video", return_value=qa), \
+             patch.object(self.api.yt_uploader, "upload_to_youtube",
+                          return_value=(True, "비공개 업로드 성공! 영상 ID: abc123 👉 https://www.youtube.com/watch?v=abc123"),
+                          create=True) as upload:
+            result = self.api.approve_job(1)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["video_id"], "abc123")
+        self.assertEqual(result["privacy_status"], "private")
+        self.assertEqual(self._stage(1), "업로드 완료(비공개)")
+        upload.assert_called_once()
+
     def test_failed_final_qa_blocks_upload_and_preserves_review_stage(self):
         os.makedirs("output", exist_ok=True)
         path = os.path.join("output", "candidate.mp4")
