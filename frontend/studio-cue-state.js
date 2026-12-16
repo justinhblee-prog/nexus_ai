@@ -13,6 +13,17 @@
     ||String(row.text||'').trim()!==String(cue.text||'').trim();
   });
  }
+ // Captures the persisted caption cues per language as a detached snapshot.
+ // The editor compares unsaved DOM drafts against this snapshot instead of the in-memory track, which is updated
+ // when a cue is added, deleted or imported before the project is saved.
+ function captionCueSnapshot(tracks){
+  const map={};
+  for(const track of Array.isArray(tracks)?tracks:[]){
+   if(!track||track.kind!=='caption'||typeof track.language!=='string'||Object.prototype.hasOwnProperty.call(map,track.language))continue;
+   map[track.language]=(Array.isArray(track.cues)?track.cues:[]).map(cue=>({id:String(cue&&cue.id||''),start_ms:Number(cue&&cue.start_ms),end_ms:Number(cue&&cue.end_ms),text:String(cue&&cue.text||'')}));
+  }
+  return map;
+ }
  // Picks the caption track that should receive an ASR/subtitle result.
  // A track that already exists for the detected language wins, so a language never ends up with two caption tracks
  // and the currently edited track keeps its own cues.
@@ -23,5 +34,5 @@
   const current=list.find(track=>track&&track.kind==='caption'&&track.id===currentTrackId);
   return {track_id:current?current.id:null,reuse_existing:false};
  }
- window.NEXUS_STUDIO_CUE_STATE={cueDraftsDirty,resolveCaptionTrack};
+ window.NEXUS_STUDIO_CUE_STATE={cueDraftsDirty,resolveCaptionTrack,captionCueSnapshot};
 })();

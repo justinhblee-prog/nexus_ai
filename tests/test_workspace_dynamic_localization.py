@@ -430,10 +430,28 @@ class WorkspaceDynamicLocalizationTests(unittest.TestCase):
             ("자동 자막 적용을 취소했습니다. 기존 자막은 유지됩니다.",
              "Automatic subtitle application canceled. Existing subtitles are kept.",
              "自動字幕の適用をキャンセルしました。既存の字幕は保持されます。"),
+            ("현재 언어의 자막 구간을 가져온 자막으로 교체할까요? 기존 구간과 저장되지 않은 수정은 사라집니다.",
+             "Replace the current language's subtitle segments with the imported subtitles? Existing segments and unsaved edits will be lost.",
+             "現在の言語の字幕区間を読み込んだ字幕に置き換えますか？既存の区間と保存されていない編集は失われます。"),
+            ("자막 가져오기를 취소했습니다. 기존 자막은 유지됩니다.",
+             "Subtitle import canceled. Existing subtitles are kept.",
+             "字幕の読み込みをキャンセルしました。既存の字幕は保持されます。"),
+            ("프로젝트가 변경되어 자막을 가져오지 않았습니다.",
+             "The project changed, so the subtitles were not imported.",
+             "プロジェクトが変更されたため、字幕を読み込みませんでした。"),
         ):
             with self.subTest(source=source):
                 self.assertEqual(self.dictionaries["en"].get(source), english)
                 self.assertEqual(self.dictionaries["ja"].get(source), japanese)
+
+    def test_subtitle_import_error_prefix_is_composed_in_english_and_japanese(self):
+        if self.english is None:
+            self.skipTest("no Node runtime available for the i18n runtime probe")
+        text = "가져오기 실패: 프로젝트가 변경되어 자막을 가져오지 않았습니다."
+        english = js_probe.translate_all([text], "en")[0]
+        japanese = js_probe.translate_all([text], "ja")[0]
+        self.assertEqual(english, "Import failed: The project changed, so the subtitles were not imported.")
+        self.assertIn("字幕を読み込みませんでした", japanese)
 
 
 if __name__ == "__main__":
