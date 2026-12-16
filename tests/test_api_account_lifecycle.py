@@ -27,6 +27,7 @@ class AccountLifecycleApiContractTests(unittest.TestCase):
         self.assertIn("_hosted_rest_client(request)", self.api)
         self.assertIn('"is_account_deletion_tombstoned"', self.rest)
         self.assertIn("This account is no longer active", self.api)
+        self.assertIn("Account status could not be verified safely", self.api)
 
     def test_account_deletion_preflight_is_read_only_and_reports_shared_owner_blockers(self):
         self.assertIn('"/api/hosted/account/deletion/preflight"', self.api)
