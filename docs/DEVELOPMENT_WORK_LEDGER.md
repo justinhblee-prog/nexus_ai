@@ -1,3 +1,13 @@
+## NEXUS-INTEGRATED-STUDIO-RUNTIME-ON-MUSIC-APPROVAL-20261216
+
+- **Status: Draft integration candidate; exact-head CI pending.** PR #207, branch `feat/nexus-integrated-studio-subtitle-runtime-20261216`, stacked on PR #206 head `1ee3a46eca7a9f7a73362685e2bfcc561f451bb1`.
+- **Reconciliation finding:** PR #206 already contains byte-identical copies of the four subtitle/encoder implementation and regression-test files from PR #191 (`subtitle_formats.py`, `tests/test_subtitle_formats.py`, `video_encoding.py`, `tests/test_video_encoding.py`). No duplicate source-code port was needed.
+- **Studio media-bin finding:** the PR #206 candidate already contains the private Studio asset API, media-bin UI, and browser lifecycle coverage from the earlier media-bin work. Added the dedicated static UI contract test `tests/test_workspace_studio_media_bin_ui.py` to close the remaining test gap.
+- **CI wiring:** added the cumulative branch to NEXUS validation and UI/runtime pull-request and push filters; backend compile validation explicitly includes subtitle and encoder modules; render-integration and Windows backup/restore jobs are enabled for this branch. Graphify and exact-head workflows still need confirmation.
+- **Safety:** Draft/Open only. No merge, main write, Vercel/Cloudflare deployment, live Supabase mutation, worker activation, or provider upload/publication.
+
+---
+
 ## NEXUS-SHORTS-INTEREST-PR199-FULL-ACCEPTANCE-20261216
 
 - **Status: VERIFIED — full selected CI matrix passed.** PR #199, branch `feat/shorts-interest-depth-after-map-localization-20261216`.
