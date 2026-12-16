@@ -5384,7 +5384,7 @@ def overview():
         ).fetchall()
     finally:
         queue_db.close()
-    q_txt = "\\n".join(
+    q_txt = "\n".join(
         (f"{row['channel_name']} | " if row["channel_name"] else "") + row["topic"]
         for row in pending
     )
