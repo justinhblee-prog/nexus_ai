@@ -65,9 +65,13 @@ class StudioMediaBinUiTests(unittest.TestCase):
             'dictionaries.ja["미디어 보관함"]',
             'dictionaries.en["미디어 보관함 검색"]',
             'dictionaries.ja["미디어 보관함 검색"]',
-            '"업로드된 미디어가 없습니다.":',
-            '"비공개 미디어 목록을 불러오는 중…":',
-            '"미디어 보관함 조회 실패:":',
+            'dictionaries.en["보관함이 비어 있습니다. 미디어를 업로드해 보세요."]',
+            'dictionaries.en["비공개 미디어 목록을 불러오는 중…"]',
+            'dictionaries.en["미디어 목록을 불러오지 못했습니다:"]',
+            'dictionaries.ja["미디어 목록을 불러오지 못했습니다:"]',
+            'dictionaries.ja["비공개 미디어 목록을 불러오는 중…"]',
+            'dictionaries.ja["비공개 미디어 미리보기 링크를 생성하고 있습니다…"]',
+            'dictionaries.ja["미리보기 실패:"]',
         ):
             self.assertIn(marker, self.i18n)
 
