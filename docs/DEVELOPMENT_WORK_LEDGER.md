@@ -1694,3 +1694,12 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - Added Korean and Japanese equivalents and regression tests across English, Korean, and Japanese topics.
 - Recognized topics remain candidates until real video-performance evidence and verified Shorts format are available. Unknown topics remain review-required; public-interest violence/disaster topics remain excluded from ordinary Shorts recommendations.
 - PR #199 extension: add running, athletics, boxing, martial arts, wrestling, fishing, chess, board games, puzzle games, and their Korean/Japanese terms. Include plural board/puzzle games, speedruns, Formula One variants, and AI acronym boundary tests. Keep recommendation eligibility gated on real video-performance evidence plus verified Shorts format.
+
+
+## Local daily-radar approval bypass guard — 2026-12-16
+
+- Finding: the legacy local scheduler called `auto_produce_top_trends()` after its daily scan and inserted `daily_radar` items directly into `topic_queue`. Queue workers rendered pending items without consulting `workspace_trend_approvals`. This was separate from the hosted production endpoint, which validates an approved trend ID and matching topic/region/category/source evidence.
+- Change: default-disabled legacy daily-radar auto-production. Daily and weekly trend discovery remains enabled; explicit user-created queue entries and hosted production approval checks are unchanged. The discovery-to-render shortcut stays disabled until it requires a durable approved trend record and carries that approval through the queue.
+- Regression: added a queue-suite assertion that this automatic production path remains disabled.
+- Safety: no queue worker activation, database mutation, render, publication, merge, or deployment.
+- Validation: pending exact-head NEXUS, UI/runtime, render, backup/restore, and Graphify workflows.
