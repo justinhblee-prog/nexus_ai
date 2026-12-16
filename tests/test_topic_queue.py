@@ -1,5 +1,6 @@
 import importlib
 import os
+from pathlib import Path
 import sqlite3
 import sys
 import tempfile
@@ -574,6 +575,15 @@ class DurableTopicQueueTests(unittest.TestCase):
         self.assertEqual(result["queued"], 0)
         self.assertIn("첫 사람 승인", result["msg"])
         self.assertEqual(self._rows(), [])
+
+    def test_streamlit_bulk_create_button_does_not_enqueue_without_trend_approval(self):
+        app_source = (Path(__file__).resolve().parents[1] / "app.py").read_text(encoding="utf-8")
+        start = app_source.index('if st.button("⚡ 전 채널 제작 요청 (승인 게이트)"')
+        end = app_source.index('st.markdown("")', start)
+        button_block = app_source[start:end]
+        self.assertIn("첫 사람 승인", button_block)
+        self.assertNotIn("enqueue_topic(", button_block)
+        self.assertNotIn("streamlit_create_all", app_source)
 
     def test_legacy_file_import_is_idempotent_and_clears_after_commit(self):
         with open("topics.txt", "w", encoding="utf-8") as handle:
