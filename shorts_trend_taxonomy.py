@@ -84,10 +84,13 @@ _CATEGORY_TERMS = {
     "music_audio": (
         "music", "song", "songs", "music video", "music videos", "album", "soundtrack",
         "cover song", "singing", "karaoke", "remix", "music production", "beat making",
+        "hip hop", "rap music", "live music", "music festival", "instrumental music",
+        "beatboxing", "dj set",
         "음악", "노래", "노래 커버", "커버곡", "뮤직비디오", "발라드", "힙합",
-        "노래방", "작곡", "편곡", "악기 연주",
+        "노래방", "작곡", "편곡", "악기 연주", "음원", "보컬", "비트박스",
         "音楽", "カバー曲", "歌ってみた", "歌唱", "カラオケ", "作曲", "編曲", "楽曲",
-        "音楽制作", "ミュージックビデオ", "ヒップホップ", "J-POP",
+        "音楽制作", "ミュージックビデオ", "ヒップホップ", "J-POP", "音源",
+        "ボーカル", "ライブ音楽", "演奏", "ビートボックス",
     ),
     "people_culture": (
         "celebrity", "actor", "singer", "k-pop", "concert", "연예인",
