@@ -663,8 +663,9 @@ class DurableTopicQueueTests(unittest.TestCase):
             self.api.trend_radar, "init_radar_db", side_effect=lambda: sqlite3.connect(radar_path), create=True
         ):
             queued = self.api.auto_produce_top_trends(count=10)
-        self.assertEqual(queued, 1)
-        self.assertEqual([row["topic"] for row in self._rows()], ["Cute cats"])
+        # Daily radar remains discovery-only until a durable human approval is bound.
+        self.assertEqual(queued, 0)
+        self.assertEqual(self._rows(), [])
 
 if __name__ == "__main__":
     unittest.main()
