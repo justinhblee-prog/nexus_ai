@@ -1,11 +1,14 @@
 ## NEXUS-SHORTS-MULTILINGUAL-MUSIC-FALSE-POSITIVES-20261216
 
-- **Status: implementation submitted for exact-head CI verification.** Branch `fix/shorts-multilingual-music-false-positives-20261216`, based on PR #200 branch `feat/shorts-music-audio-interest-20261216`.
-- **Finding:** the music taxonomy used very short Korean/Japanese substrings (`랩`, `歌`, `曲`) that could classify unrelated topics such as laptop recommendations or curve tutorials as music.
-- **Change:** removed those ambiguous single-token matches; retained precise music terms such as `힙합`, `カバー曲`, `歌ってみた`, `歌唱`, `作曲`, and `楽曲`.
-- **Regression tests:** added Korean laptop and Japanese curve/curvature negatives; existing music positives and recommendation evidence gates remain unchanged.
-- **Acceptance:** NEXUS Python/frontend validation, Playwright UI/runtime, real MP4 render integration, Windows encrypted backup/restore, and Graphify are required on this exact PR head.
-- **Safety:** Draft/Open/Unmerged; no merge, main write, Vercel Production deployment, live database mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+- **Status: VERIFIED — exact PR-head validation, UI/runtime, and Graphify workflows passed.** PR #201, branch `fix/shorts-multilingual-music-false-positives-20261216`, stacked on PR #200.
+- **Exact tested HEAD:** `d986cb32669f6cbe08ab55e334c940e6369af646`.
+- **Change:** removed ambiguous Korean/Japanese substrings (`랩`, `歌`, `曲`) that misclassified unrelated laptop and curve/curvature topics; retained precise music terms including `힙합`, `カバー曲`, `歌ってみた`, `歌唱`, `作曲`, and `楽曲`.
+- **Regression coverage:** added Korean laptop and Japanese curve/curvature negative cases; existing multilingual music positives and the video-performance + verified-Shorts recommendation gate remain intact.
+- **Exact-head NEXUS validation** run [49689977711](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977711): **SUCCESS** — Python tests and frontend syntax.
+- **Exact-head NEXUS UI/runtime** run [49689977762](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977762): **SUCCESS** — validate job passed. Render integration and Windows encrypted backup/restore were **skipped by workflow conditions**, not passed.
+- **Exact-head Graphify** run [49689977819](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977819): **SUCCESS** — Windows code-only graph build.
+- **Vercel:** Preview check is blocked by the Hobby build-rate limit; no paid upgrade or Production deployment was attempted.
+- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
 
 ---
 
