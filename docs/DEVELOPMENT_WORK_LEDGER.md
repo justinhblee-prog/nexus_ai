@@ -1,15 +1,15 @@
 ## NEXUS-SHORTS-MULTILINGUAL-MUSIC-FALSE-POSITIVES-20261216
 
-- **Status: VERIFIED — exact PR-head validation, UI/runtime, and Graphify workflows passed.** PR #201, branch `fix/shorts-multilingual-music-false-positives-20261216`, stacked on PR #200.
-- **Exact tested HEAD:** `d986cb32669f6cbe08ab55e334c940e6369af646`.
-- **Change:** removed ambiguous Korean/Japanese substrings (`랩`, `歌`, `曲`) that misclassified unrelated laptop and curve/curvature topics; retained precise music terms including `힙합`, `カバー曲`, `歌ってみた`, `歌唱`, `作曲`, and `楽曲`.
-- **Regression coverage:** added Korean laptop and Japanese curve/curvature negative cases; existing multilingual music positives and the video-performance + verified-Shorts recommendation gate remain intact.
-- **Exact-head NEXUS validation** run [49689977711](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977711): **SUCCESS** — Python tests and frontend syntax.
-- **Exact-head NEXUS UI/runtime** run [49689977762](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977762): **SUCCESS** — validate job passed. Render integration and Windows encrypted backup/restore were **skipped by workflow conditions**, not passed.
-- **Exact-head Graphify** run [49689977819](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49689977819): **SUCCESS** — Windows code-only graph build.
-- **Vercel:** Preview check is blocked by the Hobby build-rate limit; no paid upgrade or Production deployment was attempted.
-- **CI matrix follow-up:** PR #200 base-branch workflow now explicitly enables both render-integration and Windows encrypted backup/restore for this stacked fix branch. The latest PR-head rerun will verify the updated base workflow.
-- **Safety:** PR remains Draft/Open/Unmerged. No merge, main write, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
+- **Status: VERIFIED — full exact-head CI matrix passed.** PR #201 remains Draft/Open/Unmerged; branch `fix/shorts-multilingual-music-false-positives-20261216`, stacked on PR #200.
+- **Exact tested HEAD:** `bca2cb3a7034a4739715ef48cb39db622d6ce613`.
+- **Taxonomy precision:** removed ambiguous Korean/Japanese substrings (`랩`, `歌`, `曲`) that misclassified unrelated laptop and curve/curvature topics.
+- **Music-interest coverage:** added precise multilingual terms for hip-hop/rap, live music/festivals, instrumental performance, beatboxing, vocals, and music releases while retaining existing Korean/Japanese music terms.
+- **UI localization regression:** dashboard category label test now explicitly covers `music_audio` and verifies Korean/English/Japanese dictionary entries.
+- **NEXUS validation** run [49691381695](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49691381695): **SUCCESS** — Python tests and frontend syntax.
+- **NEXUS UI/runtime** run [49691381725](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49691381725): **SUCCESS** — UI/browser validation, real MP4 render integration, and Windows encrypted backup/isolated restore all passed.
+- **Graphify** run [49691381652](https://github.com/justinhblee-prog/nexus_ai/actions/runs/49691381652): **SUCCESS** — Windows code-only graph build.
+- **Vercel:** Preview build remains blocked by the Hobby build-rate limit; no paid upgrade or Production deployment was attempted.
+- **Safety:** no merge, main write, live DB mutation, worker activation, provider upload/publication, paid upgrade, force-push, or history rewrite.
 
 ---
 
