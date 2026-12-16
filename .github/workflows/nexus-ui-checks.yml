@@ -27,6 +27,7 @@ on:
       - "fix/youtube-shorts-metric-integrity-20261215"
       - "fix/youtube-counter-size-bound-20261215"
       - "feat/shorts-sports-after-map-localization-20261216"
+      - "feat/nexus-shorts-music-approval-integrated-20261216"
   push:
     branches:
       - "feat/nexus-workspace-ui-four-layouts"
@@ -114,7 +115,7 @@ jobs:
           retention-days: 7
 
   render-integration:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'feat/shorts-sports-after-map-localization-20261216') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/shorts-interest-depth-rebased-20261216')
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref_name == 'feat/shorts-sports-after-map-localization-20261216') || (github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/shorts-interest-depth-rebased-20261216' || github.event.pull_request.head.ref == 'feat/nexus-integrated-studio-subtitle-runtime-20261216')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
