@@ -244,7 +244,7 @@
       ${selectedSourceMarkup || `<p>${esc(tr("선택 시장의 이번 실행별 소스 상태 기록이 없습니다."))}</p>`}
       <div class="ngi-market-provider-row"><strong>Google Trends</strong><small>${esc(googleTrendStatus)}</small></div>
       <div class="ngi-market-provider-row"><strong>NAVER DataLab</strong><small data-naver-provider-status>${esc(tr(naverGateEnabled ? "기능 활성 · 요청 시 인증 및 월간 예산 확인" : "기능 비활성 · 관리자 설정 필요"))}</small></div>
-      <div class="ngi-market-provider-row"><strong>썸트렌드 (Sometrend)</strong><small>${esc(tr("상업 라이선스 미확인 · 자동 수집 제외"))}</small></div>
+      <div class="ngi-market-provider-row"><strong>${esc(tr("썸트렌드 (Sometrend)"))}</strong><small>${esc(tr("상업 라이선스 미확인 · 자동 수집 제외"))}</small></div>
       <div class="ngi-market-provider-row"><strong>retailDB</strong><small>${esc(tr("유료 데이터 제공 · 자동 수집 제외"))}</small></div>
       <p class="ngi-disclaimer">${esc(tr("기능 활성은 실제 수집 성공을 뜻하지 않습니다. NAVER 조회는 사용자가 직접 실행할 때만 요청됩니다."))}</p>
     </section>` : "";
@@ -404,7 +404,7 @@
         && gap && ["source_observed_at", "signal_record_created_at"].includes(gap.basis)
         && Number.isFinite(Number(gap.elapsed_hours));
       const gapMarkup = comparableGap
-        ? `<small class="ngi-observation-gap">${esc(gap.earlier_market)} → ${esc(gap.later_market)} · 최초 관측 차이 ${number(gap.elapsed_hours)}시간 · ${esc(tr(gap.basis === "source_observed_at" ? "출처 관측 시각 기준" : "NEXUS 저장 시각 기준"))} (기술적 순서, 인과관계 아님)</small>`
+        ? `<small class="ngi-observation-gap">${esc(gap.earlier_market)} → ${esc(gap.later_market)} · 최초 관측 차이 ${number(gap.elapsed_hours)}시간 · ${gap.basis === "source_observed_at" ? "출처 관측 시각 기준" : "NEXUS 저장 시각 기준"} (기술적 순서, 인과관계 아님)</small>`
         : gapStatus === "mixed_or_missing_timestamp_basis"
           ? `<small class="ngi-observation-gap is-unavailable">${esc(tr("시간 기준이 서로 다르거나 누락되어 시장 간 시간 차이를 계산하지 않습니다."))}</small>`
           : gapStatus === "insufficient_markets"

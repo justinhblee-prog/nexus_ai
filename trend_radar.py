@@ -307,7 +307,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "region": geo,
             "source_url": url,
             "item_count": len(rows),
-            "error": None if succeeded else (str(error or "no_items")[:300]),
+            "error": None if succeeded else _redact_string_value(str(error or "no_items"))[:300],
         }
         if not succeeded:
             continue
@@ -342,7 +342,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "region": "GLOBAL",
         "source_url": "https://news.ycombinator.com/",
         "item_count": len(hn_items),
-        "error": None if hn_succeeded else (str(hn_error or "no_items")[:300]),
+        "error": None if hn_succeeded else _redact_string_value(str(hn_error or "no_items"))[:300],
     }
     for rank, row in enumerate(hn_items, start=1):
         _region, topic, source_name, source_url, source_score = row
@@ -386,7 +386,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                     "status": "success" if error is None else "failed",
                     "region": code,
                     "item_count": len(video_rows),
-                    "error": error,
+                    "error": None if error is None else _redact_string_value(str(error or "no_items"))[:300],
                 }
                 for video in video_rows:
                     video.update(classify_shorts_topic(

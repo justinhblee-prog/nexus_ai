@@ -160,7 +160,7 @@ def main() -> None:
         "fix/shorts-multilingual-music-false-positives-20261216",
         # Forward-port Studio subtitle and encoder runtime hardening onto the approved music candidate.
         "feat/nexus-shorts-music-approval-integrated-20261216",
-        # Explicit stack base for the BACKEND-01/02/03 review, approval and publishing tracks.
+        # Explicit stack base for the integrated audience-interest and Studio runtime candidate.
         "feat/nexus-integrated-studio-subtitle-runtime-20261216",
     }
     if base_ref not in allowed_base_refs:

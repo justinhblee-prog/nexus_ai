@@ -21,3 +21,9 @@ def test_naver_monthly_budget_reservation_is_atomic_and_service_only():
         "TO service_role",
     ):
         assert marker in migration
+
+try:
+    from unittest_compat import load_tests_for
+except ImportError:  # imported as tests.<module> from the repository root
+    from tests.unittest_compat import load_tests_for
+load_tests = load_tests_for(globals())

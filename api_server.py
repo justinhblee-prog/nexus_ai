@@ -1,4 +1,4 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy, math
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
@@ -2348,6 +2348,24 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         _hosted_rest_error(exc)
 
 
+def _optional_youtube_metric(value, *, integer=False):
+    """Return a provider metric value, or None when the provider did not report it.
+
+    A missing column, an empty report row, or a non-numeric value is uncollected
+    data. It must stay null instead of being coerced to 0 (which would claim
+    measured zero performance).
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(number):
+        return None
+    return int(number) if integer else number
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/analytics")
 def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: bool = False):
     """Return real YouTube Analytics metrics for connections owned by this workspace."""
@@ -2507,13 +2525,6 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
         from googleapiclient.discovery import build
 
         channel_results = []
-        totals = {key: 0.0 for key in (
-            "views", "watch_minutes", "likes", "comments", "shares",
-            "subscribers_gained", "subscribers_lost",
-        )}
-        weighted_duration = 0.0
-        total_views = 0.0
-        subscribers = []
         for connection in connections:
             connection_id = str(connection["connection_id"])
             if connection.get("status") == "reauth_required":
@@ -2589,15 +2600,15 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 stats = stats_item.get("statistics") or {}
                 provider_channel_id = str(stats_item.get("id") or "")
                 metric = {
-                    "views": int(float(values.get("views") or 0)),
-                    "watch_minutes": float(values.get("estimatedMinutesWatched") or 0),
-                    "average_view_duration_seconds": float(values.get("averageViewDuration") or 0),
-                    "likes": int(float(values.get("likes") or 0)),
-                    "comments": int(float(values.get("comments") or 0)),
-                    "shares": int(float(values.get("shares") or 0)),
-                    "subscribers_gained": int(float(values.get("subscribersGained") or 0)),
-                    "subscribers_lost": int(float(values.get("subscribersLost") or 0)),
-                    "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else int(stats.get("subscriberCount") or 0),
+                    "views": _optional_youtube_metric(values.get("views"), integer=True),
+                    "watch_minutes": _optional_youtube_metric(values.get("estimatedMinutesWatched")),
+                    "average_view_duration_seconds": _optional_youtube_metric(values.get("averageViewDuration")),
+                    "likes": _optional_youtube_metric(values.get("likes"), integer=True),
+                    "comments": _optional_youtube_metric(values.get("comments"), integer=True),
+                    "shares": _optional_youtube_metric(values.get("shares"), integer=True),
+                    "subscribers_gained": _optional_youtube_metric(values.get("subscribersGained"), integer=True),
+                    "subscribers_lost": _optional_youtube_metric(values.get("subscribersLost"), integer=True),
+                    "subscriber_count": None if stats.get("hiddenSubscriberCount", False) else _optional_youtube_metric(stats.get("subscriberCount"), integer=True),
                     "period_start": start_text,
                     "period_end": end_text,
                     "provider_channel_id": provider_channel_id,
@@ -2632,12 +2643,6 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                             "Hosted Analytics snapshot persistence failed (%s)",
                             type(snapshot_exc).__name__,
                         )
-                for key in totals:
-                    totals[key] += metric[key]
-                weighted_duration += metric["average_view_duration_seconds"] * metric["views"]
-                total_views += metric["views"]
-                if metric["subscriber_count"] is not None:
-                    subscribers.append(metric["subscriber_count"])
                 channel_results.append({
                     "connection_id": connection_id,
                     "display_name": connection.get("display_name") or "YouTube",
@@ -2704,7 +2709,43 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
                 "source": None, "updated_at": None, "channels": channel_results,
                 "note": "Analytics 권한을 확인하거나 YouTube 계정을 다시 연결해 주세요. 실제 수치는 추정하지 않습니다.",
             }
-        engagement = (totals["likes"] + totals["comments"] + totals["shares"]) / total_views * 100 if total_views else 0.0
+        # Aggregate only complete provider data. A metric reported by some but not
+        # all connected channels, or an undefined ratio (no views), stays null
+        # just like the saved-snapshot path instead of presenting fabricated zeros.
+        connected_results = [item for item in channel_results if item["status"] == "connected"]
+        totals = {}
+        for key in (
+            "views", "watch_minutes", "likes", "comments", "shares",
+            "subscribers_gained", "subscribers_lost",
+        ):
+            values_for_key = [item.get(key) for item in connected_results]
+            totals[key] = (
+                sum(values_for_key)
+                if values_for_key and all(value is not None for value in values_for_key)
+                else None
+            )
+        duration_inputs = [
+            item for item in connected_results
+            if item.get("views") is not None and item.get("average_view_duration_seconds") is not None
+        ]
+        duration_views = sum(item["views"] for item in duration_inputs)
+        average_view_duration = (
+            sum(item["average_view_duration_seconds"] * item["views"] for item in duration_inputs) / duration_views
+            if len(duration_inputs) == len(connected_results) and duration_views > 0
+            else None
+        )
+        engagement_inputs = [totals["views"], totals["likes"], totals["comments"], totals["shares"]]
+        engagement = (
+            (totals["likes"] + totals["comments"] + totals["shares"]) / totals["views"] * 100
+            if all(value is not None for value in engagement_inputs) and totals["views"] > 0
+            else None
+        )
+        subscriber_values = [item.get("subscriber_count") for item in connected_results]
+        subscriber_count = (
+            sum(subscriber_values)
+            if subscriber_values and all(value is not None for value in subscriber_values)
+            else None
+        )
         return {
             "status": "partial" if failed_count or snapshot_persistence_failed else "connected",
             "snapshot_persistence": "partial" if snapshot_persistence_failed else "saved",
@@ -2712,8 +2753,8 @@ def hosted_workspace_analytics(workspace_id: str, request: Request, refresh: boo
             "period_start": start_text,
             "period_end": end_text,
             **totals,
-            "average_view_duration_seconds": weighted_duration / total_views if total_views else 0.0,
-            "subscriber_count": sum(subscribers) if subscribers else None,
+            "average_view_duration_seconds": average_view_duration,
+            "subscriber_count": subscriber_count,
             "engagement_rate": engagement,
             "source": "YouTube Analytics API",
             "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -5393,7 +5434,7 @@ def overview():
         ).fetchall()
     finally:
         queue_db.close()
-    q_txt = "\\n".join(
+    q_txt = "\n".join(
         (f"{row['channel_name']} | " if row["channel_name"] else "") + row["topic"]
         for row in pending
     )
