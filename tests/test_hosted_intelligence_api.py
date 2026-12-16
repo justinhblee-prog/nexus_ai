@@ -676,6 +676,43 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
         self.assertEqual(result["relationships"], [])
 
 
+    def test_endpoint_fails_closed_on_confirmed_missing_relationship_column(self):
+        client = Mock()
+        client.select.side_effect = self.api.SupabaseRestError(
+            400,
+            "Supabase rejected the query",
+            provider_code="PGRST204",
+            table="public_trend_market_relationships",
+            operation="GET",
+        )
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20
+            )
+        self.assertEqual(result["relationships"], [])
+
+    def test_endpoint_does_not_hide_unrelated_postgrest_bad_request(self):
+        client = Mock()
+        client.select.side_effect = self.api.SupabaseRestError(
+            400,
+            "Supabase rejected the query",
+            provider_code="PGRST100",
+            table="public_trend_market_relationships",
+            operation="GET",
+        )
+        trend_data = {"items": [], "scope": "shared_public_signals"}
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ), patch.object(self.api, "_cached_hosted_workspace_trends", return_value=trend_data):
+            with self.assertRaises(self.api.HTTPException) as raised:
+                self.api.hosted_workspace_global_intelligence(
+                    WORKSPACE_ID, self.request(), limit=20
+                )
+        self.assertEqual(raised.exception.status_code, 400)
+
     def test_endpoint_does_not_hide_relationship_storage_errors_other_than_missing_migration(self):
         client = Mock()
         client.select.side_effect = self.api.SupabaseRestError(
