@@ -242,13 +242,13 @@ class DevelopmentGovernanceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS:", result.stdout)
 
-    def test_governance_guard_accepts_the_explicit_integrated_studio_stack_base(self):
+    def test_governance_guard_accepts_the_integrated_studio_subtitle_runtime_stack_base(self):
         env = os.environ.copy()
         base_sha, head_sha = current_pr_shas()
         env.update({
             "PR_DRAFT": "true",
             "PR_BASE_REF": "feat/nexus-integrated-studio-subtitle-runtime-20261216",
-            "PR_HEAD_REF": "feat/track-fe-i18n-20261216",
+            "PR_HEAD_REF": "feat/track-be1-pipeline-20261216",
             "PR_BASE_SHA": base_sha,
             "PR_HEAD_SHA": head_sha,
         })
