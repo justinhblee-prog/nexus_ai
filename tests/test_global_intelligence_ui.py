@@ -724,6 +724,22 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion:reduce", self.workspace)
 
 
+    def test_intelligence_snapshot_is_reused_for_five_minutes_per_workspace(self):
+        for marker in (
+            "const INTELLIGENCE_CACHE_TTL_MS = 5 * 60 * 1000",
+            "const intelligenceCacheKey = (workspaceId) => \"nexus-intelligence-snapshot:v1:\" + workspaceId",
+            "if (!region && !cacheBypassed) {",
+            "if (!region) writeIntelligenceCache(workspaceId, payload);",
+            "cacheBypassed = true; try { window.sessionStorage.removeItem(intelligenceCacheKey(workspaceId)); }",
+        ):
+            self.assertIn(marker, self.js)
+
+    def test_map_calls_and_hub_dots_select_their_market_in_the_right_panel(self):
+        self.assertIn('class=\"ngi-map-callout\" transform=\"translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})\" data-map-country=\"${esc(point.code)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(point.name)} · ${esc(tr(\"시장 분석 보기\"))}\"', self.js)
+        self.assertIn('<g class=\"ngi-map-callouts\">${calloutMarkup}</g>', self.js)
+        self.assertIn("#global-intelligence-root .ngi-map-point .ngi-map-dot{pointer-events:all;cursor:pointer}", self.workspace)
+        self.assertIn("#global-intelligence-root .ngi-map-callout rect{pointer-events:all", self.workspace)
+
     def test_country_panel_requests_reuse_workspace_scoped_snapshot_after_membership_check(self):
         api = (ROOT / "api_server.py").read_text(encoding="utf-8")
         self.assertIn("_HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20", api)

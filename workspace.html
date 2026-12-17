@@ -2170,8 +2170,111 @@ body{ text-rendering:optimizeLegibility; }
   background:color-mix(in srgb,var(--accent) 18%,var(--panel))!important;color:var(--text)!important;
 }
 :root[data-nexus-theme] #global-intelligence-root .ngi-market-detail-frame{background:var(--inset)!important;border-color:var(--line)!important}
+/* ==========================================================================
+   Release shell (2026-12-17 brief #2): one-line header + one fixed left rail.
+   The five core menus live in the left rail only; the retired horizontal mode
+   row and the per-view tab strips stay in the DOM for contract tests but are
+   never rendered, so the map cannot be pushed down by stacked menu layers.
+   ========================================================================== */
+:root[data-layout] .top-modes{display:none!important}
+:root[data-layout] .view-tabs{display:none!important}
+:root[data-layout] .top{flex-wrap:nowrap!important;align-items:center!important;gap:12px!important;min-width:0}
+:root[data-layout] .top-title{display:grid!important;grid-template-columns:minmax(0,1fr);gap:2px;min-width:120px;flex:1 1 auto;overflow:hidden}
+:root[data-layout] .top-title .eyebrow{font-size:9px;line-height:1.2;letter-spacing:.16em}
+:root[data-layout] .top-title h1{margin:0;font-size:clamp(18px,2vw,26px);line-height:1.15}
+:root[data-layout] .top-title .subline{font-size:11px;line-height:1.3}
+:root[data-layout] .user-actions{flex:0 0 auto!important;width:auto!important;margin-left:auto;justify-content:flex-end;flex-wrap:nowrap;min-width:0;gap:8px!important}
+:root[data-layout] .sidefoot{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;padding:10px!important;border:1px solid var(--line);border-radius:12px;background:var(--inset)}
+:root[data-layout] .sidefoot .nexus-version{display:flex;align-items:center;gap:8px}
+:root[data-layout] .nexus-version-note{display:block!important;font-size:8.5px!important;line-height:1.45!important;white-space:normal!important;color:var(--muted)}
+:root[data-layout] #layout-label{display:block!important;font-size:8.5px!important;letter-spacing:.1em;color:var(--muted);white-space:normal}
+:root[data-layout] .user-actions .user{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+:root[data-layout] .theme-switcher{flex:0 0 auto}
+:root[data-layout] .nav .nav-step{display:none}
+:root[data-layout] .nav-sub{display:grid;gap:2px;margin-top:10px;padding:10px 0 0;border:0;border-top:1px solid var(--line);background:transparent}
+:root[data-layout] .nav-sub-label{font-size:9px;letter-spacing:.16em;color:var(--muted);opacity:.75;padding:0 10px 4px}
+:root[data-layout] .nav-sub .nav-sub-item{border:0!important;background:transparent!important;padding:7px 10px 7px 16px!important;font-size:11.5px!important;font-weight:500!important;color:var(--muted)!important;justify-content:flex-start!important;border-radius:8px!important;width:100%;min-width:0;text-align:left}
+:root[data-layout] .nav-sub .nav-sub-item.is-active{color:var(--text)!important;background:color-mix(in srgb,var(--accent) 12%,transparent)!important}
+@media(min-width:761px){
+  :root[data-layout="intelligence"] .app{grid-template-columns:236px minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)}
+  :root[data-layout="intelligence"] .sidebar{grid-column:1!important;grid-row:1/span 2!important;position:sticky!important;top:0!important;height:100vh!important;min-height:0!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden;padding:18px 12px!important;gap:14px!important;border-right:1px solid var(--line)!important;border-bottom:0!important}
+  :root[data-layout="intelligence"] .nav{display:grid!important;grid-template-columns:1fr!important;align-items:stretch!important;gap:3px!important;width:100%!important;overflow:visible!important}
+  :root[data-layout="intelligence"] .nav button{display:flex!important;justify-content:flex-start!important;width:100%!important;min-width:0!important;white-space:nowrap!important;text-align:left!important;padding:9px 11px!important;font-size:12px!important}
+  :root[data-layout="intelligence"] .sidefoot{display:flex!important;margin-top:auto}
+  :root[data-layout="intelligence"] .main{grid-column:2!important;grid-row:2!important;max-width:1760px!important;padding:16px clamp(14px,2vw,30px) 40px!important}
+  :root[data-layout="intelligence"] .top{padding:0 0 12px!important;margin-bottom:16px!important;border-bottom:1px solid var(--line)!important}
+  :root[data-layout="intelligence"] .brand{padding:2px 6px 10px!important;border-bottom:1px solid var(--line);margin-bottom:4px}
+  /* The centre map and the right country panel stay side by side on the
+     unfolded Fold7 (~800-1000px) instead of stacking into one column. */
+  #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(252px,32%)!important;gap:10px!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{height:clamp(340px,42vw,540px)!important;min-height:0!important;aspect-ratio:auto!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-detail{height:auto!important;max-height:clamp(340px,42vw,540px)!important;overflow:auto!important}
+  /* Every map control selects its market in the right-hand panel: the country
+     shape, the hub dot and the floating callout card all carry the same code. */
+  #global-intelligence-root .ngi-map-point{cursor:pointer}
+  #global-intelligence-root .ngi-map-point .ngi-map-dot{pointer-events:all;cursor:pointer}
+  #global-intelligence-root .ngi-map-callout{cursor:pointer;outline:none}
+  #global-intelligence-root .ngi-map-callout rect{pointer-events:all;transition:stroke .16s ease,filter .16s ease}
+  #global-intelligence-root .ngi-map-callout:hover rect,
+  #global-intelligence-root .ngi-map-callout:focus-visible rect{stroke:#5de0ff;stroke-width:1.6;filter:drop-shadow(0 0 8px #22caff88)}
+  #global-intelligence-root .ngi-map-callout:focus-visible path{stroke:#5de0ff}
+}
+@media(min-width:761px) and (max-width:1180px){
+  :root[data-layout="intelligence"] .app{grid-template-columns:204px minmax(0,1fr)!important}
+  :root[data-layout="intelligence"] .top .eyebrow{display:none}
+  :root[data-layout="intelligence"] .top h1{font-size:22px!important}
+  :root[data-layout="intelligence"] .top .subline{max-width:150px}
+  :root[data-layout="intelligence"] .user-actions .user{display:none}
+  #header-layout{max-width:104px!important;font-size:11px!important}
+  #header-locale{max-width:88px!important;min-width:0!important;font-size:11px!important}
+  #header-layout,#header-locale{flex:0 0 auto}
+  :root[data-layout="intelligence"] .theme-choice{padding:4px 3px!important}
+  :root[data-layout="intelligence"] .top-title{min-width:96px}
+  #settings-shortcut{display:none!important}
+  #header-layout{max-width:96px!important}
+  #header-locale{max-width:80px!important}
+  :root[data-layout="intelligence"] .avatar{width:26px;height:26px;font-size:11px}
+  :root[data-layout="intelligence"] .nav button{font-size:11.5px!important;padding:8px 9px!important}
+  :root[data-layout="intelligence"] .brand{padding:0 4px 8px!important}
+  :root[data-layout="intelligence"] .brand-copy strong{font-size:12px!important;letter-spacing:.02em}
+  :root[data-layout="intelligence"] .brand small{display:none!important}
+  :root[data-layout="intelligence"] .brand-mark{width:26px;height:26px;font-size:13px}
+  #global-intelligence-root .ngi-market-map .ngi-map-detail{padding:11px!important}
+  #global-intelligence-root .ngi-map-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+/* One-line header on phones: the rail folds into a compact top bar, and the
+   retired horizontal mode row never reappears. */
+@media(max-width:760px){
+  :root[data-layout="intelligence"] .app{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto}
+  :root[data-layout="intelligence"] .sidebar{grid-column:1!important;grid-row:1!important;position:relative!important;height:auto!important;min-height:0!important;padding:10px 12px 8px!important;gap:8px!important;border-right:0!important;border-bottom:1px solid var(--line)!important;overflow:visible!important}
+  :root[data-layout="intelligence"] .brand{padding:0 4px 6px!important;border-bottom:0;margin:0}
+  :root[data-layout="intelligence"] .nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;width:100%!important}
+  :root[data-layout="intelligence"] .nav button{justify-content:center!important;text-align:center!important;padding:7px 2px!important;font-size:10px!important;line-height:1.15!important;white-space:normal!important}
+  :root[data-layout="intelligence"] .nav .nav-icon{margin:0 0 3px!important;display:block!important}
+  :root[data-layout="intelligence"] .nav-sub{grid-column:1/-1;display:flex!important;flex-wrap:wrap;margin-top:2px!important;padding-top:6px!important;gap:4px!important}
+  :root[data-layout="intelligence"] .nav-sub-label{display:none!important}
+  :root[data-layout="intelligence"] .nav-sub .nav-sub-item{padding:5px 9px!important;font-size:10.5px!important;border:1px solid var(--line)!important;background:var(--inset)!important;width:auto!important;border-radius:99px!important}
+  :root[data-layout="intelligence"] .sidefoot{display:none!important}
+  :root[data-layout="intelligence"] .main{grid-column:1!important;grid-row:2!important;padding:12px 12px 32px!important}
+  :root[data-layout="intelligence"] .top{flex-wrap:wrap!important;row-gap:8px!important;padding:0 0 10px!important;margin-bottom:12px!important}
+  :root[data-layout="intelligence"] .top .eyebrow{display:none}
+  :root[data-layout="intelligence"] .top h1{font-size:20px!important}
+  :root[data-layout="intelligence"] .top-title{flex:1 1 auto;max-width:100%}
+  :root[data-layout="intelligence"] .user-actions{flex:1 1 100%!important;width:100%!important;justify-content:flex-start;flex-wrap:wrap!important}
+  :root[data-layout="intelligence"] .user-actions .user{display:none}
+  #header-layout{max-width:128px!important;font-size:11px!important}
+  #header-locale{max-width:106px!important;min-width:0!important;font-size:11px!important}
+}
+/* Centred loading overlay: shown only while a real data request is running. */
+#nexus-network-loading{justify-content:center!important;align-items:center!important;inset:0!important;height:auto!important;padding:0!important;background:color-mix(in srgb,var(--bg) 62%,transparent)!important;backdrop-filter:blur(3px);border:0!important}
+#nexus-network-loading[hidden]{display:none!important}
+#nexus-network-loading .nexus-loading-card{display:flex;align-items:center;gap:14px;padding:18px 24px;border:1px solid color-mix(in srgb,var(--accent) 34%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 24px 60px #0009,0 0 0 1px #ffffff08 inset;color:var(--text);font-size:13px;font-weight:700;letter-spacing:.01em}
+#nexus-network-loading .nexus-loading-card small{display:block;margin-top:3px;font-size:11px;font-weight:500;color:var(--muted)}
+#nexus-network-loading .nexus-loading-spinner{width:30px;height:30px;flex:0 0 30px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:nexus-overlay-spin .9s linear infinite;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 45%,transparent)}
+@keyframes nexus-overlay-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#nexus-network-loading .nexus-loading-spinner{animation:none;border-top-color:var(--accent);opacity:.85}}
 </style></head>
-<body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><span class="nexus-network-loading-bar"></span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
+<body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><div class="nexus-loading-card"><span class="nexus-loading-spinner" aria-hidden="true"></span><span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b><small data-i18n="잠시만 기다려 주세요">잠시만 기다려 주세요</small></span></div><span class="nexus-network-loading-bar"></span></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
 <script src="/frontend/studio-cue-state.js"></script>
 <script src="/frontend/global-intelligence.js"></script>
@@ -2246,6 +2349,19 @@ try{
  let active=workspaces[0],data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,trendApprovals:[],analytics:null},layout=settings.layout,samplePreview=false,pendingCreateRequestKey=null,pendingCreateFingerprint=null,loadRequestId=0,workspaceSettingsRequestId=0,socialAccountsRequestId=0,analyticsRefreshRequestId=0,tiktokInboxRequestId=0,settingsSaveRequestId=0,lastSuccessfulLoadAt=null,selectedTrendContext=null,approvalCanReview=false,trendApprovalCanReview=false,approvalPreventSelf=true;
  const workspaceSettingsCacheKey=()=> 'nexus-workspace-settings:'+verify.user.user_id+':'+active.workspace_id;
  const cacheWorkspaceSettings=()=>{try{localStorage.setItem(workspaceSettingsCacheKey(),JSON.stringify(settings))}catch(_){}};
+ /* One loaded workspace snapshot is kept for 5 minutes so a reload or a return to
+    the workspace paints immediately. The server is queried again only when the
+    snapshot is missing/expired, on the explicit refresh controls, or after any
+    write action that changes server state. */
+ const WORKPSACE_CACHE_TTL_MS=5*60*1000,WORKSPACE_CACHE_MAX_CHARS=1500000;
+ const workspaceDataCacheKey=()=> 'nexus-workspace-data:v1:'+verify.user.user_id+':'+active.workspace_id;
+ const readWorkspaceDataCache=()=>{
+  try{const raw=sessionStorage.getItem(workspaceDataCacheKey());if(!raw)return null;const parsed=JSON.parse(raw);if(!parsed||!parsed.payload||Date.now()-Number(parsed.savedAt||0)>WORKPSACE_CACHE_TTL_MS)return null;return parsed}catch(_){return null}
+ };
+ const writeWorkspaceDataCache=snapshot=>{
+  try{const serialized=JSON.stringify({savedAt:Date.now(),payload:snapshot});if(serialized.length>WORKSPACE_CACHE_MAX_CHARS)return;sessionStorage.setItem(workspaceDataCacheKey(),serialized)}catch(_){}
+ };
+ const clearWorkspaceDataCache=()=>{try{sessionStorage.removeItem(workspaceDataCacheKey())}catch(_){}}
  const menus=[['dashboard','▦','글로벌 인텔리전스'],['discovery','⌁','국가·트렌드 탐색'],['studio','✦','AI 콘텐츠 스튜디오'],['review','✓','검토 및 승인 센터'],['publishing','⇧','게시 및 계정'],['analytics','◫','성과 및 수익 분석'],['operations','⚙','운영 및 자동화'],['settings','☷','워크스페이스 설정']];
  /* Five core menus in the real work order. The eight legacy view ids stay intact as
     each core menu's primary screen or sub screen, so every existing selector,
@@ -2375,9 +2491,9 @@ document.addEventListener('click',event=>{
  const navButton=node.closest('[data-view],[data-goto]');
  if(navButton){go(navButton.dataset.view||navButton.dataset.goto)}
 });
-$('settings-shortcut').onclick=()=>go('settings');document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));$('refresh-accounts').onclick=()=>loadSocialAccounts();$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
+$('settings-shortcut').onclick=()=>go('settings');document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));$('refresh-accounts').onclick=()=>loadSocialAccounts(true);$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
 $('workspace-choice').innerHTML=workspaces.map(w=>'<option value="'+esc(w.workspace_id)+'">'+esc(w.workspace_name)+' · '+esc(w.member_role)+'</option>').join('');
-$('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspace_id===e.target.value);if(!next||next.workspace_id===active.workspace_id)return;if(studioCueRowsDirty()&&!window.confirm(studioMediaText('저장되지 않은 자막 수정은 취소됩니다. 계속할까요?'))){$('workspace-choice').value=active.workspace_id;return}active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;settingsSaveRequestId++;$('refresh-analytics').disabled=false;$('refresh-analytics').textContent='실제 Analytics 새로고침';lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null};selectedTrendContext=null;renderStudioTrendContext();resetStudioEditor();render();renderTopics();renderTrends();say('워크스페이스 변경됨 · 새 데이터 확인 전까지 이전 워크스페이스 데이터는 표시하지 않습니다.');await loadWorkspaceSettings();if(active.workspace_id===next.workspace_id){await loadApprovalGovernance();if(document.getElementById('view-settings')?.classList.contains('active'))await loadSocialAccounts();await load()}};
+$('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspace_id===e.target.value);if(!next||next.workspace_id===active.workspace_id)return;if(studioCueRowsDirty()&&!window.confirm(studioMediaText('저장되지 않은 자막 수정은 취소됩니다. 계속할까요?'))){$('workspace-choice').value=active.workspace_id;return}active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;settingsSaveRequestId++;$('refresh-analytics').disabled=false;$('refresh-analytics').textContent='실제 Analytics 새로고침';lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null};clearWorkspaceDataCache();selectedTrendContext=null;renderStudioTrendContext();resetStudioEditor();render();renderTopics();renderTrends();say('워크스페이스 변경됨 · 새 데이터 확인 전까지 이전 워크스페이스 데이터는 표시하지 않습니다.');await loadWorkspaceSettings();if(active.workspace_id===next.workspace_id){await loadApprovalGovernance();if(document.getElementById('view-settings')?.classList.contains('active'))await loadSocialAccounts();await load()}};
 const setMetric=(node,items)=>$(node).innerHTML=items.map(x=>'<article class="card metric"><span class="label">'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2]||'실제 워크스페이스 데이터')+'</small></article>').join('');
 function render(){
  const o=data.overview||{},jobs=data.jobs||[],channels=data.channels||[];
@@ -2440,8 +2556,12 @@ function render(){
   }catch(e){say(e.message,true);button.disabled=false}
  });
 }
+let socialAccountsCacheKey='',socialAccountsCacheAt=0;
 async function loadSocialAccounts(){
+ const force=arguments[0]===true;
  const requestId=++socialAccountsRequestId,workspaceId=active.workspace_id;
+ if(!force&&workspaceId===socialAccountsCacheKey&&Date.now()-socialAccountsCacheAt<60000&&$('social-channels')?.childElementCount)return;
+ socialAccountsCacheKey=workspaceId;socialAccountsCacheAt=Date.now();
  const notice=$('account-notice'),platformNode=$('social-platforms'),connectionNode=$('connections'),channelNode=$('social-channels');
  if(!notice||!platformNode||!connectionNode||!channelNode)return;
  platformNode.replaceChildren();connectionNode.replaceChildren();channelNode.replaceChildren();
@@ -2474,7 +2594,7 @@ async function loadSocialAccounts(){
    const meta=document.createElement('div');meta.className='meta';meta.textContent=item.status||'상태 확인 필요';detail.append(name,meta);row.appendChild(detail);
    if(canManage&&['youtube','tiktok'].includes(item.provider)&&item.status!=='disconnected'){
     const disconnect=document.createElement('button');disconnect.type='button';disconnect.className='btn danger';disconnect.textContent='연결 해제';
-    disconnect.onclick=async()=>{disconnect.disabled=true;try{await api(base+'/'+encodeURIComponent(item.provider)+'/'+encodeURIComponent(item.connection_id)+'/disconnect',{method:'POST'});await loadSocialAccounts();say((labels[item.provider]||'SNS')+' 계정 연결을 해제했습니다.')}catch(e){notice.textContent=e.message;notice.classList.add('error');disconnect.disabled=false}};
+    disconnect.onclick=async()=>{disconnect.disabled=true;try{await api(base+'/'+encodeURIComponent(item.provider)+'/'+encodeURIComponent(item.connection_id)+'/disconnect',{method:'POST'});await loadSocialAccounts(true);say((labels[item.provider]||'SNS')+' 계정 연결을 해제했습니다.')}catch(e){notice.textContent=e.message;notice.classList.add('error');disconnect.disabled=false}};
     row.appendChild(disconnect);
    }
    connectionNode.appendChild(row);
@@ -2610,13 +2730,16 @@ function renderSchedules(){
 }
 
 
-async function loadTikTokInboxVariants(){
+let tiktokInboxCacheKey='',tiktokInboxCacheAt=0;
+async function loadTikTokInboxVariants(force){
  const requestId=++tiktokInboxRequestId,workspaceId=active.workspace_id;
  const panel=$('tiktok-inbox-panel'),list=$('tiktok-inbox-list');
  if(!panel||!list)return;
  const canManage=['owner','admin'].includes(active.member_role);
  panel.hidden=!canManage;
  if(!canManage)return;
+ if(!force&&!samplePreview&&workspaceId===tiktokInboxCacheKey&&Date.now()-tiktokInboxCacheAt<60000&&list.childElementCount)return;
+ if(!samplePreview){tiktokInboxCacheKey=workspaceId;tiktokInboxCacheAt=Date.now();}
  if(samplePreview){list.innerHTML=empty('샘플 미리보기에서는 실제 계정 전달 기능을 호출하지 않습니다.');return}
  list.innerHTML=empty('TikTok 승인 콘텐츠와 최근 전달 내역을 불러오는 중…');
  try{
@@ -2663,7 +2786,12 @@ async function loadTikTokInboxVariants(){
   });
  }catch(error){if(requestId!==tiktokInboxRequestId||workspaceId!==active.workspace_id)return;list.innerHTML='<div class="empty">'+esc(error.message||'TikTok 승인 콘텐츠를 불러오지 못했습니다.')+'</div>'}
 }
+let approvalGovernanceCacheKey='',approvalGovernanceCacheAt=0;
 async function loadApprovalGovernance(){
+ const force=arguments[0]===true;
+ const cacheKey=String(active.workspace_id);
+ if(!force&&cacheKey===approvalGovernanceCacheKey&&Date.now()-approvalGovernanceCacheAt<60000)return;
+ approvalGovernanceCacheKey=cacheKey;approvalGovernanceCacheAt=Date.now();
  const id=encodeURIComponent(active.workspace_id),state=$('approval-policy-state'),list=$('approval-delegation-list');
  approvalCanReview=false;trendApprovalCanReview=false;approvalPreventSelf=true;
  const controlIds=['approval-trend-mode','approval-production-mode','approval-publishing-mode','approval-prevent-self','approval-policy-save','delegation-user-id','delegation-countries','delegation-platforms','delegation-channels','delegation-categories','delegation-expires','delegation-note','delegation-create'];
@@ -2697,7 +2825,7 @@ async function loadApprovalGovernance(){
     try{
      await api('/api/hosted/workspaces/'+id+'/production-approvals/'+encodeURIComponent(button.dataset.reviewProduction)+'/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:button.dataset.decision})});
      say(button.dataset.decision==='approve'?'제작 시작을 승인했습니다. 작업이 렌더링 대기열에 진입했습니다.':'제작 시작 요청을 반려했습니다.');
-     await loadApprovalGovernance();await load();
+     await loadApprovalGovernance(true);await load();
     }catch(error){say('제작 시작 검토 실패: '+error.message,true);button.disabled=false}
    });
   }catch(productionQueueError){productionQueue.innerHTML='<div class="empty">제작 시작 승인 요청을 불러오지 못했습니다: '+esc(productionQueueError.message)+'</div>'}
@@ -2741,7 +2869,7 @@ function demoTrendsSnapshot(){
  const market_summary=Object.fromEntries(snapshot.country_coverage.map(country=>[country.region,{signal_count:country.signal_count,source_count:country.source_count,growth_signal_count:Math.max(1,Math.round(country.signal_count*.35)),coverage_status:'observed'}]));
  return {items,scan:{status:'demo',item_count:items.length,completed_at:null},market_summary,global_summary:{configured_market_count:46,observed_market_count:8,observed_signal_count:items.length,observed_source_count:24,coverage_note:'시안 확인용 가상 데이터입니다. 실제 수집·조회·인기도 통계가 아닙니다.'},country_coverage:snapshot.country_coverage,cross_market_topics:snapshot.cross_market_topics,category_summary:snapshot.category_summary,scope:'demo'};
 }
-async function loadGlobalIntelligence(){
+async function loadGlobalIntelligence(forceRefresh){
  const node=$('global-intelligence-root');
  if(!node||!window.NexusGlobalIntelligence)return;
  try{
@@ -2752,6 +2880,7 @@ async function loadGlobalIntelligence(){
    workspaceId:active.workspace_id,
    accessToken:session.access_token,
    pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals},
+   forceRefresh:Boolean(forceRefresh),
    onNavigate:view=>go(view),
    onSelect:async trend=>{
     if(samplePreview){say('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.');return;}
@@ -2792,7 +2921,7 @@ async function loadGlobalIntelligence(){
       say('1차 승인된 글로벌 트렌드를 AI Content Studio 제작 브리프에 연결했습니다. 채널과 제작 내용을 확인한 뒤 시작하세요.');
      }else{
       say('트렌드 1차 승인 요청을 등록했습니다. Operations에서 별도 승인 후 이 항목을 다시 선택하면 Studio로 전달됩니다.');
-      await loadApprovalGovernance();
+      await loadApprovalGovernance(true);
       await load();
      }
     }catch(error){say('트렌드 승인 요청 실패: '+error.message,true)}
@@ -2801,7 +2930,22 @@ async function loadGlobalIntelligence(){
  }catch(error){say('Global Intelligence Radar 조회 실패: '+error.message,true)}
 }
 
-async function load(){const requestId=++loadRequestId,workspaceId=active.workspace_id;say('워크스페이스 데이터를 불러오는 중…');try{const id=encodeURIComponent(workspaceId);const [o,c,j]=await Promise.all([api('/api/hosted/workspaces/'+id+'/overview'),api('/api/hosted/workspaces/'+id+'/channels'),api('/api/hosted/workspaces/'+id+'/jobs?limit=50')]);const optional=await Promise.allSettled([api('/api/hosted/workspaces/'+id+'/topic-queue'),api('/api/hosted/workspaces/'+id+'/trends'),api('/api/hosted/workspaces/'+id+'/analytics'),api('/api/hosted/workspaces/'+id+'/schedules'),api('/api/hosted/workspaces/'+id+'/trend-approvals')]);if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const errors=[];const topicResult=optional[0],trendResult=optional[1],analyticsResult=optional[2],scheduleResult=optional[3],trendApprovalResult=optional[4];const topics=topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics;let trends=trendResult.status==='fulfilled'?trendResult.value:data.trends;let analytics=analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics;const trendApprovals=trendApprovalResult.status==='fulfilled'?(trendApprovalResult.value.items||[]):data.trendApprovals;if(trendApprovalResult.status==='rejected')errors.push('트렌드 승인 목록 조회 실패: '+trendApprovalResult.reason.message);if(topicResult.status==='rejected')errors.push('주제 큐 조회 실패: '+topicResult.reason.message);if(trendResult.status==='rejected')errors.push('트렌드 조회 실패: '+trendResult.reason.message);if(analyticsResult.status==='rejected')errors.push('Analytics 조회 실패: '+analyticsResult.reason.message);const schedules=scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules;if(scheduleResult.status==='rejected')errors.push('예약 목록 조회 실패: '+scheduleResult.reason.message);data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,trendApprovals,analytics};if(!errors.length)lastSuccessfulLoadAt=new Date();render();renderTopics();renderTrends();await loadGlobalIntelligence();const freshness=lastSuccessfulLoadAt?'마지막 전체 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR'):'전체 정상 동기화 기록 없음';say(errors.length?'기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다. '+errors.join(' · ')+' · '+freshness:'데이터 동기화 완료 · '+freshness,errors.length>0)}catch(e){if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const freshness=lastSuccessfulLoadAt?' 마지막 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR')+' 데이터가 유지됩니다.':' 아직 정상 동기화 기록이 없습니다.';say('핵심 워크스페이스 데이터를 갱신하지 못했습니다: '+e.message+'.'+freshness,true)}}
+/* Paints the last verified snapshot immediately (no server round-trip) so a
+   reload or a revisit never waits on every collector again. */
+async function hydrateWorkspaceCache(){
+ if(samplePreview||!active?.workspace_id)return false;
+ const cached=readWorkspaceDataCache();
+ if(!cached)return false;
+ const payload=cached.payload||{};
+ data={overview:payload.overview||{},channels:payload.channels||[],jobs:payload.jobs||[],schedules:payload.schedules??null,topics:payload.topics??null,trends:payload.trends??null,trendApprovals:payload.trendApprovals||[],analytics:payload.analytics??null};
+ lastSuccessfulLoadAt=new Date(Number(cached.savedAt)||Date.now());
+ render();renderTopics();renderTrends();await loadGlobalIntelligence(false);
+ const ageMinutes=Math.max(0,Math.round((Date.now()-Number(cached.savedAt||Date.now()))/60000));
+ say('저장된 화면 데이터로 즉시 표시했습니다 · '+ageMinutes+'분 전 동기화 · 새로고침을 누르면 서버에서 다시 불러옵니다.');
+ return true;
+}
+
+async function load(){const loadOptions=arguments.length?arguments[0]:null;const forceRefresh=loadOptions===true||(loadOptions&&typeof loadOptions==='object'&&(loadOptions.force===true||loadOptions.type==='click'));const requestId=++loadRequestId,workspaceId=active.workspace_id;say('워크스페이스 데이터를 불러오는 중…');try{const id=encodeURIComponent(workspaceId);const [o,c,j]=await Promise.all([api('/api/hosted/workspaces/'+id+'/overview'),api('/api/hosted/workspaces/'+id+'/channels'),api('/api/hosted/workspaces/'+id+'/jobs?limit=50')]);const optional=await Promise.allSettled([api('/api/hosted/workspaces/'+id+'/topic-queue'),api('/api/hosted/workspaces/'+id+'/trends'),api('/api/hosted/workspaces/'+id+'/analytics'),api('/api/hosted/workspaces/'+id+'/schedules'),api('/api/hosted/workspaces/'+id+'/trend-approvals')]);if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const errors=[];const topicResult=optional[0],trendResult=optional[1],analyticsResult=optional[2],scheduleResult=optional[3],trendApprovalResult=optional[4];const topics=topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics;let trends=trendResult.status==='fulfilled'?trendResult.value:data.trends;let analytics=analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics;const trendApprovals=trendApprovalResult.status==='fulfilled'?(trendApprovalResult.value.items||[]):data.trendApprovals;if(trendApprovalResult.status==='rejected')errors.push('트렌드 승인 목록 조회 실패: '+trendApprovalResult.reason.message);if(topicResult.status==='rejected')errors.push('주제 큐 조회 실패: '+topicResult.reason.message);if(trendResult.status==='rejected')errors.push('트렌드 조회 실패: '+trendResult.reason.message);if(analyticsResult.status==='rejected')errors.push('Analytics 조회 실패: '+analyticsResult.reason.message);const schedules=scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules;if(scheduleResult.status==='rejected')errors.push('예약 목록 조회 실패: '+scheduleResult.reason.message);data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,trendApprovals,analytics};if(!errors.length)lastSuccessfulLoadAt=new Date();writeWorkspaceDataCache(data);render();renderTopics();renderTrends();await loadGlobalIntelligence(forceRefresh);const freshness=lastSuccessfulLoadAt?'마지막 전체 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR'):'전체 정상 동기화 기록 없음';say(errors.length?'기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다. '+errors.join(' · ')+' · '+freshness:'데이터 동기화 완료 · '+freshness,errors.length>0)}catch(e){if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const freshness=lastSuccessfulLoadAt?' 마지막 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR')+' 데이터가 유지됩니다.':' 아직 정상 동기화 기록이 없습니다.';say('핵심 워크스페이스 데이터를 갱신하지 못했습니다: '+e.message+'.'+freshness,true)}}
 
 $('production-plan-form').onsubmit=async e=>{
  e.preventDefault();
@@ -2855,7 +2999,7 @@ $('production-auto-submit').onclick=async()=>{
 };
 function renderStudioCanvas(){const title=$('studio-title')?.value.trim()||$('topic')?.value.trim()||'NEXUS STUDIO PRO';const raw=$('studio-script')?.value||'';const lines=raw.split(/\n+/).map(x=>x.trim()).filter(x=>x&&!/^(hook|body|payoff|opening|intro|outro)[:：]?$/i.test(x));const first=(lines[0]||'대본 첫 문장이 자막으로 표시됩니다.').slice(0,120);const scene=($('studio-scenes')?.value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean)[0]||'SCENE 01 · STORYBOARD';const labels={nexus:'NEXUS 기본',minimal:'Minimal · 미니멀',high_contrast:'High Contrast · 고대비'};$('studio-preview-title').textContent=title;$('studio-preview-caption').textContent=first;$('studio-preview-scene').textContent=scene;$('studio-preview-caption-style').textContent=labels[$('studio-caption').value]||'NEXUS 기본'}
 $('studio-scenes').oninput=()=>{renderSceneTimeline();renderStudioCanvas()};renderSceneTimeline();renderStudioCanvas();['studio-title','studio-script','topic'].forEach(id=>$(id).addEventListener('input',renderStudioCanvas));$('studio-caption').onchange=renderStudioCanvas;
-$('trend-region-filter').onchange=()=>{renderTrends()};$('trend-search').oninput=()=>renderTrends();$('trend-source-filter').onchange=()=>renderTrends();$('trend-period-filter').onchange=async()=>{try{const period=$('trend-period-filter').value;const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/trends?period='+period);data.trends=result;renderTrends()}catch(error){say('기간별 트렌드 조회 실패: '+error.message,true)}};$('approval-policy-save').onclick=saveApprovalPolicy;$('approval-delegation-form').onsubmit=createApprovalDelegation;$('refresh-ops').addEventListener('click',()=>loadApprovalGovernance());$('refresh').onclick=load;$('refresh-ops').onclick=load;$('refresh-trends').onclick=load;$('refresh-analytics').onclick=async()=>{const requestId=++analyticsRefreshRequestId,workspaceId=active.workspace_id,button=$('refresh-analytics'),label=button.textContent;button.disabled=true;button.textContent='조회 중…';try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/analytics?refresh=true');if(requestId!==analyticsRefreshRequestId||workspaceId!==active.workspace_id)return;data.analytics=result;render();say('YouTube Analytics 실제 데이터를 새로 조회했습니다.')}catch(error){if(requestId!==analyticsRefreshRequestId||workspaceId!==active.workspace_id)return;render();say('Analytics 새로고침 실패: '+(error.message||'요청 오류')+' · 기존에 확인된 분석 데이터는 유지됩니다.',true)}finally{if(requestId===analyticsRefreshRequestId){button.disabled=false;button.textContent=label}}};$('sample-toggle').onclick=async()=>{samplePreview=!samplePreview;render();renderTopics();renderTrends();await loadGlobalIntelligence();say(samplePreview?'DEMO 샘플 데이터 미리보기입니다. 실제 계정·승인·제작 데이터는 변경되지 않았습니다.':'실제 워크스페이스 데이터로 돌아왔습니다.')};
+$('trend-region-filter').onchange=()=>{renderTrends()};$('trend-search').oninput=()=>renderTrends();$('trend-source-filter').onchange=()=>renderTrends();$('trend-period-filter').onchange=async()=>{try{const period=$('trend-period-filter').value;const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/trends?period='+period);data.trends=result;renderTrends()}catch(error){say('기간별 트렌드 조회 실패: '+error.message,true)}};$('approval-policy-save').onclick=saveApprovalPolicy;$('approval-delegation-form').onsubmit=createApprovalDelegation;$('refresh-ops').addEventListener('click',()=>loadApprovalGovernance(true));$('refresh').onclick=load;$('refresh-ops').onclick=()=>{loadApprovalGovernance(true);return load({force:true})};$('refresh-trends').onclick=load;$('refresh-analytics').onclick=async()=>{const requestId=++analyticsRefreshRequestId,workspaceId=active.workspace_id,button=$('refresh-analytics'),label=button.textContent;button.disabled=true;button.textContent='조회 중…';try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/analytics?refresh=true');if(requestId!==analyticsRefreshRequestId||workspaceId!==active.workspace_id)return;data.analytics=result;render();say('YouTube Analytics 실제 데이터를 새로 조회했습니다.')}catch(error){if(requestId!==analyticsRefreshRequestId||workspaceId!==active.workspace_id)return;render();say('Analytics 새로고침 실패: '+(error.message||'요청 오류')+' · 기존에 확인된 분석 데이터는 유지됩니다.',true)}finally{if(requestId===analyticsRefreshRequestId){button.disabled=false;button.textContent=label}}};$('sample-toggle').onclick=async()=>{samplePreview=!samplePreview;render();renderTopics();renderTrends();await loadGlobalIntelligence();say(samplePreview?'DEMO 샘플 데이터 미리보기입니다. 실제 계정·승인·제작 데이터는 변경되지 않았습니다.':'실제 워크스페이스 데이터로 돌아왔습니다.')};
 $('schedule-form').onsubmit=async e=>{e.preventDefault();if(!['owner','admin'].includes(active.member_role)){say('예약 생성은 워크스페이스 소유자 또는 관리자만 할 수 있습니다.',true);return}const jobId=$('schedule-job').value,raw=$('schedule-at').value,date=new Date(raw);if(!jobId||!raw||Number.isNaN(date.getTime())||date<=new Date()){say('승인된 작업과 현재 이후의 예약 시간을 선택하세요.',true);return}const button=$('schedule-submit');button.disabled=true;try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/jobs/'+encodeURIComponent(jobId)+'/schedule',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scheduled_at:date.toISOString()})});$('schedule-at').value='';say('예약을 저장했습니다. 자동 업로드는 실행되지 않습니다.');await load()}catch(err){say(err.message,true)}finally{button.disabled=false}};
 function splitStudioDubText(value,maxLength=450){const sentences=(String(value||'').match(/[^.!?。！？\n]+[.!?。！？]?/gu)||[String(value||'')]).map(x=>x.trim()).filter(Boolean),chunks=[];let current='';for(const sentence of sentences){const chars=Array.from(sentence);if(chars.length>maxLength){if(current){chunks.push(current);current=''}for(let i=0;i<chars.length;i+=maxLength)chunks.push(chars.slice(i,i+maxLength).join(''));continue}const next=current?current+' '+sentence:sentence;if(Array.from(next).length>maxLength){if(current)chunks.push(current);current=sentence}else current=next}if(current)chunks.push(current);return chunks}
 function syncStudioDubEngine(){const local=$('studio-dub-engine').value==='qwen-local';$('studio-dub-edge-voice-wrap').hidden=local;$('studio-dub-qwen-voice-wrap').hidden=!local;$('studio-dub-engine-note').textContent=local?'로컬 Qwen3-TTS는 PC에서 실행됩니다. Edge 음성 속도·높낮이 설정은 적용되지 않습니다.':'기본 Edge TTS 경로를 사용합니다.'}
@@ -3252,7 +3396,7 @@ renderAiStudioAssets();
 renderAiStudioJobs();
 syncNaverButtons();
 
-applySettings();syncSettings();await loadWorkspaceSettings();await loadApprovalGovernance();await load();
+applySettings();syncSettings();await loadWorkspaceSettings();await loadApprovalGovernance();if(!(await hydrateWorkspaceCache()))await load();
  const returnParams=new URLSearchParams(window.location.search);
  const requestedView=returnParams.get('view');
  const validViews=new Set(menus.map(menu=>menu[0]));

@@ -20,6 +20,8 @@ let preferencesSaveBody = null;
 let aiStudioJobBody = null;
 let aiStudioJobKey = null;
 let aiStudioAssetRequests = 0;
+let overviewRequests = 0;
+let intelligenceRequests = 0;
 
 const fail = message => { throw new Error(message); };
 const step = name => { console.error("STEP: " + name); };
@@ -76,10 +78,15 @@ try {
     const url = new URL(request.url());
     const path = url.pathname;
     const json = value => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+    if (path === "/api/__test-loading") {
+      const delay = Number(url.searchParams.get("delay") || "600");
+      await new Promise(resolve => setTimeout(resolve, delay));
+      return json({ ok: true });
+    }
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS Release QA", member_role: "owner" }] });
-    if (path.endsWith("/overview")) return json({ job_count: 6, queued_count: 1, review_pending_count: 2, published_count: 3, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" });
+    if (path.endsWith("/overview")) { overviewRequests += 1; return json({ job_count: 6, queued_count: 1, review_pending_count: 2, published_count: 3, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false }, worker_health: "not_observed" }); }
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS Release Channel", is_active: true }] });
     if (path.endsWith("/jobs") && request.method() === "POST") return json({ job: { job_id: "job-1", stage: "queued" }, idempotent_replay: false });
     if (path.endsWith("/studio-project")) return json({ project: null });
@@ -92,6 +99,7 @@ try {
     if (path.endsWith("/topic-queue")) return json({ items: [] });
     if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/intelligence")) {
+      intelligenceRequests += 1;
       return json({
         as_of: "2026-12-16T00:00:00Z",
         trends: [
@@ -319,8 +327,94 @@ try {
     if (width === 1024) await page.screenshot({ path: `${SHOT_DIR}/tablet-1024-intelligence.png`, fullPage: true });
   }
 
+  step("release shell at the unfolded Fold width");
+  /* ------------------------- one-line header + rail + right panel (900px) --- */
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await page.locator('.nav [data-menu="intelligence"]').click();
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-map-point"), null, { timeout: 15000 });
+  await page.waitForTimeout(400);
+  const shell = await page.evaluate(() => {
+    const shown = selector => {
+      const node = document.querySelector(selector);
+      if (!node) return false;
+      const rect = node.getBoundingClientRect();
+      return getComputedStyle(node).display !== "none" && rect.width > 0 && rect.height > 0;
+    };
+    const sidebar = document.querySelector(".sidebar").getBoundingClientRect();
+    const header = document.querySelector("header.top").getBoundingClientRect();
+    const frame = document.querySelector(".ngi-map-frame").getBoundingClientRect();
+    const detail = document.querySelector(".ngi-map-detail").getBoundingClientRect();
+    const layout = document.querySelector(".ngi-map-layout");
+    return {
+      topModes: shown(".top-modes"),
+      viewTabs: shown(".view.active .view-tabs"),
+      sidebarWidth: Math.round(sidebar.width),
+      sidebarHeight: Math.round(sidebar.height),
+      headerHeight: Math.round(header.height),
+      mapColumns: getComputedStyle(layout).gridTemplateColumns.split(" ").filter(Boolean).length,
+      detailBesideMap: detail.left >= frame.right - 2,
+      scrollWidth: document.documentElement.scrollWidth,
+      viewport: window.innerWidth
+    };
+  });
+  if (shell.topModes || shell.viewTabs) fail("The duplicate menu layers still render at 900px: " + JSON.stringify(shell));
+  if (shell.sidebarWidth > 280 || shell.sidebarHeight < 600) fail("The left navigation is not a full-height rail at 900px: " + JSON.stringify(shell));
+  if (shell.headerHeight > 92) fail("The header is not a single line at 900px: " + JSON.stringify(shell));
+  if (shell.mapColumns !== 2 || !shell.detailBesideMap) fail("The map and the right country panel stacked at 900px: " + JSON.stringify(shell));
+  if (shell.scrollWidth > shell.viewport + 2) fail("The workspace overflows horizontally at 900px: " + JSON.stringify(shell));
+  await page.screenshot({ path: `${SHOT_DIR}/fold-900-intelligence.png`, fullPage: true });
+
+  step("map callout selects its market");
+  const callout = page.locator("#global-intelligence-root .ngi-map-callout").first();
+  const calloutCountry = await callout.getAttribute("data-map-country");
+  if (!calloutCountry) fail("Map callout cards carry no market code");
+  await callout.click();
+  await page.waitForFunction(code => {
+    const heading = document.querySelector("#global-intelligence-root .ngi-map-detail-head strong");
+    return Boolean(heading) && document.querySelector(`.ngi-country-shape.is-selected[data-map-country="${code}"]`);
+  }, calloutCountry, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOT_DIR}/fold-900-country-selected.png`, fullPage: true });
+
+  step("centred loading overlay");
+  await page.evaluate(() => { window.__nexusReleaseLoadingProbe = fetch("/api/__test-loading?delay=650"); });
+  const overlay = page.locator("#nexus-network-loading");
+  await overlay.waitFor({ state: "visible" });
+  const overlayState = await page.evaluate(() => {
+    const node = document.querySelector("#nexus-network-loading");
+    const card = node.querySelector(".nexus-loading-card").getBoundingClientRect();
+    return {
+      spinner: Boolean(node.querySelector(".nexus-loading-spinner")),
+      centerX: card.left + card.width / 2,
+      centerY: card.top + card.height / 2,
+      width: window.innerWidth,
+      height: window.innerHeight
+    };
+  });
+  if (!overlayState.spinner) fail("The loading overlay has no spinner");
+  if (Math.abs(overlayState.centerX - overlayState.width / 2) > 24 || Math.abs(overlayState.centerY - overlayState.height / 2) > 24) {
+    fail("The loading overlay is not centred in the window: " + JSON.stringify(overlayState));
+  }
+  await page.screenshot({ path: `${SHOT_DIR}/loading-overlay.png` });
+  await page.evaluate(() => window.__nexusReleaseLoadingProbe);
+  await overlay.waitFor({ state: "hidden" });
+
+  step("cached reload");
+  const requestsBeforeReload = { overview: overviewRequests, intelligence: intelligenceRequests };
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".nav [data-menu]");
+  await page.waitForFunction(() => document.querySelector("#notice")?.textContent.includes("저장된 화면 데이터로 즉시 표시했습니다"), null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 15000 });
+  const requestsAfterReload = { overview: overviewRequests, intelligence: intelligenceRequests };
+  if (requestsAfterReload.overview !== requestsBeforeReload.overview || requestsAfterReload.intelligence !== requestsBeforeReload.intelligence) {
+    fail("A reload inside the 5-minute cache window re-queried the server: " + JSON.stringify({ requestsBeforeReload, requestsAfterReload }));
+  }
+  await page.screenshot({ path: `${SHOT_DIR}/fold-900-cached-reload.png`, fullPage: true });
+
   Object.assign(result, {
     result: "passed",
+    cachedReload: "passed",
+    releaseShell900: shell,
     coreMenus: menuOrder.map(item => item[0]),
     legacyViewsKept: navViews.length,
     themes: themeNames,
