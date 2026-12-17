@@ -702,7 +702,9 @@
       const width = Math.max(0, Math.min(100, count / maxCategorySignals * 100));
       return `<div class="ngi-category"><div class="ngi-category-top"><strong>${esc(item.category === "Unclassified" ? "미분류" : item.category)}</strong><span>${countLabel(count, "개 신호")} · ${countLabel(item.market_count, "개 시장")}</span></div><div class="ngi-category-track"><i style="width:${width.toFixed(1)}%"></i></div></div>`;
     }).join("");
-    const detailSummaryMeta = `${esc(tr("패널"))} ${number(8)} · ${countLabel(trends.length, "개 신호")} · ${countLabel(categories.length, "개 카테고리")} · ${countLabel(sourceEntries.length, "개 출처")}`;
+    /* The summary reports measured counts only, so the collapsed row never claims a
+       panel number that the response did not produce. */
+    const detailSummaryMeta = `${countLabel(trends.length, "개 신호")} · ${countLabel(categories.length, "개 카테고리")} · ${countLabel(sourceEntries.length, "개 출처")}`;
     const categorySection = categoryRows
       ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}" data-i18n-aria-label="카테고리별 신호 분포"><div class="ngi-section-head"><div><span class="ngi-kicker" data-i18n="콘텐츠 카테고리 분포">${esc(tr("콘텐츠 카테고리 분포"))}</span><h3 data-i18n="카테고리별 신호 분포">${esc(tr("카테고리별 신호 분포"))}</h3></div><span>${esc(tr("상위"))} ${countLabel(Math.min(8, categories.length), "개 카테고리")}</span></div><div class="ngi-category-grid">${categoryRows}</div></section>`
       : compactStateLine("카테고리별 신호 분포", "집계된 카테고리 신호가 없습니다");
