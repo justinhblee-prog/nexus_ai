@@ -381,7 +381,9 @@
       const offsetY = index % 2 ? 14 : -66;
       const elbowX = offsetX > 0 ? offsetX - 10 : offsetX + width + 10;
       const elbowY = offsetY > 0 ? offsetY : offsetY + 38;
-      return `<g class="ngi-map-callout" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})" aria-hidden="true"><path class="ngi-callout-leader" d="M0 0L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}"/><g transform="translate(${offsetX.toFixed(1)} ${offsetY})"><rect width="${width}" height="38" rx="10"></rect><text class="ngi-callout-flag" x="11" y="25">${flagEmoji(point.code)}</text><text class="ngi-callout-name" x="34" y="16">${esc(point.name)}</text><text class="ngi-callout-meta" x="34" y="29">${esc(statusText)} · ${esc(timeLabel)}</text></g></g>`;
+      // The callout card is also a map control: pressing it selects its market in
+      // the right-hand analysis panel instead of swallowing the click.
+      return `<g class="ngi-map-callout" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} · ${esc(tr("시장 분석 보기"))}"><path class="ngi-callout-leader" d="M0 0L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}"/><g transform="translate(${offsetX.toFixed(1)} ${offsetY})"><rect width="${width}" height="38" rx="10"></rect><text class="ngi-callout-flag" x="11" y="25">${flagEmoji(point.code)}</text><text class="ngi-callout-name" x="34" y="16">${esc(point.name)}</text><text class="ngi-callout-meta" x="34" y="29">${esc(statusText)} · ${esc(timeLabel)}</text></g></g>`;
     }).join("");
     const estimatedRoutePairs = [];
     crossMarket.slice(0, 4).forEach((item) => {
@@ -496,7 +498,7 @@
         <g class="ngi-country-shapes" fill-rule="evenodd">${countryShapes}</g>
         <g class="ngi-map-hubs" aria-hidden="true">${calloutMarkets.map((point) => `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="34" fill="url(#ngi-map-hub-glow)"/>`).join("")}</g>
         <g class="ngi-map-estimated-routes" data-map-estimated-routes aria-hidden="true">${estimatedRoutesMarkup}</g>
-        <g class="ngi-map-callouts" aria-hidden="true">${calloutMarkup}</g>
+        <g class="ngi-map-callouts">${calloutMarkup}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes></g>
         <text class="ngi-map-label" x="115" y="275">${esc(tr("아메리카"))}</text><text class="ngi-map-label" x="475" y="55">${esc(tr("유럽·아프리카"))}</text><text class="ngi-map-label" x="770" y="300">${esc(tr("아시아·태평양"))}</text>
       </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div>${mapBubbleMarkup}${routeLegendMarkup}</div>
@@ -1196,7 +1198,30 @@
     });
   }
 
-  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null }) {
+  /* One loaded intelligence snapshot is reused for 5 minutes so returning to the
+     dashboard renders instantly instead of re-querying every collector source.
+     A country selection is a deliberate user request and stays uncached; the
+     header refresh button forces a fresh server snapshot. */
+  const INTELLIGENCE_CACHE_TTL_MS = 5 * 60 * 1000;
+  const INTELLIGENCE_CACHE_MAX_CHARS = 1500000;
+  const intelligenceCacheKey = (workspaceId) => "nexus-intelligence-snapshot:v1:" + workspaceId;
+  const readIntelligenceCache = (workspaceId) => {
+    try {
+      const raw = window.sessionStorage.getItem(intelligenceCacheKey(workspaceId));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.payload || Date.now() - Number(parsed.savedAt || 0) > INTELLIGENCE_CACHE_TTL_MS) return null;
+      return parsed;
+    } catch (_) { return null; }
+  };
+  const writeIntelligenceCache = (workspaceId, payload) => {
+    try {
+      const serialized = JSON.stringify({ savedAt: Date.now(), payload });
+      if (serialized.length <= INTELLIGENCE_CACHE_MAX_CHARS) window.sessionStorage.setItem(intelligenceCacheKey(workspaceId), serialized);
+    } catch (_) { /* storage full or disabled: keep the live response only */ }
+  };
+
+  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null, forceRefresh = false }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     const baseUrl = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
     const selectTrend = (trend) => {
@@ -1205,10 +1230,16 @@
     };
     let requestSequence = 0;
     let currentRegion = "", currentData = null;
+    let cacheBypassed = Boolean(forceRefresh);
     const fetchIntelligence = async (region) => {
       const url = new URL(baseUrl, window.location.origin);
       if (region) url.searchParams.set("region", region);
       if (sampleData && typeof sampleData === "object") return sampleData;
+      if (!region && !cacheBypassed) {
+        const cached = readIntelligenceCache(workspaceId);
+        if (cached && Array.isArray(cached.payload?.trends)) return cached.payload;
+      }
+      cacheBypassed = false;
       const response = await fetch(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });
       if (!response.ok) {
         let message = "Intelligence API returned " + response.status;
@@ -1220,7 +1251,9 @@
         } catch (_) {}
         throw new Error(message);
       }
-      return response.json();
+      const payload = await response.json();
+      if (!region) writeIntelligenceCache(workspaceId, payload);
+      return payload;
     };
     const load = async (region = "", options = {}) => {
       const normalizedRegion = String(region || "").trim().toUpperCase();
@@ -1392,7 +1425,7 @@
         throw error;
       }
     };
-    root.__nexusRefreshIntelligence = () => load(currentRegion, { initial: false });
+    root.__nexusRefreshIntelligence = () => { cacheBypassed = true; try { window.sessionStorage.removeItem(intelligenceCacheKey(workspaceId)); } catch (_) {} return load(currentRegion, { initial: false }); };
     root.addEventListener("click", async (event) => {
       const button = event.target.closest("[data-naver-datalab]");
       if (!button || button.disabled) return;
@@ -1511,7 +1544,9 @@
         const label = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code));
         const title = node.querySelector("title");
         if (title && label) title.textContent = label;
-        if (node.hasAttribute("aria-label") && label) node.setAttribute("aria-label", label);
+        if (node.hasAttribute("aria-label") && label) {
+          node.setAttribute("aria-label", node.classList.contains("ngi-map-callout") ? label + " · " + (window.NEXUS_I18N?.translate?.("시장 분석 보기") || "시장 분석 보기") : label);
+        }
       });
       if (currentData) {
         const detached = document.createElement("div");

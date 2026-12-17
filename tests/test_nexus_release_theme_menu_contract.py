@@ -77,6 +77,49 @@ class ReleaseThemeMenuContract(unittest.TestCase):
         self.assertIn(":root[data-layout] .top-modes{order:3;flex:1 1 100%;width:100%;justify-content:flex-start;justify-self:auto}", self.html)
         self.assertIn(":root[data-layout] .top-title{flex:0 1 auto;max-width:210px}", self.html)
 
+    # ------------------------------------------------- release shell (3-layer fix)
+    def test_one_line_header_hides_the_duplicated_menu_layers(self):
+        """The retired mode row and the per-view tab strip must never render again."""
+        self.assertIn(":root[data-layout] .top-modes{display:none!important}", self.html)
+        self.assertIn(":root[data-layout] .view-tabs{display:none!important}", self.html)
+        self.assertIn(":root[data-layout] .top{flex-wrap:nowrap!important", self.html)
+        self.assertIn(":root[data-layout] .top-title{display:grid!important", self.html)
+
+    def test_left_rail_and_right_country_panel_survive_the_unfolded_fold_width(self):
+        self.assertIn("@media(min-width:761px){", self.html)
+        self.assertIn(':root[data-layout="intelligence"] .app{grid-template-columns:236px minmax(0,1fr)!important', self.html)
+        self.assertIn(":root[data-layout=\"intelligence\"] .sidebar{grid-column:1!important;grid-row:1/span 2!important", self.html)
+        self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(252px,32%)!important", self.html)
+        self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-detail{height:auto!important", self.html)
+
+    # ------------------------------------------------------ reuse cache + loader
+    def test_workspace_snapshot_is_reused_before_it_expires(self):
+        for marker in (
+            "nexus-workspace-data:v1:",
+            "WORKPSACE_CACHE_TTL_MS=5*60*1000",
+            "WORKSPACE_CACHE_MAX_CHARS=1500000",
+            "readWorkspaceDataCache",
+            "writeWorkspaceDataCache(data)",
+            "hydrateWorkspaceCache",
+            "if(!(await hydrateWorkspaceCache()))await load();",
+        ):
+            self.assertIn(marker, self.html)
+        # every write action still reads the server again
+        self.assertIn("$('refresh').onclick=load;", self.html)
+        self.assertIn("function go(name){", self.html)
+
+    def test_repeat_visits_do_not_refetch_governance_or_accounts(self):
+        self.assertIn("if(!force&&cacheKey===approvalGovernanceCacheKey&&Date.now()-approvalGovernanceCacheAt<60000)return", self.html)
+        self.assertIn("if(!force&&workspaceId===socialAccountsCacheKey&&Date.now()-socialAccountsCacheAt<60000", self.html)
+
+    def test_centred_loading_overlay_replaces_the_thin_top_strip(self):
+        self.assertIn('id="nexus-network-loading"', self.html)
+        self.assertIn('class="nexus-loading-card"', self.html)
+        self.assertIn('class="nexus-loading-spinner"', self.html)
+        self.assertIn("@keyframes nexus-overlay-spin", self.html)
+        self.assertIn("#nexus-network-loading{justify-content:center!important;align-items:center!important;inset:0!important", self.html)
+        self.assertIn("@media(prefers-reduced-motion:reduce){#nexus-network-loading .nexus-loading-spinner{animation:none", self.html)
+
     # ------------------------------------------------------------- AI Studio
     def test_ai_studio_bridge_module_contract(self):
         for marker in (

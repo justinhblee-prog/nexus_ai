@@ -61,3 +61,8 @@ backups/
 
 # Local Graphify knowledge graph and visual report
 graphify-out/
+
+# Local Playwright smoke output
+artifacts/
+screenshots/
+.tmp/
