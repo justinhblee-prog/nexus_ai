@@ -21,6 +21,11 @@ const equal = (actual, expected, label) => {
 
 /* URL normalisation rejects anything that is not a plain http(s) address. */
 equal(bridge.normalizeBaseUrl("http://127.0.0.1:8000/"), "http://127.0.0.1:8000", "trailing slash");
+/* Recommended targets: the deployed Render API is the default, local stays a preset. */
+equal(bridge.LIVE_BASE_URL, "https://ai-studio-api-qokk.onrender.com", "live base url");
+equal(bridge.LOCAL_BASE_URL, "http://127.0.0.1:8000", "local base url");
+equal(bridge.DEFAULT_BASE_URL, bridge.LIVE_BASE_URL, "default base url is the live server");
+equal(bridge.RECOMMENDED_BASE_URLS.map(item => item.url), [bridge.LIVE_BASE_URL, bridge.LOCAL_BASE_URL], "recommended url presets");
 equal(bridge.normalizeBaseUrl("https://studio.example.com/api/"), "https://studio.example.com/api", "path prefix");
 equal(bridge.normalizeBaseUrl("javascript:alert(1)"), "", "javascript scheme rejected");
 equal(bridge.normalizeBaseUrl("ftp://example.com"), "", "ftp scheme rejected");
@@ -107,7 +112,7 @@ const makeStorage = () => {
 };
 const local = makeStorage();
 const session = makeStorage();
-equal(bridge.readConfig({ localStorage: local, sessionStorage: session }), { baseUrl: "http://127.0.0.1:8000", token: "" }, "default config");
+equal(bridge.readConfig({ localStorage: local, sessionStorage: session }), { baseUrl: "https://ai-studio-api-qokk.onrender.com", token: "" }, "default config");
 bridge.writeConfig({ baseUrl: "https://studio.example.com/", token: "secret-token" }, { localStorage: local, sessionStorage: session });
 assert(!JSON.stringify(local.dump()).includes("secret-token"), "token must not be written to localStorage");
 equal(bridge.readConfig({ localStorage: local, sessionStorage: session }), { baseUrl: "https://studio.example.com", token: "secret-token" }, "round trip");
@@ -115,7 +120,10 @@ threw = false;
 try { bridge.writeConfig({ baseUrl: "javascript:alert(1)" }, { localStorage: local, sessionStorage: session }); } catch (_) { threw = true; }
 assert(threw, "invalid base url must be refused when saving");
 bridge.clearConfig({ localStorage: local, sessionStorage: session });
-equal(bridge.readConfig({ localStorage: local, sessionStorage: session }), { baseUrl: "http://127.0.0.1:8000", token: "" }, "clear resets to default");
+equal(bridge.readConfig({ localStorage: local, sessionStorage: session }), { baseUrl: "https://ai-studio-api-qokk.onrender.com", token: "" }, "clear resets to default");
+bridge.writeConfig({ baseUrl: bridge.LOCAL_BASE_URL }, { localStorage: local, sessionStorage: session });
+equal(bridge.readConfig({ localStorage: local, sessionStorage: session }).baseUrl, "http://127.0.0.1:8000", "local preset can still be saved");
+bridge.clearConfig({ localStorage: local, sessionStorage: session });
 
 /* Health check: /health first, /api/health fallback, honest failure. */
 const calls = [];
@@ -149,7 +157,8 @@ assert(samples.length === 3 && samples.every(asset => asset.sample === true), "s
 
 console.log(JSON.stringify({
   result: "passed",
-  checks: 34,
+  checks: 39,
   healthOrder: bridge.HEALTH_PATHS,
+  defaultBaseUrl: bridge.DEFAULT_BASE_URL,
   generationFields: Object.keys(body)
 }, null, 2));

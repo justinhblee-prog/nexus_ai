@@ -35,6 +35,25 @@
   };
   var SCRIPT_LABELS = /^(hook|body|payoff|opening|intro|outro|scene|장면|도입|본문|마무리)\s*[:：]?$/i;
 
+  /* Affiliate (제휴) monetisation: the platform fixes the Fair Trade Commission
+   * disclosure sentence so every export carries the exact wording at the top
+   * and the bottom of the post. "custom" lets the operator type their own. */
+  var AFFILIATE_PLATFORMS = {
+    none: { label: '없음', disclosure: '' },
+    coupang: {
+      label: '쿠팡 파트너스',
+      disclosure: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
+    },
+    musinsa: {
+      label: '무신사 큐레이터',
+      disclosure: '이 포스팅은 무신사 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
+    },
+    custom: { label: '직접 입력', disclosure: '' }
+  };
+  var AFFILIATE_PLATFORM_ORDER = ['none', 'coupang', 'musinsa', 'custom'];
+  var DEFAULT_CUSTOM_DISCLOSURE = '이 포스팅은 제휴 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+  var MAX_DISCLOSURE_LENGTH = 200;
+
   function clean(value) {
     return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
   }
@@ -92,6 +111,58 @@
       .split(/[\s,·/|()[\]{}"'“”‘’:;.!?~-]+/)
       .map(function (word) { return word.replace(/^#+/, '').trim(); })
       .filter(function (word) { return Array.from(word).length >= 2; });
+  }
+
+  /* Only plain http(s) links survive: a javascript: or data: value is never
+   * placed into an exported anchor or markdown link. */
+  function safeAffiliateUrl(value) {
+    var text = clean(value);
+    if (!text) return '';
+    if (!/^https?:\/\/[^\s<>"'`]+$/i.test(text)) return '';
+    if (/^https?:\/\/[^/?#]*@/i.test(text)) return '';
+    if (typeof URL !== 'function') return text;
+    try {
+      var url = new URL(text);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+      if (url.username || url.password) return '';
+      return url.toString();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function validateAffiliateUrl(value) {
+    var text = clean(value);
+    if (!text) return '';
+    return safeAffiliateUrl(text) ? '' : '제휴 링크 URL은 http:// 또는 https:// 주소여야 합니다.';
+  }
+
+  function normalizeAffiliate(input) {
+    var source = input || {};
+    var platform = clean(source.platform).toLowerCase();
+    if (!AFFILIATE_PLATFORMS[platform]) platform = 'none';
+    var preset = AFFILIATE_PLATFORMS[platform];
+    var label = preset.label;
+    var disclosure = '';
+    if (platform === 'custom') {
+      label = truncate(clean(source.custom_label) || '직접 입력 제휴', 40);
+      disclosure = truncate(clean(source.custom_disclosure) || DEFAULT_CUSTOM_DISCLOSURE, MAX_DISCLOSURE_LENGTH);
+    } else if (platform !== 'none') {
+      disclosure = preset.disclosure;
+    }
+    var url = platform === 'none' ? '' : safeAffiliateUrl(source.url);
+    return {
+      platform: platform,
+      label: label,
+      url: url,
+      disclosure: disclosure,
+      active: platform !== 'none',
+      placements: disclosure ? ['top', 'bottom'] : []
+    };
+  }
+
+  function disclosureFor(platform, customDisclosure, customLabel) {
+    return normalizeAffiliate({ platform: platform, custom_disclosure: customDisclosure, custom_label: customLabel }).disclosure;
   }
 
   function categoryLabel(category) {
@@ -259,6 +330,15 @@
     var sections = buildBody(source);
     var titles = buildTitles(source, keywords);
     var descriptionSource = sections[0].paragraphs.join(' ') || topic;
+    var affiliate = normalizeAffiliate(source.affiliate);
+    var seoNotes = [
+      '제목은 ' + MAX_TITLE_LENGTH + '자 이내로 유지하고 핵심 키워드를 앞쪽에 둡니다.',
+      '소제목마다 이미지 1장과 대체 텍스트를 넣으면 네이버 이미지 검색 유입에 유리합니다.',
+      '같은 문단에 키워드를 반복하기보다 소제목·첫 문단·해시태그에 나눠 배치합니다.'
+    ];
+    if (affiliate.disclosure) {
+      seoNotes.push('제휴 대가성 고지 문구를 글 상단과 하단에 모두 넣어 공정위 표시광고 기준을 지킵니다.');
+    }
     return {
       generator: 'NEXUS Naver Blog SEO package',
       topic: topic,
@@ -274,18 +354,20 @@
       sections: sections,
       hashtags: buildHashtags(source, keywords),
       image_plan: buildImagePlan(sections, source),
-      seo_notes: [
-        '제목은 ' + MAX_TITLE_LENGTH + '자 이내로 유지하고 핵심 키워드를 앞쪽에 둡니다.',
-        '소제목마다 이미지 1장과 대체 텍스트를 넣으면 네이버 이미지 검색 유입에 유리합니다.',
-        '같은 문단에 키워드를 반복하기보다 소제목·첫 문단·해시태그에 나눠 배치합니다.'
-      ]
+      affiliate: affiliate,
+      seo_notes: seoNotes
     };
   }
 
   function toMarkdown(pkg) {
     var lines = [];
+    var affiliate = pkg.affiliate || normalizeAffiliate(null);
     lines.push('# ' + (pkg.titles[0] ? pkg.titles[0].text : pkg.topic));
     lines.push('');
+    if (affiliate.disclosure) {
+      lines.push(affiliate.disclosure);
+      lines.push('');
+    }
     if (pkg.meta_description) {
       lines.push('> ' + pkg.meta_description);
       lines.push('');
@@ -307,6 +389,14 @@
     });
     lines.push('---');
     lines.push('');
+    if (affiliate.url) {
+      lines.push('제휴 링크: ' + affiliate.url);
+      lines.push('');
+    }
+    if (affiliate.disclosure) {
+      lines.push(affiliate.disclosure);
+      lines.push('');
+    }
     lines.push((pkg.hashtags || []).join(' '));
     return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
@@ -319,8 +409,10 @@
 
   function toHtml(pkg) {
     var html = [];
+    var affiliate = pkg.affiliate || normalizeAffiliate(null);
     html.push('<article class="naver-blog-post">');
     html.push('  <h1>' + escapeHtml(pkg.titles[0] ? pkg.titles[0].text : pkg.topic) + '</h1>');
+    if (affiliate.disclosure) html.push('  <p class="affiliate-disclosure" data-placement="top">' + escapeHtml(affiliate.disclosure) + '</p>');
     if (pkg.meta_description) html.push('  <p class="summary">' + escapeHtml(pkg.meta_description) + '</p>');
     (pkg.sections || []).forEach(function (section) {
       html.push('  <section>');
@@ -337,6 +429,10 @@
       }
       html.push('  </section>');
     });
+    if (affiliate.url) {
+      html.push('  <p class="affiliate-link">제휴 링크: <a href="' + escapeHtml(affiliate.url) + '" rel="sponsored nofollow noopener" target="_blank">' + escapeHtml(affiliate.label) + ' 제휴 링크</a></p>');
+    }
+    if (affiliate.disclosure) html.push('  <p class="affiliate-disclosure" data-placement="bottom">' + escapeHtml(affiliate.disclosure) + '</p>');
     html.push('  <p class="hashtags">' + (pkg.hashtags || []).map(escapeHtml).join(' ') + '</p>');
     html.push('</article>');
     return html.join('\n') + '\n';
@@ -344,12 +440,16 @@
 
   function toPlainText(pkg) {
     var blocks = [];
+    var affiliate = pkg.affiliate || normalizeAffiliate(null);
     blocks.push(pkg.titles[0] ? pkg.titles[0].text : pkg.topic);
+    if (affiliate.disclosure) blocks.push(affiliate.disclosure);
     if (pkg.meta_description) blocks.push(pkg.meta_description);
     (pkg.sections || []).forEach(function (section) {
       blocks.push(section.heading);
       (section.paragraphs || []).forEach(function (paragraph) { blocks.push(paragraph); });
     });
+    if (affiliate.url) blocks.push('제휴 링크: ' + affiliate.url);
+    if (affiliate.disclosure) blocks.push(affiliate.disclosure);
     blocks.push((pkg.hashtags || []).join(' '));
     return blocks.filter(Boolean).join('\n\n') + '\n';
   }
@@ -358,6 +458,12 @@
     MAX_TITLE_LENGTH: MAX_TITLE_LENGTH,
     MAX_HASHTAGS: MAX_HASHTAGS,
     MIN_HASHTAGS: MIN_HASHTAGS,
+    AFFILIATE_PLATFORMS: AFFILIATE_PLATFORMS,
+    AFFILIATE_PLATFORM_ORDER: AFFILIATE_PLATFORM_ORDER.slice(),
+    DEFAULT_CUSTOM_DISCLOSURE: DEFAULT_CUSTOM_DISCLOSURE,
+    validateAffiliateUrl: validateAffiliateUrl,
+    normalizeAffiliate: normalizeAffiliate,
+    disclosureFor: disclosureFor,
     build: build,
     toMarkdown: toMarkdown,
     toHtml: toHtml,

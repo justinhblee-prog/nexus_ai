@@ -132,7 +132,10 @@ class ReleaseThemeMenuContract(unittest.TestCase):
     def test_ai_studio_bridge_module_contract(self):
         for marker in (
             "global.NEXUS_AI_STUDIO",
-            "var DEFAULT_BASE_URL = 'http://127.0.0.1:8000'",
+            "var LIVE_BASE_URL = 'https://ai-studio-api-qokk.onrender.com'",
+            "var LOCAL_BASE_URL = 'http://127.0.0.1:8000'",
+            "var DEFAULT_BASE_URL = LIVE_BASE_URL",
+            "RECOMMENDED_BASE_URLS",
             "var HEALTH_PATHS = ['/health', '/api/health']",
             "'/v1/assets'",
             "'/v1/generation-jobs'",
@@ -151,6 +154,7 @@ class ReleaseThemeMenuContract(unittest.TestCase):
             'id="ai-studio-panel"', 'id="ai-studio-workspace"', 'id="ai-studio-model-url"',
             'id="ai-studio-garment-url"', 'id="ai-studio-generate"', 'id="ai-studio-assets"',
             'id="ai-studio-jobs"', 'id="ai-studio-sample"', 'id="ai-studio-bridge-state"',
+            'data-ai-studio-preset="live"', 'data-ai-studio-preset="local"',
         ):
             self.assertIn(element, self.html)
         self.assertIn("async function testAiStudioConnection(", self.html)
@@ -178,6 +182,14 @@ class ReleaseThemeMenuContract(unittest.TestCase):
             "function toPlainText(",
             "hashtags",
             "image_plan",
+            "var AFFILIATE_PLATFORMS = {",
+            "'이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'",
+            "'이 포스팅은 무신사 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'",
+            "function normalizeAffiliate(",
+            "function validateAffiliateUrl(",
+            "function disclosureFor(",
+            "affiliate-disclosure",
+            "rel=\"sponsored nofollow noopener\"",
         ):
             self.assertIn(marker, self.naver)
         self.assertIn('<script src="/frontend/naver-blog-package.js"></script>', self.html)
@@ -188,9 +200,18 @@ class ReleaseThemeMenuContract(unittest.TestCase):
             'id="naver-blog-copy"', 'id="naver-blog-markdown"', 'id="naver-blog-html"',
             'id="naver-blog-export"', 'id="naver-blog-export-copy"',
             'id="naver-blog-export-markdown"', 'id="naver-blog-export-html"',
+            'id="naver-blog-affiliate-platform"', 'id="naver-blog-affiliate-url"',
+            'id="naver-blog-affiliate-custom"', 'id="naver-blog-affiliate-custom-field"',
+            'id="naver-blog-affiliate-preview"',
+            'id="naver-blog-disclosure-copy"', 'id="naver-blog-export-disclosure-copy"',
+            '<option value="none">없음</option><option value="coupang">쿠팡 파트너스</option>'
+            '<option value="musinsa">무신사 큐레이터</option><option value="custom">직접 입력</option>',
         ):
             self.assertIn(element, self.html)
-        self.assertIn("function generateNaverBlogPackage(){", self.html)
+        self.assertIn("function generateNaverBlogPackage(options){", self.html)
+        self.assertIn("function naverAffiliateInput(){", self.html)
+        self.assertIn("function refreshNaverAffiliatePreview(){", self.html)
+        self.assertIn("async function copyNaverDisclosure(){", self.html)
         self.assertIn("async function copyTextToClipboard(", self.html)
         self.assertIn("function downloadNaverBlogPackage(kind){", self.html)
         # export must stay a download/copy action, never an automatic publish
@@ -201,6 +222,7 @@ class ReleaseThemeMenuContract(unittest.TestCase):
         self.assertIn("selectedTrendContext", self.html)
         self.assertIn("$('studio-script')?.value", self.html)
         self.assertIn("aiStudioState.assets", self.html)
+        self.assertIn("affiliate:naverAffiliateInput()", self.html)
 
     def test_no_workflow_file_reference_was_added(self):
         self.assertFalse(re.search(r"\.github/workflows", self.html))
