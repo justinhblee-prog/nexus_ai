@@ -2264,6 +2264,15 @@ body{ text-rendering:optimizeLegibility; }
   :root[data-layout="intelligence"] .user-actions .user{display:none}
   #header-layout{max-width:128px!important;font-size:11px!important}
   #header-locale{max-width:106px!important;min-width:0!important;font-size:11px!important}
+  /* Phone guard: no element may push the page sideways (font metrics differ
+     between devices), so the shell clips instead of scrolling horizontally. */
+  :root[data-layout] .app{overflow-x:clip}
+  :root[data-layout] .main{overflow-x:clip;max-width:100%}
+  :root[data-layout] .top{max-width:100%;min-width:0}
+  :root[data-layout] .top-title{flex:1 1 auto;min-width:0;max-width:100%}
+  :root[data-layout] .user-actions{max-width:100%}
+  #header-layout,#header-locale{min-width:0!important;max-width:34vw!important}
+  #workspace-choice,.market-filter select,.toolbar select{max-width:100%!important}
 }
 /* Centred loading overlay: shown only while a real data request is running. */
 #nexus-network-loading{justify-content:center!important;align-items:center!important;inset:0!important;height:auto!important;padding:0!important;background:color-mix(in srgb,var(--bg) 62%,transparent)!important;backdrop-filter:blur(3px);border:0!important}
