@@ -1914,4 +1914,22 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
  dictionaries.ja["사람의 최종 승인 필수"] = "人の最終承認が必須";
  dictionaries.en["워크스페이스 소유자 · 관리자"] = "Workspace owner · admin";
  dictionaries.ja["워크스페이스 소유자 · 관리자"] = "ワークスペース所有者・管理者";
+  /* 2026-12-17 command-centre pass: the first-screen quick actions and the
+     collapsed intelligence detail drawer. */
+  dictionaries.en["빠른 실행"] = "Quick actions"; dictionaries.ja["빠른 실행"] = "クイック実行";
+  dictionaries.en["다음 작업"] = "Next actions"; dictionaries.ja["다음 작업"] = "次の作業";
+  dictionaries.en["AI 스튜디오에서 제작"] = "Create in AI Studio"; dictionaries.ja["AI 스튜디오에서 제작"] = "AIスタジオで制作";
+  dictionaries.en["최종 검토 승인"] = "Final review approval"; dictionaries.ja["최종 검토 승인"] = "最終レビュー承認";
+  dictionaries.en["국가별 탐색"] = "Market explorer"; dictionaries.ja["국가별 탐색"] = "国別探索";
+  dictionaries.en["성과 분석"] = "Performance analysis"; dictionaries.ja["성과 분석"] = "成果分析";
+  dictionaries.en["상세 분석 펼치기"] = "Open detailed analysis"; dictionaries.ja["상세 분석 펼치기"] = "詳細分析を開く";
+  dictionaries.en["선택한 시장과 트렌드는 제작·승인 흐름으로 이어집니다."] = "The selected market and trend continue into the production and approval flow."; dictionaries.ja["선택한 시장과 트렌드는 제작·승인 흐름으로 이어집니다."] = "選択した市場とトレンドは制作・承認フローにつながります。";
+  dictionaries.en["인텔리전스 상세 분석"] = "Intelligence detail"; dictionaries.ja["인텔리전스 상세 분석"] = "インテリジェンス詳細分析";
+  dictionaries.en["인텔리전스 상세 분석 펼치기"] = "Open the intelligence detail analysis"; dictionaries.ja["인텔리전스 상세 분석 펼치기"] = "インテリジェンス詳細分析を開く";
+  dictionaries.en["키워드·언어 분석"] = "Keyword and language analysis"; dictionaries.ja["키워드·언어 분석"] = "キーワード・言語分析";
+  dictionaries.en["시장·소스 관측"] = "Market and source observations"; dictionaries.ja["시장·소스 관측"] = "市場・データソースの観測";
+  dictionaries.en["카테고리·신호 목록"] = "Categories and signal list"; dictionaries.ja["카테고리·신호 목록"] = "カテゴリ・シグナル一覧";
+  dictionaries.en["패널"] = "panels"; dictionaries.ja["패널"] = "パネル";
+  dictionaries.en["이번 수집 기록에 등록된 소스 상태가 없습니다"] = "No source status was recorded in this collection run"; dictionaries.ja["이번 수집 기록에 등록된 소스 상태가 없습니다"] = "今回の収集記録にソース状態は登録されていません";
+  dictionaries.en["집계된 카테고리 신호가 없습니다"] = "No category signals were aggregated"; dictionaries.ja["집계된 카테고리 신호가 없습니다"] = "集計されたカテゴリシグナルはありません";
 })();
