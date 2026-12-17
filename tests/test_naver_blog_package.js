@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const source = readFileSync(new URL("../frontend/naver-blog-package.js", import.meta.url), "utf8");
-const sandbox = { globalThis: {} };
+const sandbox = { globalThis: {}, URL };
 sandbox.globalThis.globalThis = sandbox.globalThis;
 vm.createContext(sandbox);
 vm.runInContext(source, sandbox);
@@ -94,11 +94,77 @@ assert(fallback.image_plan.length >= 1, "empty input still yields image guidance
 const longTopic = lib.build({ topic: "아주 긴 주제 ".repeat(10), script: "본문입니다." });
 assert(longTopic.titles.every(item => Array.from(item.text).length <= lib.MAX_TITLE_LENGTH), "long topics are truncated to the title window");
 
+/* Affiliate monetisation: platform presets, disclosure top/bottom, safe links. */
+equal(lib.AFFILIATE_PLATFORM_ORDER, ["none", "coupang", "musinsa", "custom"], "affiliate platform order");
+const coupangDisclosure = "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+const musinsaDisclosure = "이 포스팅은 무신사 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+equal(lib.AFFILIATE_PLATFORMS.coupang.disclosure, coupangDisclosure, "Coupang disclosure copy");
+equal(lib.AFFILIATE_PLATFORMS.musinsa.disclosure, musinsaDisclosure, "Musinsa disclosure copy");
+equal(lib.AFFILIATE_PLATFORMS.coupang.label, "쿠팡 파트너스", "Coupang label");
+equal(lib.AFFILIATE_PLATFORMS.musinsa.label, "무신사 큐레이터", "Musinsa label");
+assert(lib.validateAffiliateUrl("https://link.coupang.com/a/abc123") === "", "https affiliate link accepted");
+assert(lib.validateAffiliateUrl("") === "", "empty affiliate link allowed");
+assert(lib.validateAffiliateUrl("javascript:alert(1)").length > 0, "javascript link rejected");
+assert(lib.validateAffiliateUrl("not a url").length > 0, "plain text link rejected");
+
+const coupangPkg = lib.build({ ...sourceInput, affiliate: { platform: "coupang", url: "https://link.coupang.com/a/abc123" } });
+equal(coupangPkg.affiliate.platform, "coupang", "affiliate platform recorded");
+equal(coupangPkg.affiliate.disclosure, coupangDisclosure, "affiliate disclosure recorded");
+equal(coupangPkg.affiliate.placements, ["top", "bottom"], "disclosure placed top and bottom");
+equal(coupangPkg.affiliate.url, "https://link.coupang.com/a/abc123", "affiliate link recorded");
+
+const coupangMarkdown = lib.toMarkdown(coupangPkg);
+const coupangMdLines = coupangMarkdown.split("\n").filter(line => line === coupangDisclosure);
+equal(coupangMdLines.length, 2, "markdown carries the disclosure at the top and the bottom");
+assert(coupangMarkdown.indexOf(coupangDisclosure) < coupangMarkdown.indexOf("## 들어가며"), "markdown top disclosure precedes the body");
+assert(coupangMarkdown.lastIndexOf(coupangDisclosure) > coupangMarkdown.indexOf("## 마무리"), "markdown bottom disclosure follows the body");
+assert(coupangMarkdown.includes("https://link.coupang.com/a/abc123"), "markdown keeps the affiliate link");
+
+const coupangHtml = lib.toHtml(coupangPkg);
+assert(coupangHtml.includes('<p class="affiliate-disclosure" data-placement="top">' + coupangDisclosure + '</p>'), "HTML top disclosure");
+assert(coupangHtml.includes('<p class="affiliate-disclosure" data-placement="bottom">' + coupangDisclosure + '</p>'), "HTML bottom disclosure");
+assert(coupangHtml.includes('href="https://link.coupang.com/a/abc123"'), "HTML keeps the affiliate link");
+assert(coupangHtml.includes('rel="sponsored nofollow noopener"'), "affiliate link is marked as sponsored");
+assert(coupangHtml.indexOf('data-placement="top"') < coupangHtml.indexOf("<h2>"), "HTML top disclosure precedes sections");
+assert(coupangHtml.indexOf('data-placement="bottom"') > coupangHtml.lastIndexOf("</section>"), "HTML bottom disclosure follows sections");
+
+const coupangPlain = lib.toPlainText(coupangPkg);
+equal(coupangPlain.split(coupangDisclosure).length - 1, 2, "plain text carries the disclosure twice");
+assert(coupangPlain.includes("제휴 링크: https://link.coupang.com/a/abc123"), "plain text keeps the link");
+assert(coupangPlain.indexOf(coupangDisclosure) < coupangPlain.indexOf("들어가며"), "plain text disclosure sits at the top");
+assert(coupangPlain.lastIndexOf(coupangDisclosure) > coupangPlain.indexOf("마무리"), "plain text disclosure sits at the bottom");
+assert(coupangPkg.seo_notes.some(note => /제휴 대가성 고지/.test(note)), "SEO checklist mentions the disclosure");
+
+const musinsaPkg = lib.build({ ...sourceInput, affiliate: { platform: "musinsa", url: "https://curator.musinsa.com/link/xyz" } });
+equal(musinsaPkg.affiliate.disclosure, musinsaDisclosure, "Musinsa disclosure inserted");
+assert(lib.toMarkdown(musinsaPkg).includes(musinsaDisclosure), "Musinsa disclosure reaches the export");
+
+const customPkg = lib.build({ ...sourceInput, affiliate: { platform: "custom", custom_disclosure: "<b>내가 받는 수수료</b> 고지", url: "javascript:alert(1)" } });
+equal(customPkg.affiliate.platform, "custom", "custom platform kept");
+assert(customPkg.affiliate.disclosure.includes("내가 받는 수수료"), "custom disclosure text used");
+equal(customPkg.affiliate.url, "", "unsafe affiliate url dropped");
+const customHtml = lib.toHtml(customPkg);
+assert(!customHtml.includes("<b>내가 받는 수수료</b>"), "custom disclosure HTML is escaped");
+assert(customHtml.includes("&lt;b&gt;내가 받는 수수료&lt;/b&gt;"), "custom disclosure text is present escaped");
+
+const customDefault = lib.build({ ...sourceInput, affiliate: { platform: "custom" } });
+equal(customDefault.affiliate.disclosure, lib.DEFAULT_CUSTOM_DISCLOSURE, "custom platform falls back to the generic disclosure");
+
+const noAffiliate = lib.build({ ...sourceInput, affiliate: { platform: "none", url: "https://link.coupang.com/a/abc123" } });
+equal(noAffiliate.affiliate.active, false, "none platform is inactive");
+assert(!lib.toMarkdown(noAffiliate).includes(coupangDisclosure), "no disclosure when platform is none");
+assert(!lib.toPlainText(noAffiliate).includes("제휴 링크:"), "no affiliate link when platform is none");
+assert(!lib.build(sourceInput).affiliate.active, "package without affiliate input stays unaffiliated");
+
+equal(lib.disclosureFor("coupang"), coupangDisclosure, "disclosureFor returns the preset copy");
+equal(lib.disclosureFor("none"), "", "disclosureFor is empty for none");
+
 console.log(JSON.stringify({
   result: "passed",
-  checks: 30,
+  checks: 62,
   titles: pkg.titles.map(item => item.text),
   hashtags: pkg.hashtags.length,
   sections: pkg.sections.length,
-  imageGuides: pkg.image_plan.length
+  imageGuides: pkg.image_plan.length,
+  affiliateDisclosure: coupangPkg.affiliate.disclosure
 }, null, 2));

@@ -17,7 +17,16 @@
 
   var CONFIG_KEY = 'nexus-ai-studio-config';
   var TOKEN_KEY = 'nexus-ai-studio-token';
-  var DEFAULT_BASE_URL = 'http://127.0.0.1:8000';
+  /* The deployed AI Studio API (Render) is the default target for the NEXUS
+   * workspace; a locally running standalone server stays one preset away for
+   * development. */
+  var LIVE_BASE_URL = 'https://ai-studio-api-qokk.onrender.com';
+  var LOCAL_BASE_URL = 'http://127.0.0.1:8000';
+  var DEFAULT_BASE_URL = LIVE_BASE_URL;
+  var RECOMMENDED_BASE_URLS = [
+    { id: 'live', label: '라이브 AI Studio (Render)', url: LIVE_BASE_URL },
+    { id: 'local', label: '로컬 AI Studio 서버', url: LOCAL_BASE_URL }
+  ];
   var HEALTH_PATHS = ['/health', '/api/health'];
   var WORKSPACE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]+$/;
   var CATEGORIES = ['auto', 'tops', 'bottoms', 'one-pieces', 'outerwear', 'hat', 'bag'];
@@ -232,7 +241,10 @@
   global.NEXUS_AI_STUDIO = {
     CONFIG_KEY: CONFIG_KEY,
     TOKEN_KEY: TOKEN_KEY,
+    LIVE_BASE_URL: LIVE_BASE_URL,
+    LOCAL_BASE_URL: LOCAL_BASE_URL,
     DEFAULT_BASE_URL: DEFAULT_BASE_URL,
+    RECOMMENDED_BASE_URLS: RECOMMENDED_BASE_URLS.slice(),
     HEALTH_PATHS: HEALTH_PATHS.slice(),
     CATEGORIES: CATEGORIES.slice(),
     MODES: MODES.slice(),

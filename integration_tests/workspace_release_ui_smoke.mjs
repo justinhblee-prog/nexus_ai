@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 
 /* Release UI smoke for the 2026-12-17 workspace brief:
    - four selectable visual themes (modern-dark default) with localStorage
@@ -268,6 +268,9 @@ try {
   await page.locator("#studio-title").fill("AI 크리에이터 트렌드 정리");
   await page.locator("#studio-script").fill("Hook\nAI 크리에이터 시장이 빠르게 커지고 있습니다.\n\nBody\n국내외 크리에이터가 같은 도구를 씁니다. 편집 자동화가 핵심입니다. 숏폼 제작 비용이 절반으로 줄었습니다.\n\nPayoff\n다음 트렌드를 미리 잡는 사람이 유리합니다.");
   await page.locator("#studio-scenes").fill("장면 1 · 오프닝 / 시장 그래프\n장면 2 · 핵심 설명 / 편집 자동화 화면\n장면 3 · 결론 / CTA");
+  await page.locator("#naver-blog-affiliate-url").fill("https://link.coupang.com/a/nexus123");
+  await page.locator("#naver-blog-affiliate-platform").selectOption("coupang");
+  await page.waitForFunction(() => document.querySelector("#naver-blog-affiliate-preview-text")?.textContent.includes("쿠팡 파트너스 활동의 일환으로"));
   await page.locator("#naver-blog-generate").click();
   await page.waitForFunction(() => document.querySelectorAll("#naver-blog-result .naver-title").length >= 3);
   const packageState = await page.evaluate(() => ({
@@ -275,7 +278,10 @@ try {
     sections: [...document.querySelectorAll("#naver-blog-result .naver-section b")].map(node => node.textContent.trim()),
     hashtags: [...document.querySelectorAll("#naver-blog-result .naver-hashtag")].map(node => node.textContent.trim()),
     images: document.querySelectorAll("#naver-blog-result .naver-package-block .item").length,
-    exportTitles: document.querySelectorAll("#naver-blog-export-result .naver-title").length
+    exportTitles: document.querySelectorAll("#naver-blog-export-result .naver-title").length,
+    affiliateLine: document.querySelector("#naver-blog-result .naver-affiliate-line")?.textContent || "",
+    affiliateLink: document.querySelector("#naver-blog-result .naver-affiliate-link")?.textContent || "",
+    exportAffiliateLine: document.querySelector("#naver-blog-export-result .naver-affiliate-line")?.textContent || ""
   }));
   if (packageState.titles.length < 3) fail("Naver package did not produce three search titles");
   if (packageState.titles.some(title => Array.from(title).length > 32)) fail("Naver package title exceeded 32 characters: " + JSON.stringify(packageState.titles));
@@ -283,17 +289,49 @@ try {
   if (packageState.hashtags.length < 10 || packageState.hashtags.length > 15) fail("Naver package hashtag count is out of range: " + packageState.hashtags.length);
   if (packageState.images < 1) fail("Naver package produced no image placement guidance");
   if (packageState.exportTitles < 3) fail("Approval·distribution screen did not receive the package");
+  const coupangDisclosure = "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+  if (!packageState.affiliateLine.includes(coupangDisclosure)) fail("Coupang disclosure was not rendered in the package: " + packageState.affiliateLine);
+  if (!packageState.affiliateLine.includes("쿠팡 파트너스")) fail("Affiliate platform label missing from the package");
+  if (!packageState.affiliateLink.includes("https://link.coupang.com/a/nexus123")) fail("Affiliate link missing from the package");
+  if (!packageState.exportAffiliateLine.includes(coupangDisclosure)) fail("Approval·distribution export did not receive the affiliate disclosure");
   if (await page.locator("#naver-blog-copy").isDisabled()) fail("Copy action stayed disabled after generating the package");
+  if (await page.locator("#naver-blog-disclosure-copy").isDisabled()) fail("Disclosure copy action stayed disabled for an affiliate package");
+  if (await page.locator("#naver-blog-export-disclosure-copy").isDisabled()) fail("Distribution disclosure copy action stayed disabled");
   await page.screenshot({ path: `${SHOT_DIR}/studio-naver-blog-package.png`, fullPage: true });
 
   const markdownDownload = page.waitForEvent("download", { timeout: 10000 });
   await page.locator("#naver-blog-markdown").click();
   const markdown = await markdownDownload;
   if (!/\.md$/.test(markdown.suggestedFilename())) fail("Markdown export did not download a .md file: " + markdown.suggestedFilename());
+  const markdownText = await readFile(await markdown.path(), "utf8");
+  if (markdownText.split(coupangDisclosure).length - 1 !== 2) fail("Markdown export did not place the disclosure at the top and the bottom");
+  if (markdownText.indexOf(coupangDisclosure) > markdownText.indexOf("## 들어가며")) fail("Markdown top disclosure came after the body");
+  if (markdownText.lastIndexOf(coupangDisclosure) < markdownText.indexOf("## 마무리")) fail("Markdown bottom disclosure came before the body ended");
+  if (!markdownText.includes("제휴 링크: https://link.coupang.com/a/nexus123")) fail("Markdown export lost the affiliate link");
   const htmlDownload = page.waitForEvent("download", { timeout: 10000 });
   await page.locator("#naver-blog-html").click();
   const html = await htmlDownload;
   if (!/\.html$/.test(html.suggestedFilename())) fail("HTML export did not download a .html file: " + html.suggestedFilename());
+  const htmlText = await readFile(await html.path(), "utf8");
+  if (!htmlText.includes('<p class="affiliate-disclosure" data-placement="top">' + coupangDisclosure + '</p>')) fail("HTML export has no top disclosure");
+  if (!htmlText.includes('<p class="affiliate-disclosure" data-placement="bottom">' + coupangDisclosure + '</p>')) fail("HTML export has no bottom disclosure");
+  if (!htmlText.includes('href="https://link.coupang.com/a/nexus123"') || !htmlText.includes('rel="sponsored nofollow noopener"')) fail("HTML export lost the sponsored affiliate link");
+
+  /* Changing the affiliate platform refreshes the package without a regenerate click. */
+  await page.locator("#naver-blog-affiliate-platform").selectOption("musinsa");
+  await page.waitForFunction(() => document.querySelector("#naver-blog-result .naver-affiliate-line")?.textContent.includes("무신사 큐레이터 활동의 일환으로"));
+  await page.locator("#naver-blog-affiliate-platform").selectOption("custom");
+  await page.waitForFunction(() => !document.querySelector("#naver-blog-affiliate-custom-field").hidden);
+  await page.locator("#naver-blog-affiliate-custom").fill("이 포스팅은 제휴 활동의 일환으로 수수료를 제공받습니다.");
+  await page.locator("#naver-blog-affiliate-custom").dispatchEvent("change");
+  await page.waitForFunction(() => document.querySelector("#naver-blog-result .naver-affiliate-line")?.textContent.includes("제휴 활동의 일환으로 수수료를 제공받습니다"));
+  await page.locator("#naver-blog-affiliate-url").fill("javascript:alert(1)");
+  await page.locator("#naver-blog-affiliate-url").dispatchEvent("change");
+  const invalidStatus = await page.locator("#naver-blog-status").innerText();
+  if (!invalidStatus.includes("http:// 또는 https://")) fail("Invalid affiliate link was not refused: " + invalidStatus);
+  await page.locator("#naver-blog-affiliate-url").fill("https://link.coupang.com/a/nexus123");
+  await page.locator("#naver-blog-affiliate-platform").selectOption("coupang");
+  await page.waitForFunction(text => document.querySelector("#naver-blog-result .naver-affiliate-line")?.textContent.includes(text), coupangDisclosure);
 
   await page.locator('.nav [data-menu="approve"]').click();
   await page.screenshot({ path: `${SHOT_DIR}/approve-naver-blog-export.png`, fullPage: true });
@@ -477,7 +515,7 @@ try {
     aiStudioConnected: "passed",
     aiStudioGenerationBody: { workspace_id: aiStudioJobBody.workspace_id, category: aiStudioJobBody.category, resolution: aiStudioJobBody.resolution },
     aiStudioOfflineFallback: "passed",
-    naverPackage: { titles: packageState.titles.length, sections: packageState.sections.length, hashtags: packageState.hashtags.length, imageGuides: packageState.images },
+    naverPackage: { titles: packageState.titles.length, sections: packageState.sections.length, hashtags: packageState.hashtags.length, imageGuides: packageState.images, affiliateDisclosure: "top+bottom" },
     naverExports: ["markdown", "html"],
     responsive: responsive.map(item => item.width),
     preferencesTheme: preferencesSaveBody?.theme || null
