@@ -352,6 +352,7 @@ try {
       sidebarHeight: Math.round(sidebar.height),
       headerHeight: Math.round(header.height),
       mapColumns: getComputedStyle(layout).gridTemplateColumns.split(" ").filter(Boolean).length,
+      detailWidth: Math.round(detail.width),
       detailBesideMap: detail.left >= frame.right - 2,
       scrollWidth: document.documentElement.scrollWidth,
       viewport: window.innerWidth
@@ -362,7 +363,60 @@ try {
   if (shell.headerHeight > 92) fail("The header is not a single line at 900px: " + JSON.stringify(shell));
   if (shell.mapColumns !== 2 || !shell.detailBesideMap) fail("The map and the right country panel stacked at 900px: " + JSON.stringify(shell));
   if (shell.scrollWidth > shell.viewport + 2) fail("The workspace overflows horizontally at 900px: " + JSON.stringify(shell));
+  /* The unfolded Fold7 target: a 248-260px country rail beside the map. */
+  if (shell.detailWidth < 248 || shell.detailWidth > 260) fail("The country rail is outside the 248-260px target at 900px: " + JSON.stringify(shell));
   await page.screenshot({ path: `${SHOT_DIR}/fold-900-intelligence.png`, fullPage: true });
+
+  step("collapsed intelligence detail drawer");
+  /* --------------- the long expert panels stay collapsed until asked ----- */
+  const drawerState = await page.evaluate(() => {
+    const drawer = document.querySelector("[data-intel-drawer]");
+    const firstScreenPanels = [...document.querySelectorAll("[data-intel-drawer] [aria-label]")].map(node => node.getAttribute("aria-label"));
+    const quick = document.querySelectorAll(".ngi-quick-action").length;
+    const notice = document.querySelector("#notice");
+    return {
+      exists: Boolean(drawer),
+      open: Boolean(drawer?.open),
+      groups: [...document.querySelectorAll("[data-intel-group]")].map(node => node.dataset.intelGroup),
+      panels: firstScreenPanels,
+      hasPipeline: Boolean(document.querySelector(".ngi-pipeline")),
+      quick,
+      noticePosition: notice ? getComputedStyle(notice).position : null,
+      noticeInHeaderRow: notice ? Math.round(notice.getBoundingClientRect().height) : 0,
+      mapAboveKpis: Boolean(document.querySelector(".ngi-market-map")?.compareDocumentPosition(document.querySelector(".ngi-kpis")) & Node.DOCUMENT_POSITION_FOLLOWING)
+    };
+  });
+  if (!drawerState.exists || drawerState.open) fail("The intelligence detail drawer must exist and start collapsed: " + JSON.stringify(drawerState));
+  if (JSON.stringify(drawerState.groups) !== JSON.stringify(["keywords", "markets", "signals"])) fail("The detail drawer lost a group: " + JSON.stringify(drawerState.groups));
+  const drawerText = await page.evaluate(() => document.querySelector("[data-intel-drawer]").textContent);
+  for (const label of ["수집 소스 상태", "카테고리별 신호 분포", "국가 간 공통 관측 트렌드", "다국어 동일 주제 분석", "지역별 주요 관측", "실제 관측 키워드 분석", "수집된 트렌드 신호", "공개 피드 수집 상태"]) {
+    if (!drawerText.includes(label)) fail("A legacy detail panel is no longer inside the drawer: " + label);
+  }
+  if (!drawerState.panels.includes("카테고리별 신호 분포") || !drawerState.panels.includes("실제 관측 키워드 분석")) {
+    fail("The drawer sections lost their aria labels: " + JSON.stringify(drawerState.panels));
+  }
+  if (!drawerState.hasPipeline || drawerState.quick < 4) fail("The first screen lost the pipeline or the quick actions: " + JSON.stringify(drawerState));
+  if (!drawerState.mapAboveKpis) fail("The map must stay above the KPI strip");
+  if (drawerState.noticePosition !== "fixed") fail("The sync status line is not a transient toast anymore: " + JSON.stringify(drawerState));
+  const collapsedHeight = await page.evaluate(() => Math.round(document.querySelector("[data-intel-drawer]").getBoundingClientRect().height));
+  if (collapsedHeight > 90) fail("The collapsed drawer is taller than one row: " + collapsedHeight);
+  await page.locator("[data-intel-toggle]").click();
+  await page.waitForFunction(() => document.querySelector("[data-intel-drawer]")?.open === true);
+  const expanded = await page.evaluate(() => {
+    const drawer = document.querySelector("[data-intel-drawer]");
+    return {
+      open: drawer.open,
+      height: Math.round(drawer.getBoundingClientRect().height),
+      compactStates: [...document.querySelectorAll("[data-compact-state]")].map(node => node.textContent.trim().slice(0, 40)),
+      emptyBoxes: [...document.querySelectorAll("[data-intel-drawer] .ngi-panel-empty:not(.is-compact), [data-intel-drawer] .ngi-empty")]
+        .map(node => (node.closest("[aria-label]")?.getAttribute("aria-label") || node.parentElement.className || "?" ) + " · " + Math.round(node.getBoundingClientRect().height) + "px")
+    };
+  });
+  if (!expanded.open || expanded.height < collapsedHeight * 3) fail("Expanding the drawer did not reveal the detail panels: " + JSON.stringify(expanded));
+  if (expanded.emptyBoxes.length > 0) fail("A zero-data section still renders as a large empty box: " + JSON.stringify(expanded));
+  await page.screenshot({ path: `${SHOT_DIR}/fold-900-detail-expanded.png`, fullPage: true });
+  await page.locator("[data-intel-toggle]").click();
+  await page.waitForFunction(() => document.querySelector("[data-intel-drawer]")?.open === false);
 
   step("map callout selects its market");
   const callout = page.locator("#global-intelligence-root .ngi-map-callout").first();

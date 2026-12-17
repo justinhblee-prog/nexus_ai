@@ -243,7 +243,10 @@ def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
 
     assert 'data-propagation-panel' in source
     assert '<div class="ngi-map-intelligence">${mapMarkup}</div>' in source
-    assert '${trendPropagationPanel}${crossMarketMarkup}${crossLanguageMarkup}' in source
+    # these panels keep their data but now render inside the collapsed detail drawer
+    assert '<details class="ngi-intel-drawer" data-intel-drawer>' in source
+    assert '${trendPropagationPanel}${intelligencePanels}${sourceHealthPanel}' in source
+    assert '${crossMarketMarkup}${crossLanguageMarkup}${identityCandidateMarkup}' in source
     assert 'const propagationPanel = root.querySelector("[data-propagation-panel]")' in source
     assert 'const showPropagation = (trend) =>' in source
     assert 'propagationPanel.innerHTML =' in source

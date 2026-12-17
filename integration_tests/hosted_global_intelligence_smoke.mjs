@@ -180,12 +180,24 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
+  /* The expert panels live in the collapsed detail drawer since the 2026-12-17 pass. */
+  const openDetailDrawer = async () => {
+    const drawer = page.locator("[data-intel-drawer]");
+    if (!(await drawer.count())) throw new Error("Dashboard lost its intelligence detail drawer");
+    if (await drawer.evaluate(node => node.open)) return;
+    await page.locator("[data-intel-toggle]").click();
+    await page.waitForFunction(() => document.querySelector("[data-intel-drawer]")?.open === true);
+  };
   await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
-  if (!(await radar.innerText()).includes("NEXUS Global Radar Signal 인공지능")) throw new Error("Global Intelligence API signal did not render");
+  if (!(await radar.evaluate(node => node.textContent)).includes("NEXUS Global Radar Signal 인공지능")) throw new Error("Global Intelligence API signal did not render");
   const mapBeforeKpis = await radar.locator(".ngi-market-map").evaluate(node =>
     Boolean(node.compareDocumentPosition(document.querySelector(".ngi-kpis")) & Node.DOCUMENT_POSITION_FOLLOWING)
   );
   if (!mapBeforeKpis) throw new Error("Global trend map is not the primary dashboard surface");
+  if (await page.evaluate(() => document.querySelector("[data-intel-drawer]")?.open) !== false) {
+    throw new Error("The intelligence detail drawer must start collapsed so the map keeps the first screen");
+  }
+  await openDetailDrawer();
   const mapWords = radar.locator(".ngi-map-word");
   if (!(await mapWords.count())) throw new Error("Global trend word cloud did not render from collected trend records");
   const renderedMapWords = (await mapWords.allTextContents()).join(" ").toLocaleUpperCase("en");
@@ -480,10 +492,11 @@ try {
     throw new Error("Retrying selected-country data replaced the mounted world map");
   }
 
-  if (!(await radar.innerText()).includes("81") || !(await radar.innerText()).includes("Google Trends index")) {
+  const radarText = await radar.evaluate(node => node.textContent);
+  if (!radarText.includes("81") || !radarText.includes("Google Trends index")) {
     throw new Error("Source-local score and score label were not displayed");
   }
-  if (!(await radar.innerText()).includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
+  if (!radarText.includes("—")) throw new Error("Missing velocity was rendered as a numeric value");
   if (await radar.locator('a[href^="javascript:"], a[href*="@example.com"]').count()) throw new Error("Unsafe or credentialed source URL was rendered as a clickable link");
 
 
@@ -562,6 +575,7 @@ try {
   }
 
   // Exercise the actual filter controls, including a valid zero-result combination.
+  await openDetailDrawer();
   await radar.locator('[data-filter="country"]').selectOption("KR");
   await radar.locator('[data-filter="category"]').selectOption("finance");
   await radar.locator(".ngi-filter-empty").waitFor({ state: "visible" });
@@ -587,6 +601,7 @@ try {
   }
 
   await page.locator('.nav button[data-view="dashboard"]').click();
+  await openDetailDrawer();
   await radar.locator('[data-cross-topic="NEXUS Global Radar Signal 인공지능"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (approvalRequests.length !== 2 || approvalRequests[1].topic !== "NEXUS Global Radar Signal 인공지능") {
@@ -603,8 +618,9 @@ try {
   const approvalsBeforeDemo = approvalRequests.length;
   const jobsBeforeDemo = jobRequests.length;
   await page.locator("#sample-toggle").click();
+  await openDetailDrawer();
   await radar.locator(".ngi-signal-row").getByText("AI 에이전트 업무 자동화").waitFor({ state: "visible", timeout: 10000 });
-  if (!(await radar.innerText()).includes("DEMO")) throw new Error("Demo provenance label was not displayed");
+  if (!(await radar.evaluate(node => node.textContent)).includes("DEMO")) throw new Error("Demo provenance label was not displayed");
   if (intelligenceFetches !== liveIntelligenceFetches) throw new Error("Demo preview unexpectedly fetched live intelligence");
   const visibleApprovalActions = await radar.locator(".ngi-card-actions button, .ngi-overlap[data-cross-topic]").evaluateAll(nodes =>
     nodes.filter(node => getComputedStyle(node).display !== "none" && node.getClientRects().length > 0).length

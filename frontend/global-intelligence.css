@@ -1912,3 +1912,78 @@
 #global-intelligence-root .ngi-toolbar select{max-width:220px}
 #global-intelligence-root .ngi-filter-summary{font-size:10px;color:#7f9ab5}
 @media(max-width:680px){#global-intelligence-root .ngi-toolbar{gap:8px}#global-intelligence-root .ngi-toolbar label{flex:1 1 100%}#global-intelligence-root .ngi-toolbar select{max-width:none;width:100%}}
+
+/* ==========================================================================
+   2026-12-17 command-centre pass
+
+   1. The first screen is one command surface: world map + country rail, the
+      propagation chart and keyword trends, the KPI strip, the pipeline and the
+      quick actions. Everything else keeps its data but moves into the collapsed
+      "인텔리전스 상세 분석" drawer, so the fold is not a scroll of panels.
+   2. Sections that measured nothing collapse to a single status line instead of
+      a large empty card.
+   3. Unobserved country boundaries and continent outlines are one step sharper,
+      while observed markets stay the brightest marks on the map.
+   ========================================================================== */
+
+/* -------------------------------------- map: sharper silhouette than before */
+#global-intelligence-root .ngi-country-shape{fill:#1b4468;stroke:#5f9dc7;stroke-opacity:.62}
+#global-intelligence-root .ngi-country-shape.is-observed{fill:#176367;stroke:#6ff0dd;stroke-opacity:.9;stroke-width:1.1}
+#global-intelligence-root .ngi-country-shape.is-stale_only{fill:#5a4526;stroke:#e8bd76;stroke-opacity:.8}
+#global-intelligence-root .ngi-country-shape.is-scanned_no_signals{fill:#1e4560;stroke:#7aa9c7;stroke-opacity:.62}
+#global-intelligence-root .ngi-country-shape.is-not_observed{fill:#183a5a;stroke:#5689b0;stroke-opacity:.55}
+#global-intelligence-root .ngi-country-shape.is-not_configured{fill:#102639;stroke:#3e6281;stroke-opacity:.42;stroke-dasharray:2 2}
+
+/* ------------------------------------------- pipeline + quick actions row */
+#global-intelligence-root .ngi-ops-row{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(250px,.38fr);gap:14px;align-items:stretch}
+#global-intelligence-root .ngi-quick{padding:clamp(14px,1.4vw,18px)}
+#global-intelligence-root .ngi-quick .ngi-section-head{margin-bottom:10px}
+#global-intelligence-root .ngi-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+#global-intelligence-root .ngi-quick-action{display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:9px 11px;border:1px solid var(--line,#20304a);border-radius:10px;background:#070f1c;color:var(--text,#eaf2ff);font-family:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer;transition:border-color .16s ease,background .16s ease}
+#global-intelligence-root .ngi-quick-action span{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;border-radius:7px;background:color-mix(in srgb,var(--accent,#4d8dff) 18%,#0b1524);color:var(--accent,#4d8dff);font-size:11px}
+#global-intelligence-root .ngi-quick-action:hover{border-color:color-mix(in srgb,var(--accent,#4d8dff) 52%,var(--line,#20304a));background:#0b1a2d}
+#global-intelligence-root .ngi-quick-action:focus-visible{outline:2px solid color-mix(in srgb,var(--accent,#4d8dff) 65%,transparent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#global-intelligence-root .ngi-quick-action{transition:none}}
+
+/* ----------------------------------------------- collapsed detail drawer */
+#global-intelligence-root .ngi-intel-drawer{margin-top:2px;border:1px solid var(--line,#20304a);border-radius:14px;background:linear-gradient(160deg,#08121f,#050b14);overflow:hidden}
+#global-intelligence-root .ngi-intel-summary{display:flex;align-items:center;gap:12px;padding:12px 16px;background:linear-gradient(90deg,#0a1626,#070e1a);cursor:pointer;list-style:none}
+#global-intelligence-root .ngi-intel-summary::-webkit-details-marker{display:none}
+#global-intelligence-root .ngi-intel-summary:hover{background:#0c1c2f}
+#global-intelligence-root .ngi-intel-summary:focus-visible{outline:2px solid color-mix(in srgb,var(--accent,#4d8dff) 65%,transparent);outline-offset:-2px}
+#global-intelligence-root .ngi-intel-summary-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+#global-intelligence-root .ngi-intel-summary-main strong{font-size:13.5px;color:var(--text,#eaf2ff)}
+#global-intelligence-root .ngi-intel-summary-meta{margin-left:auto;color:var(--muted,#8fa6c0);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#global-intelligence-root .ngi-intel-chevron{flex:none;color:var(--accent,#4d8dff);font-size:15px;line-height:1;transition:transform .18s ease}
+#global-intelligence-root .ngi-intel-drawer[open] .ngi-intel-chevron{transform:rotate(180deg)}
+#global-intelligence-root .ngi-drawer-body{display:grid;gap:16px;padding:16px 16px 20px;border-top:1px solid var(--line,#20304a)}
+#global-intelligence-root .ngi-intel-group{display:grid;gap:12px;min-width:0}
+#global-intelligence-root .ngi-intel-group-title{display:flex;align-items:center;gap:8px;margin:0;color:var(--muted,#8fa6c0);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase}
+#global-intelligence-root .ngi-intel-group-title span{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:6px;background:#0d1d30;color:var(--accent,#4d8dff);font-size:10px}
+#global-intelligence-root .ngi-trend-panel{display:grid;gap:10px;min-width:0}
+@media(max-width:1180px){
+  #global-intelligence-root .ngi-ops-row{grid-template-columns:minmax(0,1fr)}
+  #global-intelligence-root .ngi-intel-summary-meta{display:none}
+}
+@media(max-width:760px){
+  #global-intelligence-root .ngi-intel-summary{padding:11px 12px;gap:8px}
+  #global-intelligence-root .ngi-drawer-body{padding:12px 10px 16px}
+  #global-intelligence-root .ngi-quick-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+/* --------------------------------- one-line state for sections with no data */
+#global-intelligence-root .ngi-state-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:0;padding:9px 12px;border:1px solid var(--line,#20304a);border-left:2px solid color-mix(in srgb,var(--accent,#4d8dff) 45%,var(--line,#20304a));border-radius:9px;background:#070f1b;color:var(--text,#eaf2ff);font-size:11.5px}
+#global-intelligence-root .ngi-state-line span{font-weight:700}
+#global-intelligence-root .ngi-state-line em{color:var(--muted,#8fa6c0);font-style:normal}
+#global-intelligence-root .ngi-intel-panel.is-compact{padding:9px 12px}
+#global-intelligence-root .ngi-intel-panel.is-compact .ngi-panel-heading{align-items:center;margin-bottom:6px}
+#global-intelligence-root .ngi-intel-panel.is-compact .ngi-panel-heading h3{margin:0;font-size:12px}
+#global-intelligence-root .ngi-intel-panel.is-compact .ngi-panel-heading>span{padding:2px 7px;font-size:9.5px}
+#global-intelligence-root .ngi-panel-empty.is-compact{margin:0;padding:0;border:0;background:none;text-align:left;font-size:11px;color:var(--muted,#8fa6c0)}
+
+/* ------------------------------- command row geometry (2026-12-17 pass) ---
+   The pipeline and the quick actions share one row; the country rail scrolls
+   inside the map's height instead of stretching the map row down the page. */
+#global-intelligence-root .ngi-ops-row > .ngi-pipeline{grid-column:auto}
+#global-intelligence-root .ngi-market-map .ngi-map-layout{align-items:start}
+#global-intelligence-root .ngi-market-map .ngi-map-detail{align-self:start;max-height:min(460px,48vh);overflow:auto}

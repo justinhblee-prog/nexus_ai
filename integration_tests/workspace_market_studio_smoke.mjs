@@ -208,6 +208,20 @@ try {
 
   await page.goto("http://127.0.0.1:4173/workspace.html", { waitUntil: "domcontentloaded" });
   const radar = page.locator("#global-intelligence-root");
+  /* Expert panels live in the collapsed detail drawer since the 2026-12-17 pass. */
+  const openDetailDrawer = async () => {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (await page.evaluate(() => document.querySelector("[data-intel-drawer]")?.open) === true) {
+        await page.waitForTimeout(150);
+        return;
+      }
+      await page.locator(".ngi-intel-summary").first().click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(250);
+    }
+    if (await page.evaluate(() => document.querySelector("[data-intel-drawer]")?.open) !== true) {
+      throw new Error("The intelligence detail drawer did not open");
+    }
+  };
   await page.waitForFunction(() => window.NEXUS_I18N?.getLocale() === "ko");
   await radar.locator('[data-map-country="CA"] title').first().waitFor({ state: "attached" });
   const englishLocaleSave = page.waitForResponse(response => response.url().includes("/preferences") && response.request().method() === "PUT");
@@ -244,7 +258,7 @@ try {
   if (canadaMapLabel !== "Canada" || germanyMapLabel !== "Germany") {
     throw new Error("English UI locale did not translate map country tooltips");
   }
-  const englishIntelligenceText = await radar.innerText();
+  const englishIntelligenceText = await radar.evaluate(node => node.textContent);
   if (!englishIntelligenceText.includes("178 country outlines · 46 configured markets")) {
     throw new Error("English UI locale did not translate interpolated map coverage counts");
   }
@@ -313,7 +327,7 @@ try {
   if (japaneseCanadaLabel !== "カナダ" || japaneseGermanyLabel !== "ドイツ") {
     throw new Error("Japanese UI locale did not translate map country tooltips");
   }
-  const japaneseIntelligenceText = await radar.innerText();
+  const japaneseIntelligenceText = await radar.evaluate(node => node.textContent);
   if (!japaneseIntelligenceText.includes("178か国の国境 · 収集対象市場 46件")) {
     throw new Error("Japanese UI locale did not translate interpolated map coverage counts");
   }
@@ -362,6 +376,10 @@ try {
   if (await page.locator("#header-theme").count() !== 0 || await page.locator("#accent-preset").count() !== 1) throw new Error("Workspace must expose the accent preset selector instead of the retired header theme switcher");
   if (preferencesSaveBody?.theme !== "navy" || preferencesSaveBody?.accent !== "#4d8dff") throw new Error("Fixed NEXUS theme and accent were not persisted to workspace preferences: " + JSON.stringify(preferencesSaveBody));
   await radar.locator(".ngi-shell").waitFor({ state: "visible", timeout: 10000 });
+  if (await page.evaluate(() => document.querySelector("[data-intel-drawer]")?.open) !== false) {
+    throw new Error("The intelligence detail drawer did not start collapsed");
+  }
+  await openDetailDrawer();
   if (await radar.locator(".ngi-trend").count() !== 4) throw new Error("Global Intelligence did not render all four API trend signals");
   if (!(await radar.locator(".ngi-kpis").innerText()).includes("4")) throw new Error("Observed market and signal KPIs did not render");
   if (await radar.locator(".ngi-map-point").count() !== 46 || await radar.locator(".ngi-country-shape").count() < 170) throw new Error("World map must render country boundaries and all 46 configured markets, including unobserved markets");
@@ -404,10 +422,14 @@ try {
   if (!selectedCountryDetail.includes("대한민국") || !selectedCountryDetail.includes("Korea AI Creator Trend")) {
     throw new Error("Country selection did not update the right-side market detail panel");
   }
+  await openDetailDrawer();
   await radar.locator('[data-cross-topic="Korea AI Creator Trend"]').click();
   await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').waitFor({ state: "attached" });
   const routeEvidenceCount = await radar.locator('[data-map-propagation-routes] .ngi-propagation-route').getAttribute("data-evidence-count");
   if (routeEvidenceCount !== "2") throw new Error("Map did not render the explicit two-evidence KR → US relationship for the selected trend");
+  await page.locator("#nexus-network-loading").waitFor({ state: "hidden" }).catch(() => {});
+  await page.waitForTimeout(400);
+  await openDetailDrawer();
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
   if (!trendApprovalRequestBody || trendApprovalRequestBody.topic !== "Korea AI Creator Trend" ||
@@ -432,6 +454,7 @@ try {
   }
   await page.locator('[data-view="dashboard"]').click();
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
+  await openDetailDrawer();
   await radar.locator('[data-select="0"]').click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
   if (await page.locator("#topic").inputValue() !== "Korea AI Creator Trend" ||

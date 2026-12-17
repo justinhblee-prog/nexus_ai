@@ -132,7 +132,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertNotIn('global.coverage_note', self.js)
 
     def test_category_distribution_is_empty_when_source_aggregate_is_absent(self):
-        self.assertIn('${categoryRows ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}" data-i18n-aria-label="카테고리별 신호 분포">', self.js)
+        self.assertIn('const categorySection = categoryRows', self.js)
+        self.assertIn('`<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}" data-i18n-aria-label="카테고리별 신호 분포">', self.js)
+        self.assertIn(': compactStateLine("카테고리별 신호 분포", "집계된 카테고리 신호가 없습니다");', self.js)
         self.assertIn('const categoryRows = categories.slice(0, 8).map', self.js)
 
     def test_selected_market_displays_only_observed_source_status_and_naver_gate(self):
@@ -980,7 +982,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('countLabel(Math.min(8, categories.length), "개 카테고리")', self.js)
         self.assertIn('countLabel(total, "개 신호")', self.js)
         for copy in required:
-            self.assertIn(f'tr("{copy}")', self.js)
+            # copy may reach tr() directly or through compactStateLine(), which localizes its arguments
+            self.assertTrue(f'tr("{copy}")' in self.js or f'compactStateLine("수집된 트렌드 신호", "{copy}")' in self.js, copy)
             key = json.dumps(copy, ensure_ascii=False)
             self.assertIn(f'dictionaries.en[{key}]', self.i18n)
             self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
@@ -1000,7 +1003,8 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('countLabel(Math.min(8, categories.length), "개 카테고리")', self.js)
         self.assertIn('countLabel(total, "개 신호")', self.js)
         for copy in required:
-            self.assertIn(f'tr("{copy}")', self.js)
+            # copy may reach tr() directly or through compactStateLine(), which localizes its arguments
+            self.assertTrue(f'tr("{copy}")' in self.js or f'compactStateLine("수집된 트렌드 신호", "{copy}")' in self.js, copy)
             key = json.dumps(copy, ensure_ascii=False)
             self.assertIn(f'dictionaries.en[{key}]', self.i18n)
             self.assertIn(f'dictionaries.ja[{key}]', self.i18n)
