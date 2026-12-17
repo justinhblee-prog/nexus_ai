@@ -2206,9 +2206,14 @@ body{ text-rendering:optimizeLegibility; }
   :root[data-layout="intelligence"] .brand{padding:2px 6px 10px!important;border-bottom:1px solid var(--line);margin-bottom:4px}
   /* The centre map and the right country panel stay side by side on the
      unfolded Fold7 (~800-1000px) instead of stacking into one column. */
-  #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(252px,32%)!important;gap:10px!important}
-  #global-intelligence-root .ngi-market-map .ngi-map-frame{height:clamp(340px,42vw,540px)!important;min-height:0!important;aspect-ratio:auto!important}
-  #global-intelligence-root .ngi-market-map .ngi-map-detail{height:auto!important;max-height:clamp(340px,42vw,540px)!important;overflow:auto!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(276px,26%)!important;gap:12px!important;align-items:start!important}
+  /* The frame now matches the 2:1 world map so the SVG fills it edge to edge
+     (no dark letterbox band under the continents) and the floating keyword
+     bubbles, which are laid out on the same 2:1 area, land on the map. */
+  /* The frame matches the 2:1 world map so the SVG fills it edge to edge and the
+     floating keyword bubbles (laid out on the same 2:1 area) land on the map. */
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{height:auto!important;min-height:0!important;aspect-ratio:2/1!important;max-height:520px;border-radius:12px}
+  #global-intelligence-root .ngi-market-map .ngi-map-detail{height:auto!important;max-height:none!important;overflow:auto!important;border-radius:12px}
   /* Every map control selects its market in the right-hand panel: the country
      shape, the hub dot and the floating callout card all carry the same code. */
   #global-intelligence-root .ngi-map-point{cursor:pointer}
@@ -2239,7 +2244,15 @@ body{ text-rendering:optimizeLegibility; }
   :root[data-layout="intelligence"] .brand-copy strong{font-size:12px!important;letter-spacing:.02em}
   :root[data-layout="intelligence"] .brand small{display:none!important}
   :root[data-layout="intelligence"] .brand-mark{width:26px;height:26px;font-size:13px}
-  #global-intelligence-root .ngi-market-map .ngi-map-detail{padding:11px!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(232px,31%)!important}
+}
+@media(min-width:761px) and (max-width:1000px){
+  :root[data-layout="intelligence"] .app{grid-template-columns:184px minmax(0,1fr)!important}
+  :root[data-layout="intelligence"] .brand{padding:0 2px 8px!important;gap:6px}
+  :root[data-layout="intelligence"] .brand-copy strong{font-size:10.5px!important;letter-spacing:0!important;white-space:nowrap}
+  :root[data-layout="intelligence"] .brand-mark{width:24px;height:24px;font-size:12px;flex:0 0 24px}
+  #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(224px,33%)!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-detail{padding:12px!important}
   #global-intelligence-root .ngi-map-detail-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 /* One-line header on phones: the rail folds into a compact top bar, and the
@@ -2274,6 +2287,68 @@ body{ text-rendering:optimizeLegibility; }
   #header-layout,#header-locale{min-width:0!important;max-width:34vw!important}
   #workspace-choice,.market-filter select,.toolbar select{max-width:100%!important}
 }
+/* ==========================================================================
+   Expert-grade surface pass: one control height, tabular numerals, consistent
+   card headers, badges and empty states across the whole workspace.
+   ========================================================================== */
+:root[data-layout] .top{gap:14px!important}
+:root[data-layout] .top .user-actions .btn.icon-btn,
+:root[data-layout] .top .user-actions select{height:30px;padding:0 10px;border-radius:8px;font-size:11.5px;line-height:1}
+:root[data-layout] .top .user-actions .btn.icon-btn{width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+:root[data-layout] .theme-switcher{gap:4px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--inset)}
+:root[data-layout] .theme-choice{border-radius:6px;gap:6px;font-size:10.5px;font-weight:600;color:var(--muted);padding:4px 7px}
+:root[data-layout] .theme-choice[aria-pressed="true"]{color:var(--text);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+:root[data-layout] .theme-choice i{width:14px;height:14px;border-radius:4px}
+@media(min-width:1240px){
+  :root[data-layout] .theme-choice span{display:inline}
+  #header-layout{min-width:150px}
+}
+:root[data-layout] .avatar{width:28px;height:28px;font-size:11px;font-weight:800}
+/* Numeric tone: every metric, KPI and table figure aligns and reads as data. */
+:root[data-layout] .metric strong,
+:root[data-layout] .ngi-kpis strong,
+:root[data-layout] .ngi-detail-kpi strong,
+:root[data-layout] .ngi-health-metrics strong,
+:root[data-layout] .ngi-map-detail-metrics strong,
+:root[data-layout] .ngi-market-count,
+:root[data-layout] .ngi-pipeline-stage strong,
+:root[data-layout] .nx-chip b,
+:root[data-layout] .statline b{font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.02em}
+:root[data-layout] .ngi-detail-kpi>small,
+:root[data-layout] .ngi-map-detail-metrics small,
+:root[data-layout] .ngi-health-metrics small{text-transform:none;letter-spacing:.02em;font-size:9.5px}
+/* Card headers: one rhythm everywhere (kicker → title → meta). */
+:root[data-layout] .ngi-section{padding:16px;border-radius:14px}
+:root[data-layout] .ngi-section-head{gap:12px;align-items:flex-start}
+:root[data-layout] .ngi-section-head h3,
+:root[data-layout] .ngi-word-analytics .ngi-section-head h3{font-size:14.5px;letter-spacing:-.01em;margin:2px 0 0}
+:root[data-layout] .ngi-kicker{font-size:9px;letter-spacing:.16em;font-weight:800}
+:root[data-layout] .ngi-disclaimer{color:var(--muted);font-size:10.5px;line-height:1.55}
+/* The page header already names the map; the inner title only repeats it. */
+:root[data-layout] #global-intelligence-root .ngi-market-map>.ngi-section-head h3{display:none}
+:root[data-layout] #global-intelligence-root .ngi-market-map>.ngi-section-head p{display:none}
+:root[data-layout] #global-intelligence-root .ngi-market-map>.ngi-section-head{align-items:center;padding-bottom:2px}
+/* Badges: identical height, weight and letter-spacing in every surface. */
+:root[data-layout] .pill,
+:root[data-layout] .ngi-health-state,
+:root[data-layout] .ngi-detail-state,
+:root[data-layout] .ngi-interest-status{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+:root[data-layout] .pill.green,
+:root[data-layout] .ngi-detail-state.is-observed{color:var(--green);background:color-mix(in srgb,var(--green) 14%,transparent);border:1px solid color-mix(in srgb,var(--green) 34%,transparent)}
+:root[data-layout] .pill.amber{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent);border:1px solid color-mix(in srgb,var(--amber) 34%,transparent)}
+:root[data-layout] .pill.rose{color:var(--rose);background:color-mix(in srgb,var(--rose) 14%,transparent);border:1px solid color-mix(in srgb,var(--rose) 34%,transparent)}
+/* Empty states read as deliberate placeholders, not broken boxes. */
+:root[data-layout] .ngi-empty,
+:root[data-layout] .ngi-word-cloud-empty,
+:root[data-layout] .empty{padding:18px 16px;border:1px dashed color-mix(in srgb,var(--line) 88%,transparent);border-radius:11px;background:color-mix(in srgb,var(--inset) 70%,transparent);color:var(--muted);font-size:11.5px;line-height:1.6;text-align:center}
+/* The dashboard control strip is one aligned row: workspace left, actions right. */
+:root[data-layout] #view-dashboard>.dashboard-toolbar{justify-content:space-between!important;gap:12px;padding:8px 10px 8px 12px!important;border-color:var(--line)!important;background:color-mix(in srgb,var(--panel) 70%,transparent)!important}
+:root[data-layout] #view-dashboard>.dashboard-toolbar>.toolbar{flex:1 1 auto;justify-content:space-between}
+:root[data-layout] #view-dashboard>.dashboard-toolbar .toolbar select{margin-right:auto}
+/* Panels scroll with a quiet, thin scrollbar. */
+:root[data-layout] .ngi-map-detail,
+:root[data-layout] .ngi-timeline,
+:root[data-layout] .ngi-word-ranking{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--line) 90%,transparent) transparent}
 /* Centred loading overlay: shown only while a real data request is running. */
 #nexus-network-loading{justify-content:center!important;align-items:center!important;inset:0!important;height:auto!important;padding:0!important;background:color-mix(in srgb,var(--bg) 62%,transparent)!important;backdrop-filter:blur(3px);border:0!important}
 #nexus-network-loading[hidden]{display:none!important}
