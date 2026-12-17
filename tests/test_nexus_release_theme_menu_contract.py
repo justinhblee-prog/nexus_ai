@@ -89,8 +89,11 @@ class ReleaseThemeMenuContract(unittest.TestCase):
         self.assertIn("@media(min-width:761px){", self.html)
         self.assertIn(':root[data-layout="intelligence"] .app{grid-template-columns:236px minmax(0,1fr)!important', self.html)
         self.assertIn(":root[data-layout=\"intelligence\"] .sidebar{grid-column:1!important;grid-row:1/span 2!important", self.html)
-        self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(252px,32%)!important", self.html)
+        self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(276px,26%)!important", self.html)
+        self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(232px,31%)!important", self.html)
         self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-detail{height:auto!important", self.html)
+        # the frame matches the 2:1 world map so the drawing fills it edge to edge
+        self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-frame{height:auto!important;min-height:0!important;aspect-ratio:2/1!important", self.html)
 
     # ------------------------------------------------------ reuse cache + loader
     def test_workspace_snapshot_is_reused_before_it_expires(self):
