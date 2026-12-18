@@ -58,6 +58,189 @@ PLATFORM_DEFINITIONS = (
 )
 
 
+# Manual channel registration is intentionally separate from the OAuth connector
+# catalogue above: a manual registration never grants an OAuth token, never
+# enables an upload adapter, and never claims automated publishing.
+MANUAL_CHANNEL_DEFINITIONS = (
+    {
+        "id": "youtube",
+        "label": "YouTube",
+        "kind": "social",
+        "display_name_label": "채널명",
+        "display_name_placeholder": "예: NEXUS 공식 채널",
+        "handle_label": "채널 핸들 또는 채널 ID",
+        "handle_placeholder": "예: @nexus_channel",
+        "url_label": "채널 URL",
+        "url_placeholder": "https://www.youtube.com/@nexus_channel",
+        "publish_mode": "manual_only",
+        "publish_status": "manual_registration_only",
+        "status_label": "수동 등록 · 자동 업로드는 OAuth 연결 필요",
+        "detail": "수동 등록한 YouTube 채널은 계정·게시 채널 목록에 표시됩니다. 비공개 자동 업로드는 Google OAuth로 연결한 계정에서만 동작합니다.",
+        "auto_publish_supported": False,
+    },
+    {
+        "id": "tiktok",
+        "label": "TikTok",
+        "kind": "social",
+        "display_name_label": "채널명",
+        "display_name_placeholder": "예: NEXUS 숏폼",
+        "handle_label": "TikTok 핸들",
+        "handle_placeholder": "예: nexus_shorts",
+        "url_label": "채널 URL",
+        "url_placeholder": "https://www.tiktok.com/@nexus_shorts",
+        "publish_mode": "direct_publish",
+        "publish_status": "manual_registration_direct_publish",
+        "status_label": "수동 등록 · 직접 발행",
+        "detail": "수동 등록한 TikTok 계정은 직접 발행 대상으로 표시됩니다. 자동 업로드는 승인된 OAuth 연결과 Creator Inbox 전달 동의가 필요합니다.",
+        "auto_publish_supported": False,
+    },
+    {
+        "id": "instagram",
+        "label": "Instagram",
+        "kind": "social",
+        "display_name_label": "채널명",
+        "display_name_placeholder": "예: NEXUS 인스타그램",
+        "handle_label": "Instagram 핸들",
+        "handle_placeholder": "예: nexus.official",
+        "url_label": "프로필 URL",
+        "url_placeholder": "https://www.instagram.com/nexus.official/",
+        "publish_mode": "direct_publish",
+        "publish_status": "manual_registration_direct_publish",
+        "status_label": "수동 등록 · 직접 발행",
+        "detail": "Instagram은 게시 API 연동 전까지 수동 등록으로 관리하며, 콘텐츠는 Instagram 앱에서 직접 발행합니다.",
+        "auto_publish_supported": False,
+    },
+    {
+        "id": "naver_blog",
+        "label": "네이버 블로그",
+        "kind": "blog",
+        "display_name_label": "블로그명",
+        "display_name_placeholder": "예: NEXUS 트렌드 노트",
+        "handle_label": "네이버 블로그 ID",
+        "handle_placeholder": "예: nexustrend",
+        "url_label": "블로그 URL",
+        "url_placeholder": "https://blog.naver.com/nexustrend",
+        "publish_mode": "watcher_or_direct",
+        "publish_status": "manual_registration_watcher_direct",
+        "status_label": "수동 등록 · 워처/직접 발행",
+        "detail": "등록 후 NEXUS 발행 대기열과 집 PC 네이버 워처(임시저장), 직접 발행 흐름에 연결됩니다. 자동 공개 게시는 하지 않습니다.",
+        "auto_publish_supported": False,
+    },
+    {
+        "id": "tistory",
+        "label": "티스토리",
+        "kind": "blog",
+        "display_name_label": "블로그명",
+        "display_name_placeholder": "예: NEXUS 생활경제",
+        "handle_label": "티스토리 블로그 ID 또는 주소",
+        "handle_placeholder": "예: nexuslife",
+        "url_label": "블로그 URL",
+        "url_placeholder": "https://nexuslife.tistory.com/",
+        "publish_mode": "watcher_or_direct",
+        "publish_status": "manual_registration_watcher_direct",
+        "status_label": "수동 등록 · 워처/직접 발행",
+        "detail": "등록 후 발행 대기열·발행 등록 현황과 연결되며, 티스토리에는 직접 발행하고 결과를 기록합니다. 자동 공개 게시는 하지 않습니다.",
+        "auto_publish_supported": False,
+    },
+)
+
+# Storage carriers inside the existing hosted `youtube_connections` table.
+# The live production schema constrains `provider` to five OAuth provider ids,
+# so manual blog registrations reuse the two provider slots that have no OAuth
+# adapter (facebook/linkedin). Rows are always tagged with
+# MANUAL_SCOPE_MARKER, stored with status='disconnected' so no OAuth worker,
+# analytics refresh or grant-revocation path treats them as an active provider
+# grant, and decoded back to the real platform by this module.
+MANUAL_SCOPE_MARKER = "nexus_manual_channel"
+MANUAL_SCOPE_VERSION = "nexus_manual_v1"
+MANUAL_PROVIDER_ACCOUNT_PREFIX = "manual:"
+MANUAL_CARRIER_PROVIDERS = {
+    "youtube": "youtube",
+    "tiktok": "tiktok",
+    "instagram": "instagram",
+    "naver_blog": "facebook",
+    "tistory": "linkedin",
+}
+MANUAL_PLATFORM_IDS = tuple(item["id"] for item in MANUAL_CHANNEL_DEFINITIONS)
+
+
+def get_manual_channel_catalog() -> list[dict]:
+    """Return public metadata for manually registerable SNS channels and blogs."""
+    return [dict(item) for item in MANUAL_CHANNEL_DEFINITIONS]
+
+
+def get_manual_channel_definition(platform: str) -> dict | None:
+    key = str(platform or "").strip().lower()
+    for item in MANUAL_CHANNEL_DEFINITIONS:
+        if item["id"] == key:
+            return dict(item)
+    return None
+
+
+def is_manual_registration_scopes(scopes) -> bool:
+    """True when a hosted connection row carries a manual channel registration."""
+    if isinstance(scopes, str):
+        return MANUAL_SCOPE_MARKER in scopes
+    if not isinstance(scopes, (list, tuple)):
+        return False
+    return any(str(scope) == MANUAL_SCOPE_MARKER for scope in scopes)
+
+
+def manual_scope_value(scopes, key: str) -> str:
+    """Read one `key=value` token from a manual connection scopes array."""
+    if isinstance(scopes, str):
+        scopes = [scopes]
+    if not isinstance(scopes, (list, tuple)):
+        return ""
+    prefix = str(key) + "="
+    for scope in scopes:
+        text = str(scope)
+        if text.startswith(prefix):
+            return text[len(prefix):]
+    return ""
+
+
+def decode_manual_connection(row: dict) -> dict | None:
+    """Decode a tagged hosted connection row into a public manual channel item."""
+    if not isinstance(row, dict) or not is_manual_registration_scopes(row.get("scopes")):
+        return None
+    scopes = row.get("scopes") or []
+    platform = manual_scope_value(scopes, "manual_platform").strip().lower()
+    definition = get_manual_channel_definition(platform)
+    if not definition:
+        return None
+    handle = manual_scope_value(scopes, "handle").strip()
+    if not handle:
+        account_id = str(row.get("provider_account_id") or "")
+        if account_id.startswith(MANUAL_PROVIDER_ACCOUNT_PREFIX):
+            parts = account_id.split(":", 2)
+            handle = parts[2] if len(parts) == 3 else ""
+    profile_url = manual_scope_value(scopes, "url").strip()
+    connection_id = str(row.get("connection_id") or "")
+    return {
+        "connection_id": connection_id,
+        "channel_id": connection_id,
+        "provider": platform,
+        "platform": platform,
+        "provider_account_id": handle,
+        "handle": handle,
+        "display_name": str(row.get("display_name") or handle or definition["label"]),
+        "profile_url": profile_url,
+        "status": "manual_registered",
+        "status_label": definition["status_label"],
+        "connection_mode": "manual",
+        "manual_registered": True,
+        "publish_mode": definition["publish_mode"],
+        "publish_status": definition["publish_status"],
+        "publish_status_label": definition["status_label"],
+        "auto_publish_supported": False,
+        "is_active": True,
+        "selectable_for_jobs": False,
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+    }
+
+
 def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[dict]:
     """Return public capability metadata without exposing provider credentials."""
     values = os.environ if env is None else env

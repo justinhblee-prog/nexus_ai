@@ -17,6 +17,8 @@ from urllib.parse import quote
 
 import requests
 
+from social_platforms import is_manual_registration_scopes
+
 
 class SupabaseAdminError(RuntimeError):
     def __init__(self, message: str, status_code: int = 502):
@@ -1109,16 +1111,17 @@ class SupabaseAdminRestClient:
             raise ValueError("Workspace connection inventory request is invalid")
         if not ids:
             return []
-        return self._call(
+        rows = self._call(
             "GET",
             "youtube_connections",
             params={
-                "select": "connection_id,workspace_id,provider,provider_account_id,status",
+                "select": "connection_id,workspace_id,provider,provider_account_id,status,scopes",
                 "workspace_id": "in.(" + ",".join(ids) + ")",
                 "provider": "eq.youtube",
                 "order": "created_at.asc",
             },
         ) or []
+        return [row for row in rows if not is_manual_registration_scopes((row or {}).get("scopes"))]
 
     def list_social_connections_for_workspaces(self, workspace_ids):
         """List provider-neutral social connection metadata without token material."""
@@ -1127,15 +1130,16 @@ class SupabaseAdminRestClient:
             raise ValueError("Workspace connection inventory request is invalid")
         if not ids:
             return []
-        return self._call(
+        rows = self._call(
             "GET",
             "youtube_connections",
             params={
-                "select": "connection_id,workspace_id,provider,provider_account_id,status",
+                "select": "connection_id,workspace_id,provider,provider_account_id,status,scopes",
                 "workspace_id": "in.(" + ",".join(ids) + ")",
                 "order": "created_at.asc",
             },
         ) or []
+        return [row for row in rows if not is_manual_registration_scopes((row or {}).get("scopes"))]
 
     def has_active_connection_outside_workspaces(self, provider_account_id, workspace_ids, provider="youtube"):
         """Check whether a provider grant is still used outside workspaces being deleted."""
