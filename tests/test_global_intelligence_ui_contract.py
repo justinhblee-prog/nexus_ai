@@ -607,9 +607,11 @@ def test_global_word_cloud_is_the_primary_world_map_visual():
     assert "data-word-market-codes=" in source
     assert 'class="ngi-market-words"' in source
     assert 'class="ngi-word-insight" data-word-insight' in source
-    map_first = source.index('class="ngi-map-intelligence">${mapMarkup}</div>')
-    kpis_after_map = source.index('<div class="ngi-kpis">', map_first)
-    assert map_first < kpis_after_map
+    # The 2026-12-18 one-screen pass puts the 4 KPI tiles directly under the header
+    # and the map + market panel right below them.
+    kpis_first = source.index('<div class="ngi-kpis">')
+    map_after_kpis = source.index('class="ngi-map-intelligence">${mapMarkup}</div>', kpis_first)
+    assert kpis_first < map_after_kpis
     assert ".ngi-map-word.is-global" in styles
     assert ".ngi-map-word.is-selected-market" in styles
     assert "aspect-ratio:2 / 1" in styles
@@ -948,8 +950,14 @@ def test_market_selection_stops_active_map_day_replay():
     assert source.count('root.dispatchEvent(new CustomEvent("nexus:market-selection"') == 2
     assert '      root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: normalizedRegion } }));' in source
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection"') < source.index("currentRegion = normalizedRegion;")
-    assert 'if (!configuredMarkets.has(code)) {\n                root.dispatchEvent(new CustomEvent("nexus:market-selection"' in source
+    # Every selection route (pointer, keyboard, delegated early handler) funnels an
+    # unconfigured country into the one branch that invalidates older market requests.
+    assert source.count("selectUnconfiguredMarket(code);") == 3
+    assert source.count("if (NEXUS_MARKET_COORDINATES[code]) load(code);") == 2
+    assert source.count("else selectUnconfiguredMarket(code);") == 2
+    assert 'root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))' in source
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))') < source.index("currentRegion = code; currentData = null;")
+    assert source.index('requestSequence += 1; // this branch bypasses load()') < source.index("currentRegion = code; currentData = null;")
 
 
 
@@ -1274,12 +1282,18 @@ def test_locale_change_refreshes_dynamic_map_wordcloud_and_propagation_copy():
 def test_unconfigured_map_country_clears_stale_trend_country_filter():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
-    unconfigured_branch = source.index('if (!configuredMarkets.has(code))')
-    branch_end = source.index('return;\n              }', unconfigured_branch)
-    branch = source[unconfigured_branch:branch_end]
+    branch_start = source.index("const selectUnconfiguredMarket = (inputCode) =>")
+    branch_end = source.index("\n    };\n", branch_start)
+    branch = source[branch_start:branch_end]
 
     assert 'const countryFilter = root.querySelector(\'[data-filter="country"]\')' in branch
     assert 'countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : ""' in branch
+    # The unconfigured selection must invalidate any older in-flight market request
+    # before it paints, so a late configured-market response cannot win the race.
+    assert 'requestSequence += 1;' in branch
+    assert branch.index("requestSequence += 1;") < branch.index("currentRegion = code; currentData = null;")
+    assert 'detail.querySelector(".ngi-detail-loading")?.remove();' in branch
+    assert 'detail.removeAttribute("aria-busy")' in branch
 
 def test_dashboard_keeps_global_intelligence_map_as_the_only_primary_surface():
     html = (ROOT / "workspace.html").read_text(encoding="utf-8")

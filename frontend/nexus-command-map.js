@@ -330,7 +330,15 @@
     let staticLayer = null;
     let raf = 0, disposed = false;
     const started = (typeof performance !== "undefined" ? performance.now() : Date.now());
-    const dots = landDots(state.countries, DOT_STEP);
+    // The land dot matrix keeps a constant on-screen density: a larger canvas (for
+    // example the expanded map overlay) samples the outlines more finely instead of
+    // stretching the same dots apart and looking sparse.
+    const dotStepFor = (pixelWidth) => {
+      const ratio = VIEW_WIDTH / Math.max(1, pixelWidth);
+      return Math.max(0.55, Math.min(2, DOT_STEP * ratio));
+    };
+    let dotStep = dotStepFor(0);
+    let dots = landDots(state.countries, dotStep);
     const shapeByCode = new Map(countryShapes(state.countries).map((shape) => [shape.code, shape]));
     const pointByCode = new Map(state.points.map((point) => [String(point.code).toUpperCase(), point]));
     const resolvePoint = (code) => {
@@ -411,7 +419,7 @@
       });
 
       // Land dot matrix.
-      const radius = Math.max(0.8, Math.min(1.35, unit * 1.45));
+      const radius = Math.max(1, Math.min(1.75, unit * 1.75));
       const neonForDot = (dot) => {
         for (let h = 0; h < neonHubs.length; h += 1) {
           const hub = neonHubs[h];
@@ -423,26 +431,26 @@
       for (let i = 0; i < dots.length; i += 1) {
         const dot = dots[i];
         const px = sx(dot.x), py = sy(dot.y);
-        let color = "rgba(74,170,240,";
-        let alpha = 0.46 + ((i * 2654435761 >>> 0) % 100) / 100 * 0.42;
+        let color = "rgba(104,212,255,";
+        let alpha = 0.7 + ((i * 2654435761 >>> 0) % 100) / 100 * 0.3;
         let code = "";
         if (highlightCodes.length) {
           code = dotStateFor(dot);
           if (code) {
             const status = code === state.selectedRegion ? "selected" : statusOf(code);
             if (status === "selected") { color = "rgba(226,252,255,"; alpha = 0.98; }
-            else if (status === "observed") { color = "rgba(168,240,255,"; alpha = 0.78; }
+            else if (status === "observed") { color = "rgba(150,255,236,"; alpha = 0.9; }
             else if (status === "stale_only") { color = "rgba(246,204,126,"; alpha = 0.86; }
             else if (status === "source_failed") { color = "rgba(255,142,160,"; alpha = 0.86; }
-            else if (status === "scanned_no_signals") { color = "rgba(132,194,240,"; alpha = 0.68; }
-            else { color = "rgba(98,176,230,"; alpha = 0.58; }
+            else if (status === "scanned_no_signals") { color = "rgba(150,208,255,"; alpha = 0.78; }
+            else { color = "rgba(120,196,255,"; alpha = 0.7; }
           }
         }
         const tinted = !code && neonForDot(dot);
         if (tinted) {
           const [r, g, b] = tinted.neon.dot;
           color = `rgba(${r},${g},${b},`;
-          alpha = Math.min(0.98, alpha + tinted.strength * 0.22);
+          alpha = Math.min(1, alpha + 0.12 + tinted.strength * 0.26);
         }
         layer.fillStyle = color + alpha.toFixed(2) + ")";
         layer.beginPath();
@@ -473,6 +481,11 @@
       width = cssW; height = cssH; dpr = nextDpr; unit = width / VIEW_WIDTH;
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
+      const nextStep = dotStepFor(width);
+      if (Math.abs(nextStep - dotStep) > 0.02) {
+        dotStep = nextStep;
+        dots = landDots(state.countries, dotStep);
+      }
       // Rebuild the highlight list only for codes that have a country outline.
       const codes = new Set();
       state.points.forEach((point) => { if (["observed", "stale_only", "source_failed", "scanned_no_signals"].includes(point.status)) codes.add(String(point.code).toUpperCase()); });
@@ -684,6 +697,13 @@
       setTopic(topicKey) {
         state.activeTopic = String(topicKey || "");
         paint();
+      },
+      /* Re-render at the current element size (used when the map is expanded to the
+         viewport): keep the selection and topics, rebuild the static dot layer. */
+      resize() {
+        width = 0;
+        ensureSize();
+        paint(0);
       },
       select(code) {
         state.selectedRegion = String(code || "").toUpperCase();

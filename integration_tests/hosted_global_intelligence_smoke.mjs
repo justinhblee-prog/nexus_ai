@@ -190,10 +190,19 @@ try {
   };
   await radar.locator(".ngi-trend").first().waitFor({ state: "attached", timeout: 15000 });
   if (!(await radar.evaluate(node => node.textContent)).includes("NEXUS Global Radar Signal 인공지능")) throw new Error("Global Intelligence API signal did not render");
-  const mapBeforeKpis = await radar.locator(".ngi-market-map").evaluate(node =>
-    Boolean(node.compareDocumentPosition(document.querySelector(".ngi-kpis")) & Node.DOCUMENT_POSITION_FOLLOWING)
+  const kpisBeforeMap = await radar.locator(".ngi-kpis").evaluate(node =>
+    Boolean(node.compareDocumentPosition(document.querySelector(".ngi-market-map")) & Node.DOCUMENT_POSITION_FOLLOWING)
   );
-  if (!mapBeforeKpis) throw new Error("Global trend map is not the primary dashboard surface");
+  if (!kpisBeforeMap) throw new Error("The four KPI tiles must be the first dashboard row, directly above the map");
+  const firstScreen = await radar.evaluate(node => {
+    const kpis = node.querySelector(".ngi-kpis")?.getBoundingClientRect();
+    const map = node.querySelector(".ngi-market-map")?.getBoundingClientRect();
+    return { kpisTop: Math.round(kpis?.top || 0), mapTop: Math.round(map?.top || 0), mapBottom: Math.round(map?.bottom || 0), viewport: window.innerHeight };
+  });
+  if (firstScreen.kpisTop > 420) throw new Error("The KPI row was pushed off the first screen: " + JSON.stringify(firstScreen));
+  if (firstScreen.mapTop < firstScreen.kpisTop) throw new Error("The map is painted above the KPI row");
+  const timelineInsideDrawer = await page.evaluate(() => Boolean(document.querySelector("#global-intelligence-root [data-intel-drawer] .ngi-timeline")));
+  if (!timelineInsideDrawer) throw new Error("The observation timeline must move into the collapsed detail drawer so the map keeps the first screen");
   if (await page.evaluate(() => document.querySelector("[data-intel-drawer]")?.open) !== false) {
     throw new Error("The intelligence detail drawer must start collapsed so the map keeps the first screen");
   }
@@ -278,6 +287,42 @@ try {
   if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Pointer-based country selection replaced the mounted world map");
   }
+
+  // "⤢ 크게 보기" lifts the same map into a viewport-filling overlay (chips, spread
+  // badges, selected-market panel included) and ESC returns to the one-screen layout.
+  const inlineFrame = await radar.locator(".ngi-map-frame").evaluate(node => Math.round(node.getBoundingClientRect().width));
+  await radar.locator("[data-map-expand]").click();
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-market-map.is-map-expanded"));
+  await page.waitForTimeout(220);
+  const expandedState = await page.evaluate(() => {
+    const map = document.querySelector("#global-intelligence-root .ngi-market-map");
+    const frame = map.querySelector(".ngi-map-frame").getBoundingClientRect();
+    const canvas = map.querySelector("[data-dot-map]");
+    return {
+      frameWidth: Math.round(frame.width),
+      frameHeight: Math.round(frame.height),
+      canvasWidth: canvas ? canvas.width : 0,
+      bodyLocked: document.body.classList.contains("ngi-map-expanded"),
+      closeVisible: !map.querySelector("[data-map-collapse]").hidden,
+      keepsChips: Boolean(map.querySelector(".ngi-topic-focus")),
+      keepsDetail: Boolean(map.querySelector("[data-map-detail]")),
+      selected: document.querySelector("#global-intelligence-root .ngi-country-shape.is-selected")?.dataset.mapCountry || ""
+    };
+  });
+  if (!(expandedState.frameWidth > inlineFrame * 1.1)) throw new Error("The expanded map did not grow to the viewport: " + JSON.stringify({ inlineFrame, expandedState }));
+  if (!expandedState.bodyLocked || !expandedState.closeVisible) throw new Error("The expanded map overlay did not lock the page or expose its close control: " + JSON.stringify(expandedState));
+  if (!expandedState.keepsChips || !expandedState.keepsDetail) throw new Error("The expanded map dropped the topic chips or the selected-market panel: " + JSON.stringify(expandedState));
+  if (!expandedState.canvasWidth) throw new Error("The expanded map lost its dot canvas");
+  if (expandedState.selected !== "US") throw new Error("Expanding the map lost the selected country: " + JSON.stringify(expandedState));
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector("#global-intelligence-root .ngi-market-map.is-map-expanded"));
+  const collapsedState = await page.evaluate(() => ({
+    locked: document.body.classList.contains("ngi-map-expanded"),
+    closeHidden: document.querySelector("#global-intelligence-root [data-map-collapse]")?.hidden !== false,
+    selected: document.querySelector("#global-intelligence-root .ngi-country-shape.is-selected")?.dataset.mapCountry || ""
+  }));
+  if (collapsedState.locked || !collapsedState.closeHidden) throw new Error("ESC did not restore the one-screen layout: " + JSON.stringify(collapsedState));
+  if (collapsedState.selected !== "US") throw new Error("Leaving the expanded map lost the selected country: " + JSON.stringify(collapsedState));
 
   const krMarketResponse = page.waitForResponse(response => {
     const url = new URL(response.url());

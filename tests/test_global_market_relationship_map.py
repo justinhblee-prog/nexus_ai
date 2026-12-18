@@ -29,7 +29,10 @@ def test_country_selection_keeps_world_map_mounted_and_updates_only_detail_panel
     # mounted world map and refresh the live detail panel in place.
     assert 'const initialLoad = Boolean(options.initial) || !existingDetail;' in js
     assert 'existingDetail.setAttribute("aria-busy", "true")' in js
-    assert "paint(cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline), normalizedRegion);" in js
+    # A local DEMO payload paints as-is; otherwise the cached snapshot or the empty
+    # complete layout is painted first. Both keep the map mounted on later selections.
+    assert 'paint(samplePayload || (cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline)), normalizedRegion);' in js
+    assert 'const cachedSnapshot = options.skipCache || normalizedRegion || samplePayload ? null : readIntelligenceCache(workspaceId);' in js
     assert 'detail.removeAttribute("aria-busy")' in js
     assert 'nextDetail.removeAttribute("aria-busy")' in js
     assert 'liveDetail.replaceWith(nextDetail)' in js
