@@ -1932,4 +1932,8 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["패널"] = "panels"; dictionaries.ja["패널"] = "パネル";
   dictionaries.en["이번 수집 기록에 등록된 소스 상태가 없습니다"] = "No source status was recorded in this collection run"; dictionaries.ja["이번 수집 기록에 등록된 소스 상태가 없습니다"] = "今回の収集記録にソース状態は登録されていません";
   dictionaries.en["집계된 카테고리 신호가 없습니다"] = "No category signals were aggregated"; dictionaries.ja["집계된 카테고리 신호가 없습니다"] = "集計されたカテゴリシグナルはありません";
+  dictionaries.en["관측 신호 점수"] = "Observed signal score"; dictionaries.ja["관측 신호 점수"] = "観測シグナルスコア";
+  dictionaries.en["관측 신호 점수 · 상승률 비교 이력 없음"] = "Observed signal score · no comparable growth history"; dictionaries.ja["관측 신호 점수 · 상승률 비교 이력 없음"] = "観測シグナルスコア · 比較可能な成長率履歴なし";
+  dictionaries.en["관측 시장 수"] = "Observed markets"; dictionaries.ja["관측 시장 수"] = "観測市場数";
+  dictionaries.en["비교 가능한 관측 이력 없음"] = "No comparable observation history"; dictionaries.ja["비교 가능한 관측 이력 없음"] = "比較可能な観測履歴なし";
 })();

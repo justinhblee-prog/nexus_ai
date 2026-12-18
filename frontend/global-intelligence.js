@@ -27,7 +27,30 @@
       } else tokens = topic.match(/[\p{L}\p{N}]{2,}/gu) || [];
     } catch (_) { tokens = topic.match(/[\p{L}\p{N}]{2,}/gu) || []; }
     const stopWords = new Set(["the","and","for","with","from","this","that","are","was","were","have","has","will","your","about","global","trend","trends","news","signal","signals","nexus","technology","finance","source","sources","provider","untrusted","unsafe","credentialed","must","not","become","link","open","data","new","update","today","관련","이슈","동향","트렌드","뉴스","분석","시장","국가","글로벌","정보","최신","の","に","は","を","と","が","で","から","まで","ニュース","トレンド","分析","市場","世界"]);
-    return [...new Set(tokens.map((token) => token.trim().toLocaleLowerCase(activeLocale())).filter((token) => [...token].length >= 2 && !stopWords.has(token) && !/^\d+$/.test(token)))];
+    return [...new Set(tokens.map((token) => token.trim().toLocaleLowerCase(activeLocale())).filter((token) => [...token].length >= 2 && !stopWords.has(token) && !/^\d+$/.test(token) && isPublishableTerm(token)))];
+  };
+  /* Hashtag / keyword hygiene: a market's "leading keyword" pill must not be a
+     two-letter fragment (#vs, #de), a language glue word, or a sensitive proper
+     noun that carries no trend meaning. The rule is script-aware so short Korean
+     and CJK words (전쟁, 地震) stay while Latin fragments go. */
+  const HASHTAG_NOISE = new Set([
+    "vs", "de", "du", "des", "der", "die", "das", "und", "van", "von", "la", "le", "les", "el", "en", "et", "al", "il",
+    "por", "con", "para", "que", "del", "una", "uno", "los", "las", "the", "of", "to", "in", "on", "at", "by", "is", "it",
+    "amp", "www", "http", "https", "com", "net", "org", "via", "per", "etc", "new", "old", "top", "best", "free", "full",
+    "se", "su", "na", "wa", "ga", "no", "wo", "zu", "im", "am", "um", "mit", "fur", "über", "ueber", "sur", "sous", "aux"
+  ]);
+  // Patterns for content that is not publishable as a market keyword (profanity,
+  // adult or violence-related proper nouns) — filtered instead of listed in full.
+  const HASHTAG_BLOCKED_PATTERN = /(epstein|porn|nsfw|xxx|nude|naked|escort|rape|suicide|hitler|nazi|isis)/i;
+  const isPublishableTerm = (term) => {
+    const text = String(term || "").trim();
+    if (!text) return false;
+    if (/^[0-9]+$/.test(text)) return false;
+    if (HASHTAG_BLOCKED_PATTERN.test(text)) return false;
+    if (/^[a-z]+$/.test(text)) return text.length >= 3 && !HASHTAG_NOISE.has(text);
+    if (HASHTAG_NOISE.has(text)) return false;
+    // Non-Latin scripts (Korean, CJK, Cyrillic, Arabic) are meaningful from two characters.
+    return [...text].length >= 2;
   };
   const collectTrendWords = (items) => {
     const stats = new Map();
@@ -173,10 +196,89 @@
     if (!hits || englishLeft > 1) return { ko: "", original, translated: false };
     return { ko: rendered, original, translated: true };
   };
+  /* ------------------------------------------- live title translation -----
+     Public trend feeds arrive in their market's language. The server fills the
+     top Korean titles; anything it could not translate inside its budget is
+     requested here in the background, cached by source text, and written into
+     the cards, chips and map pills as it arrives. The first paint never waits. */
+  const translationCache = new Map();
+  let translationContext = null;
+  let translationAbort = null;
+  const translationKey = (value) => String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
+  const needsKoreanTitle = (value) => {
+    const text = String(value || "").trim();
+    if (!text || /[\uac00-\ud7a3]/.test(text)) return false;
+    return /[^\W\d_]/u.test(text);
+  };
+  const cachedKoreanTitle = (value) => translationCache.get(translationKey(value)) || "";
+  const collectPendingTitles = (data) => {
+    const pending = new Map();
+    const consider = (title) => {
+      const text = String(title || "").trim();
+      if (!needsKoreanTitle(text)) return;
+      if (translationCache.has(translationKey(text))) return;
+      if (!pending.has(translationKey(text))) pending.set(translationKey(text), text);
+    };
+    (Array.isArray(data?.trends) ? data.trends : []).slice(0, 24).forEach((trend) => {
+      consider(trend?.topic_ko || trend?.title_ko || trend?.localized_topic ? "" : (trend?.topic || trend?.title));
+    });
+    (Array.isArray(data?.cross_market_topics) ? data.cross_market_topics : []).slice(0, 8).forEach((topic) => {
+      consider(topic?.topic_ko ? "" : topic?.topic);
+    });
+    return [...pending.values()].slice(0, 8);
+  };
+  const applyTitleTranslations = (root) => {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll("[data-ko-source]").forEach((node) => {
+      const korean = translationCache.get(String(node.dataset.koSource || ""));
+      if (!korean) return;
+      if (node.dataset.koMode === "line") {
+        let line = node.nextElementSibling;
+        if (!line || !line.classList || !line.classList.contains("ngi-title-ko")) {
+          line = document.createElement("em");
+          line.className = "ngi-title-ko";
+          line.setAttribute("lang", "ko");
+          if (node.parentElement) node.parentElement.insertBefore(line, node.nextSibling);
+        }
+        if (line.textContent !== korean) line.textContent = korean;
+        return;
+      }
+      if (!node.dataset.koOriginal) node.dataset.koOriginal = node.textContent;
+      if (node.textContent !== korean) node.textContent = korean;
+      node.setAttribute("title", `${node.dataset.koOriginal} · ${korean}`);
+    });
+  };
+  const requestTitleTranslations = (root, data) => {
+    const pending = collectPendingTitles(data);
+    applyTitleTranslations(root);
+    if (!pending.length || !translationContext) return;
+    try { translationAbort?.abort(); } catch (_) {}
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    translationAbort = controller;
+    const timer = controller ? window.setTimeout(() => { try { controller.abort(); } catch (_) {} }, 2200) : null;
+    const url = new URL(translationContext.url, window.location.origin);
+    pending.forEach((title) => url.searchParams.append("q", title.slice(0, 240)));
+    url.searchParams.set("target", "ko");
+    fetch(url.toString(), {
+      credentials: "include",
+      headers: { Accept: "application/json", Authorization: "Bearer " + translationContext.accessToken },
+      signal: controller ? controller.signal : undefined
+    }).then((response) => response.ok ? response.json() : null).then((payload) => {
+      const items = Array.isArray(payload?.items) ? payload.items : [];
+      items.forEach((item) => {
+        if (item?.translated && item?.text && item?.source) translationCache.set(translationKey(item.source), item.text);
+      });
+      if (items.length) applyTitleTranslations(root);
+    }).catch(() => { /* the original title stays; translation is additive */ }).finally(() => {
+      if (timer) window.clearTimeout(timer);
+    });
+  };
   const trendTitleMarkup = (trend, options = {}) => {
     const { ko, original, translated } = koreanTrendTitle(trend);
     const koreanFirst = activeLocale() === "ko" && translated;
-    if (!koreanFirst) return `<strong${options.strongClass ? ` class="${options.strongClass}"` : ""} title="${esc(original)}">${esc(original)}</strong>`;
+    // data-ko-source marks the title for the background translation patch.
+    const sourceAttr = ` data-ko-source="${esc(translationKey(original))}" data-ko-mode="line"`;
+    if (!koreanFirst) return `<strong${options.strongClass ? ` class="${options.strongClass}"` : ""} title="${esc(original)}"${original && activeLocale() === "ko" ? sourceAttr : ""}>${esc(original)}</strong>`;
     return `<span class="ngi-trend-title-pair"><strong${options.strongClass ? ` class="${options.strongClass}"` : ""} title="${esc(original)}">${esc(ko)}</strong><em class="ngi-trend-original" lang="en" title="${esc(tr("원문 트렌드 제목"))}">${esc(original)}</em></span>`;
   };
 
@@ -271,6 +373,7 @@
   const entityMapGet = (map, key) => (map && typeof map.get === "function" ? map.get(key) : undefined);
   let activeTopicKey = "";
   let lastTopicFocus = [];
+  let lastPinBoxes = [];
   const applyTopicFocus = (root, topicKey) => {
     activeTopicKey = String(topicKey || "");
     root.querySelectorAll("[data-topic-focus]").forEach((chip) => {
@@ -279,23 +382,52 @@
       chip.setAttribute("aria-selected", active ? "true" : "false");
     });
     const layer = root.querySelector("[data-topic-labels]");
-    if (layer) layer.innerHTML = topicLabelsMarkup(lastTopicFocus, activeTopicKey);
+    if (layer) {
+      layer.innerHTML = topicLabelsMarkup(lastTopicFocus, activeTopicKey, lastPinBoxes);
+      if (typeof window !== "undefined") window.requestAnimationFrame(() => layoutMapOverlays(root));
+    }
     root.querySelector("[data-dot-map]")?.__nexusMapHandle?.setTopic?.(activeTopicKey);
   };
   const shortTopic = (topic, limit = 22) => {
     const text = String(topic || "").trim();
     return [...text].length > limit ? [...text].slice(0, limit - 1).join("") + "…" : text;
   };
+  /* A measured 0% is not a rise: growth badges print a figure only when a
+     comparable observation actually moved, otherwise the caller shows why. */
+  const isMeaningfulGrowth = (value) => Number.isFinite(Number(value)) && Math.abs(Number(value)) >= 0.5;
+  /* A growth figure is only printed when a comparable observation actually moved
+     the trend; a measured 0% is replaced by the observed signal score, so the chip
+     never claims "▲ 0%" as if it were a rise. */
+  const topicScoreOf = (topic) => {
+    const values = (topic.markets || topic.destinations || []).map((market) => Number(market.score)).filter((value) => Number.isFinite(value) && value > 0);
+    if (values.length) return Math.max(...values);
+    return Number.isFinite(Number(topic.score)) && Number(topic.score) > 0 ? Number(topic.score) : null;
+  };
+  const topicGrowthMarkup = (topic, className) => {
+    const growth = Number(topic.growth);
+    if (Number.isFinite(growth) && Math.abs(growth) >= 0.5) {
+      return `<b class="${className} ngi-topic-growth ${growth >= 0 ? "is-up" : "is-down"}">${growth >= 0 ? "▲" : "▼"} ${Math.round(Math.abs(growth))}%</b>`;
+    }
+    const score = topicScoreOf(topic);
+    if (score !== null) return `<b class="${className} ngi-topic-signal" title="${esc(tr("관측 신호 점수 · 상승률 비교 이력 없음"))}">◈ ${Math.round(score)}</b>`;
+    return `<b class="${className} ngi-topic-signal" title="${esc(tr("관측 시장 수"))}">${esc(countLabel(topic.marketCount, "개국"))}</b>`;
+  };
   const topicChipsMarkup = (topics, activeKey) => {
     if (!topics.length) return "";
     const all = `<button type="button" class="ngi-topic-chip ${!activeKey ? "is-active" : ""}" data-topic-focus="" role="tab" aria-selected="${!activeKey}"><span>${esc(tr("전체"))}</span></button>`;
     const chips = topics.slice(0, 3).map((topic, index) => {
       const active = topic.key === activeKey;
-      return `<button type="button" class="ngi-topic-chip ${active ? "is-active" : ""}" data-topic-focus="${esc(topic.key)}" role="tab" aria-selected="${active}" title="${esc(topic.topic)} · ${esc(topic.platform.label)} · ${esc(topic.marketCount)}개국">
+      const title = koreanTrendTitle(topic);
+      const koFirst = activeLocale() === "ko" && title.translated;
+      const primary = koFirst ? title.ko : title.original;
+      const secondary = koFirst ? title.original : "";
+      const titleAttr = [title.original, title.translated ? title.ko : "", topic.platform.label, countLabel(topic.marketCount, "개국")].filter(Boolean).join(" · ");
+      return `<button type="button" class="ngi-topic-chip ${active ? "is-active" : ""}" data-topic-focus="${esc(topic.key)}" role="tab" aria-selected="${active}" title="${esc(titleAttr)}">
         <i class="ngi-topic-rank">${index + 1}</i>
-        <span class="ngi-topic-name">${esc(shortTopic(topic.topic, 20))}</span>
+        <span class="ngi-topic-name" data-ko-source="${esc(translationKey(topic.topic))}" data-ko-mode="replace">${esc(shortTopic(primary, 20))}</span>
+        ${secondary ? `<em class="ngi-topic-original" lang="en">${esc(shortTopic(secondary, 18))}</em>` : ""}
         <span class="ngi-platform-badge" style="--platform-color:${topic.platform.color}"><i aria-hidden="true"></i>${esc(topic.platform.label)}</span>
-        ${Number.isFinite(topic.growth) ? `<b class="ngi-topic-growth ${topic.growth >= 0 ? "is-up" : "is-down"}">${topic.growth >= 0 ? "▲" : "▼"} ${Math.abs(topic.growth).toFixed(0)}%</b>` : ""}
+        ${topicGrowthMarkup(topic, "")}
       </button>`;
     }).join("");
     return `<div class="ngi-topic-focus" role="tablist" aria-label="${esc(tr("SNS 트렌드 확산 필터"))}"><span class="ngi-topic-focus-label">${esc(tr("확산 트렌드"))}</span>${all}${chips}</div>`;
@@ -305,33 +437,196 @@
     if (raw) return [20 + (raw[0] + 180) / 360 * 960, 18 + (90 - raw[1]) / 180 * 464];
     return null;
   };
-  const topicLabelsMarkup = (topics, activeKey) => {
+  /* One placement pass for the origin/spread pills. It returns the boxes as well as
+     the markup so the callout cards can avoid them (the Europe/Middle-East cluster
+     is where a card used to land on top of a pill and hide the pins). */
+  const topicLabelPlacements = (topics, activeKey, reservedBoxes = []) => {
     const focus = topics.find((topic) => topic.key === activeKey) || topics[0];
-    if (!focus || !focus.origin) return "";
-    const labels = [];
-    const originPoint = coordinateOf(focus.origin.code);
-    if (originPoint) {
-      labels.push({ point: originPoint, role: "origin", market: focus.origin, code: focus.origin.code });
-    }
-    focus.destinations.slice(0, 2).forEach((destination) => {
-      const point = coordinateOf(destination.code);
-      if (point) labels.push({ point, role: "destination", market: destination, code: destination.code });
+    if (!focus || !focus.origin) return { focus: null, placements: [] };
+    const title = koreanTrendTitle(focus);
+    const koFirst = activeLocale() === "ko" && title.translated;
+    const topicText = shortTopic(koFirst ? title.ko : title.original, 12);
+    const markets = [{ market: focus.origin, role: "origin", code: focus.origin.code }];
+    focus.destinations.slice(0, 2).forEach((destination) => markets.push({ market: destination, role: "destination", code: destination.code }));
+    const boxesOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const occupied = Array.isArray(reservedBoxes) ? reservedBoxes.slice() : [];
+    const placements = [];
+    markets.forEach(({ market, role, code }) => {
+      const point = coordinateOf(code);
+      if (!point) return;
+      const width = Math.min(168, 52 + topicText.length * 6);
+      const height = 20;
+      // Try above, below, right and left of the hub; the first candidate that does
+      // not cover a pin, a country code label or another pill wins. Origin and
+      // destination pills therefore never print on top of a market.
+      const gap = 16;
+      const candidates = role === "origin"
+        ? [[point[0] - width / 2, point[1] - gap - height], [point[0] + gap, point[1] - height - 8], [point[0] - width - gap, point[1] - height - 8],
+           [point[0] - width / 2, point[1] + gap], [point[0] + gap, point[1] + 6], [point[0] - width - gap, point[1] + 6]]
+        : [[point[0] - width / 2, point[1] + gap], [point[0] - width / 2, point[1] - gap - height], [point[0] + gap, point[1] + 4],
+           [point[0] - width - gap, point[1] + 4], [point[0] + gap, point[1] - height - 4], [point[0] - width - gap, point[1] - height - 4]];
+      const fits = (candidate) => {
+        const box = { x: candidate[0], y: candidate[1], w: width, h: height };
+        if (box.x < 4 || box.y < 4 || box.x + box.w > 996 || box.y + box.h > 496) return null;
+        return occupied.some((other) => boxesOverlap(box, other)) ? null : box;
+      };
+      let box = null;
+      for (let index = 0; index < candidates.length && !box; index += 1) box = fits(candidates[index]);
+      if (!box) {
+        // No clear spot: choose the candidate with the fewest collisions so the pill
+        // still points at its market instead of disappearing.
+        let best = null;
+        candidates.forEach((candidate) => {
+          const candidateBox = { x: candidate[0], y: candidate[1], w: width, h: height };
+          const collisions = occupied.filter((other) => boxesOverlap(candidateBox, other)).length;
+          if (!best || collisions < best.collisions) best = { box: candidateBox, collisions };
+        });
+        box = best ? best.box : { x: point[0], y: point[1], w: width, h: height };
+      }
+      occupied.push(box);
+      placements.push({
+        market, role, code, topicText, point, box,
+        left: Math.min(96, Math.max(1, box.x / 10)),
+        top: Math.min(92, Math.max(1, box.y / 5)),
+        title, koFirst
+      });
     });
-    return labels.map(({ point, role, market, code }, index) => {
-      const left = Math.min(80, Math.max(12, point[0] / 10));
-      const top = Math.min(84, Math.max(8, point[1] / 5 + (role === "origin" ? -9 : 4 + index * 8)));
-      const growth = Number.isFinite(market.velocity) ? `${market.velocity >= 0 ? "+" : ""}${market.velocity.toFixed(0)}%` : "";
-      const direction = role === "origin" ? `${esc(tr("발원"))} → ${esc(tr("확산"))}` : `${esc(tr("발원"))} → ${esc(tr("확산 도착"))}`;
-      // Compact pill badge (mockup style): flag + market code + growth, with the
-      // trend name as a short prefix so the neon dots and arcs stay readable.
-      return `<button type="button" class="ngi-topic-label is-${role}" data-topic-market="${esc(code)}" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%" title="${esc(direction)} · ${esc(focus.topic)} · ${esc(focus.platform.label)}">
+    return { focus, placements };
+  };
+  const topicLabelsMarkupFromLayout = ({ focus, placements }) => {
+    if (!focus) return "";
+    return placements.map(({ role, code, topicText, left, top, title, market }) => {
+      const velocity = Number(market.velocity);
+      const growth = Number.isFinite(velocity) && Math.abs(velocity) >= 0.5 ? `${velocity >= 0 ? "+" : ""}${velocity.toFixed(0)}%` : "";
+      const score = Number(market.score);
+      const badge = growth ? growth : (Number.isFinite(score) && score > 0 ? `◈${Math.round(score)}` : "");
+      const direction = role === "origin" ? `${tr("발원")} → ${tr("확산")}` : `${tr("발원")} → ${tr("확산 도착")}`;
+      const titleAttr = [direction, title.original, title.translated ? title.ko : "", focus.platform.label, growth ? `${tr("상승률")} ${growth}` : (badge ? `${tr("관측 신호 점수")} ${badge.replace("◈", "")}` : "")].filter(Boolean).join(" · ");
+      // Compact pill badge: role arrow + market pin + market code + growth (or the
+      // observed signal score) + topic. No flag emoji: on systems without flag
+      // glyphs it renders as the two ISO letters and duplicated the code ("CO CO").
+      return `<button type="button" class="ngi-topic-label is-${role}" data-topic-market="${esc(code)}" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%" title="${esc(titleAttr)}">
         <span class="ngi-topic-label-role" aria-hidden="true">${role === "origin" ? "◉" : "↗"}</span>
-        <span class="ngi-topic-label-flag" aria-hidden="true">${flagEmoji(code)}</span>
-        <strong>${esc(code)}</strong>${growth ? `<b>${growth}</b>` : ""}
-        <span class="ngi-topic-label-topic">${esc(shortTopic(focus.topic, 14))}</span>
+        <span class="ngi-topic-label-pin" aria-hidden="true"></span>
+        <strong>${esc(code)}</strong>${badge ? `<b${growth ? "" : " class=\"is-score\""}>${esc(badge)}</b>` : ""}
+        <span class="ngi-topic-label-topic" data-ko-source="${esc(translationKey(focus.topic))}" data-ko-mode="replace">${esc(topicText)}</span>
       </button>`;
     }).join("");
   };
+  const topicLabelsMarkup = (topics, activeKey, reservedBoxes) => topicLabelsMarkupFromLayout(topicLabelPlacements(topics, activeKey, reservedBoxes));
+  /* Post-render overlay layout, measured in real pixels.
+     Pills are HTML (their size does not scale with the map) and cards are SVG, so
+     the only reliable placement is to measure both after paint: place the pills
+     around their hubs, then move each card to a free offset. Nothing is hidden —
+     a label that cannot find a free spot stays at its least-colliding offset. */
+  const layoutMapOverlays = (root) => {
+    const stage = root?.querySelector?.(".ngi-map-stage");
+    if (!stage) return;
+    const stageRect = stage.getBoundingClientRect();
+    if (!stageRect.width || !stageRect.height) return;
+    const scale = stageRect.width / 1000;
+    const rectOf = (node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.left - stageRect.left, y: r.top - stageRect.top, w: r.width, h: r.height };
+    };
+    const overlaps = (a, b, pad = 3) => a.x + pad < b.x + b.w && a.x + a.w - pad > b.x && a.y + pad < b.y + b.h && a.y + a.h - pad > b.y;
+    // The pin box includes its code label, so a pill or card never covers "FI" either.
+    const dots = [...root.querySelectorAll(".ngi-map-point")].map((node) => {
+      const dot = node.querySelector(".ngi-map-dot") || node;
+      return { code: node.dataset.mapCountry || "", box: rectOf(node), dotBox: rectOf(dot) };
+    });
+    const pillBoxes = [];
+    root.querySelectorAll(".ngi-topic-label").forEach((pill) => {
+      const code = pill.dataset.topicMarket || "";
+      const owner = dots.find((dot) => dot.code === code);
+      if (!owner) return;
+      const cx = owner.dotBox.x + owner.dotBox.w / 2, cy = owner.dotBox.y + owner.dotBox.h / 2;
+      const gap = 8;
+      const place = (w, h) => {
+        const halfW = owner.dotBox.w / 2, halfH = owner.dotBox.h / 2;
+        const candidates = [
+          [cx - w / 2, cy - halfH - gap - h],
+          [cx - w / 2, cy + halfH + gap],
+          [cx + halfW + gap, cy - h / 2],
+          [cx - halfW - gap - w, cy - h / 2],
+          [cx + halfW + gap, cy - h - gap],
+          [cx - halfW - gap - w, cy + gap],
+          // Second ring: one pill-height further out, for the dense Europe cluster.
+          [cx - w / 2, cy - halfH - gap * 2 - h * 2],
+          [cx - w / 2, cy + halfH + gap * 2 + h],
+          [cx + halfW + gap * 2 + 12, cy - h / 2],
+          [cx - halfW - gap * 2 - w - 12, cy - h / 2]
+        ];
+        for (let index = 0; index < candidates.length; index += 1) {
+          const box = { x: candidates[index][0], y: candidates[index][1], w, h };
+          if (box.x < 2 || box.y < 2 || box.x + box.w > stageRect.width - 2 || box.y + box.h > stageRect.height - 2) continue;
+          if (pillBoxes.some((other) => overlaps(box, other))) continue;
+          // The pill belongs to this market: it may sit beside its own code label,
+          // but no other market's pin may be covered.
+          if (dots.some((dot) => dot.code !== code && overlaps(box, dot.box))) continue;
+          return box;
+        }
+        return null;
+      };
+      // Nearest position first; the compact variant only frees width, never moves the
+      // pill away from its hub.
+      let chosen = place(pill.offsetWidth || 140, pill.offsetHeight || 20);
+      if (!chosen) {
+        // Dense cluster: drop the topic word and try the narrower pill.
+        pill.classList.add("is-compact");
+        chosen = place(pill.offsetWidth || 84, pill.offsetHeight || 20);
+      }
+      if (!chosen) {
+        // Still cramped: keep the pill right above its hub rather than moving it to
+        // an unrelated part of the map (the hub and arc still point at the market).
+        const w = pill.offsetWidth || 84, h = pill.offsetHeight || 20;
+        chosen = { x: cx - w / 2, y: cy - owner.dotBox.h / 2 - gap - h, w, h };
+      }
+      pill.style.left = `${chosen.x.toFixed(1)}px`;
+      pill.style.top = `${chosen.y.toFixed(1)}px`;
+      pillBoxes.push(chosen);
+    });
+    // Cards: keep them off the pills and off every pin. Offsets are rewritten in
+    // view units on the card's own group, so the leader line follows.
+    const pillViewBoxes = pillBoxes.map((box) => ({ x: box.x / scale, y: box.y / scale, w: box.w / scale, h: box.h / scale }));
+    const pinViewBoxes = dots.map((dot) => ({ x: dot.box.x / scale, y: dot.box.y / scale, w: dot.box.w / scale, h: dot.box.h / scale, code: dot.code }));
+    const cardBoxes = [];
+    root.querySelectorAll(".ngi-map-callout").forEach((card) => {
+      const rect = card.querySelector("rect");
+      const inner = rect?.parentElement;
+      if (!rect || !inner) return;
+      const match = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(card.getAttribute("transform") || "");
+      if (!match) return;
+      const anchor = [Number(match[1]), Number(match[2])];
+      const width = Number(rect.getAttribute("width")) || 120;
+      const height = Number(rect.getAttribute("height")) || 28;
+      const code = card.dataset.mapCountry || "";
+      const choices = [
+        [22, -44], [-(width + 22), -44], [22, 16], [-(width + 22), 16],
+        [22, -84], [-(width + 22), -84], [22, 54], [-(width + 22), 54]
+      ];
+      const clear = (offset) => {
+        const box = { x: anchor[0] + offset[0], y: anchor[1] + offset[1], w: width, h: height };
+        if (box.x < 2 || box.y < 2 || box.x + box.w > 998 || box.y + box.h > 498) return null;
+        if (pillViewBoxes.some((other) => overlaps(box, other))) return null;
+        if (cardBoxes.some((other) => overlaps(box, other))) return null;
+        if (pinViewBoxes.some((pin) => pin.code !== code && overlaps(box, pin))) return null;
+        return box;
+      };
+      let offset = null;
+      for (let index = 0; index < choices.length && !offset; index += 1) if (clear(choices[index])) offset = choices[index];
+      if (!offset) {
+        // No free spot in this cluster: the card is decorative, so it steps aside
+        // rather than covering a pin. The market still has its pill, hub and label.
+        card.style.display = "none";
+        return;
+      }
+      inner.setAttribute("transform", `translate(${offset[0].toFixed(1)} ${offset[1].toFixed(1)})`);
+      card.dataset.labelOffset = `${offset[0]},${offset[1]}`;
+      cardBoxes.push({ x: anchor[0] + offset[0], y: anchor[1] + offset[1], w: width, h: height });
+    });
+  };
+
   const platformBadge = (platform, count) => `<span class="ngi-platform-badge" style="--platform-color:${platform.color}" title="${esc(platform.label)}"><i aria-hidden="true"></i>${esc(platform.label)}${count ? `<b>${number(count)}</b>` : ""}</span>`;
 
   // Natural Earth country boundaries (178 ISO-coded countries/territories), sourced from datasets/geo-countries.
@@ -606,16 +901,36 @@
     // Callout cards: strongest observed markets only, spaced so cards never overlap
     // in dense regions (Europe / East Asia). Cards are decorative; the hub dot and
     // the country shape remain the interactive controls.
+    // Markets already carrying an origin/spread pill do not get a second card: the
+    // pill says which trend started there, the card would only repeat the market.
+    const focusMarketCodes = new Set();
+    if (focusTopic) {
+      if (focusTopic.origin) focusMarketCodes.add(String(focusTopic.origin.code || "").toUpperCase());
+      (focusTopic.destinations || []).slice(0, 2).forEach((market) => focusMarketCodes.add(String(market.code || "").toUpperCase()));
+    }
     const calloutCandidates = mapPoints
       .filter((point) => (point.status === "observed" || point.status === "stale_only") && Number.isFinite(Number(point.signals)))
+      .filter((point) => !focusMarketCodes.has(String(point.code || "").toUpperCase()))
       .sort((a, b) => Number(b.signals) - Number(a.signals));
+    /* Card placement: a card is only drawn where it fits. The occupied list keeps
+       the origin/spread pills, every country code label and the map edges clear, so
+       a card can never land on a pin in the dense Europe / Middle East cluster. */
+    const occupiedBoxes = [];
+    const boxesOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const reserveBox = (box) => occupiedBoxes.push(box);
+    const fitsOnMap = (box) => box.x >= 4 && box.y >= 4 && box.x + box.w <= 996 && box.y + box.h <= 496 && !occupiedBoxes.some((other) => boxesOverlap(box, other));
+    lastPinBoxes = mapPoints.map((point) => ({ x: point.x - 16, y: point.y - 16, w: 48, h: 26 }));
+    lastPinBoxes.forEach(reserveBox);
+    const pillLayout = topicLabelPlacements(topicFocus, activeTopicKey, lastPinBoxes);
+    pillLayout.placements.forEach((placement) => reserveBox(placement.box));
     const calloutMarkets = [];
+    const calloutLimit = 2;
     calloutCandidates.forEach((point) => {
-      if (calloutMarkets.length >= 4) return;
-      const crowded = calloutMarkets.some((placed) => Math.hypot(placed.x - point.x, placed.y - point.y) < 150);
-      if (!crowded) calloutMarkets.push(point);
+      if (calloutMarkets.length >= calloutLimit) return;
+      if (calloutMarkets.some((placed) => Math.hypot(placed.x - point.x, placed.y - point.y) < 150)) return;
+      calloutMarkets.push(point);
     });
-    let calloutMarkup = calloutMarkets.map((point, index) => {
+    let calloutMarkup = calloutMarkets.map((point) => {
       const market = coverageByRegion.get(point.code);
       const observedAt = market?.latest_observed_at || market?.latest_recorded_at || null;
       const timeLabel = observedAt ? new Intl.DateTimeFormat(activeLocale(), { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(observedAt)) : tr("관측 시각 미제공");
@@ -623,9 +938,18 @@
       // Compact map callouts: small pill cards so the neon dot matrix and the
       // spread arcs stay visible instead of being covered by labels.
       const width = Math.max(96, Math.min(150, 44 + [...point.name].length * 8));
-      const anchorLeft = point.x > 600;
-      const offsetX = anchorLeft ? -(width + 22) : 22;
-      const offsetY = index % 2 ? 10 : -48;
+      // Candidate offsets around the market, closest first; the first one that does
+      // not cover a pill, a country code or another card wins.
+      const candidates = [
+        { offsetX: 22, offsetY: -44 }, { offsetX: -(width + 22), offsetY: -44 },
+        { offsetX: 22, offsetY: 18 }, { offsetX: -(width + 22), offsetY: 18 },
+        { offsetX: 22, offsetY: -78 }, { offsetX: -(width + 22), offsetY: -78 },
+        { offsetX: 22, offsetY: 52 }, { offsetX: -(width + 22), offsetY: 52 }
+      ];
+      const chosen = candidates.find((candidate) => fitsOnMap({ x: point.x + candidate.offsetX, y: point.y + candidate.offsetY, w: width, h: 30 })) || null;
+      if (!chosen) return "";
+      reserveBox({ x: point.x + chosen.offsetX, y: point.y + chosen.offsetY, w: width, h: 30 });
+      const { offsetX, offsetY } = chosen;
       const elbowX = offsetX > 0 ? offsetX - 8 : offsetX + width + 8;
       const elbowY = offsetY > 0 ? offsetY : offsetY + 28;
       // The callout card is also a map control: pressing it selects its market in
@@ -658,7 +982,9 @@
       .sort((a, b) => b.clearance - a.clearance)
       .slice(0, 3);
     const usedBubbleSlots = new Set();
-    const mapBubbleWords = globalWordStats.slice(0, 3);
+    // Repeated keywords first: a single mention is not a "leading hashtag".
+    const bubbleCandidates = globalWordStats.filter((word) => word.count >= 2);
+    const mapBubbleWords = (bubbleCandidates.length ? bubbleCandidates : globalWordStats).slice(0, 3);
     const mapBubbleMarkup = `<div class="ngi-map-bubbles">${mapBubbleWords.map((word, index) => {
       let weightedX = 0, weightedY = 0, totalWeight = 0;
       word.marketCounts.forEach((count, code) => {
@@ -747,8 +1073,8 @@
       <div class="ngi-market-platforms-head"><strong>${esc(tr("SNS 트렌드 · 확산 순위"))}</strong><span>${countLabel(selectedMarketTopicRows.length, "개 트렌드")}</span></div>
       <div class="ngi-market-trend-rows">${selectedMarketTopicRows.slice(0, 4).map((row) => `<div class="ngi-market-trend-row">
         <label class="ngi-trend-check"><input type="checkbox" data-trend-select="market" data-trend-topic="${esc(row.topic || "")}" data-trend-platform="${esc(row.platform.label)}" data-trend-region="${esc(selectedRegion)}" aria-label="${esc(tr("선택"))}: ${esc(row.topic || "")}"><span aria-hidden="true"></span></label>
-        <div class="ngi-market-trend-main"><span class="ngi-platform-badge" style="--platform-color:${row.platform.color}"><i aria-hidden="true"></i>${esc(row.platform.label)}</span><strong title="${esc(row.topic)}">${esc(shortTopic(row.topic, 18))}</strong></div>
-        <div class="ngi-market-trend-meta">${Number.isFinite(row.velocity) ? `<b class="${row.velocity >= 0 ? "is-up" : "is-down"}">${row.velocity >= 0 ? "▲" : "▼"} ${Math.abs(row.velocity).toFixed(0)}%</b>` : `<em>${esc(tr("변화율 미제공"))}</em>`}${row.rank ? `<em>${countLabel(row.rank, "개국 확산")}</em>` : ""}<button type="button" class="ngi-trend-studio" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}">${esc(tr("스튜디오 제작"))} →</button></div>
+        <div class="ngi-market-trend-main"><span class="ngi-platform-badge" style="--platform-color:${row.platform.color}"><i aria-hidden="true"></i>${esc(row.platform.label)}</span><strong title="${esc(row.topic)}" data-ko-source="${esc(translationKey(row.topic))}" data-ko-mode="replace">${esc(shortTopic(row.topic, 18))}</strong></div>
+        <div class="ngi-market-trend-meta">${isMeaningfulGrowth(row.velocity) ? `<b class="${row.velocity >= 0 ? "is-up" : "is-down"}">${row.velocity >= 0 ? "▲" : "▼"} ${Math.abs(row.velocity).toFixed(0)}%</b>` : `<em>${esc(tr("변화율 미제공"))}</em>`}${row.rank ? `<em>${countLabel(row.rank, "개국 확산")}</em>` : ""}<button type="button" class="ngi-trend-studio" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}">${esc(tr("스튜디오 제작"))} →</button></div>
       </div>`).join("")}</div>
       <div class="ngi-trend-batch-row"><button type="button" class="ngi-trend-batch" data-trend-batch hidden>${esc(tr("선택한"))} <b>0</b>${esc(tr("건 스튜디오 제작"))} →</button></div>
     </section>` : "";
@@ -825,8 +1151,8 @@
           <button type="button" class="ngi-top-market" data-map-country="${esc(market.code)}" aria-label="${esc(market.name)} · ${esc(tr("시장 분석 보기"))}">
             <span class="ngi-top-rank" aria-hidden="true">${index + 1}</span>
             <span class="ngi-top-main"><span class="ngi-top-name"><i aria-hidden="true">${flagEmoji(market.code)}</i>${esc(shortTopic(market.name, 15))}</span>
-              <span class="ngi-top-topic">${market.topic ? esc(shortTopic(market.topic, 20)) : esc(tr("관측 주제 미제공"))}</span></span>
-            <span class="ngi-top-values"><b>${number(market.signals)}</b><em class="${market.velocity === null ? "is-flat" : market.velocity >= 0 ? "is-up" : "is-down"}">${market.velocity === null ? "—" : `${market.velocity >= 0 ? "▲" : "▼"} ${Math.abs(market.velocity).toFixed(1)}%`}</em></span>
+              <span class="ngi-top-topic"${market.topic ? ` data-ko-source="${esc(translationKey(market.topic))}" data-ko-mode="replace"` : ""}>${market.topic ? esc(shortTopic(market.topic, 20)) : esc(tr("관측 주제 미제공"))}</span></span>
+            <span class="ngi-top-values"><b>${number(market.signals)}</b>${isMeaningfulGrowth(market.velocity) ? `<em class="${market.velocity >= 0 ? "is-up" : "is-down"}">${market.velocity >= 0 ? "▲" : "▼"} ${Math.abs(market.velocity).toFixed(1)}%</em>` : `<em class="is-flat" title="${esc(tr("변화율 미제공"))}">—</em>`}</span>
           </button></li>`).join("")}</ol>` : `<p class="ngi-rail-empty">${esc(tr("아직 관측된 시장 신호가 없습니다."))}</p>`}
         <p class="ngi-rail-note">${esc(tr("관측 신호 기준"))}</p>
         ${!selectedRegion && railWords.length ? `<div class="ngi-rail-words"><div class="ngi-rail-words-head"><strong>${esc(tr("주요 키워드"))}</strong><span>${countLabel(railWords.length, "개 키워드")}</span></div><div class="ngi-market-word-list">${railWords.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")}"><span>#${esc(word.term)}</span></button>`).join("")}</div><p class="ngi-word-insight" data-word-insight role="status" aria-live="polite"></p></div>` : ""}
@@ -856,7 +1182,7 @@
         <g class="ngi-map-callouts">${calloutMarkup}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes></g>
         <text class="ngi-map-label" x="115" y="275">${esc(tr("아메리카"))}</text><text class="ngi-map-label" x="475" y="55">${esc(tr("유럽·아프리카"))}</text><text class="ngi-map-label" x="770" y="300">${esc(tr("아시아·태평양"))}</text>
-      </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkup(topicFocus, activeTopicKey)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div></div>
+      </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkupFromLayout(pillLayout)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div></div>
         <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
       </div>
       <div class="ngi-map-side${selectedRegion ? " has-detail" : " is-idle"}">
@@ -1019,7 +1345,7 @@
               <p class="ngi-trending-why">${esc(trendEvidenceLine(trend))}</p>
               <div class="ngi-trending-foot">
                 <span class="ngi-trending-market">${flagEmoji(trend.country_code)} ${esc(marketNameOf(trend.country_code))}</span>
-                ${Number.isFinite(velocity) ? `<em class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</em>` : `<em class="is-flat">${esc(tr("변화율 미제공"))}</em>`}
+                ${isMeaningfulGrowth(velocity) ? `<em class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</em>` : `<em class="is-flat" title="${esc(tr("비교 가능한 관측 이력 없음"))}">${esc(tr("변화율 미제공"))}</em>`}
                 ${series ? miniSparkline(series.totals.map((value) => value === null ? 0 : value), "mint", 76, 22) : ""}
                 <button type="button" class="ngi-trending-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(String(trend.country_code || "").toUpperCase())}">${esc(tr("스튜디오 제작"))} →</button>
               </div>
@@ -1403,6 +1729,21 @@
       });
     }
 
+    // Non-blocking: any title the server could not translate is fetched now and
+    // written into the cards, chips and pills as it arrives.
+    requestTitleTranslations(root, data);
+    // Measured overlay layout: pills and cards never land on a pin or on each other.
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => layoutMapOverlays(root));
+      if (!root.__nexusMapLayoutBound) {
+        root.__nexusMapLayoutBound = true;
+        window.addEventListener("resize", () => {
+          window.clearTimeout(root.__nexusMapLayoutTimer);
+          root.__nexusMapLayoutTimer = window.setTimeout(() => layoutMapOverlays(root), 120);
+        });
+      }
+    }
+
     root.querySelectorAll("[data-map-word]").forEach((button) => {
       button.addEventListener("click", () => {
         const dashboard = button.closest(".ngi-shell") || root;
@@ -1571,6 +1912,7 @@
         window.requestAnimationFrame(() => {
           if (typeof dotCanvas?.__nexusMapHandle?.resize === "function") dotCanvas.__nexusMapHandle.resize();
           else dotCanvas?.__nexusMapHandle?.select?.(currentRegion || "");
+          layoutMapOverlays(root);
         });
       });
     };
@@ -2016,6 +2358,8 @@
   async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null, forceRefresh = false }) {
     if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
     const baseUrl = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
+    // Background title translation endpoint for this mount (see requestTitleTranslations).
+    translationContext = { url: apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/translate", accessToken };
     const selectTrend = (trend) => {
       root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
       if (typeof onSelect === "function") onSelect(trend);

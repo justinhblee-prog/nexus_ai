@@ -6200,6 +6200,41 @@ def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period:
     return result
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/translate")
+def hosted_workspace_translate(workspace_id: str, request: Request, q: list[str] | None = None, target: str = "ko"):
+    """Translate short live trend titles for a verified workspace member.
+
+    The dashboard calls this for titles the intelligence response left in their
+    original language. It is deliberately small and cache-first: at most eight
+    short texts, a 1.5s provider budget, and a process-local TTL cache.
+    """
+    _validate_workspace_id(workspace_id)
+    from hosted_translation import SUPPORTED_TARGETS, translate_texts
+    if target not in SUPPORTED_TARGETS:
+        raise HTTPException(status_code=422, detail="target must be one of ko, en, ja")
+    texts = [str(item) for item in (q or []) if str(item).strip()]
+    if not texts:
+        raise HTTPException(status_code=422, detail="at least one q parameter is required")
+    if len(texts) > 8:
+        raise HTTPException(status_code=422, detail="at most 8 texts per request")
+    if any(len(text) > 240 for text in texts):
+        raise HTTPException(status_code=422, detail="each text must be 240 characters or fewer")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    items = translate_texts(texts, target, budget_seconds=1.5, max_items=8)
+    return {
+        "target": target,
+        "provider": "google_translate_gtx",
+        "items": items,
+        "persisted": False,
+    }
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
     """Return source-attributed shared trend signals to authenticated workspace members."""
@@ -6324,6 +6359,14 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         } for item in items if isinstance(item, dict)
             and (not selected_region or str(item.get("region") or "").strip().upper() == selected_region)]
         snapshot = build_intelligence_snapshot(rows, limit=limit)
+        # Live public feeds arrive in the market's own language. Fill Korean titles for
+        # the top non-Korean trends inside a short budget; the dashboard fetches the
+        # rest in the background so the first paint is never blocked.
+        try:
+            from hosted_translation import enrich_snapshot as _enrich_translations
+            _enrich_translations(snapshot, target="ko", budget_seconds=1.5, max_items=6)
+        except Exception:  # noqa: BLE001 - translation is additive, never fatal
+            pass
         snapshot["selected_region"] = selected_region or None
         snapshot["scan"] = trend_data.get("scan") or {}
         snapshot["fallback_scan"] = trend_data.get("fallback_scan")
