@@ -661,6 +661,91 @@ class HostedGlobalIntelligenceApiTests(unittest.TestCase):
             "(from_region.eq.JP,to_region.eq.JP)",
         )
 
+    def test_selected_region_reads_its_own_signals_instead_of_global_slice(self):
+        self.api._HOSTED_TREND_SNAPSHOT_CACHE.clear()
+        client = Mock()
+        trend_data = {
+            "items": [
+                {"topic": "KR topic", "region": "KR", "source_name": "Google News KR"},
+                {"topic": "GB topic 1", "region": "GB", "source_name": "Google News GB"},
+                {"topic": "GB topic 2", "region": "GB", "source_name": "Google Trends GB"},
+            ],
+            "country_coverage": [{"region": "GB", "fresh_signal_count": 10}],
+            "scope": "shared_public_signals",
+        }
+        region_items = [
+            {
+                "topic": f"GB topic {index}", "region": "GB", "source_name": "Google Trends GB" if index % 2 else "Google News GB",
+                "source_status": "success", "stale": False, "source_score": 100 - index, "rank_no": index,
+            }
+            for index in range(1, 11)
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data), patch.object(
+            self.api, "_cached_hosted_region_trends", return_value=region_items
+        ) as region_read:
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=100, region="gb"
+            )
+        region_read.assert_called_once()
+        self.assertEqual(region_read.call_args.args[0], WORKSPACE_ID)
+        self.assertEqual(region_read.call_args.args[2], "GB")
+        self.assertEqual(region_read.call_args.kwargs, {"period": "daily", "limit": 100})
+        self.assertEqual(result["selected_region"], "GB")
+        self.assertEqual(len(result["trends"]), 10)
+        self.assertEqual({item["country_code"] for item in result["trends"]}, {"GB"})
+        self.assertEqual(result["trends"][0]["topic"], "GB topic 1")
+        self.assertEqual(result["country_coverage"], trend_data["country_coverage"])
+
+    def test_selected_region_falls_back_to_global_slice_when_region_read_fails(self):
+        self.api._HOSTED_TREND_SNAPSHOT_CACHE.clear()
+        client = Mock()
+        trend_data = {
+            "items": [
+                {"topic": "KR topic", "region": "KR", "source_name": "Google News KR"},
+                {"topic": "GB topic 1", "region": "GB", "source_name": "Google News GB"},
+                {"topic": "GB topic 2", "region": "GB", "source_name": "Google Trends GB"},
+            ],
+            "scope": "shared_public_signals",
+        }
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "hosted_workspace_trends", return_value=trend_data), patch.object(
+            self.api, "_cached_hosted_region_trends", side_effect=RuntimeError("profile read failed")
+        ):
+            result = self.api.hosted_workspace_global_intelligence(
+                WORKSPACE_ID, self.request(), limit=20, region="GB"
+            )
+        self.assertEqual([item["topic"] for item in result["trends"]], ["GB topic 1", "GB topic 2"])
+
+    def test_region_reader_returns_market_top_ten_from_own_rows(self):
+        from hosted_trend_store import read_region_shared_trends
+        client = Mock()
+        vn_rows = [
+            {
+                "region": "VN", "rank_no": index, "topic": f"Chu de {index}", "source_name": "Google Trends VN" if index % 2 else "Google News VN",
+                "source_url": f"https://example.com/vn/{index}", "source_score": 100 - index, "source_score_label": "" ,
+                "growth_pct": None, "viral_score": None, "ai_reason": None, "created_at": "2026-12-18T12:00:00Z",
+            }
+            for index in range(1, 11)
+        ] + [{
+            "region": "US", "rank_no": 1, "topic": "US story", "source_name": "Google Trends US",
+            "source_url": "https://example.com/us/1", "source_score": 100, "source_score_label": "",
+            "growth_pct": None, "viral_score": None, "ai_reason": None, "created_at": "2026-12-18T12:00:00Z",
+        }]
+        client.select.return_value = vn_rows
+        items = read_region_shared_trends(client, "vn", limit=10)
+        query = client.select.call_args.args[1]
+        self.assertEqual(query["region"], "eq.VN")
+        self.assertEqual(query["table"] if isinstance(query, dict) and "table" in query else "public_trend_signals", "public_trend_signals")
+        self.assertEqual(client.select.call_args.args[0], "public_trend_signals")
+        self.assertEqual(len(items), 10)
+        self.assertTrue(all(item["region"] == "VN" for item in items))
+        self.assertEqual(items[0]["topic"], "Chu de 1")
+        self.assertIn("revenue_excluded", items[0])
+        self.assertIn("source_rank_percentile", items[0])
+
     def test_endpoint_fails_closed_when_relationship_migration_is_not_installed(self):
         client = Mock()
         client.select.side_effect = self.api.SupabaseRestError(
