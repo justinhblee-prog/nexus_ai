@@ -251,7 +251,7 @@ class HostedIntelligenceKrMergeTests(unittest.TestCase):
         self.assertEqual([t["topic"] for t in ai_only["trends"]], [])
         self.assertEqual(ai_only["selected_revenue_category"], "ai_tech")
         self.assertIn("revenue_categories", result)
-        self.assertEqual(len(result["revenue_categories"]), 6)
+        self.assertEqual(len(result["revenue_categories"]), 5)
 
     def test_invalid_revenue_category_is_rejected_before_database_access(self):
         from fastapi import HTTPException

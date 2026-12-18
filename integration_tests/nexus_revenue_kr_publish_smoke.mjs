@@ -85,11 +85,10 @@ function intelligencePayload(includeNews) {
     excluded_news_count: includeNews ? 0 : 1,
     revenue_categories: [
       { key: "fashion_beauty", label: "패션·뷰티", emoji: "👗" },
-      { key: "living_appliance", label: "리빙·가전", emoji: "🏠" },
+      { key: "living_appliance", label: "리빙·꿀템", emoji: "🏠" },
       { key: "ai_tech", label: "AI·테크", emoji: "🤖" },
-      { key: "comedy_meme", label: "코믹·엔터", emoji: "😂" },
-      { key: "kids_pet", label: "유아·키즈", emoji: "🧸" },
-      { key: "food_life", label: "푸드·라이프", emoji: "🍽️" }
+      { key: "comedy_meme", label: "코미디·밈", emoji: "😂" },
+      { key: "kids_pet", label: "펫·키즈", emoji: "🧸" }
     ],
     revenue_summary: { fashion_beauty: 2, living_appliance: 1, ai_tech: 1, food_life: 1 },
     regions: [{ country_code: "KR", trend_count: 4, fresh_signal_count: 4 }, { country_code: "US", trend_count: 1, fresh_signal_count: 1 }],
@@ -178,7 +177,7 @@ try {
 
   // 1. Revenue-category chips + default news exclusion.
   const chipLabels = await radar.locator("[data-revenue-category]").allTextContents();
-  for (const label of ["전체", "패션·뷰티", "리빙·가전", "AI·테크", "코믹·엔터", "유아·키즈", "푸드·라이프"]) {
+  for (const label of ["전체", "AI·테크", "코미디·밈", "리빙·꿀템", "패션·뷰티", "펫·키즈"]) {
     if (!chipLabels.some(text => text.replace(/\s+/g, " ").includes(label))) throw new Error("Missing revenue chip: " + label + " in " + JSON.stringify(chipLabels));
   }
   const radarText = await radar.innerText();

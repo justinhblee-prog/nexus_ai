@@ -43,11 +43,12 @@ class RevenueCategoryUiContract(unittest.TestCase):
         cls.api = API.read_text(encoding="utf-8")
         cls.dictionaries = parse_locale_dictionaries(I18N_JS.read_text(encoding="utf-8"))
 
-    def test_six_revenue_chips_and_news_toggle_are_rendered_on_the_map(self):
+    def test_five_shorts_category_chips_and_news_toggle_are_rendered_on_the_map(self):
         for marker in (
             "const REVENUE_CATEGORIES = [",
-            "fashion_beauty", "living_appliance", "ai_tech", "comedy_meme", "kids_pet", "food_life",
-            'data-revenue-filter role="group"',
+            "const BLOG_CATEGORIES = [",
+            "fashion_beauty", "living_appliance", "ai_tech", "comedy_meme", "kids_pet", "finds_compare",
+            'data-revenue-filter data-category-scope=',
             'data-revenue-category=""',
             'data-revenue-category="${esc(item.key)}"',
             'data-revenue-news-toggle aria-pressed',
@@ -56,11 +57,14 @@ class RevenueCategoryUiContract(unittest.TestCase):
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.js)
-        for label in ("패션·뷰티", "리빙·가전", "AI·테크", "코믹·엔터", "유아·키즈", "푸드·라이프", "시사·뉴스 포함"):
+        for label in ("AI·테크", "코미디·밈", "리빙·꿀템", "패션·뷰티", "펫·키즈", "시사·뉴스 포함", "리빙·가전", "꿀템 비교"):
             with self.subTest(label=label):
                 self.assertIn(f'"{label}"', self.js)
                 self.assertIn(label, self.dictionaries["en"])
                 self.assertIn(label, self.dictionaries["ja"])
+        self.assertNotIn('"푸드·라이프"', self.js)
+        self.assertNotIn('"코믹·엔터"', self.js)
+        self.assertNotIn('"유아·키즈"', self.js)
         self.assertIn("#global-intelligence-root .ngi-revenue-filter{display:flex", self.css)
 
     def test_render_filters_by_revenue_category_and_include_news(self):
@@ -68,7 +72,7 @@ class RevenueCategoryUiContract(unittest.TestCase):
             "const includeNews = Boolean(viewOptions.includeNews);",
             "const activeRevenueCategory = String(viewOptions.revenueCategory || \"\");",
             "const newsFilteredTrends = includeNews ? allTrends : allTrends.filter((trend) => !trend.revenue_excluded);",
-            "newsFilteredTrends.filter((trend) => (trend.revenue_category || \"other\") === activeRevenueCategory)",
+            "newsFilteredTrends.filter((trend) => categoryKeyOf(trend) === activeRevenueCategory)",
             "root.dataset.ngiRevenueCategory = activeRevenueCategory;",
             "root.dataset.ngiIncludeNews = String(includeNews);",
         ):
@@ -80,9 +84,9 @@ class RevenueCategoryUiContract(unittest.TestCase):
             'if (revenueFilterState.includeNews) url.searchParams.set("include_news", "true");',
             "const revenueFilterState = { revenueCategory: \"\", includeNews: false };",
             "root.__nexusRevenueFilter = (patchState = {}) => {",
-            "if (includeNewsChanged) { void load(currentRegion || \"\", { skipCache: true, initial: true }); return; }",
+            "if (includeNewsChanged) { void load(selectedCode, { skipCache: true, initial: true }); return; }",
             "if (!revenueFilterState.includeNews) {",
-            "paint(source, currentRegion || \"\");",
+            "paint(source, selectedCode);",
             "const cachedPayload = (!currentData && !currentRegion && !revenueFilterState.includeNews)",
             "root.__nexusRevenueFilter?.({ category: String(revenueChip.dataset.revenueCategory || \"\") });",
             "const next = root.dataset.ngiIncludeNews !== \"true\";",

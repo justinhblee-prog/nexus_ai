@@ -6472,6 +6472,18 @@ def hosted_workspace_global_intelligence(
         snapshot["scope"] = trend_data.get("scope") or "shared_public_signals"
         snapshot["gdelt_evidence_enabled"] = os.getenv("NEXUS_GDELT_EVIDENCE_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
         snapshot["naver_datalab_enabled"] = os.getenv("NEXUS_NAVER_DATALAB_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        try:
+            from hosted_intelligence import build_source_inventory as _build_source_inventory
+            from youtube_shorts_discovery import youtube_shorts_discovery_enabled as _youtube_shorts_enabled
+            _youtube_connected = bool(_youtube_shorts_enabled())
+        except Exception:  # noqa: BLE001 - inventory is additive, never fatal
+            _build_source_inventory = None
+            _youtube_connected = False
+        if _build_source_inventory is not None:
+            try:
+                snapshot["source_inventory"] = _build_source_inventory(snapshot.get("trends") or [], kr_snapshot, _youtube_connected)
+            except Exception:  # noqa: BLE001
+                snapshot["source_inventory"] = []
         return snapshot
     except HTTPException:
         raise
