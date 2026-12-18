@@ -44,7 +44,18 @@ from studio_project import ProjectValidationError, apply_timeline_command, valid
 from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
 from shorts_trend_taxonomy import classify_shorts_topic
-from social_platforms import get_social_platform_catalog
+from social_platforms import (
+    MANUAL_CARRIER_PROVIDERS,
+    MANUAL_PLATFORM_IDS,
+    MANUAL_PROVIDER_ACCOUNT_PREFIX,
+    MANUAL_SCOPE_MARKER,
+    MANUAL_SCOPE_VERSION,
+    decode_manual_connection,
+    get_manual_channel_catalog,
+    get_manual_channel_definition,
+    get_social_platform_catalog,
+    is_manual_registration_scopes,
+)
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, create_oauth_state, create_pkce_pair
 from tiktok_oauth import TikTokOAuthConfig, TikTokOAuthError, TikTokOAuthReauthRequired
 from tiktok_hosted_credentials import (
@@ -93,6 +104,104 @@ class NaverBlogDraftReq(BaseModel):
     images: list[dict] = Field(default_factory=list, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=100)
     status: str = Field(default="pending", max_length=40)
+
+
+class ManualSocialChannelReq(BaseModel):
+    """Manually register an SNS channel or blog without an OAuth grant."""
+    platform: str = Field(min_length=1, max_length=40)
+    display_name: str = Field(min_length=1, max_length=80)
+    handle: str = Field(min_length=1, max_length=80)
+    profile_url: str = Field(min_length=1, max_length=2048)
+
+    class Config:
+        extra = "forbid"
+
+
+_MANUAL_HANDLE_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
+
+
+def _manual_channel_url_is_safe(url: str) -> bool:
+    if not isinstance(url, str) or not url or len(url) > 2048 or url != url.strip():
+        return False
+    if chr(92) in url or any(
+        char.isspace() or ord(char) < 0x20 or ord(char) == 0x7F for char in url
+    ):
+        return False
+    try:
+        parsed = urlparse(url)
+        _ = parsed.port  # Reject malformed port numbers.
+    except ValueError:
+        return False
+    return (
+        parsed.scheme.lower() in {"https", "http"}
+        and bool(parsed.hostname)
+        and parsed.username is None
+        and parsed.password is None
+    )
+
+
+def _normalize_manual_channel_request(req: ManualSocialChannelReq) -> dict:
+    platform = str(req.platform or "")
+    if platform not in MANUAL_PLATFORM_IDS:
+        raise HTTPException(
+            status_code=422,
+            detail="지원하지 않는 수동 등록 플랫폼입니다. (youtube, tiktok, instagram, naver_blog, tistory)",
+        )
+    definition = get_manual_channel_definition(platform)
+    display_name = " ".join(str(req.display_name or "").split())
+    if not display_name or len(display_name) > 80:
+        raise HTTPException(status_code=422, detail="채널명/블로그명은 1~80자로 입력하세요.")
+    raw_handle = str(req.handle or "")
+    if raw_handle != raw_handle.strip():
+        raise HTTPException(status_code=422, detail="핸들 또는 블로그 ID 앞뒤에는 공백을 넣을 수 없습니다.")
+    handle = raw_handle.lstrip("@")
+    if not _MANUAL_HANDLE_PATTERN.fullmatch(handle):
+        raise HTTPException(
+            status_code=422,
+            detail="핸들 또는 블로그 ID는 영문·숫자·점(.)·밑줄(_)·하이픈(-) 1~80자로 입력하세요.",
+        )
+    profile_url = str(req.profile_url or "")
+    if not _manual_channel_url_is_safe(profile_url):
+        raise HTTPException(
+            status_code=422,
+            detail="채널/블로그 URL은 사용자 정보 없는 http(s) 주소로 입력하세요.",
+        )
+    return {
+        "platform": platform,
+        "definition": definition,
+        "display_name": display_name,
+        "handle": handle,
+        "profile_url": profile_url,
+        "publish_mode": definition["publish_mode"],
+    }
+
+
+def _manual_provider_account_id(platform: str, handle: str) -> str:
+    return f"{MANUAL_PROVIDER_ACCOUNT_PREFIX}{platform}:{handle.lower()}"
+
+
+def _manual_channel_scopes(platform: str, handle: str, profile_url: str, publish_mode: str) -> list[str]:
+    return [
+        MANUAL_SCOPE_MARKER,
+        MANUAL_SCOPE_VERSION,
+        f"manual_platform={platform}",
+        f"handle={handle}",
+        f"url={profile_url}",
+        f"publish_mode={publish_mode}",
+    ]
+
+
+def _list_manual_channel_rows(client, workspace_id: str) -> list[dict]:
+    """Read manual registrations carried as tagged rows in youtube_connections."""
+    rows = client.select("youtube_connections", {
+        "select": "connection_id,provider,provider_account_id,display_name,scopes,status,created_at,updated_at",
+        "workspace_id": f"eq.{workspace_id}",
+        "order": "created_at.desc",
+    }) or []
+    return [
+        row for row in rows
+        if isinstance(row, dict) and is_manual_registration_scopes(row.get("scopes"))
+    ]
 
 
 class OAuthCallbackLogFilter(logging.Filter):
@@ -1011,12 +1120,36 @@ def hosted_workspace_channels(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        items = client.select("shorts_channels", {
+        rows = client.select("shorts_channels", {
             "select": "channel_id,platform,provider_channel_id,display_name,persona,is_active,created_at,updated_at",
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc",
-        })
-        return {"items": items or []}
+        }) or []
+        items = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            item = dict(row)
+            item["connection_mode"] = "oauth"
+            item["manual_registered"] = False
+            item["selectable_for_jobs"] = True
+            items.append(item)
+        manual_count = 0
+        # Manual registrations live in the existing hosted connection store so
+        # the feature works on the live schema without a pending migration.
+        for row in _list_manual_channel_rows(client, workspace_id):
+            decoded = decode_manual_connection(row)
+            if not decoded:
+                continue
+            manual_count += 1
+            items.append({
+                **decoded,
+                "channel_id": decoded["connection_id"],
+                "provider_channel_id": decoded["handle"],
+                "persona": "수동 등록",
+                "is_active": True,
+            })
+        return {"items": items, "manual_count": manual_count}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -3480,18 +3613,35 @@ def hosted_social_platforms(workspace_id: str, request: Request):
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
         connections = client.select("youtube_connections", {
-            "select": "provider,status",
+            "select": "provider,status,scopes",
             "workspace_id": f"eq.{workspace_id}",
         }) or []
         counts = {}
+        manual_counts = {}
         for connection in connections:
+            if not isinstance(connection, dict):
+                continue
+            if is_manual_registration_scopes(connection.get("scopes")):
+                decoded = decode_manual_connection(connection)
+                if decoded:
+                    manual_counts[decoded["platform"]] = manual_counts.get(decoded["platform"], 0) + 1
+                continue
             if connection.get("status") == "connected":
                 provider = connection.get("provider")
                 counts[provider] = counts.get(provider, 0) + 1
         items = get_social_platform_catalog()
         for item in items:
             item["connected_account_count"] = counts.get(item["id"], 0)
-        return {"items": items}
+            item["manual_registration_supported"] = item["id"] in MANUAL_PLATFORM_IDS
+            item["manual_account_count"] = manual_counts.get(item["id"], 0)
+        manual_platforms = []
+        for definition in get_manual_channel_catalog():
+            entry = dict(definition)
+            entry["registered_count"] = manual_counts.get(definition["id"], 0)
+            entry["connected_account_count"] = counts.get(definition["id"], 0)
+            entry["registration_supported"] = True
+            manual_platforms.append(entry)
+        return {"items": items, "manual_platforms": manual_platforms}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -3511,13 +3661,168 @@ def hosted_social_connections(workspace_id: str, request: Request):
         }) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        items = client.select("youtube_connections", {
+        rows = client.select("youtube_connections", {
             "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc",
-        })
-        return {"items": items or []}
+        }) or []
+        items = []
+        manual_count = 0
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            decoded = decode_manual_connection(row)
+            if decoded:
+                manual_count += 1
+                items.append(decoded)
+            else:
+                oauth_item = dict(row)
+                oauth_item["connection_mode"] = "oauth"
+                oauth_item["manual_registered"] = False
+                items.append(oauth_item)
+        return {"items": items, "manual_count": manual_count}
     except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/social/manual-channels")
+def hosted_manual_social_channels(workspace_id: str, request: Request):
+    """List manually registered SNS channels and blogs for workspace members."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = _list_manual_channel_rows(client, workspace_id)
+        items = [item for item in (decode_manual_connection(row) for row in rows) if item]
+        return {"items": items, "count": len(items), "connection_mode": "manual"}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/social/manual-channels")
+def hosted_manual_social_channel_create(workspace_id: str, req: ManualSocialChannelReq, request: Request):
+    """Register a manual SNS channel/blog for a workspace owner or admin."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    normalized = _normalize_manual_channel_request(req)
+    platform = normalized["platform"]
+    handle = normalized["handle"]
+    carrier_provider = MANUAL_CARRIER_PROVIDERS[platform]
+    provider_account_id = _manual_provider_account_id(platform, handle)
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in {"owner", "admin"}:
+            raise HTTPException(
+                status_code=403,
+                detail="워크스페이스 소유자 또는 관리자만 수동 채널을 등록할 수 있습니다.",
+            )
+        existing = client.select("youtube_connections", {
+            "select": "connection_id,scopes",
+            "workspace_id": f"eq.{workspace_id}",
+            "provider": f"eq.{carrier_provider}",
+            "provider_account_id": f"eq.{provider_account_id}",
+            "limit": "1",
+        }) or []
+        if existing:
+            raise HTTPException(
+                status_code=409,
+                detail="이미 같은 플랫폼에 동일한 핸들/ID가 등록되어 있습니다.",
+            )
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        inserted = client.insert("youtube_connections", {
+            "workspace_id": workspace_id,
+            "provider": carrier_provider,
+            "provider_account_id": provider_account_id,
+            "display_name": normalized["display_name"],
+            "scopes": _manual_channel_scopes(
+                platform, handle, normalized["profile_url"], normalized["publish_mode"]
+            ),
+            "connected_by": user_id,
+        }) or []
+        if not inserted or not isinstance(inserted[0], dict) or not inserted[0].get("connection_id"):
+            raise HTTPException(status_code=502, detail="수동 채널 등록 결과를 확인할 수 없습니다.")
+        connection_id = str(inserted[0]["connection_id"])
+        try:
+            updated = client.update(
+                "youtube_connections",
+                {"workspace_id": f"eq.{workspace_id}", "connection_id": f"eq.{connection_id}"},
+                # Manual registrations are stored as disconnected carrier rows so
+                # OAuth workers, analytics refresh and grant revocation never treat
+                # them as an active provider grant.
+                {"status": "disconnected", "disconnected_at": now, "updated_at": now},
+            ) or []
+        except SupabaseRestError:
+            try:
+                client.delete(
+                    "youtube_connections",
+                    {"workspace_id": f"eq.{workspace_id}", "connection_id": f"eq.{connection_id}"},
+                )
+            except SupabaseRestError:
+                logger.warning("Manual channel rollback failed workspace=%s", workspace_id)
+            raise
+        if not updated:
+            try:
+                client.delete(
+                    "youtube_connections",
+                    {"workspace_id": f"eq.{workspace_id}", "connection_id": f"eq.{connection_id}"},
+                )
+            except SupabaseRestError:
+                pass
+            raise HTTPException(status_code=502, detail="수동 채널 등록 상태를 확정하지 못했습니다.")
+        row = {**inserted[0], **updated[0]} if isinstance(updated[0], dict) else inserted[0]
+        item = decode_manual_connection(row) or decode_manual_connection(inserted[0])
+        if not item:
+            raise HTTPException(status_code=502, detail="수동 채널 등록 결과를 해석할 수 없습니다.")
+        return {"item": item, "storage": "hosted", "connection_mode": "manual"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.provider_code == "23505":
+            raise HTTPException(status_code=409, detail="이미 같은 플랫폼에 동일한 핸들/ID가 등록되어 있습니다.") from exc
+        if exc.provider_code == "23514":
+            raise HTTPException(status_code=422, detail="수동 채널 등록 값이 현재 계정 저장소 스키마 제약과 호환되지 않습니다.") from exc
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="계정 연결 저장소를 사용할 수 없어 수동 등록을 저장하지 못했습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.delete("/api/hosted/workspaces/{workspace_id}/social/manual-channels/{channel_id}")
+def hosted_manual_social_channel_delete(workspace_id: str, channel_id: UUID, request: Request):
+    """Delete one manually registered channel/blog without touching OAuth connections."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in {"owner", "admin"}:
+            raise HTTPException(
+                status_code=403,
+                detail="워크스페이스 소유자 또는 관리자만 수동 채널을 삭제할 수 있습니다.",
+            )
+        rows = client.select("youtube_connections", {
+            "select": "connection_id,provider,provider_account_id,display_name,scopes,status,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": f"eq.{channel_id}",
+            "limit": "1",
+        }) or []
+        if not rows or not isinstance(rows[0], dict) or not is_manual_registration_scopes(rows[0].get("scopes")):
+            raise HTTPException(status_code=404, detail="수동 등록 채널을 찾을 수 없습니다.")
+        client.delete(
+            "youtube_connections",
+            {"workspace_id": f"eq.{workspace_id}", "connection_id": f"eq.{channel_id}"},
+        )
+        return {
+            "deleted": True,
+            "channel_id": str(channel_id),
+            "connection_id": str(channel_id),
+            "connection_mode": "manual",
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="계정 연결 저장소를 사용할 수 없어 수동 채널을 삭제하지 못했습니다.") from exc
         _hosted_rest_error(exc)
 
 
@@ -3527,12 +3832,19 @@ def hosted_youtube_connections(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        items = client.select("youtube_connections", {
+        rows = client.select("youtube_connections", {
             "select": "connection_id,provider,provider_account_id,display_name,status,scopes,created_at,updated_at,disconnected_at",
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc",
-        })
-        return {"items": items or []}
+        }) or []
+        items = []
+        for row in rows:
+            if not isinstance(row, dict) or is_manual_registration_scopes(row.get("scopes")):
+                continue
+            item = dict(row)
+            item["connection_mode"] = "oauth"
+            items.append(item)
+        return {"items": items}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 

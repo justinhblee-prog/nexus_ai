@@ -339,12 +339,15 @@ class SignedSessionTests(unittest.TestCase):
             client_type.return_value.select.side_effect = [
                 [{"role": "owner"}],
                 [{"channel_id": "channel-a"}],
+                [],
                 [{"role": "owner"}],
             ]
             client_type.return_value.count.side_effect = [1, 1, 1, 1, 1, 1]
             channels = self.api.hosted_workspace_channels(workspace_id, request)
             overview = self.api.hosted_workspace_overview(workspace_id, request)
         self.assertEqual(channels["items"][0]["channel_id"], "channel-a")
+        self.assertEqual(channels["items"][0]["connection_mode"], "oauth")
+        self.assertEqual(channels["manual_count"], 0)
         self.assertEqual(overview["workspace_id"], workspace_id)
         self.assertEqual(overview["channel_count"], 1)
         self.assertEqual(overview["job_count"], 1)

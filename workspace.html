@@ -2528,6 +2528,19 @@ html,body{overflow-x:clip}
 :root[data-layout="creator"][data-sidebar="collapsed"] .brand-copy{display:grid}
 :root[data-layout="creator"][data-sidebar="collapsed"] .nav .nav-label{display:inline}
 :root[data-layout="creator"][data-sidebar="collapsed"] .nav{display:flex}
+.manual-channel-form{display:grid;grid-template-columns:minmax(140px,.8fr) minmax(150px,1fr) minmax(140px,.9fr) minmax(210px,1.3fr) auto;gap:10px;align-items:end;margin:12px 0}
+.manual-field{display:grid;gap:5px;font-size:11px;color:var(--muted);min-width:0}
+.manual-field input,.manual-field select{min-width:0;width:100%}
+.manual-field input:disabled,.manual-field select:disabled{opacity:.55}
+.manual-channel-help{margin:6px 0 0;font-size:11px}
+.manual-channel-item{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.item-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto}
+.manual-badge{color:#f8d28e!important;background:#3a2a10!important;border:1px solid #6b4d1e!important}
+.manual-badge.oauth-badge{color:#b9d7ff!important;background:#102746!important;border:1px solid #25476f!important}
+.manual-url{display:inline-block;max-width:100%;color:var(--accent);text-decoration:underline;word-break:break-all}
+.manual-hint{color:var(--muted)!important}
+@media(max-width:980px){.manual-channel-form{grid-template-columns:1fr 1fr}.manual-channel-form .manual-field:nth-child(4){grid-column:1 / -1}.manual-channel-form button{grid-column:1 / -1}}
+@media(max-width:620px){.manual-channel-form{grid-template-columns:1fr}}
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><div class="nexus-loading-card"><span class="nexus-loading-spinner" aria-hidden="true"></span><span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b><small data-i18n="잠시만 기다려 주세요">잠시만 기다려 주세요</small></span></div><span class="nexus-network-loading-bar"></span></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
@@ -2846,7 +2859,7 @@ try{
 </article></section>
 <section class="view" id="view-analytics"><div class="view-head"><div><span class="view-kicker">NEXUS / PERFORMANCE</span><h2>Global Analytics</h2><p>실제 분석 지표가 연결된 경우에만 성과 수치를 표시합니다.</p></div><div class="view-head-actions"><button class="btn" id="refresh-analytics" type="button">실제 Analytics 새로고침</button></div></div><div class="three" id="analytics-kpis"></div><div class="two section"><article class="card"><h3>국가별 시장 분석</h3><div class="list">${['대한민국 · KR','미국 · US','일본 · JP','영국 · GB'].map(x=>'<div class="item"><b>'+x+'</b><span class="pill">성과 데이터 연결 대기</span></div>').join('')}</div></article><article class="card"><h3>성과 추이 · 최근 완료 28일</h3><div id="analytics-status" class="empty">YouTube Analytics 연결 상태를 확인하고 있습니다.</div><div id="analytics-channels" class="list section"></div></article></div></section>
 <section class="view" id="view-operations"><div class="view-head"><div><span class="view-kicker">NEXUS / OPERATIONS</span><h2>Operations Intelligence</h2><p>워크스페이스 작업량, 승인 상태 및 시스템 운영 정책을 확인합니다.</p></div><div class="view-head-actions"><button class="btn" id="refresh-ops">상태 갱신</button></div></div><div class="grid" id="operations-kpis"></div><div class="two section"><article class="card"><h3>작업 파이프라인</h3><div id="pipeline"></div></article><article class="card"><h3>운영 가드레일</h3><div class="statline"><span>테넌트 데이터 분리</span><b class="pill green">활성</b></div><div class="statline"><span>사람의 최종 승인</span><b class="pill green">필수</b></div><div class="statline"><span>무단 공개 게시</span><b class="pill green">차단 정책</b></div><div class="statline"><span>실제 SNS 자동 등록</span><b class="pill amber">별도 승인 대기</b></div></article></div><div class="two section"><article class="card"><h3>최근 운영 이벤트</h3><div id="operations-jobs" class="list"></div></article><article class="card"><h3>Worker 실행 설정 및 상태</h3><div id="worker-status" class="list"></div><p class="muted">활성화 설정은 프로세스 생존을 의미하지 않습니다. 실제 heartbeat가 연결되기 전까지 실행 상태는 관측 불가로 표시합니다.</p></article></div><article class="card section approval-governance"><div class="view-head"><div><h3>Approval Governance · 승인 및 전결 정책</h3><p class="muted">정책은 워크스페이스에 저장되며, 위임 권한은 만료·범위·회수 이력을 남깁니다.</p></div><span class="pill" id="approval-policy-state">정책 확인 중</span></div><div class="three"><div class="setting"><label for="approval-trend-mode">트렌드 1차 승인</label><select id="approval-trend-mode"><option value="required">관리자 승인 필수</option><option value="delegated">위임 승인 가능</option></select></div><div class="setting"><label for="approval-production-mode">제작 시작 권한 정책</label><select id="approval-production-mode"><option value="required">1차 승인된 트렌드만 제작</option><option value="delegated">전결 권한 보유자만 제작</option></select></div><div class="setting"><label for="approval-publishing-mode">최종 게시 승인</label><select id="approval-publishing-mode"><option value="required">관리자 최종 승인</option><option value="delegated">위임 승인자 허용</option></select></div></div><p class="muted">필수 모드에서는 Discovery에서 1차 승인된 트렌드만 편집자가 제작할 수 있습니다. 전결 모드에서는 국가·채널·플랫폼·카테고리 범위 내 전결 권한이 있어야 합니다.</p><div class="toolbar section"><label class="statline"><span>YouTube 비공개 업로드 기본값</span><b class="pill green">항상 비공개</b></label><label class="statline"><span>자동 공개 게시</span><b class="pill green">차단 · 변경 불가</b></label><label class="statline"><input id="approval-prevent-self" type="checkbox" checked><span>요청자 본인 승인 금지</span></label><button class="btn primary" id="approval-policy-save" type="button">승인 정책 저장</button></div><div class="section"><h4>Delegation Management · 전결 권한 위임</h4><p class="muted">워크스페이스 멤버 UUID를 지정하고 국가·플랫폼·채널·카테고리 범위를 제한합니다. 국가·카테고리는 트렌드 승인에도 적용되며 플랫폼·채널은 제작·최종 검수에 적용됩니다. 빈 범위는 해당 차원의 전체 범위를 뜻합니다.</p><form id="approval-delegation-form" class="form"><select id="delegation-user-id" required><option value="">위임받을 멤버 선택</option></select><input id="delegation-countries" placeholder="국가 코드 (예: KR,US)"><input id="delegation-platforms" placeholder="플랫폼 ID (예: youtube,tiktok)"><input id="delegation-channels" placeholder="채널 UUID (쉼표 구분)"><input id="delegation-categories" placeholder="콘텐츠 카테고리 (쉼표 구분)"><input id="delegation-expires" type="datetime-local" required><input id="delegation-note" placeholder="위임 사유 (선택)" maxlength="500"><button class="btn" type="submit" id="delegation-create">위임 권한 부여</button></form></div><div class="section"><h4>위임 현황 및 감사 이력</h4><div id="approval-delegation-list" class="list"><div class="empty">위임 내역을 불러오는 중입니다.</div></div></div><div class="section"><h4>트렌드 1차 승인 대기</h4><p class="muted">승인된 트렌드만 AI Content Studio의 제작 브리프로 보낼 수 있습니다.</p><div id="trend-approval-queue" class="list"><div class="empty">트렌드 승인 요청을 불러오는 중입니다.</div></div></div><div class="section"><h4>제작 시작 승인 대기</h4><p class="muted">트렌드 1차 승인과 별개로, 승인된 제작 요청만 렌더링 대기열에 진입합니다. 전결 모드에서는 위임 범위가 일치하는 검토자만 처리할 수 있습니다.</p><div id="production-approval-queue" class="list"><div class="empty">제작 시작 승인 요청을 불러오는 중입니다.</div></div></div><div class="section"><h4>승인·반려 감사 로그</h4><p class="muted">최종 검수의 승인·반려 행위자와 시각을 서버에 보존합니다.</p><div id="approval-event-list" class="list"><div class="empty">승인 이력을 불러오는 중입니다.</div></div></div><p class="muted" id="approval-policy-help">소유자·관리자만 정책 변경과 위임을 할 수 있습니다. 위임자는 만료 또는 회수 시 더 이상 승인할 수 없습니다.</p></article></section>
-<section class="view" id="view-settings"><div class="view-head"><div><span class="view-kicker">NEXUS / WORKSPACE</span><h2>Workspace Settings</h2><p>계정 연결, 게시 채널, 화면 레이아웃과 워크스페이스 운영 환경을 관리합니다.</p></div><div class="view-head-actions"><span class="pill green">워크스페이스 소유자 · 관리자</span></div></div><div class="card section"><div class="view-head"><div><h3>계정 및 채널 관리</h3><p>이 화면에서 YouTube·TikTok 계정 연결, 연결 해제와 게시 채널 목록을 관리합니다.</p></div><button class="btn" type="button" id="refresh-accounts">계정 상태 새로고침</button></div><div class="toolbar section"><button class="btn primary" type="button" id="connect-youtube">YouTube 계정 연결하기</button><button class="btn" type="button" id="connect-tiktok">TikTok 계정 연결하기</button></div><div class="notice" id="account-notice" role="status">워크스페이스 계정 연결 상태를 불러오려면 Settings를 여세요.</div><div class="three section" id="social-platforms"></div><div class="two section"><article class="card"><h3>연결된 소셜 계정</h3><div class="list" id="connections"></div></article><article class="card"><h3>게시 채널</h3><div class="list" id="social-channels"></div></article></div><div class="settings-grid section"><div class="setting"><label>게시 안전 정책</label><strong>사람의 최종 승인 · 비공개 업로드</strong><p class="muted">계정 연결과 공개 게시 권한은 분리되며 공개 전환은 별도 확인이 필요합니다.</p></div><div class="setting"><label>계정 권한</label><strong>워크스페이스 소유자·관리자만 연결 변경 가능</strong><p class="muted">현재 멤버 역할에 따라 연결 및 해제 버튼이 제한됩니다.</p></div></div></div><article class="card section" id="ai-studio-settings">
+<section class="view" id="view-settings"><div class="view-head"><div><span class="view-kicker">NEXUS / WORKSPACE</span><h2>Workspace Settings</h2><p>계정 연결, 게시 채널, 화면 레이아웃과 워크스페이스 운영 환경을 관리합니다.</p></div><div class="view-head-actions"><span class="pill green">워크스페이스 소유자 · 관리자</span></div></div><div class="card section"><div class="view-head"><div><h3>계정 및 채널 관리</h3><p>이 화면에서 YouTube·TikTok 계정 연결, 연결 해제와 게시 채널 목록을 관리합니다.</p></div><button class="btn" type="button" id="refresh-accounts">계정 상태 새로고침</button></div><div class="toolbar section"><button class="btn primary" type="button" id="connect-youtube">YouTube 계정 연결하기</button><button class="btn" type="button" id="connect-tiktok">TikTok 계정 연결하기</button></div><div class="notice" id="account-notice" role="status">워크스페이스 계정 연결 상태를 불러오려면 Settings를 여세요.</div><div class="three section" id="social-platforms"></div><div class="two section"><article class="card"><h3>연결된 소셜 계정</h3><div class="list" id="connections"></div></article><article class="card"><h3>게시 채널</h3><div class="list" id="social-channels"></div></article></div><article class="card section" id="manual-channel-panel"><div class="view-head"><div><h4>수동 계정 · 블로그 등록</h4><p class="muted">OAuth 자동 연결 없이 보유한 SNS 채널과 블로그를 직접 등록·관리합니다. 수동 등록은 자동 업로드 권한이 아니며, 플랫폼별 실제 발행 방식에 맞는 상태로 표시됩니다.</p></div><span class="pill manual-badge" id="manual-channel-mode-pill">수동 등록</span></div><form id="manual-channel-form" class="manual-channel-form" autocomplete="off"><label class="manual-field"><span>플랫폼</span><select id="manual-channel-platform" required aria-label="수동 등록 플랫폼"></select></label><label class="manual-field"><span id="manual-channel-name-label">채널명 / 블로그명</span><input id="manual-channel-name" maxlength="80" placeholder="예: NEXUS 공식 채널" required></label><label class="manual-field"><span id="manual-channel-handle-label">핸들 또는 블로그 ID</span><input id="manual-channel-handle" maxlength="80" placeholder="예: nexus_channel" spellcheck="false" required></label><label class="manual-field"><span id="manual-channel-url-label">채널 / 블로그 URL</span><input id="manual-channel-url" type="url" maxlength="2048" placeholder="https://" spellcheck="false" required></label><button class="btn primary" type="submit" id="manual-channel-submit">수동 등록</button></form><div class="notice" id="manual-channel-notice" role="status" hidden></div><p class="muted manual-channel-help" id="manual-channel-status-hint">수동 등록 · 워처/직접 발행 — 네이버 블로그·티스토리는 등록 후 발행 대기열과 발행 등록 현황(임시저장/발행 보고) 흐름에 연결됩니다.</p></article><div class="settings-grid section"><div class="setting"><label>게시 안전 정책</label><strong>사람의 최종 승인 · 비공개 업로드</strong><p class="muted">계정 연결과 공개 게시 권한은 분리되며 공개 전환은 별도 확인이 필요합니다.</p></div><div class="setting"><label>계정 권한</label><strong>워크스페이스 소유자·관리자만 연결 변경 가능</strong><p class="muted">현재 멤버 역할에 따라 연결 및 해제 버튼이 제한됩니다.</p></div></div></div><article class="card section" id="ai-studio-settings">
  <div class="view-head"><div><h3>AI Studio 서버 연결</h3><p>라이브 AI Studio 서버(https://ai-studio-api-qokk.onrender.com)가 기본 연결 주소입니다. 로컬 서버로 바꿀 때는 아래 프리셋을 쓰세요. 연결 테스트는 /health → /api/health 순서로 확인합니다.</p></div><span class="pill" id="ai-studio-settings-state">설정 없음</span></div>
  <div class="settings-grid"><div class="setting"><label for="ai-studio-url">AI Studio 서버 URL</label><input id="ai-studio-url" placeholder="https://ai-studio-api-qokk.onrender.com" autocomplete="off" spellcheck="false"></div><div class="setting"><label for="ai-studio-token">액세스 토큰 (선택 · 이 브라우저 세션에만 보관)</label><input id="ai-studio-token" type="password" placeholder="Bearer 토큰" autocomplete="off"></div></div>
  <div class="toolbar section"><button class="btn" type="button" data-ai-studio-preset="live">라이브 서버 주소</button><button class="btn" type="button" data-ai-studio-preset="local">로컬 서버 주소</button><button class="btn primary" type="button" id="ai-studio-test">연결 테스트</button><button class="btn" type="button" id="ai-studio-save">저장</button><button class="btn danger" type="button" id="ai-studio-reset">연결 해제</button></div>
@@ -2931,7 +2944,7 @@ document.addEventListener('click',event=>{
  const navButton=node.closest('[data-view],[data-goto]');
  if(navButton){go(navButton.dataset.view||navButton.dataset.goto)}
 });
-$('settings-shortcut').onclick=()=>go('settings');document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));$('refresh-accounts').onclick=()=>loadSocialAccounts(true);$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
+$('settings-shortcut').onclick=()=>go('settings');document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));initManualChannelForm();$('refresh-accounts').onclick=()=>loadSocialAccounts(true);$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
 $('workspace-choice').innerHTML=workspaces.map(w=>'<option value="'+esc(w.workspace_id)+'">'+esc(w.workspace_name)+' · '+esc(w.member_role)+'</option>').join('');
 $('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspace_id===e.target.value);if(!next||next.workspace_id===active.workspace_id)return;if(studioCueRowsDirty()&&!window.confirm(studioMediaText('저장되지 않은 자막 수정은 취소됩니다. 계속할까요?'))){$('workspace-choice').value=active.workspace_id;return}active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;settingsSaveRequestId++;$('refresh-analytics').disabled=false;$('refresh-analytics').textContent='실제 Analytics 새로고침';lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null};clearWorkspaceDataCache();selectedTrendContext=null;renderStudioTrendContext();resetStudioEditor();render();renderTopics();renderTrends();say('워크스페이스 변경됨 · 새 데이터 확인 전까지 이전 워크스페이스 데이터는 표시하지 않습니다.');await loadWorkspaceSettings();if(active.workspace_id===next.workspace_id){await loadApprovalGovernance();if(document.getElementById('view-settings')?.classList.contains('active'))await loadSocialAccounts();await load()}};
 const setMetric=(node,items)=>$(node).innerHTML=items.map(x=>'<article class="card metric"><span class="label">'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2]||'실제 워크스페이스 데이터')+'</small></article>').join('');
@@ -2954,12 +2967,13 @@ function render(){
  const rejectedCards=rejected.map(j=>'<article class="card"><div class="item-main"><b>'+esc(j.title||j.topic||'제목 미정')+'</b><p class="muted">반려됨 · 원본은 보존됩니다. 수정하면 새 제작 작업으로 다시 렌더링하고 QA를 거칩니다.</p></div><div class="form"><label>수정 주제<input data-revision-topic="'+esc(j.job_id)+'" maxlength="300" value="'+esc(j.topic||'')+'"></label><label>수정 제목<input data-revision-title="'+esc(j.job_id)+'" maxlength="200" value="'+esc(j.title||'')+'"></label><label>수정 대본<textarea data-revision-script="'+esc(j.job_id)+'" maxlength="12000" rows="5">'+esc(j.script||'')+'</textarea></label><button class="btn primary" type="button" data-revise-job="'+esc(j.job_id)+'">수정 후 재검수 요청</button></div></article>').join('');
  const reviewSummary=$('review-summary');if(reviewSummary){const reviewRows=[[pending.length,'최종 검수 대기','amber'],[rejected.length,'반려 콘텐츠 · 수정 후 재검수','rose'],[trendApprovalPending,'트렌드 1차 승인 대기','']];reviewSummary.innerHTML=reviewRows.map(r=>'<div class="nx-chip '+r[2]+'"><b>'+r[0]+'</b><span>'+esc(r[1])+'</span></div>').join('')}
  $('review-list').innerHTML=(pendingCards||'')+(rejectedCards?'<div class="section"><h3>반려 콘텐츠 · 수정 후 재검수</h3><p class="muted">반려된 작업은 승인 상태를 되돌리지 않습니다. 수정본은 별도 작업으로 생성되어 렌더·QA를 다시 통과해야 합니다.</p>'+rejectedCards+'</div>':'')||empty('현재 검토할 콘텐츠가 없습니다.');
- $('channel').innerHTML=channels.map(c=>'<option value="'+esc(c.channel_id)+'">'+esc(c.display_name||c.platform)+'</option>').join('')||'<option value="">먼저 채널을 연결하세요</option>';
-  const activeTargets=new Map();channels.filter(ch=>ch.is_active).forEach(ch=>{if(!activeTargets.has(ch.platform))activeTargets.set(ch.platform,[]);activeTargets.get(ch.platform).push(ch)});
+ const jobChannels=channels.filter(c=>c.connection_mode!=='manual'&&c.selectable_for_jobs!==false);
+ $('channel').innerHTML=jobChannels.map(c=>'<option value="'+esc(c.channel_id)+'">'+esc(c.display_name||c.platform)+'</option>').join('')||'<option value="">먼저 채널을 연결하세요</option>';
+  const activeTargets=new Map();jobChannels.filter(ch=>ch.is_active).forEach(ch=>{if(!activeTargets.has(ch.platform))activeTargets.set(ch.platform,[]);activeTargets.get(ch.platform).push(ch)});
   const selectedSource=channels.find(ch=>ch.channel_id===$('channel').value)?.platform;
   const targetChoices=[...activeTargets.entries()].map(([platform,targets])=>({platform,ready:targets.length===1||platform===selectedSource})).sort((a,b)=>a.platform.localeCompare(b.platform));
   $('platform-targets').innerHTML=targetChoices.map(item=>'<label class="target-choice"><input type="checkbox" data-target-platform="'+esc(item.platform)+'" '+(item.ready&&item.platform===selectedSource?'checked':'')+' '+(!item.ready?'disabled':'')+'> '+esc(item.platform)+(item.ready?'':' · 활성 채널 중복')+'</label>').join('')||'<span class="muted">활성 연결 채널이 없습니다.</span>';
- $('publishing-channels').innerHTML=channels.map(c=>'<div class="item"><div><b>'+esc(c.display_name||c.platform)+'</b><div class="meta">'+esc(c.platform)+' · '+(c.is_active?'활성':'비활성')+'</div></div><span class="pill">'+esc(c.persona||'채널')+'</span></div>').join('')||empty('연결된 게시 채널이 없습니다.');
+ $('publishing-channels').innerHTML=channels.map(c=>{const manual=c.connection_mode==='manual'||c.manual_registered===true;return '<div class="item"><div><b>'+esc(c.display_name||c.platform)+'</b><div class="meta">'+esc(c.platform)+' · '+(c.is_active?'활성':'비활성')+(manual?' · '+esc(c.status_label||'수동 등록'):'')+'</div></div><span class="pill'+(manual?' manual-badge':'')+'">'+esc(manual?'수동 등록':(c.persona||'채널'))+'</span></div>'}).join('')||empty('연결된 게시 채널이 없습니다.');
  renderSchedules();
  renderPublishReports();
  void loadTikTokInboxVariants();
@@ -2997,10 +3011,105 @@ function render(){
   }catch(e){say(e.message,true);button.disabled=false}
  });
 }
+const MANUAL_PLATFORM_FALLBACK=[
+ {id:'youtube',label:'YouTube',kind:'social',display_name_label:'채널명',display_name_placeholder:'예: NEXUS 공식 채널',handle_label:'채널 핸들 또는 채널 ID',handle_placeholder:'예: @nexus_channel',url_label:'채널 URL',url_placeholder:'https://www.youtube.com/@nexus_channel',publish_mode:'manual_only',publish_status:'manual_registration_only',status_label:'수동 등록 · 자동 업로드는 OAuth 연결 필요',detail:'수동 등록한 YouTube 채널은 계정·게시 채널 목록에 표시됩니다. 비공개 자동 업로드는 Google OAuth로 연결한 계정에서만 동작합니다.',auto_publish_supported:false},
+ {id:'tiktok',label:'TikTok',kind:'social',display_name_label:'채널명',display_name_placeholder:'예: NEXUS 숏폼',handle_label:'TikTok 핸들',handle_placeholder:'예: nexus_shorts',url_label:'채널 URL',url_placeholder:'https://www.tiktok.com/@nexus_shorts',publish_mode:'direct_publish',publish_status:'manual_registration_direct_publish',status_label:'수동 등록 · 직접 발행',detail:'수동 등록한 TikTok 계정은 직접 발행 대상으로 표시됩니다. 자동 업로드는 승인된 OAuth 연결과 Creator Inbox 전달 동의가 필요합니다.',auto_publish_supported:false},
+ {id:'instagram',label:'Instagram',kind:'social',display_name_label:'채널명',display_name_placeholder:'예: NEXUS 인스타그램',handle_label:'Instagram 핸들',handle_placeholder:'예: nexus.official',url_label:'프로필 URL',url_placeholder:'https://www.instagram.com/nexus.official/',publish_mode:'direct_publish',publish_status:'manual_registration_direct_publish',status_label:'수동 등록 · 직접 발행',detail:'Instagram은 게시 API 연동 전까지 수동 등록으로 관리하며, 콘텐츠는 Instagram 앱에서 직접 발행합니다.',auto_publish_supported:false},
+ {id:'naver_blog',label:'네이버 블로그',kind:'blog',display_name_label:'블로그명',display_name_placeholder:'예: NEXUS 트렌드 노트',handle_label:'네이버 블로그 ID',handle_placeholder:'예: nexustrend',url_label:'블로그 URL',url_placeholder:'https://blog.naver.com/nexustrend',publish_mode:'watcher_or_direct',publish_status:'manual_registration_watcher_direct',status_label:'수동 등록 · 워처/직접 발행',detail:'등록 후 NEXUS 발행 대기열과 집 PC 네이버 워처(임시저장), 직접 발행 흐름에 연결됩니다. 자동 공개 게시는 하지 않습니다.',auto_publish_supported:false},
+ {id:'tistory',label:'티스토리',kind:'blog',display_name_label:'블로그명',display_name_placeholder:'예: NEXUS 생활경제',handle_label:'티스토리 블로그 ID 또는 주소',handle_placeholder:'예: nexuslife',url_label:'블로그 URL',url_placeholder:'https://nexuslife.tistory.com/',publish_mode:'watcher_or_direct',publish_status:'manual_registration_watcher_direct',status_label:'수동 등록 · 워처/직접 발행',detail:'등록 후 발행 대기열·발행 등록 현황과 연결되며, 티스토리에는 직접 발행하고 결과를 기록합니다. 자동 공개 게시는 하지 않습니다.',auto_publish_supported:false}
+];
+let manualPlatformCatalog=MANUAL_PLATFORM_FALLBACK.slice();
+const manualPlatformDef=id=>manualPlatformCatalog.find(p=>p.id===id)||MANUAL_PLATFORM_FALLBACK.find(p=>p.id===id)||MANUAL_PLATFORM_FALLBACK[0];
+function manualSafeUrl(url){const text=String(url||'');if(!text||/\s/.test(text))return '';try{const parsed=new URL(text);return (parsed.protocol==='https:'||parsed.protocol==='http:')&&!parsed.username&&!parsed.password?parsed.toString():''}catch(error){return ''}}
+function manualBadge(text,extra){const pill=document.createElement('span');pill.className='pill manual-badge'+(extra?' '+extra:'');pill.textContent=text||'수동 등록';return pill}
+function appendManualMeta(container,item){
+ const meta=document.createElement('div');meta.className='meta';
+ const handle=String(item.handle||'').replace(/^@+/,'');
+ meta.textContent=[item.status_label||'수동 등록',handle?'@'+handle:null].filter(Boolean).join(' · ');
+ container.appendChild(meta);
+ const url=manualSafeUrl(item.profile_url);
+ if(url){const link=document.createElement('a');link.className='meta manual-url';link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=url;container.appendChild(link)}
+ const definition=manualPlatformDef(item.platform||item.provider);
+ if(definition&&definition.detail){const hint=document.createElement('div');hint.className='meta manual-hint';hint.textContent=definition.detail;container.appendChild(hint)}
+}
+function syncManualChannelForm(){
+ const select=$('manual-channel-platform');if(!select)return;
+ const previous=select.value;
+ const options=manualPlatformCatalog.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.label||p.id)+'</option>').join('');
+ if(select.dataset.options!==options){select.innerHTML=options;select.dataset.options=options;if(previous&&manualPlatformCatalog.some(p=>p.id===previous))select.value=previous}
+ const definition=manualPlatformDef(select.value);
+ const canManage=['owner','admin'].includes(active.member_role);
+ if($('manual-channel-name-label'))$('manual-channel-name-label').textContent=definition.display_name_label||'채널명 / 블로그명';
+ if($('manual-channel-name'))$('manual-channel-name').placeholder=definition.display_name_placeholder||'예: NEXUS 공식 채널';
+ if($('manual-channel-handle-label'))$('manual-channel-handle-label').textContent=definition.handle_label||'핸들 또는 블로그 ID';
+ if($('manual-channel-handle'))$('manual-channel-handle').placeholder=definition.handle_placeholder||'예: nexus_channel';
+ if($('manual-channel-url-label'))$('manual-channel-url-label').textContent=definition.url_label||'채널 / 블로그 URL';
+ if($('manual-channel-url'))$('manual-channel-url').placeholder=definition.url_placeholder||'https://';
+ if($('manual-channel-status-hint'))$('manual-channel-status-hint').textContent=(definition.status_label||'수동 등록')+' · '+(definition.detail||'');
+ const form=$('manual-channel-form');
+ if(form)form.querySelectorAll('input,select,button').forEach(control=>control.disabled=!canManage);
+ if($('manual-channel-submit'))$('manual-channel-submit').textContent=canManage?'수동 등록':'소유자·관리자만 등록 가능';
+ if($('manual-channel-mode-pill'))$('manual-channel-mode-pill').textContent=canManage?'수동 등록':'수동 등록 · 읽기 전용';
+}
+async function refreshWorkspaceChannels(){
+ const workspaceId=active.workspace_id;
+ try{
+  const result=await api('/api/hosted/workspaces/'+encodeURIComponent(workspaceId)+'/channels');
+  if(workspaceId!==active.workspace_id)return;
+  data.channels=result.items||[];
+  render();
+ }catch(error){}
+}
+async function deleteManualChannel(channelId,button,notice){
+ if(!channelId)return;
+ if(!['owner','admin'].includes(active.member_role)){if(notice){notice.hidden=false;notice.textContent='수동 채널 삭제는 워크스페이스 소유자 또는 관리자만 할 수 있습니다.';notice.classList.add('error')}return}
+ if(button)button.disabled=true;
+ try{
+  await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/social/manual-channels/'+encodeURIComponent(channelId),{method:'DELETE'});
+  await Promise.all([loadSocialAccounts(true),refreshWorkspaceChannels()]);
+  say('수동 등록 채널을 삭제했습니다.');
+ }catch(error){
+  if(notice){notice.hidden=false;notice.textContent=error.message||'수동 채널을 삭제하지 못했습니다.';notice.classList.add('error')}
+  if(button)button.disabled=false;
+ }
+}
+function initManualChannelForm(){
+ const form=$('manual-channel-form');if(!form||form.dataset.bound==='true')return;form.dataset.bound='true';
+ const platformSelect=$('manual-channel-platform');
+ if(platformSelect)platformSelect.onchange=()=>syncManualChannelForm();
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const notice=$('manual-channel-notice');
+  if(!['owner','admin'].includes(active.member_role)){if(notice){notice.hidden=false;notice.dataset.kind='permission';notice.classList.add('error');notice.textContent='수동 채널 등록은 워크스페이스 소유자 또는 관리자만 할 수 있습니다.'}return}
+  const platform=String($('manual-channel-platform')?.value||'');
+  const display_name=String($('manual-channel-name')?.value||'').trim().replace(/\s+/g,' ');
+  const handle=String($('manual-channel-handle')?.value||'').trim().replace(/^@+/,'');
+  const profile_url=String($('manual-channel-url')?.value||'').trim();
+  const showError=text=>{if(notice){notice.hidden=false;notice.dataset.kind='error';notice.classList.add('error');notice.textContent=text}say(text,true)};
+  if(!manualPlatformDef(platform)){showError('지원하지 않는 수동 등록 플랫폼입니다.');return}
+  if(!display_name){showError('채널명/블로그명을 입력하세요.');return}
+  if(!/^[A-Za-z0-9._-]{1,80}$/.test(handle)){showError('핸들 또는 블로그 ID는 영문·숫자·점(.)·밑줄(_)·하이픈(-) 1~80자로 입력하세요.');return}
+  if(!manualSafeUrl(profile_url)){showError('채널/블로그 URL은 http(s)://로 시작하는 올바른 주소를 입력하세요.');return}
+  const submit=$('manual-channel-submit');if(submit)submit.disabled=true;
+  try{
+   const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/social/manual-channels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({platform,display_name,handle,profile_url})});
+   if($('manual-channel-name'))$('manual-channel-name').value='';
+   if($('manual-channel-handle'))$('manual-channel-handle').value='';
+   if($('manual-channel-url'))$('manual-channel-url').value='';
+   await Promise.all([loadSocialAccounts(true),refreshWorkspaceChannels()]);
+   const item=result.item||{},label=(manualPlatformDef(item.platform||platform).label||platform);
+   if(notice){notice.hidden=false;notice.dataset.kind='success';notice.classList.remove('error');notice.textContent='수동 등록 완료 · '+label+' · '+(item.display_name||display_name)+' ('+(item.status_label||'수동 등록')+')';}
+   say((item.display_name||display_name)+'을(를) 수동 등록했습니다. · '+(item.status_label||'수동 등록'));
+  }catch(error){
+   showError(error.message||'수동 채널을 등록하지 못했습니다.');
+  }finally{if(submit)submit.disabled=!['owner','admin'].includes(active.member_role);syncManualChannelForm();}
+ };
+}
 let socialAccountsCacheKey='',socialAccountsCacheAt=0;
 async function loadSocialAccounts(){
  const force=arguments[0]===true;
  const requestId=++socialAccountsRequestId,workspaceId=active.workspace_id;
+ initManualChannelForm();
  if(!force&&workspaceId===socialAccountsCacheKey&&Date.now()-socialAccountsCacheAt<60000&&$('social-channels')?.childElementCount)return;
  socialAccountsCacheKey=workspaceId;socialAccountsCacheAt=Date.now();
  const notice=$('account-notice'),platformNode=$('social-platforms'),connectionNode=$('connections'),channelNode=$('social-channels');
@@ -3016,28 +3125,68 @@ async function loadSocialAccounts(){
  const platforms=platformResult.status==='fulfilled'?(platformResult.value.items||[]):null;
  const connections=connectionResult.status==='fulfilled'?(connectionResult.value.items||[]):null;
  const channels=channelResult.status==='fulfilled'?(channelResult.value.items||[]):null;
- const labels=Object.fromEntries((platforms||[]).map(p=>[p.id,p.label]));
+ if(platformResult.status==='fulfilled'&&Array.isArray(platformResult.value.manual_platforms)&&platformResult.value.manual_platforms.length){
+  const fetched=platformResult.value.manual_platforms;
+  manualPlatformCatalog=fetched.map(item=>({...manualPlatformDef(item.id),...item}));
+ }
+ syncManualChannelForm();
+ const manualNotice=$('manual-channel-notice');
+ if(manualNotice){
+  if(!canManage){manualNotice.hidden=false;manualNotice.dataset.kind='permission';manualNotice.classList.add('error');manualNotice.textContent='수동 채널 등록·삭제는 워크스페이스 소유자 또는 관리자만 할 수 있습니다. 현재 권한: '+(active.member_role||'member')}
+  else if(manualNotice.dataset.kind==='permission'){manualNotice.hidden=true;manualNotice.textContent='';manualNotice.dataset.kind=''}
+ }
+ const labels=Object.fromEntries([...(platforms||[]),...manualPlatformCatalog].map(p=>[p.id,p.label]));
  if(platforms===null){platformNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'플랫폼 상태를 불러오지 못했습니다.'}))}
- else for(const p of platforms){
-  const card=document.createElement('article');card.className='card';
-  const title=document.createElement('h3');title.textContent=p.label||p.id;
-  const status=document.createElement('span');status.className='pill '+(Number(p.connected_account_count||0)>0?'green':'amber');
-  status.textContent=Number(p.connected_account_count||0)>0?'연결됨 '+Number(p.connected_account_count||0)+'개':({ready:'연결 가능',setup_required:'운영자 설정 필요',coming_soon:'연동 준비 중'}[p.status]||'상태 확인 필요');
-  const detail=document.createElement('p');detail.className='muted';detail.textContent=(p.detail||'')+' · 연결 계정 '+Number(p.connected_account_count||0)+'개';
-  card.append(title,status,detail);platformNode.appendChild(card);
+ else{
+  for(const p of platforms){
+   const card=document.createElement('article');card.className='card';
+   const title=document.createElement('h3');title.textContent=p.label||p.id;
+   const manualCount=Number(p.manual_account_count||0);
+   const status=document.createElement('span');status.className='pill '+(Number(p.connected_account_count||0)>0?'green':manualCount>0?'green':'amber');
+   const oauthLabel=Number(p.connected_account_count||0)>0?'연결됨 '+Number(p.connected_account_count||0)+'개':({ready:'연결 가능',setup_required:'운영자 설정 필요',coming_soon:'연동 준비 중'}[p.status]||'상태 확인 필요');
+   status.textContent=oauthLabel+(manualCount>0?' · 수동 '+manualCount+'개':'');
+   const detail=document.createElement('p');detail.className='muted';detail.textContent=(p.detail||'')+' · 연결 계정 '+Number(p.connected_account_count||0)+'개'+(manualCount>0?' · 수동 등록 '+manualCount+'개':'');
+   card.append(title,status,detail);platformNode.appendChild(card);
+  }
+ }
+ if(platforms!==null){
+  const oauthIds=new Set(platforms.map(p=>p.id));
+  for(const p of manualPlatformCatalog.filter(item=>!oauthIds.has(item.id))){
+   const card=document.createElement('article');card.className='card';
+   const title=document.createElement('h3');title.textContent=p.label||p.id;
+   const count=Number(p.registered_count||0);
+   const status=document.createElement('span');status.className='pill '+(count>0?'green':'amber');status.textContent=count>0?'수동 등록 '+count+'개':'수동 등록 가능';
+   const detail=document.createElement('p');detail.className='muted';detail.textContent=(p.detail||'')+' · 수동 등록 '+count+'개';
+   card.append(title,status,detail);platformNode.appendChild(card);
+  }
  }
  if(connections===null)connectionNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'연결 계정 목록을 불러오지 못했습니다.'}));
  else{
   for(const item of connections){
-   const row=document.createElement('div');row.className='item';
+   const isManual=item.connection_mode==='manual'||item.manual_registered===true;
+   const row=document.createElement('div');row.className='item'+(isManual?' manual-channel-item':'');row.dataset.connectionMode=isManual?'manual':'oauth';
    const detail=document.createElement('div');detail.className='item-main';
    const name=document.createElement('b');name.textContent=(labels[item.provider]||item.provider||'SNS')+' · '+(item.display_name||'계정');
-   const meta=document.createElement('div');meta.className='meta';meta.textContent=item.status||'상태 확인 필요';detail.append(name,meta);row.appendChild(detail);
-   if(canManage&&['youtube','tiktok'].includes(item.provider)&&item.status!=='disconnected'){
-    const disconnect=document.createElement('button');disconnect.type='button';disconnect.className='btn danger';disconnect.textContent='연결 해제';
-    disconnect.onclick=async()=>{disconnect.disabled=true;try{await api(base+'/'+encodeURIComponent(item.provider)+'/'+encodeURIComponent(item.connection_id)+'/disconnect',{method:'POST'});await loadSocialAccounts(true);say((labels[item.provider]||'SNS')+' 계정 연결을 해제했습니다.')}catch(e){notice.textContent=e.message;notice.classList.add('error');disconnect.disabled=false}};
-    row.appendChild(disconnect);
+   detail.append(name);
+   const actions=document.createElement('div');actions.className='item-actions';
+   if(isManual){
+    appendManualMeta(detail,{...item,platform:item.platform||item.provider,status_label:item.status_label||'수동 등록'});
+    actions.append(manualBadge('수동 등록'));
+    if(canManage){
+     const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.dataset.manualDelete=item.connection_id||'';remove.textContent='수동 등록 삭제';
+     remove.onclick=()=>deleteManualChannel(item.connection_id,remove,notice);
+     actions.append(remove);
+    }
+   }else{
+    const meta=document.createElement('div');meta.className='meta';meta.textContent=item.status||'상태 확인 필요';detail.append(meta);
+    actions.append(manualBadge('OAuth 연결','oauth-badge'));
+    if(canManage&&['youtube','tiktok'].includes(item.provider)&&item.status!=='disconnected'){
+     const disconnect=document.createElement('button');disconnect.type='button';disconnect.className='btn danger';disconnect.textContent='연결 해제';
+     disconnect.onclick=async()=>{disconnect.disabled=true;try{await api(base+'/'+encodeURIComponent(item.provider)+'/'+encodeURIComponent(item.connection_id)+'/disconnect',{method:'POST'});await loadSocialAccounts(true);say((labels[item.provider]||'SNS')+' 계정 연결을 해제했습니다.')}catch(e){notice.textContent=e.message;notice.classList.add('error');disconnect.disabled=false}};
+     actions.append(disconnect);
+    }
    }
+   row.append(detail,actions);
    connectionNode.appendChild(row);
   }
   if(!connections.length)connectionNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'연결된 소셜 계정이 없습니다.'}));
@@ -3045,10 +3194,25 @@ async function loadSocialAccounts(){
  if(channels===null)channelNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'게시 채널 목록을 불러오지 못했습니다.'}));
  else{
   for(const channel of channels){
-   const row=document.createElement('div');row.className='item';
+   const isManual=channel.connection_mode==='manual'||channel.manual_registered===true;
+   const row=document.createElement('div');row.className='item'+(isManual?' manual-channel-item':'');row.dataset.connectionMode=isManual?'manual':'oauth';
    const detail=document.createElement('div');detail.className='item-main';
    const name=document.createElement('b');name.textContent=(labels[channel.platform]||channel.platform||'SNS')+' · '+(channel.display_name||'채널');
-   const meta=document.createElement('div');meta.className='meta';meta.textContent=channel.is_active?'활성':'비활성';detail.append(name,meta);row.appendChild(detail);channelNode.appendChild(row);
+   detail.append(name);
+   if(isManual){
+    appendManualMeta(detail,channel);
+    const actions=document.createElement('div');actions.className='item-actions';
+    actions.append(manualBadge('수동 등록'));
+    if(['naver_blog','tistory'].includes(channel.platform)){
+     const openReports=document.createElement('button');openReports.type='button';openReports.className='btn';openReports.dataset.gotoPublishReport='true';openReports.textContent='발행 등록 현황 보기';
+     openReports.onclick=()=>{go('publishing');window.setTimeout(()=>{const target=$('publish-report-panel');if(target&&target.scrollIntoView)target.scrollIntoView({behavior:'smooth',block:'start'})},80)};
+     actions.append(openReports);
+    }
+    row.append(detail,actions);
+   }else{
+    const meta=document.createElement('div');meta.className='meta';meta.textContent=channel.is_active?'활성':'비활성';detail.append(meta);row.append(detail);
+   }
+   channelNode.appendChild(row);
   }
   if(!channels.length)channelNode.appendChild(Object.assign(document.createElement('div'),{className:'empty',textContent:'연결 계정에서 확인된 게시 채널이 없습니다.'}));
  }
@@ -3963,7 +4127,7 @@ if(!bootPaint){render();renderTopics();renderTrends();void loadGlobalIntelligenc
  const hasExplicitView=Boolean(requestedView&&validViews.has(requestedView));
  if(hasExplicitView)go(requestedView);
  if(youtubeReturn==='connected'){
-  const hasActiveYoutubeChannel=data.channels.some(channel=>channel.platform==='youtube'&&channel.is_active);
+  const hasActiveYoutubeChannel=data.channels.some(channel=>channel.platform==='youtube'&&channel.is_active&&channel.connection_mode!=='manual');
   if(hasActiveYoutubeChannel){if(!hasExplicitView)go('studio');say('YouTube 연결이 완료되었습니다. AI Content Studio에서 첫 콘텐츠를 제작할 수 있습니다.');}
   else{if(!hasExplicitView)go('publishing');say('Google 계정 인증은 완료됐지만 활성 YouTube 채널을 확인하지 못했습니다. Publishing에서 채널 상태를 확인하세요.',true);}
  }else if(youtubeReturn==='denied'){say('YouTube 계정 연결이 취소되었습니다. 원할 때 다시 연결할 수 있습니다.');}
