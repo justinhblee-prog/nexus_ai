@@ -1,0 +1,183 @@
+"""Automatic Korean title translation for live trend feeds.
+
+The dashboard shows Korean labels, but public trend feeds arrive in their market's
+language. These checks pin the contract of the additive translation layer:
+non-Korean titles get a Korean reading, Korean/numeric text is left alone, the
+provider is called once per text thanks to the cache, a slow provider never blocks
+the response beyond its budget, and a failed provider is reported as untranslated
+instead of inventing content.
+"""
+from __future__ import annotations
+
+import importlib
+import os
+import sys
+import types
+import unittest
+from unittest.mock import Mock, patch
+
+from fastapi import HTTPException
+from starlette.requests import Request
+
+import hosted_translation
+
+USER_ID = "11111111-1111-4111-8111-111111111111"
+WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
+
+ENGLISH = "House of Lords to be scrapped in Burnham's 10-year plan as Palace seeks assurances on details"
+NORWEGIAN = "Fullt nederlag for regjeringen etter skandalen"
+
+
+class TranslationUnitTests(unittest.TestCase):
+    def setUp(self):
+        hosted_translation.clear_cache()
+
+    def test_detects_titles_that_need_a_korean_reading(self):
+        self.assertTrue(hosted_translation.needs_korean_translation(ENGLISH))
+        self.assertTrue(hosted_translation.needs_korean_translation(NORWEGIAN))
+        self.assertTrue(hosted_translation.needs_korean_translation("バーンリー10年計画"))
+        self.assertFalse(hosted_translation.needs_korean_translation("AI 크리에이터 트렌드"))
+        self.assertFalse(hosted_translation.needs_korean_translation("2026-12-18"))
+        self.assertFalse(hosted_translation.needs_korean_translation("   "))
+        self.assertFalse(hosted_translation.needs_korean_translation(None))
+
+    def test_translate_texts_returns_korean_and_caches_the_result(self):
+        calls = []
+
+        def fake_request(text, target, timeout):
+            calls.append((text, target))
+            return "번역된 제목"
+
+        with patch.object(hosted_translation, "_request_translation", side_effect=fake_request):
+            first = hosted_translation.translate_texts([ENGLISH], "ko", budget_seconds=2.0)
+            second = hosted_translation.translate_texts([ENGLISH], "ko", budget_seconds=2.0)
+        self.assertEqual(first[0]["text"], "번역된 제목")
+        self.assertTrue(first[0]["translated"])
+        self.assertEqual(second[0]["text"], "번역된 제목")
+        self.assertEqual(len(calls), 1, "a cached title must not be translated twice")
+
+    def test_korean_and_blank_titles_are_not_sent_to_the_provider(self):
+        with patch.object(hosted_translation, "_request_translation") as provider:
+            items = hosted_translation.translate_texts(["AI 크리에이터 트렌드", "   ", "12345"], "ko")
+        provider.assert_not_called()
+        self.assertTrue(all(item["translated"] is False for item in items))
+        self.assertEqual(items[0]["reason"], "already_localized")
+
+    def test_provider_failure_is_reported_without_inventing_text(self):
+        with patch.object(hosted_translation, "_request_translation", side_effect=TimeoutError("slow")):
+            items = hosted_translation.translate_texts([NORWEGIAN], "ko", budget_seconds=2.0)
+        self.assertEqual(items[0]["text"], None)
+        self.assertFalse(items[0]["translated"])
+        self.assertEqual(items[0]["reason"], "provider_unavailable")
+
+    def test_disabled_provider_leaves_titles_untranslated(self):
+        with patch.dict(os.environ, {"NEXUS_TRANSLATION_ENABLED": "false"}), patch.object(
+            hosted_translation, "_request_translation"
+        ) as provider:
+            items = hosted_translation.translate_texts([ENGLISH], "ko", budget_seconds=1.0)
+        provider.assert_not_called()
+        self.assertFalse(items[0]["translated"])
+
+    def test_enrich_snapshot_fills_title_ko_for_non_korean_trends_only(self):
+        snapshot = {
+            "trends": [
+                {"topic": ENGLISH, "country_code": "GB"},
+                {"topic": "AI 크리에이터 트렌드", "country_code": "KR"},
+            ],
+            "cross_market_topics": [{"topic": ENGLISH, "regions": ["GB", "US"]}],
+        }
+        with patch.object(hosted_translation, "_request_translation", return_value="상원 폐지 계획"):
+            hosted_translation.enrich_snapshot(snapshot, target="ko", budget_seconds=2.0)
+        self.assertEqual(snapshot["trends"][0]["title_ko"], "상원 폐지 계획")
+        self.assertEqual(snapshot["trends"][0]["topic_ko"], "상원 폐지 계획")
+        self.assertNotIn("title_ko", snapshot["trends"][1])
+        self.assertEqual(snapshot["cross_market_topics"][0]["topic_ko"], "상원 폐지 계획")
+        self.assertEqual(snapshot["translation"]["translated_count"], 1)
+
+    def test_parse_response_joins_provider_segments(self):
+        payload = b'[[["\xec\x83\x81\xec\x9b\x90 ", "House of Lords ", null, null, 10], ["\xed\x8f\x90\xec\xa7\x80", "to be scrapped", null, null, 10]], null, "en"]'
+        self.assertEqual(hosted_translation._parse_response(payload), "상원 폐지")
+        self.assertIsNone(hosted_translation._parse_response(b"not json"))
+
+
+class TranslationEndpointTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.env_patch = patch.dict(os.environ, {
+            "NEXUS_API_PASSWORD": "unit-test-password-12",
+            "NEXUS_SESSION_SECRET": "s" * 48,
+            "NEXUS_HOSTED_AUTH_ENABLED": "true",
+            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
+            "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
+        })
+        cls.env_patch.start()
+        cls.stubs = {
+            "video_maker": types.ModuleType("video_maker"),
+            "yt_uploader": types.ModuleType("yt_uploader"),
+            "trend_radar": types.ModuleType("trend_radar"),
+        }
+        cls.stubs["trend_radar"].MARKET_REGIONS = tuple((code,) for code in ("KR", "US", "JP", "GB"))
+        cls.module_patch = patch.dict(sys.modules, cls.stubs)
+        cls.module_patch.start()
+        sys.modules.pop("api_server", None)
+        cls.api = importlib.import_module("api_server")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.module_patch.stop()
+        cls.env_patch.stop()
+        sys.modules.pop("api_server", None)
+
+    def setUp(self):
+        hosted_translation.clear_cache()
+
+    def request(self):
+        path = f"/api/hosted/workspaces/{WORKSPACE_ID}/translate"
+        return Request({
+            "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+            "method": "GET", "scheme": "https", "path": path,
+            "raw_path": path.encode(), "query_string": b"", "headers": [],
+            "server": ("testserver", 443), "client": ("127.0.0.1", 12345),
+            "state": {
+                "hosted_user": {"user_id": USER_ID, "role": "authenticated"},
+                "hosted_access_token": "verified.user.jwt",
+            },
+        })
+
+    def test_translate_endpoint_returns_korean_titles_for_members(self):
+        client = Mock()
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ) as member_check, patch.object(hosted_translation, "_request_translation", return_value="번역된 제목"):
+            result = self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=[NORWEGIAN], target="ko")
+        member_check.assert_called_once_with(client, WORKSPACE_ID, USER_ID)
+        self.assertEqual(result["target"], "ko")
+        self.assertEqual(result["items"][0]["text"], "번역된 제목")
+        self.assertTrue(result["items"][0]["translated"])
+        self.assertFalse(result["persisted"])
+
+    def test_translate_endpoint_rejects_oversized_batches_and_unknown_targets(self):
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), patch.object(
+            self.api, "_require_workspace_member", return_value="viewer"
+        ):
+            with self.assertRaises(HTTPException) as too_many:
+                self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=["a"] * 9)
+            with self.assertRaises(HTTPException) as bad_target:
+                self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=["a"], target="fr")
+            with self.assertRaises(HTTPException) as empty:
+                self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=[])
+        self.assertEqual(too_many.exception.status_code, 422)
+        self.assertEqual(bad_target.exception.status_code, 422)
+        self.assertEqual(empty.exception.status_code, 422)
+
+    def test_translate_endpoint_requires_workspace_membership(self):
+        with patch.object(self.api, "_hosted_rest_client", return_value=Mock()), patch.object(
+            self.api, "_require_workspace_member", side_effect=HTTPException(status_code=403, detail="denied")
+        ):
+            with self.assertRaises(HTTPException) as denied:
+                self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=[ENGLISH])
+        self.assertEqual(denied.exception.status_code, 403)
+
+
+if __name__ == "__main__":
+    unittest.main()

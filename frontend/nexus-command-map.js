@@ -19,40 +19,134 @@
   ];
   const neonColorFor = (code) => NEON_PALETTE[hashString(code) % NEON_PALETTE.length];
 
-  /* Land-dot tints sampled from the approved 시안 1 artwork: emerald and cyan over
-   * North America, magenta over Europe, teal over Africa, violet over the Middle East
-   * and Oceania, cyan over East Asia, blue over South America. Every land dot is a
-   * blend of the nearby anchors over a steel-blue base so the continents read as
-   * thousands of coloured particles instead of one filled sky-blue landmass. */
-  const REGION_TINTS = [
-    { x: 225, y: 170, color: [96, 255, 205] },
-    { x: 175, y: 300, color: [78, 240, 235] },
-    { x: 335, y: 355, color: [86, 190, 255] },
-    { x: 520, y: 125, color: [255, 120, 205] },
-    { x: 600, y: 105, color: [130, 160, 255] },
-    { x: 545, y: 265, color: [80, 225, 215] },
-    { x: 655, y: 205, color: [172, 140, 255] },
-    { x: 800, y: 175, color: [92, 232, 255] },
-    { x: 855, y: 365, color: [162, 130, 255] }
+  /* Land-tint anchors sampled from the approved artwork: a warm pale-green over North
+   * America, cyan over South America, teal over Africa, violet over Europe/Middle East
+   * and Oceania, cyan over East Asia. The anchor colours come from the active theme
+   * palette (--ngi-map-tint-*), so a theme switch recolours the particles instead of
+   * leaving the same navy plate under every theme. */
+  const REGION_TINT_ANCHORS = [
+    { x: 225, y: 170, key: "warm" },
+    { x: 175, y: 300, key: "cool" },
+    { x: 335, y: 355, key: "cyan" },
+    { x: 520, y: 125, key: "mint" },
+    { x: 600, y: 105, key: "violet" },
+    { x: 545, y: 265, key: "cool" },
+    { x: 655, y: 205, key: "violet" },
+    { x: 800, y: 175, key: "cyan" },
+    { x: 855, y: 365, key: "violet" }
   ];
-  const LAND_BASE = [116, 176, 226];
-  function landTint(x, y) {
+  function hexToRgbTuple(hex, fallback) {
+    const value = String(hex || "").replace("#", "");
+    const full = value.length === 3 ? value.split("").map((c) => c + c).join("") : value;
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return (fallback || [116, 176, 226]).slice();
+    const num = parseInt(full, 16);
+    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+  }
+  function landTint(x, y, palette) {
+    const p = palette || DEFAULT_PALETTE;
+    const tints = p.tints || DEFAULT_PALETTE.tints;
     let r = 0, g = 0, b = 0, total = 0;
-    for (let i = 0; i < REGION_TINTS.length; i += 1) {
-      const anchor = REGION_TINTS[i];
+    for (let i = 0; i < REGION_TINT_ANCHORS.length; i += 1) {
+      const anchor = REGION_TINT_ANCHORS[i];
       const distance = Math.hypot(x - anchor.x, y - anchor.y);
       if (distance > 300) continue;
       const weight = Math.pow(1 - distance / 300, 2);
-      r += anchor.color[0] * weight; g += anchor.color[1] * weight; b += anchor.color[2] * weight;
+      const color = hexToRgbTuple(tints[anchor.key], hexToRgbTuple(p.land2));
+      r += color[0] * weight; g += color[1] * weight; b += color[2] * weight;
       total += weight;
     }
-    if (!total) return LAND_BASE.slice();
-    // 66% regional tint over the steel-blue land base keeps the map readable at dusk.
+    const base = hexToRgbTuple(p.dot, hexToRgbTuple(p.land2));
+    if (!total) return base;
+    // Most of the particle colour comes from the anchor; the theme's dot colour and
+    // continent gradient keep the field tied to the palette at the edges.
+    const anchorMix = p.isLight ? 0.55 : 0.6, baseMix = 1 - anchorMix;
     return [
-      Math.round((r / total) * 0.66 + LAND_BASE[0] * 0.34),
-      Math.round((g / total) * 0.66 + LAND_BASE[1] * 0.34),
-      Math.round((b / total) * 0.66 + LAND_BASE[2] * 0.34)
+      Math.round((r / total) * anchorMix + base[0] * baseMix),
+      Math.round((g / total) * anchorMix + base[1] * baseMix),
+      Math.round((b / total) * anchorMix + base[2] * baseMix)
     ];
+  }
+
+  /* --------------------------------------------------- theme palette -- */
+  /* Every colour of the map skin is a CSS variable on #global-intelligence-root
+   * (frontend/global-intelligence.css), so each NEXUS visual theme repaints the
+   * ocean, continents, particles, arcs, labels and controls together. The canvas
+   * reads the computed variables instead of keeping its own hard-coded navy, which
+   * is what left a dark map plate under the light theme. */
+  const THEME_PALETTE_VARS = {
+    ocean1: "--ngi-map-ocean-1",
+    ocean2: "--ngi-map-ocean-2",
+    ocean3: "--ngi-map-ocean-3",
+    nebulaA: "--ngi-map-nebula-a",
+    nebulaB: "--ngi-map-nebula-b",
+    land1: "--ngi-map-land-1",
+    land2: "--ngi-map-land-2",
+    land3: "--ngi-map-land-3",
+    landGlow: "--ngi-map-land-glow",
+    coast: "--ngi-map-coast",
+    dot: "--ngi-map-dot",
+    hub: "--ngi-map-hub",
+    hubCore: "--ngi-map-hub-core",
+    arcA: "--ngi-map-arc-a",
+    arcB: "--ngi-map-arc-b",
+    arcNetwork: "--ngi-map-arc-network",
+    arcFocus: "--ngi-map-arc-focus",
+    arcFocus2: "--ngi-map-arc-focus-2",
+    tintMint: "--ngi-map-tint-mint",
+    tintCool: "--ngi-map-tint-cool",
+    tintCyan: "--ngi-map-tint-cyan",
+    tintViolet: "--ngi-map-tint-violet",
+    tintWarm: "--ngi-map-tint-warm"
+  };
+  const DEFAULT_PALETTE = {
+    ocean1: "#0b2a44", ocean2: "#06182a", ocean3: "#030d18",
+    nebulaA: "#2678c8", nebulaB: "#6e50dc", starAlpha: 0.55,
+    land1: "#7dffd2", land2: "#25b9a4", land3: "#0e7f8f",
+    landAlpha: 0.52, landGlow: "#39f0c6", coast: "#b8ffe9",
+    dot: "#c8fff2", dotAlpha: 0.5,
+    hub: "#5ff2d0", hubCore: "#ffe9cc",
+    arcA: "#6ee0ff", arcB: "#a8bcff", arcNetwork: "#8fa8ff",
+    arcFocus: "#ffb45c", arcFocus2: "#ffe0a6",
+    tints: { mint: "#7cffcd", cool: "#4ef0e8", cyan: "#56bef0", violet: "#b496ff", warm: "#dcf59b" },
+    isLight: false, themeId: "deep-blue", source: "default"
+  };
+  const clampUnit = (value, fallback) => {
+    const num = Number(value);
+    return Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : fallback;
+  };
+  const relativeLuminance = (hex) => {
+    const [r, g, b] = hexToRgbTuple(hex, [0, 0, 0]).map((channel) => {
+      const value = channel / 255;
+      return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  /* Builds a palette from any CSS-variable reader. Missing variables fall back to
+   * the deep-blue defaults so the map still paints when CSS has not loaded yet. */
+  function readPalette(getVar, themeId) {
+    const reader = typeof getVar === "function" ? getVar : () => "";
+    const palette = {
+      tints: { ...DEFAULT_PALETTE.tints },
+      isLight: false,
+      themeId: String(themeId || DEFAULT_PALETTE.themeId),
+      source: "css"
+    };
+    Object.keys(THEME_PALETTE_VARS).forEach((key) => {
+      const value = String(reader(THEME_PALETTE_VARS[key]) || "").trim();
+      if (key.startsWith("tint")) palette.tints[key.slice(4).toLowerCase()] = value || DEFAULT_PALETTE.tints[key.slice(4).toLowerCase()];
+      else palette[key] = value || DEFAULT_PALETTE[key];
+    });
+    palette.landAlpha = clampUnit(reader("--ngi-map-land-alpha"), DEFAULT_PALETTE.landAlpha);
+    palette.dotAlpha = clampUnit(reader("--ngi-map-dot-alpha"), DEFAULT_PALETTE.dotAlpha);
+    palette.starAlpha = clampUnit(reader("--ngi-map-star-alpha"), DEFAULT_PALETTE.starAlpha);
+    palette.isLight = relativeLuminance(palette.ocean3) > 0.45;
+    return palette;
+  }
+  function currentThemeId(doc) {
+    const root = doc && doc.documentElement;
+    if (!root) return DEFAULT_PALETTE.themeId;
+    const theme = (root.dataset && root.dataset.nexusTheme) || (root.dataset && root.dataset.theme) || "";
+    return String(theme || DEFAULT_PALETTE.themeId);
   }
 
   /* ------------------------------------------------------------ geometry -- */
@@ -122,8 +216,7 @@
     }).filter((shape) => shape.rings.length);
   }
 
-  /* Bounding-box centre (viewBox coordinates) for every country outline. Used as a
-   * fallback anchor when a selected country has no configured market coordinate. */
+  /* Bounding-box centre (viewBox coordinates) for every country outline. */
   function countryCenters(countries) {
     const centers = {};
     countryShapes(countries).forEach((shape) => {
@@ -131,6 +224,58 @@
       centers[shape.code] = { code: shape.code, x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
     });
     return centers;
+  }
+
+  /* Interior anchor (viewBox coordinates) for every country outline: the medoid of
+   * the largest ring's interior samples. A bounding-box centre drifts outside real
+   * shapes (Alaska pulls the US box west, the Sahara pulls Egypt's south), which made
+   * a market marker look like it pointed at a neighbouring country. Used as the
+   * fallback anchor for countries without a configured market coordinate. */
+  function countryAnchors(countries) {
+    const anchors = {};
+    countryShapes(countries).forEach((shape) => {
+      const [minX, minY, maxX, maxY] = shape.bbox;
+      let bestRing = null, bestArea = 0;
+      shape.rings.forEach((ring) => {
+        let area = 0;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+        area = Math.abs(area / 2);
+        if (area > bestArea) { bestArea = area; bestRing = ring; }
+      });
+      if (!bestRing || bestArea <= 0.02) {
+        anchors[shape.code] = { code: shape.code, x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+        return;
+      }
+      const xs = bestRing.map((point) => point[0]), ys = bestRing.map((point) => point[1]);
+      const rMinX = Math.min(...xs), rMaxX = Math.max(...xs), rMinY = Math.min(...ys), rMaxY = Math.max(...ys);
+      const interior = [];
+      const sample = (step) => {
+        for (let y = rMinY + step / 2; y < rMaxY; y += step) {
+          for (let x = rMinX + step / 2; x < rMaxX; x += step) {
+            if (pointInRing(x, y, bestRing)) interior.push([x, y]);
+          }
+        }
+      };
+      sample(Math.max(0.15, Math.min(3, Math.min(rMaxX - rMinX, rMaxY - rMinY) / 14)));
+      if (!interior.length) sample(0.08);
+      let center;
+      if (interior.length) {
+        const meanX = interior.reduce((sum, point) => sum + point[0], 0) / interior.length;
+        const meanY = interior.reduce((sum, point) => sum + point[1], 0) / interior.length;
+        let bestPoint = interior[0], bestDistance = Infinity;
+        interior.forEach((point) => {
+          const distance = Math.hypot(point[0] - meanX, point[1] - meanY);
+          if (distance < bestDistance) { bestDistance = distance; bestPoint = point; }
+        });
+        center = { x: bestPoint[0], y: bestPoint[1] };
+      } else if (bestArea > 20) {
+        center = { x: (rMinX + rMaxX) / 2, y: (rMinY + rMaxY) / 2 };
+      } else {
+        center = { x: bestRing.reduce((sum, point) => sum + point[0], 0) / bestRing.length, y: bestRing.reduce((sum, point) => sum + point[1], 0) / bestRing.length };
+      }
+      anchors[shape.code] = { code: shape.code, x: center.x, y: center.y };
+    });
+    return anchors;
   }
 
   /* Pure point-in-polygon land sampler (Node-tested fallback for the browser raster). */
@@ -391,6 +536,17 @@
     };
     const statusOf = (code) => String(options.statusByCode?.[String(code || "").toUpperCase()] || pointByCode.get(String(code || "").toUpperCase())?.status || "");
 
+    /* The map skin follows the active NEXUS visual theme: every colour below is a
+       CSS variable defined per theme in frontend/global-intelligence.css. */
+    const readCanvasVar = (name) => {
+      try {
+        const styles = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(canvas) : null;
+        return styles ? styles.getPropertyValue(name) : "";
+      } catch (_) { return ""; }
+    };
+    const loadPalette = () => readPalette(readCanvasVar, currentThemeId(typeof document !== "undefined" ? document : null));
+    let palette = loadPalette();
+
     const sx = (x) => (x / VIEW_WIDTH) * width * view.k + view.tx;
     const sy = (y) => (y / VIEW_HEIGHT) * height * view.k + view.ty;
 
@@ -415,57 +571,93 @@
       if (!layer) return;
       layer.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Deep space ocean field behind the dot matrix: near-black navy so the neon
-      // particles, not a land fill, carry the continent shapes.
+      // Ocean field behind the map: the theme decides whether this is deep navy
+      // (dark themes) or a pale daylight plate (clean-light).
       const ocean = layer.createRadialGradient(width * 0.5, height * 0.46, height * 0.05, width * 0.5, height * 0.5, width * 0.62);
-      ocean.addColorStop(0, "#061223");
-      ocean.addColorStop(0.55, "#040b18");
-      ocean.addColorStop(1, "#02060e");
+      ocean.addColorStop(0, palette.ocean1);
+      ocean.addColorStop(0.55, palette.ocean2);
+      ocean.addColorStop(1, palette.ocean3);
       layer.fillStyle = ocean;
       layer.fillRect(0, 0, width, height);
 
-      // Two soft nebula sweeps (top-left cyan, right magenta-blue) for depth.
+      // Two soft nebula sweeps (top-left, right) for depth, tinted by the theme.
       const nebulaA = layer.createRadialGradient(width * 0.22, height * 0.18, 0, width * 0.22, height * 0.18, width * 0.34);
-      nebulaA.addColorStop(0, "rgba(38,120,200,0.11)");
-      nebulaA.addColorStop(1, "rgba(38,120,200,0)");
+      nebulaA.addColorStop(0, hexToRgba(palette.nebulaA, palette.isLight ? 0.16 : 0.11));
+      nebulaA.addColorStop(1, hexToRgba(palette.nebulaA, 0));
       layer.fillStyle = nebulaA; layer.fillRect(0, 0, width, height);
       const nebulaB = layer.createRadialGradient(width * 0.8, height * 0.3, 0, width * 0.8, height * 0.3, width * 0.3);
-      nebulaB.addColorStop(0, "rgba(110,80,220,0.10)");
-      nebulaB.addColorStop(1, "rgba(120,90,230,0)");
+      nebulaB.addColorStop(0, hexToRgba(palette.nebulaB, palette.isLight ? 0.12 : 0.1));
+      nebulaB.addColorStop(1, hexToRgba(palette.nebulaB, 0));
       layer.fillStyle = nebulaB; layer.fillRect(0, 0, width, height);
 
-      // Far star field for the deep-space command-centre backdrop.
-      for (let s = 0; s < 260; s += 1) {
-        const h = hashString("star" + s);
-        const px = ((h % 10000) / 10000) * width;
-        const py = (((h >>> 13) % 10000) / 10000) * height * 0.94;
-        const size = 0.4 + ((h >>> 7) % 10) / 22;
-        layer.fillStyle = `rgba(${170 + (h % 60)},${210 + (h % 40)},255,${0.12 + ((h >>> 3) % 40) / 260})`;
-        layer.beginPath(); layer.arc(px, py, size, 0, Math.PI * 2); layer.fill();
+      // Far star field for the dark command-centre backdrop (skipped when the
+      // theme sets --ngi-map-star-alpha:0, for example the light theme).
+      if (palette.starAlpha > 0.01) {
+        for (let s = 0; s < 260; s += 1) {
+          const h = hashString("star" + s);
+          const px = ((h % 10000) / 10000) * width;
+          const py = (((h >>> 13) % 10000) / 10000) * height * 0.94;
+          const size = 0.4 + ((h >>> 7) % 10) / 22;
+          layer.fillStyle = `rgba(${170 + (h % 60)},${210 + (h % 40)},255,${(0.12 + ((h >>> 3) % 40) / 260) * palette.starAlpha})`;
+          layer.beginPath(); layer.arc(px, py, size, 0, Math.PI * 2); layer.fill();
+        }
       }
 
-      // Neon glow fields around each observed hub (emerald / cyan / blue / purple / magenta).
+      /* Mint continent silhouettes under the particle field — the surface the
+         approved artwork was liked for. The outlines are filled with the theme's
+         land gradient and a soft outer glow, so continents read as glowing shapes
+         instead of only a sprinkle of dots. */
+      const mapScaleX = (width * view.k) / VIEW_WIDTH;
+      const mapScaleY = (height * view.k) / VIEW_HEIGHT;
+      if (palette.landAlpha > 0.01) {
+        layer.save();
+        layer.setTransform(dpr * mapScaleX, 0, 0, dpr * mapScaleY, dpr * view.tx, dpr * view.ty);
+        const landGradient = layer.createLinearGradient(60, 20, 940, 480);
+        landGradient.addColorStop(0, hexToRgba(palette.land1, palette.landAlpha));
+        landGradient.addColorStop(0.48, hexToRgba(palette.land2, palette.landAlpha * 0.94));
+        landGradient.addColorStop(1, hexToRgba(palette.land3, palette.landAlpha * 0.86));
+        layer.fillStyle = landGradient;
+        layer.strokeStyle = hexToRgba(palette.coast, palette.isLight ? 0.5 : 0.28);
+        layer.lineWidth = palette.isLight ? 1.1 : 0.8;
+        layer.shadowColor = hexToRgba(palette.landGlow, palette.isLight ? 0.32 : 0.55);
+        layer.shadowBlur = palette.isLight ? 9 : 20;
+        shapeByCode.forEach((shape) => {
+          try {
+            const path = new Path2D(shape.d);
+            layer.fill(path, "evenodd");
+            layer.stroke(path);
+          } catch (_) { /* skip malformed outline */ }
+        });
+        layer.restore();
+        layer.shadowBlur = 0;
+      }
+
+      // Neon glow fields around each observed hub, coloured by the theme palette.
+      const hubNeon = (index) => ({
+        core: index % 3 === 0 ? palette.hub : index % 3 === 1 ? palette.arcA : palette.hubCore,
+        halo: index % 3 === 0 ? palette.hub : index % 3 === 1 ? palette.arcB : palette.hub
+      });
       const neonHubs = state.points
         .filter((point) => point && point.status === "observed")
-        .map((point) => ({ ...point, neon: neonColorFor(point.code), radius: (15 + Math.min(12, (Number(point.signals) || 1) * 3)) }))
+        .map((point, index) => ({ ...point, neon: { ...hubNeon(index), dot: hexToRgbTuple(hubNeon(index).core) }, radius: (15 + Math.min(12, (Number(point.signals) || 1) * 3)) }))
         .concat(state.selectedRegion && state.extraPoints[state.selectedRegion]
-          ? [{ ...state.extraPoints[state.selectedRegion], code: state.selectedRegion, status: "observed", signals: 1, neon: neonColorFor(state.selectedRegion), radius: 20 }]
+          ? [{ ...state.extraPoints[state.selectedRegion], code: state.selectedRegion, status: "observed", signals: 1, neon: { ...hubNeon(2), dot: hexToRgbTuple(palette.hubCore) }, radius: 20 }]
           : []);
       neonHubs.forEach((hub) => {
         const px = sx(hub.x), py = sy(hub.y);
         const r = Math.max(28, hub.radius * Math.max(0.6, unit));
         const glow = layer.createRadialGradient(px, py, 0, px, py, r);
-        glow.addColorStop(0, hexToRgba(hub.neon.core, 0.22));
-        glow.addColorStop(0.35, hexToRgba(hub.neon.halo, 0.1));
+        glow.addColorStop(0, hexToRgba(hub.neon.core, palette.isLight ? 0.18 : 0.22));
+        glow.addColorStop(0.35, hexToRgba(hub.neon.halo, palette.isLight ? 0.09 : 0.1));
         glow.addColorStop(0.72, hexToRgba(hub.neon.halo, 0.03));
         glow.addColorStop(1, hexToRgba(hub.neon.halo, 0));
         layer.fillStyle = glow;
         layer.beginPath(); layer.arc(px, py, r, 0, Math.PI * 2); layer.fill();
       });
 
-      /* Land dot matrix: small, spaced, region-tinted particles over the dark ocean.
-         Each dot keeps its own deterministic brightness so the field shimmers without
-         ever closing into a solid land fill. */
+      /* Land particle field: small, spaced, theme-tinted sparks over the continent
+         glow. Each dot keeps its own deterministic brightness so the field shimmers
+         without ever closing into a flat fill. */
       const radius = Math.max(0.8, Math.min(1.3, 1.12 * Math.max(0.78, unit)));
       const neonForDot = (dot) => {
         for (let h = 0; h < neonHubs.length; h += 1) {
@@ -474,6 +666,16 @@
           if (distance < hub.radius * 0.85) return { neon: hub.neon, strength: 1 - distance / (hub.radius * 0.85) };
         }
         return null;
+      };
+      const baseAlpha = (palette.isLight ? 0.1 : 0.12) + palette.dotAlpha * 0.18;
+      const sparkAlpha = (palette.isLight ? 0.3 : 0.34) + palette.dotAlpha * 0.3;
+      const statusColors = {
+        selected: palette.isLight ? "#0f5f6f" : "#e2fcff",
+        observed: palette.isLight ? "#0f766e" : "#7effe2",
+        stale_only: palette.isLight ? "#9a6a12" : "#f6cc7e",
+        source_failed: palette.isLight ? "#b3243c" : "#ff8ea0",
+        scanned_no_signals: palette.isLight ? "#3b6f96" : "#96d0ff",
+        other: palette.isLight ? "#4a6b85" : "#96c4ff"
       };
       for (let i = 0; i < dots.length; i += 1) {
         const dot = dots[i];
@@ -484,22 +686,24 @@
         const jitterX = (((seed >>> 10) % 100) / 100 - 0.5) * 1.7;
         const jitterY = (((seed >>> 17) % 100) / 100 - 0.5) * 1.7;
         const px = sx(dot.x) + jitterX, py = sy(dot.y) + jitterY;
-        if (!dot.tint) dot.tint = landTint(dot.x, dot.y);
-        const [r, g, b] = dot.tint;
-        let color = `rgba(${r},${g},${b},`;
-        let alpha = 0.19 + Math.pow(spark, 1.3) * 0.5;
+        const tint = landTint(dot.x, dot.y, palette);
+        let color = `rgba(${tint[0]},${tint[1]},${tint[2]},`;
+        let alpha = baseAlpha + Math.pow(spark, 1.3) * sparkAlpha;
         let dotRadius = radius * (0.75 + spark * 0.7);
         let code = "";
         if (highlightCodes.length) {
           code = dotStateFor(dot);
           if (code) {
             const status = code === state.selectedRegion ? "selected" : statusOf(code);
-            if (status === "selected") { color = "rgba(226,252,255,"; alpha = 0.95; dotRadius = radius * 1.25; }
-            else if (status === "observed") { color = "rgba(126,255,226,"; alpha = 0.82; dotRadius = radius * 1.15; }
-            else if (status === "stale_only") { color = "rgba(246,204,126,"; alpha = 0.66; }
-            else if (status === "source_failed") { color = "rgba(255,142,160,"; alpha = 0.66; }
-            else if (status === "scanned_no_signals") { color = "rgba(150,208,255,"; alpha = 0.44; }
-            else { color = "rgba(150,196,255,"; alpha = 0.34; }
+            const statusKey = ["selected", "observed", "stale_only", "source_failed", "scanned_no_signals"].includes(status) ? status : "other";
+            const rgb = hexToRgbTuple(statusColors[statusKey]);
+            color = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},`;
+            if (statusKey === "selected") { alpha = 0.95; dotRadius = radius * 1.25; }
+            else if (statusKey === "observed") { alpha = palette.isLight ? 0.9 : 0.82; dotRadius = radius * 1.15; }
+            else if (statusKey === "stale_only") { alpha = 0.72; }
+            else if (statusKey === "source_failed") { alpha = 0.7; }
+            else if (statusKey === "scanned_no_signals") { alpha = 0.48; }
+            else { alpha = 0.36; }
           }
         }
         const tinted = !code && neonForDot(dot);
@@ -542,6 +746,35 @@
         paint();
       });
     };
+    /* A theme switch (data-nexus-theme / data-theme on <html>) re-reads the palette
+       and repaints the whole static layer — ocean gradient, continent silhouettes,
+       particle tint, hub glow and coastline — so the map never stays on the previous
+       theme's plate. The observer covers in-page theme buttons and the pre-paint
+       script; the custom event covers any host that applies a theme itself. */
+    const refreshPalette = () => {
+      if (disposed) return false;
+      const next = loadPalette();
+      const changed = ["ocean1", "ocean2", "land1", "land2", "dot", "hub", "arcA"].some((key) => next[key] !== palette[key])
+        || next.isLight !== palette.isLight;
+      palette = next;
+      buildStatic();
+      paint(0);
+      return changed;
+    };
+    let themeObserver = null;
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+      themeObserver = new MutationObserver((records) => {
+        const themeChanged = records.some((record) => record.type === "attributes"
+          && ["data-nexus-theme", "data-theme", "class", "style"].includes(record.attributeName));
+        if (themeChanged) refreshPalette();
+      });
+      try {
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-nexus-theme", "data-theme", "class", "style"] });
+      } catch (_) { themeObserver = null; }
+    }
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("nexus:theme-change", refreshPalette);
+    }
     const overlayNodes = () => {
       const nodes = [];
       const svg = zoomStage?.querySelector?.(".ngi-world-map");
@@ -678,21 +911,22 @@
       const x2 = sx(curve.to.x), y2 = sy(curve.to.y);
 
       const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
+      // Amber arc for the focused spread, theme arc colours for the ambient network.
       if (focus) {
-        gradient.addColorStop(0, "rgba(255,228,170,1)");
-        gradient.addColorStop(0.5, "rgba(255,186,96,1)");
-        gradient.addColorStop(1, "rgba(255,224,160,0.98)");
+        gradient.addColorStop(0, hexToRgba(palette.arcFocus2, 1));
+        gradient.addColorStop(0.5, hexToRgba(palette.arcFocus, 1));
+        gradient.addColorStop(1, hexToRgba(palette.arcFocus2, 0.98));
       } else if (arc.kind === "network") {
-        gradient.addColorStop(0, "rgba(128,162,255,0.68)");
-        gradient.addColorStop(1, "rgba(96,206,255,0.66)");
+        gradient.addColorStop(0, hexToRgba(palette.arcNetwork, 0.7));
+        gradient.addColorStop(1, hexToRgba(palette.arcA, 0.68));
       } else if (arc.platform && arc.platform.color) {
         gradient.addColorStop(0, hexToRgba(arc.platform.color, 0.9));
         gradient.addColorStop(0.5, hexToRgba(arc.platform.color, 0.75));
         gradient.addColorStop(1, hexToRgba(arc.platform.color, 0.9));
       } else {
-        gradient.addColorStop(0, "rgba(110,222,255,0.86)");
-        gradient.addColorStop(0.5, "rgba(146,196,255,0.8)");
-        gradient.addColorStop(1, "rgba(176,166,255,0.8)");
+        gradient.addColorStop(0, hexToRgba(palette.arcA, 0.88));
+        gradient.addColorStop(0.5, hexToRgba(palette.arcB, 0.8));
+        gradient.addColorStop(1, hexToRgba(palette.arcFocus2, 0.55));
       }
       const path = new Path2D();
       path.moveTo(x1, y1);
@@ -701,15 +935,15 @@
       ctx.lineCap = "round";
       if (dimmed) ctx.globalAlpha = 0.12;
       // Layered halo → mid glow → bright core gives the reference's neon arc light.
-      ctx.strokeStyle = focus ? "rgba(255,178,88,0.30)" : (arc.kind === "network" ? "rgba(120,150,255,0.20)" : "rgba(90,205,255,0.28)");
+      ctx.strokeStyle = focus ? hexToRgba(palette.arcFocus, 0.3) : (arc.kind === "network" ? hexToRgba(palette.arcNetwork, 0.2) : hexToRgba(palette.arcA, palette.isLight ? 0.22 : 0.28));
       ctx.lineWidth = focus ? Math.max(7, unit * 8.5) : Math.max(4, unit * 5.2);
       ctx.stroke(path);
-      ctx.strokeStyle = focus ? "rgba(255,196,120,0.55)" : (arc.kind === "network" ? "rgba(140,170,255,0.42)" : "rgba(120,225,255,0.5)");
+      ctx.strokeStyle = focus ? hexToRgba(palette.arcFocus, 0.55) : (arc.kind === "network" ? hexToRgba(palette.arcNetwork, 0.42) : hexToRgba(palette.arcA, 0.5));
       ctx.lineWidth = focus ? Math.max(3.4, unit * 4.2) : Math.max(2.2, unit * 2.6);
       ctx.stroke(path);
       ctx.strokeStyle = gradient;
       ctx.lineWidth = focus ? Math.max(2, unit * 2.6) : arc.kind === "network" ? Math.max(1.3, unit * 1.4) : Math.max(1.6, unit * 1.8);
-      ctx.shadowColor = focus ? "rgba(255,176,84,1)" : "rgba(80,205,255,0.9)";
+      ctx.shadowColor = focus ? hexToRgba(palette.arcFocus, 1) : hexToRgba(palette.arcA, 0.9);
       ctx.shadowBlur = focus ? 22 : 13;
       ctx.globalAlpha = 1;
       ctx.stroke(path);
@@ -719,9 +953,9 @@
       // Endpoint nodes: a bright bead at both ends of every arc.
       [ { x: x1, y: y1, alpha: 0.75 }, { x: x2, y: y2, alpha: focus ? 1 : 0.85 } ].forEach((node) => {
         const bead = ctx.createRadialGradient(node.x, node.y, 0, node.x, node.y, Math.max(4, unit * 6));
-        bead.addColorStop(0, focus ? "rgba(255,244,220,0.95)" : "rgba(232,252,255,0.9)");
-        bead.addColorStop(0.45, focus ? "rgba(255,186,96,0.5)" : "rgba(110,220,255,0.45)");
-        bead.addColorStop(1, focus ? "rgba(255,186,96,0)" : "rgba(110,220,255,0)");
+        bead.addColorStop(0, focus ? hexToRgba(palette.arcFocus2, 0.95) : hexToRgba(palette.arcA, 0.9));
+        bead.addColorStop(0.45, focus ? hexToRgba(palette.arcFocus, 0.5) : hexToRgba(palette.arcA, 0.45));
+        bead.addColorStop(1, focus ? hexToRgba(palette.arcFocus, 0) : hexToRgba(palette.arcA, 0));
         ctx.fillStyle = bead;
         ctx.beginPath(); ctx.arc(node.x, node.y, Math.max(4, unit * 6), 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = `rgba(255,255,255,${node.alpha})`;
@@ -732,7 +966,7 @@
       const speed = focus ? 0.46 : 0.26;
       const particles = focus ? 5 : 4;
       const offset = (hashString(arc.id || arc.from + arc.to) % 1000) / 1000;
-      const colors = focus ? ["#fff5de", "#ffe0a6", "#ffbe6a"] : ["#f0fcff", "#9fe9ff", "#7cc0ff"];
+      const colors = focus ? [palette.arcFocus2, palette.arcFocus, palette.arcFocus] : [palette.arcA, palette.arcA, palette.arcB];
       for (let p = 0; p < particles; p += 1) {
         const t = ((time * speed + offset + p / particles) % 1 + 1) % 1;
         for (let tail = 9; tail >= 0; tail -= 1) {
@@ -744,7 +978,7 @@
           const r = (tail === 0 ? (focus ? 3.8 : 2.8) : (focus ? 2.6 : 1.8) * fade) * Math.max(0.75, unit * 1.2);
           ctx.beginPath();
           ctx.fillStyle = hexToRgba(colors[tail % colors.length], (focus ? 1 : 0.9) * fade);
-          ctx.shadowColor = focus ? "#ffb45c" : "#59d8ff";
+          ctx.shadowColor = focus ? palette.arcFocus : palette.arcA;
           ctx.shadowBlur = tail === 0 ? (focus ? 18 : 10) : 0;
           ctx.arc(px, py, r, 0, Math.PI * 2);
           ctx.fill();
@@ -756,7 +990,7 @@
       if (focus) {
         const ring = 3 + Math.sin(time * 3 + (hashString(arc.to) % 10)) * 1.2;
         ctx.beginPath();
-        ctx.strokeStyle = "rgba(255,214,140,0.95)";
+        ctx.strokeStyle = hexToRgba(palette.arcFocus2, 0.95);
         ctx.lineWidth = Math.max(1.4, unit * 1.8);
         ctx.arc(x2, y2, Math.max(4, unit * 5.5) + ring, 0, Math.PI * 2);
         ctx.stroke();
@@ -770,7 +1004,7 @@
       if (!selected && !observed) return;
       const signals = Math.max(1, Number(point.signals) || 1);
       const base = (selected ? 34 : 22 + Math.min(12, signals * 2.5)) * Math.max(0.7, unit);
-      const color = selected ? "#bff8ff" : "#5ff2d0";
+      const color = selected ? palette.hubCore : palette.hub;
 
       const glow = ctx.createRadialGradient(px, py, 0, px, py, base * 1.9);
       glow.addColorStop(0, hexToRgba(color, selected ? 0.5 : 0.42));
@@ -791,9 +1025,17 @@
         ctx.arc(px, py, radius, 0, Math.PI * 2);
         ctx.stroke();
       }
+      // Amber spread ring: the reference artwork pairs every market core with a warm
+      // outer ripple, which is what makes the spread network read as "trending out".
+      const warmPhase = ((time * 0.22 + (hashString(point.code) % 70) / 70) % 1 + 1) % 1;
+      ctx.beginPath();
+      ctx.strokeStyle = hexToRgba(palette.arcFocus, (1 - warmPhase) * (selected ? 0.42 : 0.3));
+      ctx.lineWidth = Math.max(1.1, unit * (selected ? 2.2 : 1.6));
+      ctx.arc(px, py, base * (0.5 + warmPhase * 2.05), 0, Math.PI * 2);
+      ctx.stroke();
       // Core dot.
       ctx.beginPath();
-      ctx.fillStyle = selected ? "#f2fdff" : "#ffe9cc";
+      ctx.fillStyle = selected ? palette.hub : palette.hubCore;
       ctx.shadowColor = color;
       ctx.shadowBlur = selected ? 20 : 14;
       ctx.arc(px, py, Math.max(2, unit * (selected ? 3.4 : 2.6)), 0, Math.PI * 2);
@@ -942,14 +1184,30 @@
           stage.removeEventListener("pointerup", onStagePointerUp, true);
         }
         try { resizeObserver?.disconnect(); } catch (_) {}
+        try { themeObserver?.disconnect(); } catch (_) {}
+        try { document.removeEventListener?.("nexus:theme-change", refreshPalette); } catch (_) {}
       },
       hitTest,
       zoomIn, zoomOut, zoomReset,
       getZoom: () => view.k,
       setZoom: (value) => setView({ k: Number(value) || 1, tx: 0, ty: 0 }),
       getState() {
-        return { dotCount: dots.length, width, height, zoom: view.k, tx: view.tx, ty: view.ty, selectedRegion: state.selectedRegion, activeTopic: state.activeTopic || "", ambientArcs: state.arcs.ambient || [], focusArcs: state.arcs.focus || [], reducedMotion: prefersReduced };
+        return {
+          dotCount: dots.length, width, height, zoom: view.k, tx: view.tx, ty: view.ty,
+          selectedRegion: state.selectedRegion, activeTopic: state.activeTopic || "",
+          ambientArcs: state.arcs.ambient || [], focusArcs: state.arcs.focus || [], reducedMotion: prefersReduced,
+          theme: palette.themeId, isLight: palette.isLight,
+          palette: {
+            ocean1: palette.ocean1, ocean2: palette.ocean2, ocean3: palette.ocean3,
+            land1: palette.land1, land2: palette.land2, land3: palette.land3,
+            landAlpha: palette.landAlpha, dot: palette.dot, coast: palette.coast,
+            hub: palette.hub, arcA: palette.arcA, arcFocus: palette.arcFocus
+          }
+        };
       },
+      /* Re-read the theme palette and repaint (called by the theme observer, the
+         nexus:theme-change event, or a host that swaps the theme attribute). */
+      refreshTheme() { return refreshPalette(); },
       setTopic(topicKey) {
         state.activeTopic = String(topicKey || "");
         paint();
@@ -976,7 +1234,8 @@
 
   const api = {
     VIEW_WIDTH, VIEW_HEIGHT, DOT_STEP,
-    parsePathRings, pointInRing, pointInRings, ringsBBox, countryShapes, countryCenters,
+    THEME_PALETTE_VARS, DEFAULT_PALETTE, readPalette, currentThemeId, landTint,
+    parsePathRings, pointInRing, pointInRings, ringsBBox, countryShapes, countryCenters, countryAnchors,
     buildLandDots, rasterLandDots, quadraticArc, pointOnQuadratic, buildArcs,
     sparkline, waveformPeaks, mountCanvas
   };

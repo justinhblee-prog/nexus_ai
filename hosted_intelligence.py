@@ -11,6 +11,9 @@ from math import isfinite
 from typing import Any, Iterable
 
 from shorts_trend_taxonomy import classify_shorts_topic
+from revenue_taxonomy import (
+    annotate_trend_item, classify_revenue_topic, revenue_category_catalog, revenue_summary,
+)
 
 
 def _number(value: Any) -> float | None:
@@ -148,6 +151,21 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         has_video_performance_evidence=has_video_evidence,
         video_format_verified=row.get("video_format_verified") is True,
     ))
+    # Six revenue-oriented creator verticals + non-revenue news flag. The flag
+    # is applied at the response layer so the include-news toggle can reveal
+    # excluded rows without re-collecting provider data.
+    normalized.update(classify_revenue_topic(topic))
+    # Optional provenance hints for the KR search/shopping source.
+    if row.get("source_category") or row.get("kr_search_shopping") is True:
+        normalized["source_category"] = _text(row.get("source_category") or "검색·쇼핑", 32)
+    if row.get("kr_search_shopping") is True:
+        normalized["kr_search_shopping"] = True
+    if row.get("curated_fallback") is True or row.get("fallback") is True:
+        normalized["curated_fallback"] = True
+    if row.get("blog_topic") is True:
+        normalized["blog_topic"] = True
+    if row.get("blog_angle") or row.get("note"):
+        normalized["blog_angle"] = _text(row.get("blog_angle") or row.get("note"), 160)
     # Import lazily to keep the URL normalizer usable by the identity module itself.
     from trend_identity import normalize_topic_identity
     identity = normalize_topic_identity(row)
@@ -156,11 +174,30 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     return normalized
 
 
-def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 100) -> dict[str, Any]:
-    """Return normalized trends and aggregate counts without inventing measurements."""
+def build_intelligence_snapshot(
+    rows: Iterable[dict[str, Any]],
+    *,
+    limit: int = 100,
+    include_news: bool = False,
+    revenue_category: str = "",
+) -> dict[str, Any]:
+    """Return normalized trends and aggregate counts without inventing measurements.
+
+    The default response keeps creator/revenue verticals and drops politics,
+    crime, disaster and breaking-news topics (``include_news=False``).  Passing
+    ``include_news=True`` restores them; ``revenue_category`` optionally narrows
+    to one of the six revenue verticals.
+    """
     safe_limit = max(1, min(int(limit), 500))
+    selected_category = str(revenue_category or "").strip()
     normalized_trends = [item for row in rows if (item := normalize_trend(row)) is not None]
-    trends = normalized_trends[:safe_limit]
+    excluded_news = [item for item in normalized_trends if item.get("revenue_excluded")]
+    eligible = normalized_trends if include_news else [
+        item for item in normalized_trends if not item.get("revenue_excluded")
+    ]
+    if selected_category:
+        eligible = [item for item in eligible if item.get("revenue_category") == selected_category]
+    trends = eligible[:safe_limit]
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
     region_counts = [
         {"country_code": country, "trend_count": count}
@@ -180,4 +217,9 @@ def build_intelligence_snapshot(rows: Iterable[dict[str, Any]], *, limit: int = 
         "total": len(trends),
         "regions": region_counts,
         "trends": trends,
+        "revenue_categories": revenue_category_catalog(),
+        "revenue_summary": revenue_summary(trends),
+        "include_news": bool(include_news),
+        "excluded_news_count": len(excluded_news),
+        "selected_revenue_category": selected_category or None,
     }

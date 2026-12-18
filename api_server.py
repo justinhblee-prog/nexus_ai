@@ -1,8 +1,8 @@
-import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy, math
+import os, time, sqlite3, threading, logging, hmac, hashlib, secrets, re, copy, math, json
 import base64, tempfile
 from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 from urllib.parse import urlparse
 from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -70,6 +70,29 @@ class NaverDataLabTrendRequest(BaseModel):
     start_date: date
     end_date: date
     time_unit: str = "date"
+
+
+class PublishReportReq(BaseModel):
+    """Registration status reported by the home-PC Naver/Tistory watcher."""
+    post_id: str = Field(min_length=1, max_length=200)
+    channel: str = Field(default="naver_blog", max_length=40)
+    status: str = Field(min_length=1, max_length=40)
+    title: str = Field(default="", max_length=300)
+    editor_url: str = Field(default="", max_length=2048)
+    saved_at: str = Field(default="", max_length=64)
+    error: str = Field(default="", max_length=1000)
+
+
+class NaverBlogDraftReq(BaseModel):
+    """One publish-ready blog draft exposed through /api/naver-blog/manifest."""
+    post_id: str = Field(default="", max_length=200)
+    channel: str = Field(default="naver_blog", max_length=40)
+    title: str = Field(min_length=1, max_length=300)
+    body_lines: list[str] = Field(default_factory=list, max_length=2000)
+    markdown: str = Field(default="", max_length=200000)
+    images: list[dict] = Field(default_factory=list, max_length=100)
+    tags: list[str] = Field(default_factory=list, max_length=100)
+    status: str = Field(default="pending", max_length=40)
 
 
 class OAuthCallbackLogFilter(logging.Filter):
@@ -189,7 +212,10 @@ async def enforce_local_origin_and_session(request, call_next):
             return await call_next(request)
         if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback"} and request.method == "GET":
             return await call_next(request)
-        if path.startswith("/api/hosted/"):
+        # The home-PC Naver/Tistory watcher uses these two stable paths with a
+        # verified Supabase bearer token (the same JWT the workspace uses).
+        hosted_watcher_api = path in {"/api/naver-blog/manifest", "/api/publish/report"}
+        if path.startswith("/api/hosted/") or hosted_watcher_api:
             try:
                 token = extract_bearer_token(request.headers.get("authorization"))
                 request.state.hosted_user = verify_access_token(token)
@@ -4608,8 +4634,9 @@ RADAR_INTERVAL_SEC = 300
 AUTO_PRODUCE_ENABLED = False
 
 def get_db():
-    os.makedirs("data", exist_ok=True)
-    conn = sqlite3.connect("data/studio_data.db", check_same_thread=False, timeout=30)
+    db_path = os.getenv("NEXUS_APP_DB_PATH", "data/studio_data.db")
+    os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
+    conn = sqlite3.connect(db_path, check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA busy_timeout=30000")
@@ -4703,6 +4730,7 @@ def init_app_db():
         db.execute("ALTER TABLE pipeline_jobs ADD COLUMN upload_claimed_at INTEGER")
     db.executescript("INSERT OR IGNORE INTO channels (name, platform, yt_id, persona) VALUES\n        ('Brain Glitch', 'YouTube', '', '심리 전문가 톤'),\n        ('Silent Signals', 'YouTube', '', '인간관계 전문가 톤'),\n        ('Unseen Truth', 'YouTube', '', '팩트체크 전문가 톤'),\n        ('Dark Files Global', 'YouTube', '', '미스터리 다큐 톤'),\n        ('99% Missed', 'YouTube', '', '생활 정보 전문가 톤'),\n        ('Money Glitch', 'YouTube', '', '경제 분석가 톤'),\n        ('Secret Vault 24', 'YouTube', '', '자산·습관 전문가 톤'),\n        ('Future Leak', 'YouTube', '', 'AI·기술 분석가 톤'),\n        ('30Sec Shift', 'YouTube', '', '건강 정보 전문가 톤'),\n        ('Why Nobody Tells', 'YouTube', '', '지식 큐레이터 톤');")
     initialize_delivery_session_schema(db)
+    init_publish_tables(db)
     db.commit()
     db.close()
 
@@ -6200,12 +6228,73 @@ def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period:
     return result
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/translate")
+def hosted_workspace_translate(workspace_id: str, request: Request, q: list[str] | None = None, target: str = "ko"):
+    """Translate short live trend titles for a verified workspace member.
+
+    The dashboard calls this for titles the intelligence response left in their
+    original language. It is deliberately small and cache-first: at most eight
+    short texts, a 1.5s provider budget, and a process-local TTL cache.
+    """
+    _validate_workspace_id(workspace_id)
+    from hosted_translation import SUPPORTED_TARGETS, translate_texts
+    if target not in SUPPORTED_TARGETS:
+        raise HTTPException(status_code=422, detail="target must be one of ko, en, ja")
+    texts = [str(item) for item in (q or []) if str(item).strip()]
+    if not texts:
+        raise HTTPException(status_code=422, detail="at least one q parameter is required")
+    if len(texts) > 8:
+        raise HTTPException(status_code=422, detail="at most 8 texts per request")
+    if any(len(text) > 240 for text in texts):
+        raise HTTPException(status_code=422, detail="each text must be 240 characters or fewer")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    items = translate_texts(texts, target, budget_seconds=1.5, max_items=8)
+    return {
+        "target": target,
+        "provider": "google_translate_gtx",
+        "items": items,
+        "persisted": False,
+    }
+
+
+def _hosted_kr_search_shopping_snapshot() -> dict:
+    """Non-blocking KR 검색·쇼핑 snapshot for the intelligence endpoint.
+
+    In hosted tests ``trend_radar`` may be a minimal stub without this helper,
+    so a missing attribute degrades to no KR items instead of an error.  The
+    live Google Trends KR feed is cached/refreshed in the background, while the
+    curated fallback is always available instantly.
+    """
+    if os.getenv("NEXUS_KR_SEARCH_SHOPPING_ENABLED", "true").strip().lower() in {"0", "false", "no", "off"}:
+        return {}
+    loader = getattr(trend_radar, "get_kr_search_shopping_snapshot_nonblocking", None)
+    if not callable(loader):
+        return {}
+    try:
+        return loader("daily") or {}
+    except Exception:  # noqa: BLE001 - additive feature, never fatal
+        return {}
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
-def hosted_workspace_global_intelligence(workspace_id: str, request: Request, limit: int = 100, region: str = ""):
+def hosted_workspace_global_intelligence(
+    workspace_id: str, request: Request, limit: int = 100, region: str = "",
+    include_news: bool = False, revenue_category: str = "",
+):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 500:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 500")
+    from revenue_taxonomy import REVENUE_CATEGORY_KEYS
+    selected_revenue = str(revenue_category or "").strip()
+    if selected_revenue and selected_revenue not in REVENUE_CATEGORY_KEYS:
+        raise HTTPException(status_code=422, detail="revenue_category is not a configured revenue category")
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
@@ -6323,8 +6412,47 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
             "created_at": None,
         } for item in items if isinstance(item, dict)
             and (not selected_region or str(item.get("region") or "").strip().upper() == selected_region)]
-        snapshot = build_intelligence_snapshot(rows, limit=limit)
+        # KR 검색·쇼핑 source: live Google Trends KR public RSS (cached/async) plus
+        # a clearly flagged NEXUS curated fallback. Never blocks the request.
+        kr_snapshot = _hosted_kr_search_shopping_snapshot() if selected_region in ("", "KR") else {}
+        kr_rows = [{
+            **item,
+            "category": item.get("category") or "검색·쇼핑",
+            "country_code": "KR",
+            "velocity_pct": item.get("growth_pct"),
+            "observed_at": item.get("observed_at") or kr_snapshot.get("updated_at"),
+            "source": item.get("source_name"),
+            "source_status": item.get("source_status") or "success",
+            "stale": False,
+            "created_at": kr_snapshot.get("updated_at"),
+        } for item in (kr_snapshot.get("items") or []) if isinstance(item, dict) and item.get("topic")]
+        rows = kr_rows + rows
+        snapshot = build_intelligence_snapshot(
+            rows, limit=limit, include_news=include_news, revenue_category=selected_revenue,
+        )
+        # Live public feeds arrive in the market's own language. Fill Korean titles for
+        # the top non-Korean trends inside a short budget; the dashboard fetches the
+        # rest in the background so the first paint is never blocked.
+        try:
+            from hosted_translation import enrich_snapshot as _enrich_translations
+            _enrich_translations(snapshot, target="ko", budget_seconds=1.5, max_items=6)
+        except Exception:  # noqa: BLE001 - translation is additive, never fatal
+            pass
         snapshot["selected_region"] = selected_region or None
+        snapshot["include_news"] = bool(include_news)
+        snapshot["revenue_category"] = selected_revenue or None
+        snapshot["kr_search_shopping"] = {
+            "enabled": bool(kr_snapshot.get("enabled", bool(kr_snapshot))),
+            "region": "KR",
+            "category": "검색·쇼핑",
+            "live_available": bool(kr_snapshot.get("live_available")),
+            "fallback_active": bool(kr_snapshot.get("fallback_active", bool(kr_rows))),
+            "sources": kr_snapshot.get("sources") or {},
+            "updated_at": kr_snapshot.get("updated_at"),
+            "item_count": len(kr_rows),
+            "note": kr_snapshot.get("note"),
+            "collection_policy": kr_snapshot.get("collection_policy"),
+        }
         snapshot["scan"] = trend_data.get("scan") or {}
         snapshot["fallback_scan"] = trend_data.get("fallback_scan")
         snapshot["fallback_scanned_regions"] = trend_data.get("fallback_scanned_regions") or []
@@ -6349,3 +6477,756 @@ def hosted_workspace_global_intelligence(workspace_id: str, request: Request, li
         raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
+
+
+# ---------------------------------------------------------------------------
+# Naver / Tistory blog drafts & publish registration status (issue #7886)
+#
+# The home-PC watcher (downloads/naver_blog_auto_poster.py) expects two stable
+# paths:
+#   GET  /api/naver-blog/manifest   -> pending blog drafts in manifest shape
+#   POST /api/publish/report        -> {post_id, channel, status, title, editor_url, saved_at, error}
+#   GET  /api/publish/report        -> latest registration status per draft/channel
+# In hosted mode a verified Supabase bearer token is used and the workspace is
+# resolved from ?workspace_id= or X-Nexus-Workspace.  Workspace-scoped UI
+# routes live under /api/hosted/workspaces/{workspace_id}/... as well.
+# ---------------------------------------------------------------------------
+PUBLISH_REPORT_STATUSES = ("draft_saved", "published", "failed")
+PUBLISH_STATUS_LABELS = {"draft_saved": "임시저장", "published": "발행", "failed": "실패"}
+NAVER_BLOG_PENDING_STATUSES = ("pending", "queued", "ready", "draft", "approved")
+NAVER_BLOG_DRAFT_STATUSES = NAVER_BLOG_PENDING_STATUSES + (
+    "draft_saved", "published", "failed", "cancelled",
+)
+_PUBLISH_CHANNEL_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+
+
+def init_publish_tables(db):
+    """Create local-mode SQLite tables for blog drafts and publish reports."""
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS naver_blog_drafts (
+            post_id TEXT PRIMARY KEY,
+            workspace_id TEXT NOT NULL DEFAULT '',
+            channel TEXT NOT NULL DEFAULT 'naver_blog',
+            title TEXT NOT NULL,
+            body_lines_json TEXT NOT NULL DEFAULT '[]',
+            markdown TEXT NOT NULL DEFAULT '',
+            images_json TEXT NOT NULL DEFAULT '[]',
+            tags_json TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_naver_blog_drafts_status
+            ON naver_blog_drafts (channel, status, created_at);
+        CREATE TABLE IF NOT EXISTS publish_reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            workspace_id TEXT NOT NULL DEFAULT '',
+            post_id TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'naver_blog',
+            status TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            editor_url TEXT NOT NULL DEFAULT '',
+            saved_at TEXT NOT NULL DEFAULT '',
+            error TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_publish_reports_recent
+            ON publish_reports (saved_at DESC, id DESC);
+    """)
+
+
+def _local_publish_db():
+    db = get_db()
+    init_publish_tables(db)
+    return db
+
+
+def _publish_channel(value) -> str:
+    channel = str(value or "naver_blog").strip().lower()
+    if not _PUBLISH_CHANNEL_PATTERN.fullmatch(channel):
+        raise HTTPException(
+            status_code=422,
+            detail="channel must be a short lowercase identifier such as naver_blog or tistory",
+        )
+    return channel
+
+
+def _publish_report_status(value) -> str:
+    status = str(value or "").strip().lower()
+    if status not in PUBLISH_REPORT_STATUSES:
+        raise HTTPException(status_code=422, detail="status must be one of draft_saved, published, failed")
+    return status
+
+
+def _safe_editor_url(value) -> str:
+    url = str(value or "").strip()
+    if not url:
+        return ""
+    if len(url) > 2048 or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in url) or chr(92) in url:
+        raise HTTPException(status_code=422, detail="editor_url must be a clean URL")
+    parsed = urlparse(url)
+    if parsed.scheme.lower() not in ("https", "http") or not parsed.hostname:
+        raise HTTPException(status_code=422, detail="editor_url must be an http(s) URL")
+    return url
+
+
+def _report_saved_at(value) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="saved_at must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def _json_list(value):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value or "[]")
+        except (TypeError, ValueError):
+            return []
+        return parsed if isinstance(parsed, list) else []
+    return []
+
+
+def _manifest_item_from_row(row: dict) -> dict:
+    """Normalize one draft row (SQLite or Supabase) into the watcher manifest shape."""
+    return {
+        "post_id": str(row.get("post_id") or ""),
+        "channel": str(row.get("channel") or "naver_blog"),
+        "title": str(row.get("title") or ""),
+        "body_lines": [str(line) for line in _json_list(row.get("body_lines") if "body_lines" in row else row.get("body_lines_json"))],
+        "markdown": str(row.get("markdown") or ""),
+        "images": [item for item in _json_list(row.get("images") if "images" in row else row.get("images_json")) if isinstance(item, dict)],
+        "tags": [str(tag) for tag in _json_list(row.get("tags") if "tags" in row else row.get("tags_json"))],
+        "status": str(row.get("status") or "pending"),
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+    }
+
+
+def _manifest_response(channel: str, items: list[dict], workspace_id: str | None = None) -> dict:
+    response = {
+        "channel": channel,
+        "count": len(items),
+        "items": items,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "pending_statuses": list(NAVER_BLOG_PENDING_STATUSES),
+    }
+    if workspace_id:
+        response["workspace_id"] = workspace_id
+    return response
+
+
+def _normalize_report_row(row: dict) -> dict:
+    return {
+        "report_id": str(row.get("report_id") or ""),
+        "post_id": str(row.get("post_id") or ""),
+        "channel": str(row.get("channel") or "naver_blog"),
+        "status": str(row.get("status") or ""),
+        "status_label": PUBLISH_STATUS_LABELS.get(str(row.get("status") or ""), str(row.get("status") or "")),
+        "title": str(row.get("title") or ""),
+        "editor_url": str(row.get("editor_url") or ""),
+        "saved_at": str(row.get("saved_at") or row.get("created_at") or ""),
+        "error": str(row.get("error") or ""),
+        "created_at": row.get("created_at"),
+    }
+
+
+def _latest_reports_by_post_channel(rows: list[dict]) -> list[dict]:
+    """Collapse report history to the latest status per (post_id, channel)."""
+    latest: dict[tuple[str, str], dict] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        normalized = _normalize_report_row(row)
+        key = (normalized["post_id"], normalized["channel"])
+        current = latest.get(key)
+        stamp = (normalized["saved_at"] or "", str(normalized.get("created_at") or ""))
+        current_stamp = (current["saved_at"] or "", str(current.get("created_at") or "")) if current else None
+        if current is None or stamp >= current_stamp:
+            latest[key] = normalized
+    items = list(latest.values())
+    items.sort(key=lambda item: (item["saved_at"] or "", item["post_id"], item["channel"]), reverse=True)
+    return items
+
+
+def _publish_report_summary(items: list[dict]) -> dict:
+    summary = {"draft_saved": 0, "published": 0, "failed": 0, "total": len(items)}
+    by_channel: dict[str, dict] = {}
+    for item in items:
+        status = item.get("status")
+        if status in PUBLISH_REPORT_STATUSES:
+            summary[status] += 1
+        channel = item.get("channel") or "naver_blog"
+        bucket = by_channel.setdefault(channel, {"draft_saved": 0, "published": 0, "failed": 0, "total": 0})
+        bucket["total"] += 1
+        if status in PUBLISH_REPORT_STATUSES:
+            bucket[status] += 1
+    return {"summary": summary, "by_channel": by_channel}
+
+
+def _publish_report_list_response(rows: list[dict], limit: int, history_count: int | None = None) -> dict:
+    latest = _latest_reports_by_post_channel(rows)[:limit]
+    payload = {
+        "items": latest,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "history_count": int(history_count if history_count is not None else len(rows)),
+    }
+    payload.update(_publish_report_summary(latest))
+    return payload
+
+
+def _local_naver_blog_manifest(channel: str, limit: int) -> dict:
+    db = _local_publish_db()
+    try:
+        placeholders = ",".join("?" for _ in NAVER_BLOG_PENDING_STATUSES)
+        rows = db.execute(
+            f"SELECT * FROM naver_blog_drafts WHERE channel=? AND status IN ({placeholders}) "
+            "ORDER BY created_at ASC, post_id ASC LIMIT ?",
+            (channel, *NAVER_BLOG_PENDING_STATUSES, limit),
+        ).fetchall()
+        items = [_manifest_item_from_row(dict(row)) for row in rows]
+        return _manifest_response(channel, items)
+    finally:
+        db.close()
+
+
+def _local_publish_report_save(req: PublishReportReq, channel: str, status: str, editor_url: str, saved_at: str) -> dict:
+    db = _local_publish_db()
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    post_id = req.post_id.strip()
+    title = " ".join(req.title.split())[:300]
+    error = str(req.error or "").strip()[:1000]
+    try:
+        cursor = db.execute(
+            "INSERT INTO publish_reports (workspace_id, post_id, channel, status, title, editor_url, saved_at, error, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ("", post_id, channel, status, title, editor_url, saved_at, error, now),
+        )
+        db.execute(
+            "UPDATE naver_blog_drafts SET status=?, updated_at=? WHERE post_id=? AND channel=?",
+            (status, now, post_id, channel),
+        )
+        db.commit()
+        row = db.execute("SELECT * FROM publish_reports WHERE id=?", (cursor.lastrowid,)).fetchone()
+        return _normalize_report_row(dict(row)) if row else {}
+    finally:
+        db.close()
+
+
+def _local_publish_report_list(channel: str, limit: int) -> dict:
+    db = _local_publish_db()
+    try:
+        if channel:
+            rows = [dict(row) for row in db.execute(
+                "SELECT * FROM publish_reports WHERE channel=? ORDER BY saved_at DESC, id DESC LIMIT 500",
+                (channel,),
+            ).fetchall()]
+            total_rows = db.execute("SELECT COUNT(*) FROM publish_reports WHERE channel=?", (channel,)).fetchone()[0]
+        else:
+            rows = [dict(row) for row in db.execute(
+                "SELECT * FROM publish_reports ORDER BY saved_at DESC, id DESC LIMIT 500"
+            ).fetchall()]
+            total_rows = db.execute("SELECT COUNT(*) FROM publish_reports").fetchone()[0]
+        return _publish_report_list_response(rows, limit, history_count=total_rows)
+    finally:
+        db.close()
+
+
+def _hosted_workspace_role(client, workspace_id: str, user_id: str) -> str:
+    return _require_workspace_member(client, workspace_id, user_id)
+
+
+def _require_publish_editor_role(role: str):
+    if str(role or "").lower() not in {"owner", "admin", "editor"}:
+        raise HTTPException(status_code=403, detail="Workspace editor permission is required")
+
+
+def _resolve_hosted_watcher_workspace(request: Request, workspace_id: str = ""):
+    """Resolve the workspace for token-authenticated watcher endpoints."""
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    candidate = str(workspace_id or "").strip()
+    if not candidate:
+        candidate = str(
+            request.headers.get("x-nexus-workspace") or request.headers.get("x-workspace-id") or ""
+        ).strip()
+    if candidate:
+        _validate_workspace_id(candidate)
+        role = _require_workspace_member(client, candidate, user_id)
+        return candidate, client, role
+    memberships = client.select("workspace_members", {
+        "select": "workspace_id,role",
+        "user_id": f"eq.{user_id}",
+        "limit": "5",
+    }) or []
+    rows = [row for row in memberships if isinstance(row, dict) and row.get("workspace_id")]
+    if len(rows) == 1:
+        return str(rows[0]["workspace_id"]), client, str(rows[0].get("role") or "")
+    if not rows:
+        raise HTTPException(status_code=403, detail="Workspace membership is required")
+    raise HTTPException(
+        status_code=422,
+        detail="workspace_id is required when the account belongs to multiple workspaces",
+    )
+
+
+def _hosted_naver_blog_manifest(client, workspace_id: str, channel: str, limit: int) -> dict:
+    rows = client.select("naver_blog_drafts", {
+        "select": "post_id,channel,title,body_lines,markdown,images,tags,status,created_at,updated_at",
+        "workspace_id": f"eq.{workspace_id}",
+        "channel": f"eq.{channel}",
+        "status": "in.(" + ",".join(NAVER_BLOG_PENDING_STATUSES) + ")",
+        "order": "created_at.asc,post_id.asc",
+        "limit": str(limit),
+    }) or []
+    items = [_manifest_item_from_row(row) for row in rows if isinstance(row, dict)]
+    return _manifest_response(channel, items, workspace_id=workspace_id)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/naver-blog/manifest")
+def hosted_naver_blog_manifest(workspace_id: str, request: Request, channel: str = "naver_blog", limit: int = 20):
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    normalized_channel = _publish_channel(channel)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        return _hosted_naver_blog_manifest(client, workspace_id, normalized_channel, limit)
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="네이버 블로그 초안 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/naver-blog/drafts")
+def hosted_naver_blog_drafts_list(workspace_id: str, request: Request, limit: int = 50):
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("naver_blog_drafts", {
+            "select": "post_id,channel,title,body_lines,markdown,images,tags,status,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc,post_id.desc",
+            "limit": str(limit),
+        }) or []
+        items = [_manifest_item_from_row(row) for row in rows if isinstance(row, dict)]
+        return {"items": items, "count": len(items), "storage": "server"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="네이버 블로그 초안 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+def _save_hosted_blog_draft(client, workspace_id: str, user_id: str, req: NaverBlogDraftReq):
+    channel = _publish_channel(req.channel)
+    title = " ".join(req.title.split())[:300]
+    if not title:
+        raise HTTPException(status_code=422, detail="title is required")
+    status = str(req.status or "pending").strip().lower()
+    if status not in NAVER_BLOG_DRAFT_STATUSES:
+        raise HTTPException(status_code=422, detail="status is not a supported draft status")
+    post_id = str(req.post_id or "").strip() or f"nexus-{uuid4().hex[:12]}"
+    if not _PUBLISH_CHANNEL_PATTERN.fullmatch(post_id) and not re.fullmatch(r"[A-Za-z0-9._:-]{1,200}", post_id):
+        raise HTTPException(status_code=422, detail="post_id contains unsupported characters")
+    body_lines = [str(line)[:2000] for line in (req.body_lines or [])][:2000]
+    images = []
+    for image in (req.images or [])[:100]:
+        if not isinstance(image, dict):
+            continue
+        clean = {}
+        for key in ("placeholder", "filename", "url", "alt", "caption"):
+            if key in image and image[key] is not None:
+                clean[key] = str(image[key])[:2048]
+        if clean:
+            images.append(clean)
+    tags = [str(tag).lstrip("#")[:60] for tag in (req.tags or []) if str(tag).strip()][:100]
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        payload = {
+            "post_id": post_id,
+            "channel": channel,
+            "title": title,
+            "body_lines": body_lines,
+            "markdown": str(req.markdown or "")[:200000],
+            "images": images,
+            "tags": tags,
+            "status": status,
+            "updated_at": now,
+        }
+        existing = client.select("naver_blog_drafts", {
+            "select": "post_id",
+            "workspace_id": f"eq.{workspace_id}",
+            "post_id": f"eq.{post_id}",
+            "limit": "1",
+        }) or []
+        if existing:
+            rows = client.update(
+                "naver_blog_drafts",
+                {"workspace_id": f"eq.{workspace_id}", "post_id": f"eq.{post_id}"},
+                payload,
+            ) or []
+        else:
+            rows = client.insert("naver_blog_drafts", {
+                "workspace_id": workspace_id,
+                "user_id": user_id,
+                "created_at": now,
+                **payload,
+            }) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="Workspace blog draft write was denied")
+        return {"item": _manifest_item_from_row(rows[0]), "storage": "server", "created": not existing}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="네이버 블로그 초안 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/naver-blog/drafts")
+def hosted_naver_blog_draft_save(workspace_id: str, req: NaverBlogDraftReq, request: Request):
+    _validate_workspace_id(workspace_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        role = _hosted_workspace_role(client, workspace_id, user_id)
+        _require_publish_editor_role(role)
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="네이버 블로그 초안 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+    return _save_hosted_blog_draft(client, workspace_id, user_id, req)
+
+
+@app.delete("/api/hosted/workspaces/{workspace_id}/naver-blog/drafts/{post_id}")
+def hosted_naver_blog_draft_delete(workspace_id: str, post_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{1,200}", post_id or ""):
+        raise HTTPException(status_code=422, detail="post_id is invalid")
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        role = _hosted_workspace_role(client, workspace_id, user_id)
+        _require_publish_editor_role(role)
+        client.delete("naver_blog_drafts", {
+            "workspace_id": f"eq.{workspace_id}",
+            "post_id": f"eq.{post_id}",
+        })
+        return {"deleted": True, "post_id": post_id}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="네이버 블로그 초안 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/publish/report")
+def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, request: Request):
+    _validate_workspace_id(workspace_id)
+    channel = _publish_channel(req.channel)
+    status = _publish_report_status(req.status)
+    editor_url = _safe_editor_url(req.editor_url)
+    saved_at = _report_saved_at(req.saved_at)
+    post_id = req.post_id.strip()
+    title = " ".join(req.title.split())[:300]
+    error = str(req.error or "").strip()[:1000]
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        role = _hosted_workspace_role(client, workspace_id, user_id)
+        _require_publish_editor_role(role)
+        rows = client.insert("publish_reports", {
+            "workspace_id": workspace_id,
+            "user_id": user_id,
+            "post_id": post_id,
+            "channel": channel,
+            "status": status,
+            "title": title,
+            "editor_url": editor_url,
+            "saved_at": saved_at,
+            "error": error,
+            "created_at": now,
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="Publish report write was denied")
+        try:
+            client.update(
+                "naver_blog_drafts",
+                {"workspace_id": f"eq.{workspace_id}", "post_id": f"eq.{post_id}", "channel": f"eq.{channel}"},
+                {"status": status, "updated_at": now},
+            )
+        except SupabaseRestError:
+            # The report is the source of truth for registration status; a
+            # missing/draftless row must not fail the watcher's callback.
+            pass
+        return {"item": _normalize_report_row(rows[0]), "storage": "server"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="발행 상태 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/publish/report")
+def hosted_publish_report_list(workspace_id: str, request: Request, channel: str = "", limit: int = 50):
+    _validate_workspace_id(workspace_id)
+    if limit < 1 or limit > 200:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+    normalized_channel = _publish_channel(channel) if str(channel or "").strip() else ""
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        query = {
+            "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "saved_at.desc,created_at.desc,report_id.desc",
+            "limit": "500",
+        }
+        if normalized_channel:
+            query["channel"] = f"eq.{normalized_channel}"
+        rows = client.select("publish_reports", query) or []
+        return _publish_report_list_response([row for row in rows if isinstance(row, dict)], limit)
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(
+                status_code=503,
+                detail="발행 상태 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+            ) from exc
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/naver-blog/drafts")
+def naver_blog_drafts_list(request: Request, workspace_id: str = "", limit: int = 50):
+    """List blog drafts (local SQLite or hosted workspace)."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    if is_hosted_auth_enabled():
+        resolved_workspace, _client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
+        return hosted_naver_blog_drafts_list(resolved_workspace, request, limit=limit)
+    db = _local_publish_db()
+    try:
+        rows = db.execute(
+            "SELECT * FROM naver_blog_drafts ORDER BY created_at DESC, post_id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        items = [_manifest_item_from_row(dict(row)) for row in rows]
+        return {"items": items, "count": len(items), "storage": "local"}
+    finally:
+        db.close()
+
+
+@app.post("/api/naver-blog/drafts")
+def naver_blog_draft_save(req: NaverBlogDraftReq, request: Request, workspace_id: str = ""):
+    """Create or update one publish-ready blog draft (local or hosted)."""
+    if is_hosted_auth_enabled():
+        try:
+            resolved_workspace, client, role = _resolve_hosted_watcher_workspace(request, workspace_id)
+            _require_publish_editor_role(role)
+            return _save_hosted_blog_draft(client, resolved_workspace, request.state.hosted_user["user_id"], req)
+        except HTTPException:
+            raise
+        except SupabaseRestError as exc:
+            if exc.status_code == 404:
+                raise HTTPException(
+                    status_code=503,
+                    detail="네이버 블로그 초안 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+                ) from exc
+            _hosted_rest_error(exc)
+    channel = _publish_channel(req.channel)
+    title = " ".join(req.title.split())[:300]
+    if not title:
+        raise HTTPException(status_code=422, detail="title is required")
+    status = str(req.status or "pending").strip().lower()
+    if status not in NAVER_BLOG_DRAFT_STATUSES:
+        raise HTTPException(status_code=422, detail="status is not a supported draft status")
+    post_id = str(req.post_id or "").strip() or f"nexus-{uuid4().hex[:12]}"
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{1,200}", post_id):
+        raise HTTPException(status_code=422, detail="post_id contains unsupported characters")
+    body_lines = [str(line)[:2000] for line in (req.body_lines or [])][:2000]
+    images = []
+    for image in (req.images or [])[:100]:
+        if not isinstance(image, dict):
+            continue
+        clean = {}
+        for key in ("placeholder", "filename", "url", "alt", "caption"):
+            if key in image and image[key] is not None:
+                clean[key] = str(image[key])[:2048]
+        if clean:
+            images.append(clean)
+    tags = [str(tag).lstrip("#")[:60] for tag in (req.tags or []) if str(tag).strip()][:100]
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    db = _local_publish_db()
+    try:
+        existing = db.execute(
+            "SELECT post_id, created_at FROM naver_blog_drafts WHERE post_id=?", (post_id,)
+        ).fetchone()
+        if existing:
+            db.execute(
+                "UPDATE naver_blog_drafts SET channel=?, title=?, body_lines_json=?, markdown=?, "
+                "images_json=?, tags_json=?, status=?, updated_at=? WHERE post_id=?",
+                (channel, title, json.dumps(body_lines, ensure_ascii=False), str(req.markdown or "")[:200000],
+                 json.dumps(images, ensure_ascii=False), json.dumps(tags, ensure_ascii=False), status, now, post_id),
+            )
+        else:
+            db.execute(
+                "INSERT INTO naver_blog_drafts (post_id, workspace_id, channel, title, body_lines_json, "
+                "markdown, images_json, tags_json, status, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (post_id, "", channel, title, json.dumps(body_lines, ensure_ascii=False),
+                 str(req.markdown or "")[:200000], json.dumps(images, ensure_ascii=False),
+                 json.dumps(tags, ensure_ascii=False), status, now, now),
+            )
+        db.commit()
+        row = db.execute("SELECT * FROM naver_blog_drafts WHERE post_id=?", (post_id,)).fetchone()
+        return {"item": _manifest_item_from_row(dict(row)), "storage": "local", "created": not existing}
+    finally:
+        db.close()
+
+
+@app.get("/api/naver-blog/manifest")
+def naver_blog_manifest(request: Request, workspace_id: str = "", channel: str = "naver_blog", limit: int = 20):
+    """Stable manifest path used by the home-PC Naver/Tistory watcher."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    normalized_channel = _publish_channel(channel)
+    if is_hosted_auth_enabled():
+        try:
+            resolved_workspace, client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
+            return _hosted_naver_blog_manifest(client, resolved_workspace, normalized_channel, limit)
+        except HTTPException:
+            raise
+        except SupabaseRestError as exc:
+            if exc.status_code == 404:
+                raise HTTPException(
+                    status_code=503,
+                    detail="네이버 블로그 초안 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+                ) from exc
+            _hosted_rest_error(exc)
+    return _local_naver_blog_manifest(normalized_channel, limit)
+
+
+@app.post("/api/publish/report")
+def publish_report_create(req: PublishReportReq, request: Request, workspace_id: str = ""):
+    """Receive a registration status callback from the home-PC watcher / Tistory."""
+    channel = _publish_channel(req.channel)
+    status = _publish_report_status(req.status)
+    editor_url = _safe_editor_url(req.editor_url)
+    saved_at = _report_saved_at(req.saved_at)
+    post_id = req.post_id.strip()
+    if not post_id:
+        raise HTTPException(status_code=422, detail="post_id is required")
+    if is_hosted_auth_enabled():
+        try:
+            resolved_workspace, client, role = _resolve_hosted_watcher_workspace(request, workspace_id)
+            user_id = request.state.hosted_user["user_id"]
+            _require_publish_editor_role(role)
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            rows = client.insert("publish_reports", {
+                "workspace_id": resolved_workspace,
+                "user_id": user_id,
+                "post_id": post_id,
+                "channel": channel,
+                "status": status,
+                "title": " ".join(req.title.split())[:300],
+                "editor_url": editor_url,
+                "saved_at": saved_at,
+                "error": str(req.error or "").strip()[:1000],
+                "created_at": now,
+            }) or []
+            if not rows:
+                raise HTTPException(status_code=403, detail="Publish report write was denied")
+            try:
+                client.update(
+                    "naver_blog_drafts",
+                    {"workspace_id": f"eq.{resolved_workspace}", "post_id": f"eq.{post_id}", "channel": f"eq.{channel}"},
+                    {"status": status, "updated_at": now},
+                )
+            except SupabaseRestError:
+                pass
+            return {"item": _normalize_report_row(rows[0]), "storage": "server", "workspace_id": resolved_workspace}
+        except HTTPException:
+            raise
+        except SupabaseRestError as exc:
+            if exc.status_code == 404:
+                raise HTTPException(
+                    status_code=503,
+                    detail="발행 상태 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+                ) from exc
+            _hosted_rest_error(exc)
+    item = _local_publish_report_save(req, channel, status, editor_url, saved_at)
+    return {"item": item, "storage": "local"}
+
+
+@app.get("/api/publish/report")
+def publish_report_list(request: Request, workspace_id: str = "", channel: str = "", limit: int = 50):
+    """Latest registration status per draft/channel for the dashboard and watcher."""
+    if limit < 1 or limit > 200:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+    normalized_channel = _publish_channel(channel) if str(channel or "").strip() else ""
+    if is_hosted_auth_enabled():
+        try:
+            resolved_workspace, client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
+            query = {
+                "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at",
+                "workspace_id": f"eq.{resolved_workspace}",
+                "order": "saved_at.desc,created_at.desc,report_id.desc",
+                "limit": "500",
+            }
+            if normalized_channel:
+                query["channel"] = f"eq.{normalized_channel}"
+            rows = client.select("publish_reports", query) or []
+            return _publish_report_list_response([row for row in rows if isinstance(row, dict)], limit)
+        except HTTPException:
+            raise
+        except SupabaseRestError as exc:
+            if exc.status_code == 404:
+                raise HTTPException(
+                    status_code=503,
+                    detail="발행 상태 저장소 마이그레이션이 아직 적용되지 않았습니다.",
+                ) from exc
+            _hosted_rest_error(exc)
+    return _local_publish_report_list(normalized_channel, limit)

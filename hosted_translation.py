@@ -1,0 +1,241 @@
+"""Lightweight automatic translation for live trend titles.
+
+Public trend feeds arrive in the language of their market (English, Norwegian,
+Japanese, Portuguese …). The dashboard shows Korean labels, so a market's leading
+trend used to stay in the original script even in the Korean UI. This module adds
+a small, fail-open translation layer:
+
+* one provider call per batch of short texts (Google's public gtx endpoint),
+* a process-local TTL cache so a repeated title is never translated twice,
+* a strict time budget so the intelligence response is never delayed,
+* a negative cache so a provider outage does not hammer the endpoint.
+
+Nothing here invents content: a text is only reported as translated when the
+provider returned a non-empty result. When translation is unavailable the call
+sites keep the original title.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+from typing import Any, Iterable
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+HANGUL = re.compile(r"[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f]")
+TRANSLATE_ENDPOINT = "https://translate.googleapis.com/translate_a/single"
+SUPPORTED_TARGETS = {"ko", "en", "ja"}
+MAX_TEXT_LENGTH = 240
+MAX_BATCH = 8
+
+_CACHE_TTL_SECONDS = 6 * 60 * 60
+_FAILURE_TTL_SECONDS = 5 * 60
+_CACHE_MAX_ENTRIES = 2000
+
+_CACHE: dict[tuple[str, str], tuple[float, str | None]] = {}
+_CACHE_LOCK = threading.Lock()
+
+
+def translation_enabled() -> bool:
+    """The provider can be switched off for offline/air-gapped deployments."""
+    return os.getenv("NEXUS_TRANSLATION_ENABLED", "true").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def has_hangul(value: Any) -> bool:
+    return bool(HANGUL.search(str(value or "")))
+
+
+def needs_korean_translation(value: Any) -> bool:
+    """True when a live title is displayable text that is not already Korean."""
+    text = str(value or "").strip()
+    if not text or has_hangul(text):
+        return False
+    # Pure numbers/dates/symbols are not natural-language titles.
+    return bool(re.search(r"[^\W\d_]", text, re.UNICODE))
+
+
+def _cache_get(target: str, text: str) -> tuple[bool, str | None]:
+    key = (target, text.casefold())
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        entry = _CACHE.get(key)
+        if not entry:
+            return False, None
+        expires_at, value = entry
+        if expires_at <= now:
+            _CACHE.pop(key, None)
+            return False, None
+        return True, value
+
+
+def _cache_put(target: str, text: str, value: str | None) -> None:
+    key = (target, text.casefold())
+    ttl = _CACHE_TTL_SECONDS if value else _FAILURE_TTL_SECONDS
+    with _CACHE_LOCK:
+        if len(_CACHE) >= _CACHE_MAX_ENTRIES:
+            # Drop expired entries first, then the oldest half.
+            now = time.monotonic()
+            for stale in [k for k, (exp, _) in _CACHE.items() if exp <= now]:
+                _CACHE.pop(stale, None)
+            if len(_CACHE) >= _CACHE_MAX_ENTRIES:
+                for stale in list(_CACHE)[: _CACHE_MAX_ENTRIES // 2]:
+                    _CACHE.pop(stale, None)
+        _CACHE[key] = (time.monotonic() + ttl, value)
+
+
+def clear_cache() -> None:
+    with _CACHE_LOCK:
+        _CACHE.clear()
+
+
+def _parse_response(payload: bytes) -> str | None:
+    """Google gtx returns [[["translated", "source", ...], ...], ...]."""
+    try:
+        data = json.loads(payload.decode("utf-8", "replace"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(data, list) or not data or not isinstance(data[0], list):
+        return None
+    pieces = []
+    for segment in data[0]:
+        if isinstance(segment, list) and segment and isinstance(segment[0], str):
+            pieces.append(segment[0])
+    text = "".join(pieces).strip()
+    return text or None
+
+
+def _request_translation(text: str, target: str, timeout: float) -> str | None:
+    query = urlencode({"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text})
+    request = Request(
+        f"{TRANSLATE_ENDPOINT}?{query}",
+        headers={"User-Agent": "NEXUS-Trend-Translator/1.0", "Accept": "application/json"},
+    )
+    with urlopen(request, timeout=max(0.2, timeout)) as response:  # noqa: S310 - fixed https endpoint
+        return _parse_response(response.read())
+
+
+def translate_text(text: str, target: str = "ko", timeout: float = 1.2) -> str | None:
+    """Translate one short text. Returns None when the provider failed."""
+    source = str(text or "").strip()[:MAX_TEXT_LENGTH]
+    if not source or target not in SUPPORTED_TARGETS:
+        return None
+    cached, value = _cache_get(target, source)
+    if cached:
+        return value
+    if not translation_enabled():
+        return None
+    try:
+        value = _request_translation(source, target, timeout)
+    except Exception:  # noqa: BLE001 - provider/network failures must stay fail-open
+        value = None
+    _cache_put(target, source, value)
+    return value
+
+
+def translate_texts(
+    texts: Iterable[str],
+    target: str = "ko",
+    *,
+    budget_seconds: float = 1.5,
+    max_items: int = MAX_BATCH,
+) -> list[dict[str, Any]]:
+    """Translate up to ``max_items`` short texts inside one shared time budget."""
+    results: list[dict[str, Any]] = []
+    deadline = time.monotonic() + max(0.1, budget_seconds)
+    seen: set[str] = set()
+    for raw in texts:
+        if len(results) >= max_items:
+            break
+        source = str(raw or "").strip()[:MAX_TEXT_LENGTH]
+        if not source or source.casefold() in seen:
+            continue
+        seen.add(source.casefold())
+        if not needs_korean_translation(source):
+            results.append({"source": source, "text": source, "translated": False, "reason": "already_localized"})
+            continue
+        cached, value = _cache_get(target, source)
+        if not cached:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.15:
+                results.append({"source": source, "text": None, "translated": False, "reason": "budget_exhausted"})
+                continue
+            value = None
+            if translation_enabled():
+                try:
+                    value = _request_translation(source, target, min(1.2, remaining))
+                except Exception:  # noqa: BLE001
+                    value = None
+                _cache_put(target, source, value)
+        if value:
+            results.append({"source": source, "text": value, "translated": True, "reason": "translated"})
+        else:
+            results.append({"source": source, "text": None, "translated": False, "reason": "provider_unavailable"})
+    return results
+
+
+def enrich_snapshot(
+    snapshot: dict[str, Any],
+    *,
+    target: str = "ko",
+    budget_seconds: float = 1.5,
+    max_items: int = 6,
+) -> dict[str, Any]:
+    """Fill ``title_ko`` on non-Korean trends in an intelligence snapshot in place.
+
+    Only the top trends are attempted: the response must stay fast, and the
+    dashboard fills anything left over with its own background request.
+    """
+    if not isinstance(snapshot, dict) or target != "ko":
+        return snapshot
+    if not translation_enabled():
+        return snapshot
+    trends = snapshot.get("trends")
+    if not isinstance(trends, list) or not trends:
+        return snapshot
+    candidates = []
+    for trend in trends:
+        if not isinstance(trend, dict):
+            continue
+        title = trend.get("topic") or trend.get("title")
+        if trend.get("title_ko") or trend.get("topic_ko") or trend.get("localized_title"):
+            continue
+        if needs_korean_translation(title):
+            candidates.append(str(title))
+    if not candidates:
+        return snapshot
+    translated = {
+        item["source"]: item["text"]
+        for item in translate_texts(candidates, target, budget_seconds=budget_seconds, max_items=max_items)
+        if item.get("translated") and item.get("text")
+    }
+    if not translated:
+        return snapshot
+    for trend in trends:
+        title = str(trend.get("topic") or trend.get("title") or "").strip()
+        korean = translated.get(title)
+        if korean:
+            trend["title_ko"] = korean
+            trend["topic_ko"] = korean
+    cross_market = snapshot.get("cross_market_topics")
+    if isinstance(cross_market, list):
+        for topic in cross_market:
+            if not isinstance(topic, dict):
+                continue
+            title = str(topic.get("topic") or "").strip()
+            korean = translated.get(title)
+            if not korean and needs_korean_translation(title):
+                item = translate_texts([title], target, budget_seconds=0.8, max_items=1)
+                korean = item[0].get("text") if item and item[0].get("translated") else None
+            if korean:
+                topic["topic_ko"] = korean
+    snapshot["translation"] = {
+        "target": target,
+        "provider": "google_translate_gtx",
+        "translated_count": len(translated),
+        "pending_count": max(0, len(candidates) - len(translated)),
+    }
+    return snapshot
