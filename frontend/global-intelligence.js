@@ -1623,8 +1623,18 @@
     const notifySync = (text, state = "ok") => {
       try { root.dispatchEvent(new CustomEvent("nexus:intelligence-sync", { bubbles: true, detail: { text, state } })); } catch (_) {}
     };
+    const newsEvidenceBase = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
+    const fetchNewsEvidence = async (trend) => {
+      const url = new URL(newsEvidenceBase + "/news-evidence", window.location.origin);
+      url.searchParams.set("query", String(trend?.topic || ""));
+      url.searchParams.set("timespan", "7d");
+      url.searchParams.set("limit", "30");
+      const response = await fetch(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });
+      if (!response.ok) throw new Error(response.status === 404 ? "뉴스 근거 조회가 비활성화되어 있습니다." : response.status === 403 ? "이 작업공간의 뉴스 근거 조회 권한을 확인할 수 없습니다." : "뉴스 근거 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      return response.json();
+    };
     const paint = (payload, region) => {
-      render(root, payload, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), async () => ({ items: [] }));
+      render(root, payload, selectTrend, pipeline, region, (nextRegion) => load(nextRegion), fetchNewsEvidence);
       window.NEXUS_I18N?.apply(root);
       bindEarlyControls();
     };
@@ -1635,7 +1645,6 @@
       if (root.dataset.ngiEarlyBound === "true") return;
       root.dataset.ngiEarlyBound = "true";
       root.addEventListener("click", (event) => {
-        if (root.dataset.ngiLiveBound === "true") return;
         const quick = event.target.closest("[data-quick-view]");
         if (quick && !quick.disabled) { onNavigate?.(quick.dataset.quickView); return; }
         if (event.target.closest("[data-quick-detail]")) {
@@ -1645,7 +1654,10 @@
         }
         if (event.target.closest("[data-open-operations]")) { onNavigate?.("operations"); return; }
         const country = event.target.closest("[data-map-country]");
-        if (country) { const code = String(country.dataset.mapCountry || "").toUpperCase(); if (code) load(code); }
+        if (country) {
+          const code = String(country.dataset.mapCountry || "").toUpperCase();
+          if (code && !country.closest("[data-map-detail], .ngi-intel-drawer, [data-propagation-panel]")) { load(code); return; }
+        }
       });
     };
     const load = async (region = "", options = {}) => {
@@ -1668,11 +1680,13 @@
       if (initialLoad) {
         /* Paint the full dashboard immediately: cached snapshot when it is fresh,
            otherwise the empty-but-complete layout. The live answer replaces it. */
-        const cachedSnapshot = options.skipCache ? null : readIntelligenceCache(workspaceId, normalizedRegion);
+        /* Only the workspace-wide snapshot is reused for the first paint; a market
+           selection always asks for that market so its live loading state is real. */
+        const cachedSnapshot = options.skipCache || normalizedRegion ? null : readIntelligenceCache(workspaceId);
         paint(cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline), normalizedRegion);
         if (cachedSnapshot) {
           notifySync("저장된 인텔리전스 화면을 즉시 표시했습니다.", "ok");
-          if (!cacheBypassed && !options.force) return; // fresh snapshot: no refetch inside the TTL
+          if (!cacheBypassed && !options.force && !normalizedRegion) return; // fresh global snapshot: no refetch inside the TTL
         } else notifySync("동기화 중…", "warn");
       } else {
         existingDetail.setAttribute("aria-busy", "true");
