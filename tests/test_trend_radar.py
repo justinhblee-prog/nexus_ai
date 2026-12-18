@@ -9,6 +9,17 @@ import trend_radar
 
 
 class TrendRadarSmokeTests(unittest.TestCase):
+    def setUp(self):
+        # These source-count tests isolate the legacy RSS/HN feed inventory.
+        # The KR 검색·쇼핑 source (live Google Trends KR + curated fallback) has
+        # its own dedicated coverage in tests/test_kr_search_shopping.py.
+        kr_patch = patch.object(
+            trend_radar, "fetch_kr_search_shopping_snapshot",
+            return_value={"items": [], "sources": {}},
+        )
+        kr_patch.start()
+        self.addCleanup(kr_patch.stop)
+
     def test_on_demand_snapshot_uses_free_sources_and_caches_without_database_writes(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         calls = []

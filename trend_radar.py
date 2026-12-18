@@ -10,6 +10,8 @@ from concurrent.futures import ThreadPoolExecutor
 from audit_log import _redact_string_value
 from hosted_intelligence import normalize_source_url
 from shorts_trend_taxonomy import classify_shorts_topic
+from revenue_taxonomy import annotate_trend_item as _annotate_revenue_item
+import kr_search_shopping as _kr_search_shopping
 from youtube_shorts_discovery import fetch_market_shorts, youtube_shorts_discovery_enabled
 from trend_identity_candidates import (
     build_cross_language_candidates, list_identity_candidates,
@@ -143,6 +145,73 @@ def match_ch(title):
 
 def _local_name(tag):
     return tag.rsplit("}", 1)[-1].lower()
+
+
+def fetch_kr_search_shopping_snapshot(period_type="daily"):
+    """Return the KR 검색·쇼핑 snapshot (live Google Trends KR + curated fallback).
+
+    Exposed as a module-level seam so tests can isolate feed counting without
+    touching the network.  A provider failure still yields the curated fallback.
+    """
+    if not _kr_search_shopping.kr_search_shopping_enabled():
+        return {"items": [], "sources": {}}
+    try:
+        return _kr_search_shopping.get_kr_search_shopping_snapshot(period_type)
+    except Exception as exc:  # noqa: BLE001 - the radar must stay safe offline
+        print(f"KR search/shopping source unavailable: {type(exc).__name__}")
+        return {"items": [], "sources": {}}
+
+
+def get_kr_search_shopping_snapshot_nonblocking(period_type="daily"):
+    """Cached KR 검색·쇼핑 snapshot for request paths that must never block.
+
+    Returns the cached live snapshot when warm, otherwise the curated fallback
+    immediately while a background thread refreshes the live feed.
+    """
+    if not _kr_search_shopping.kr_search_shopping_enabled():
+        return {"items": [], "sources": {}, "enabled": False}
+    try:
+        snapshot = _kr_search_shopping.get_kr_search_shopping_snapshot_nonblocking(period_type)
+    except Exception:  # noqa: BLE001 - degrade to no KR items, never fail the request
+        return {"items": [], "sources": {}, "enabled": False}
+    snapshot = dict(snapshot or {})
+    snapshot["enabled"] = True
+    return snapshot
+
+
+def _apply_kr_search_shopping(items, source_summary, period_type, now_iso):
+    """Attach the KR 검색·쇼핑 items and their source health rows."""
+    snapshot = fetch_kr_search_shopping_snapshot(period_type) or {}
+    kr_items = snapshot.get("items") or []
+    kr_sources = snapshot.get("sources") or {}
+    for name, details in kr_sources.items():
+        if not isinstance(details, dict):
+            continue
+        source_summary[name] = {
+            "status": details.get("status") or "failed",
+            "region": details.get("region") or "KR",
+            "source_url": details.get("source_url"),
+            "item_count": int(details.get("item_count") or 0),
+            "error": details.get("error"),
+            "fallback": bool(details.get("fallback")),
+            "category": details.get("category") or _kr_search_shopping.SEARCH_SHOPPING_CATEGORY,
+        }
+    for item in kr_items:
+        if not isinstance(item, dict) or not item.get("topic"):
+            continue
+        row = dict(item)
+        row.setdefault("created_at", now_iso)
+        row.setdefault("history", [])
+        row.setdefault("stale", False)
+        row.setdefault("source_category", _kr_search_shopping.SEARCH_SHOPPING_CATEGORY)
+        items.append(row)
+    return snapshot
+
+
+def _source_counts_as_success(details):
+    """A curated fallback is usable content, never a failed source."""
+    return isinstance(details, dict) and details.get("status") in ("success", "fallback")
+
 
 
 def _parse_rss_safe(geo, label, url):
@@ -364,6 +433,11 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "created_at": now.isoformat(),
         })
 
+    # KR 검색·쇼핑 source: live Google Trends KR search feed plus a clearly
+    # marked NEXUS curated fallback so blog/video topics exist even offline.
+    kr_snapshot = _apply_kr_search_shopping(items, source_summary, period_type, now.isoformat())
+    kr_live_available = bool(kr_snapshot.get("live_available"))
+
     # Optional public YouTube performance signals; explicitly disabled by default.
     if youtube_shorts_discovery_enabled():
         configured = os.getenv("NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS", "KR,US,JP,GB,CA,AU,DE,FR,SG,IN")
@@ -406,7 +480,8 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
 
     market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
     identity_candidates = build_cross_language_candidates(items, market_languages, period_type=period_type)
-    successful = sum(source.get("status") == "success" for source in source_summary.values())
+    items = [_annotate_revenue_item(item) for item in items]
+    successful = sum(_source_counts_as_success(source) for source in source_summary.values())
     failed = len(source_summary) - successful
     status = "success" if successful and not failed else ("partial" if successful else "failed")
     market_summary = {}
@@ -415,7 +490,7 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         sources = sorted({item["source_name"] for item in market_items})
         region_health = [details for details in source_summary.values()
                          if details.get("region") == region]
-        successful_source_count = sum(details.get("status") == "success" for details in region_health)
+        successful_source_count = sum(_source_counts_as_success(details) for details in region_health)
         failed_source_count = sum(details.get("status") == "failed" for details in region_health)
         coverage_status = (
             "observed" if market_items else
@@ -496,6 +571,16 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
         "identity_candidates": identity_candidates,
         "identity_candidate_count": len(identity_candidates),
         "category_summary": category_summary,
+        "kr_search_shopping": {
+            "enabled": _kr_search_shopping.kr_search_shopping_enabled(),
+            "region": "KR",
+            "category": _kr_search_shopping.SEARCH_SHOPPING_CATEGORY,
+            "live_available": kr_live_available,
+            "fallback_active": not kr_live_available,
+            "sources": kr_snapshot.get("sources") or {},
+            "updated_at": kr_snapshot.get("updated_at"),
+            "note": kr_snapshot.get("note"),
+        },
         "scope": "on_demand_public_feeds",
         "period_type": period_type,
         "available": bool(items),
@@ -591,6 +676,40 @@ def scan_global_trends(period_type="daily"):
                     "viral_score": None,
                 })
 
+        # KR 검색·쇼핑 source (live Google Trends KR + curated fallback).
+        kr_snapshot = fetch_kr_search_shopping_snapshot(period_type) or {}
+        kr_items = kr_snapshot.get("items") or []
+        kr_sources = kr_snapshot.get("sources") or {}
+        for item in kr_items:
+            if not isinstance(item, dict) or not item.get("topic"):
+                continue
+            dedupe_key = ("KR", str(item["topic"]).casefold(), str(item.get("source_name") or ""))
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
+            region_ranks["KR"] = region_ranks.get("KR", 0) + 1
+            all_items.append({
+                "region": "KR",
+                "rank_no": item.get("rank_no"),
+                "source_rank": item.get("source_rank"),
+                "is_global_top10": 0,
+                "topic": item.get("topic"),
+                "matched_channel": match_ch(item.get("topic")),
+                "source_name": item.get("source_name"),
+                "source_url": item.get("source_url"),
+                "source_score": item.get("source_score"),
+                "source_score_label": item.get("source_score_label"),
+                "est_views": None,
+                "avg_cat_views": None,
+                "growth_pct": None,
+                "viral_score": None,
+                "ai_reason": item.get("ai_reason"),
+                "source_category": item.get("source_category"),
+                "kr_search_shopping": True,
+                "curated_fallback": bool(item.get("curated_fallback")),
+                "blog_topic": True,
+            })
+
         conn = init_radar_db()
         try:
             successful_sources = 0
@@ -611,6 +730,28 @@ def scan_global_trends(period_type="daily"):
                     "status": status,
                     "item_count": len(items),
                     "error": health_error,
+                }
+                successful_sources += int(success)
+                failed_sources += int(not success)
+
+            for source_name, details in kr_sources.items():
+                if not isinstance(details, dict):
+                    continue
+                status = details.get("status") or "failed"
+                success = status in ("success", "fallback")
+                health_error = details.get("error")
+                record_source_health(conn, details.get("region") or "KR", source_name,
+                                     details.get("source_url") or _kr_search_shopping.GOOGLE_TRENDS_KR_URL,
+                                     success=success, item_count=int(details.get("item_count") or 0),
+                                     error=health_error, now=now)
+                source_summary[source_name] = {
+                    "region": details.get("region") or "KR",
+                    "status": status,
+                    "item_count": int(details.get("item_count") or 0),
+                    "error": health_error,
+                    "fallback": status == "fallback",
+                    "source_url": details.get("source_url"),
+                    "category": details.get("category") or _kr_search_shopping.SEARCH_SHOPPING_CATEGORY,
                 }
                 successful_sources += int(success)
                 failed_sources += int(not success)
@@ -666,9 +807,10 @@ def scan_global_trends(period_type="daily"):
             persist_identity_candidates(conn, identity_candidates, now)
 
             # Replace rows for every successfully checked source, including valid empty
-            # feeds. Failed feeds retain their last good rows and are marked stale.
+            # feeds and a curated fallback source. Failed feeds retain their last good
+            # rows and are marked stale.
             for source_name, details in source_summary.items():
-                if details["status"] == "success":
+                if details["status"] in ("success", "fallback"):
                     conn.execute(
                         "DELETE FROM trend_recommendations WHERE period_type=? AND source_name=?",
                         (period_type, source_name),

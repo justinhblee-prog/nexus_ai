@@ -2913,3 +2913,54 @@ body.ngi-map-expanded{overflow:hidden}
 #global-intelligence-root .ngi-pipeline-stage strong,
 #global-intelligence-root .ngi-pipeline-stage .ngi-stage-count{color:var(--text,#eaf2ff)}
 #global-intelligence-root .ngi-title-ko{color:color-mix(in srgb,var(--text,#eaf2ff) 70%,var(--muted,#8fa6c0))}
+
+/* ---------------------------------------------------------------- 2026-12-18 revenue filter chips + KR search/shopping + publish status --- */
+#global-intelligence-root .ngi-revenue-filter{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:6px 8px;border:1px solid var(--line,#14293f);border-radius:12px;background:color-mix(in srgb,var(--panel,#0a1524) 82%,transparent)}
+#global-intelligence-root .ngi-revenue-chips{display:flex;flex-wrap:wrap;gap:6px}
+#global-intelligence-root .ngi-revenue-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;border:1px solid var(--line,#14293f);background:transparent;color:var(--muted,#8fa6c0);font:inherit;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+#global-intelligence-root .ngi-revenue-chip:hover{border-color:color-mix(in srgb,var(--accent,#4d8dff) 55%,transparent);color:var(--text,#eaf2ff)}
+#global-intelligence-root .ngi-revenue-chip.is-active{background:color-mix(in srgb,var(--accent,#4d8dff) 22%,transparent);border-color:color-mix(in srgb,var(--accent,#4d8dff) 60%,transparent);color:var(--text,#eaf2ff)}
+#global-intelligence-root .ngi-revenue-chip b{margin-left:2px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--text,#eaf2ff) 10%,transparent);font-size:10px;font-weight:700}
+#global-intelligence-root .ngi-revenue-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+#global-intelligence-root .ngi-revenue-count{font-size:10px;color:var(--muted,#8fa6c0);white-space:nowrap}
+#global-intelligence-root .ngi-news-toggle{padding:5px 10px;border-radius:999px;border:1px dashed var(--line,#14293f);background:transparent;color:var(--muted,#8fa6c0);font:inherit;font-size:10px;font-weight:700;cursor:pointer;white-space:nowrap}
+#global-intelligence-root .ngi-news-toggle.is-active{background:color-mix(in srgb,var(--amber,#f6c26b) 20%,transparent);border-color:color-mix(in srgb,var(--amber,#f6c26b) 55%,transparent);color:var(--text,#eaf2ff)}
+#global-intelligence-root .ngi-revenue-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent,#4d8dff) 35%,var(--line,#14293f));background:color-mix(in srgb,var(--accent,#4d8dff) 12%,transparent);font-size:10px;font-weight:700;color:var(--text,#eaf2ff);white-space:nowrap}
+#global-intelligence-root .ngi-blog-badge{padding:2px 6px;border-radius:999px;font-size:9px;font-weight:700;background:color-mix(in srgb,var(--green,#3ff0b0) 16%,transparent);color:color-mix(in srgb,var(--green,#3ff0b0) 88%,var(--text,#eaf2ff));border:1px solid color-mix(in srgb,var(--green,#3ff0b0) 35%,transparent)}
+#global-intelligence-root .ngi-fallback-badge{padding:2px 6px;border-radius:999px;font-size:9px;font-weight:700;border:1px dashed color-mix(in srgb,var(--amber,#f6c26b) 55%,transparent);color:color-mix(in srgb,var(--amber,#f6c26b) 85%,var(--text,#eaf2ff))}
+#global-intelligence-root .ngi-market-trends-sns ol.ngi-market-trend-rows{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-row{display:grid;grid-template-columns:18px auto minmax(0,1fr);gap:6px;align-items:center;padding:6px;border:1px solid var(--line,#14293f);border-radius:10px;background:color-mix(in srgb,var(--text,#eaf2ff) 3%,transparent)}
+#global-intelligence-root .ngi-spread-rank{font-size:10px;font-weight:800;color:var(--accent,#4d8dff);text-align:center}
+#global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-main{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+#global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:10px;color:var(--muted,#8fa6c0)}
+#global-intelligence-root .ngi-spread-meta{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+#global-intelligence-root .ngi-spread-countries{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap}
+#global-intelligence-root .ngi-spread-countries i{font-style:normal;padding:1px 5px;border-radius:6px;background:color-mix(in srgb,var(--accent,#4d8dff) 12%,transparent);font-size:9px;font-weight:700}
+#global-intelligence-root .ngi-spread-countries em{font-style:normal;font-size:9px}
+#global-intelligence-root .ngi-spread-countries.is-empty{opacity:.7}
+#global-intelligence-root .ngi-kr-source-note{margin:0 0 6px;padding:5px 8px;border-radius:8px;background:color-mix(in srgb,var(--accent,#4d8dff) 10%,transparent);font-size:10px;color:var(--text,#eaf2ff)}
+#global-intelligence-root .ngi-kr-shopping-sources .is-fallback{color:color-mix(in srgb,var(--amber,#f6c26b) 85%,var(--text,#eaf2ff))}
+#global-intelligence-root .ngi-kr-shopping-sources .is-success{color:color-mix(in srgb,var(--green,#3ff0b0) 85%,var(--text,#eaf2ff))}
+#global-intelligence-root .ngi-activity-publish-summary{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-size:10px;color:var(--muted,#8fa6c0)}
+#global-intelligence-root .ngi-activity-publish-summary span{padding:2px 7px;border-radius:999px;border:1px solid var(--line,#14293f)}
+#global-intelligence-root .ngi-activity-publish-summary .is-draft_saved{color:color-mix(in srgb,var(--amber,#f6c26b) 85%,var(--text,#eaf2ff))}
+#global-intelligence-root .ngi-activity-publish-summary .is-published{color:color-mix(in srgb,var(--green,#3ff0b0) 85%,var(--text,#eaf2ff))}
+#global-intelligence-root .ngi-activity-publish-summary .is-failed{color:#ff9a9a}
+#global-intelligence-root .ngi-activity-row.is-publish a{color:var(--accent,#4d8dff);text-decoration:none;font-weight:700}
+#global-intelligence-root .ngi-activity-row.is-publish a:hover{text-decoration:underline}
+#global-intelligence-root .ngi-map-column{min-width:0}
+#global-intelligence-root .ngi-revenue-filter{min-width:0;max-width:100%}
+#global-intelligence-root .ngi-revenue-chips{min-width:0}
+@media(max-width:760px){#global-intelligence-root .ngi-revenue-filter{align-items:flex-start}#global-intelligence-root .ngi-revenue-chips{flex-wrap:wrap;min-width:0;width:100%}#global-intelligence-root .ngi-revenue-tools{margin-left:0;flex-wrap:wrap}#global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-row{grid-template-columns:16px auto minmax(0,1fr)}}
+
+/* 2026-12-18 — when a country is selected the "이 나라에서 퍼지는 트렌드 Top" list
+   (category badge + spread countries + 스튜디오 제작) is the primary right-rail
+   content, so give that rail enough width to stay readable on 1366–1440 laptops. */
+@media(min-width:1181px) and (max-width:1440px){
+  #global-intelligence-root .ngi-market-map .ngi-map-layout:has(.ngi-map-side.has-detail){grid-template-columns:minmax(0,1fr) minmax(292px,312px)!important}
+}
+
+/* The overridden 2-column !important rule above was written for the old two-child
+   row; the spread-list row now has rank + checkbox + main + meta (full-width). */
+#global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-row{grid-template-columns:18px auto minmax(0,1fr)!important;align-items:center}
+#global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-row .ngi-market-trend-meta{grid-column:1/-1;min-width:0}
