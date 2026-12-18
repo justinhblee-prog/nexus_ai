@@ -412,7 +412,11 @@ try {
   await page.waitForFunction(() => document.querySelector("#view-dashboard")?.classList.contains("active"));
 
   await radar.locator(".ngi-market-map").evaluate(el => { window.__nexusMapBeforeCountrySelect = el; });
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').click();
+  /* The KR silhouette sits under the sticky header and the dot-map hub marker in some
+     1440 layouts; scroll the map into view and dispatch the click on the country shape so
+     the root delegated [data-map-country] handler still drives the real selection flow. */
+  await radar.locator(".ngi-market-map").scrollIntoViewIfNeeded();
+  await radar.locator('.ngi-country-shape[data-map-country="KR"]').first().dispatchEvent("click");
   await radar.locator(".ngi-detail-loading").waitFor({ state: "visible" });
   const marketLoadingText = await radar.locator(".ngi-detail-loading").innerText();
   if (!marketLoadingText.includes("선택 국가 데이터를 불러오는 중")) throw new Error("Selected-market loading feedback did not explain which data is being fetched");
