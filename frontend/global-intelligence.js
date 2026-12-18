@@ -1638,6 +1638,60 @@
       window.NEXUS_I18N?.apply(root);
       bindEarlyControls();
     };
+    /* A country outside the configured collector markets has no API market of its own.
+       Selecting it must never request collector data, but it must still invalidate any
+       older in-flight market request and paint the "outside coverage" detail. Every
+       selection route (pointer, keyboard, delegated early handler) runs through this
+       one function so requestSequence is bumped on each of them and a late
+       configured-market response can never override the newer selection. */
+    const selectUnconfiguredMarket = (inputCode) => {
+      const code = String(inputCode || "").trim().toUpperCase();
+      if (!code) return;
+      root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }));
+      const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
+      requestSequence += 1; // this branch bypasses load(); invalidate older market responses here
+      currentRegion = code; currentData = null;
+      // This branch bypasses load() because no API market is configured;
+      // still clear the independent trend-list filter to avoid stale selection.
+      const countryFilter = root.querySelector('[data-filter="country"]');
+      if (countryFilter) {
+        countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : "";
+        root.__nexusApplyTrendFilters?.();
+      }
+      root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
+      root.querySelectorAll(".ngi-map-point").forEach((marker) => { const selected = marker.dataset.mapCountry === code; marker.classList.toggle("is-selected", selected); marker.setAttribute("aria-pressed", String(selected)); });
+      root.querySelector("[data-dot-map]")?.__nexusMapHandle?.select?.(code);
+      root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
+        word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(code));
+      });
+      const detail = root.querySelector("[data-map-detail]");
+      if (detail) {
+        const heading = detail.querySelector(".ngi-map-detail-head strong"); const summary = detail.querySelector("[data-map-summary]");
+        const metrics = detail.querySelector(".ngi-map-detail-metrics"); const trends = detail.querySelector(".ngi-map-detail-trends"); const analysis = detail.querySelector(".ngi-market-analysis");
+        if (heading) heading.textContent = localizedCountryName(country) || code;
+        const unconfiguredSummary = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
+        const noMarketData = "이 국가의 수집 데이터가 구성되어 있지 않습니다.";
+        if (summary) { summary.dataset.i18n = unconfiguredSummary; summary.textContent = tr(unconfiguredSummary); }
+        if (metrics) metrics.innerHTML = `<div><small data-i18n="최신 신호">${esc(tr("최신 신호"))}</small><strong>—</strong></div><div><small data-i18n="이력 관측">${esc(tr("이력 관측"))}</small><strong>—</strong></div><div><small data-i18n="수집 소스">${esc(tr("수집 소스"))}</small><strong>—</strong></div>`;
+        if (trends) trends.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
+        if (analysis) analysis.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
+        const marketWords = detail.querySelector(".ngi-market-word-list");
+        const marketWordsHeading = detail.querySelector(".ngi-market-words-head strong");
+        const marketWordsCount = detail.querySelector(".ngi-market-words-head span");
+        const wordInsight = detail.querySelector("[data-word-insight]");
+        const noWords = "이 국가의 수집 데이터가 구성되어 있지 않습니다.";
+        if (marketWords) marketWords.innerHTML = `<span class="ngi-market-words-empty" data-i18n="${esc(noWords)}">${esc(tr(noWords))}</span>`;
+        if (marketWordsHeading) { marketWordsHeading.dataset.i18n = "국가별 주요 단어"; marketWordsHeading.textContent = tr("국가별 주요 단어"); }
+        if (marketWordsCount) marketWordsCount.textContent = countLabel(0, "개 단어");
+        if (wordInsight) { wordInsight.dataset.i18n = noWords; wordInsight.textContent = tr(noWords); }
+        const naverResults = detail.querySelector("[data-naver-results]");
+        const naverButton = detail.querySelector("[data-naver-datalab]");
+        const noNaverData = "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다.";
+        if (naverButton) naverButton.disabled = true;
+        if (naverResults) { naverResults.innerHTML = `<span data-i18n="${esc(noNaverData)}">${esc(tr(noNaverData))}</span>`; }
+        detail.querySelector(".ngi-detail-loading")?.remove(); detail.querySelector(".ngi-detail-error")?.remove(); detail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail);
+      }
+    };
     /* Before the first live answer arrives the dashboard is already interactive for the
        two controls that matter (quick actions and map selection). The full wiring
        replaces this delegated handler once the live render lands. */
@@ -1649,10 +1703,13 @@
         const target = event.target.closest?.("[data-map-country]");
         if (!target || target.closest("[data-map-detail], .ngi-intel-drawer, [data-propagation-panel]")) return;
         const code = String(target.dataset.mapCountry || "").toUpperCase();
-        if (!code || !NEXUS_MARKET_COORDINATES[code]) return; // unconfigured markets never trigger a collector request
+        if (!code) return;
         event.preventDefault();
         event.stopImmediatePropagation();
-        load(code);
+        // Configured markets load collector data; unconfigured ones invalidate any older
+        // request and paint their coverage notice without requesting anything.
+        if (NEXUS_MARKET_COORDINATES[code]) load(code);
+        else selectUnconfiguredMarket(code);
       });
       root.addEventListener("click", (event) => {
         const quick = event.target.closest("[data-quick-view]");
@@ -1666,7 +1723,12 @@
         const country = event.target.closest("[data-map-country]");
         if (country) {
           const code = String(country.dataset.mapCountry || "").toUpperCase();
-          if (code && NEXUS_MARKET_COORDINATES[code] && !country.closest("[data-map-detail], .ngi-intel-drawer, [data-propagation-panel]")) { event.stopImmediatePropagation(); load(code); return; }
+          if (code && !country.closest("[data-map-detail], .ngi-intel-drawer, [data-propagation-panel]")) {
+            event.stopImmediatePropagation();
+            if (NEXUS_MARKET_COORDINATES[code]) load(code);
+            else selectUnconfiguredMarket(code);
+            return;
+          }
         }
       });
     };
@@ -1692,8 +1754,11 @@
            otherwise the empty-but-complete layout. The live answer replaces it. */
         /* Only the workspace-wide snapshot is reused for the first paint; a market
            selection always asks for that market so its live loading state is real. */
-        const cachedSnapshot = options.skipCache || normalizedRegion ? null : readIntelligenceCache(workspaceId);
-        paint(cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline), normalizedRegion);
+        /* DEMO preview data is already local: never let a cached live snapshot stand in
+           for it, otherwise toggling the preview would show the real workspace data. */
+        const samplePayload = sampleData && typeof sampleData === "object" ? sampleData : null;
+        const cachedSnapshot = options.skipCache || normalizedRegion || samplePayload ? null : readIntelligenceCache(workspaceId);
+        paint(samplePayload || (cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline)), normalizedRegion);
         if (cachedSnapshot) {
           notifySync("저장된 인텔리전스 화면을 즉시 표시했습니다.", "ok");
           if (!cacheBypassed && !options.force && !normalizedRegion) return; // fresh global snapshot: no refetch inside the TTL
@@ -1748,53 +1813,7 @@
           root.querySelectorAll("[data-map-country]").forEach((point) => {
             const selectCountry = () => {
               const code = String(point.dataset.mapCountry || "").toUpperCase();
-              if (!configuredMarkets.has(code)) {
-                root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }));
-                const country = NEXUS_WORLD_COUNTRIES.find((item) => item.code === code);
-                requestSequence += 1;
-                currentRegion = code; currentData = null;
-                // This branch bypasses load() because no API market is configured;
-                // still clear the independent trend-list filter to avoid stale selection.
-                const countryFilter = root.querySelector('[data-filter="country"]');
-                if (countryFilter) {
-                  countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : "";
-                  root.__nexusApplyTrendFilters?.();
-                }
-                root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
-                root.querySelectorAll(".ngi-map-point").forEach((marker) => { const selected = marker.dataset.mapCountry === code; marker.classList.toggle("is-selected", selected); marker.setAttribute("aria-pressed", String(selected)); });
-                root.querySelector("[data-dot-map]")?.__nexusMapHandle?.select?.(code);
-                root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
-                  word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(code));
-                });
-                const detail = root.querySelector("[data-map-detail]");
-                if (detail) {
-                  const heading = detail.querySelector(".ngi-map-detail-head strong"); const summary = detail.querySelector("[data-map-summary]");
-                  const metrics = detail.querySelector(".ngi-map-detail-metrics"); const trends = detail.querySelector(".ngi-map-detail-trends"); const analysis = detail.querySelector(".ngi-market-analysis");
-                  if (heading) heading.textContent = localizedCountryName(country) || code;
-                  const unconfiguredSummary = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다."; 
-                  const noMarketData = "이 국가의 수집 데이터가 구성되어 있지 않습니다."; 
-                  if (summary) { summary.dataset.i18n = unconfiguredSummary; summary.textContent = tr(unconfiguredSummary); }
-                  if (metrics) metrics.innerHTML = `<div><small data-i18n="최신 신호">${esc(tr("최신 신호"))}</small><strong>—</strong></div><div><small data-i18n="이력 관측">${esc(tr("이력 관측"))}</small><strong>—</strong></div><div><small data-i18n="수집 소스">${esc(tr("수집 소스"))}</small><strong>—</strong></div>`;
-                  if (trends) trends.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
-                  if (analysis) analysis.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
-                  const marketWords = detail.querySelector(".ngi-market-word-list");
-                  const marketWordsHeading = detail.querySelector(".ngi-market-words-head strong");
-                  const marketWordsCount = detail.querySelector(".ngi-market-words-head span");
-                  const wordInsight = detail.querySelector("[data-word-insight]");
-                  const noWords = "이 국가의 수집 데이터가 구성되어 있지 않습니다.";
-                  if (marketWords) marketWords.innerHTML = `<span class="ngi-market-words-empty" data-i18n="${esc(noWords)}">${esc(tr(noWords))}</span>`;
-                  if (marketWordsHeading) { marketWordsHeading.dataset.i18n = "국가별 주요 단어"; marketWordsHeading.textContent = tr("국가별 주요 단어"); }
-                  if (marketWordsCount) marketWordsCount.textContent = countLabel(0, "개 단어");
-                  if (wordInsight) { wordInsight.dataset.i18n = noWords; wordInsight.textContent = tr(noWords); }
-                  const naverResults = detail.querySelector("[data-naver-results]");
-                  const naverButton = detail.querySelector("[data-naver-datalab]");
-                  const noNaverData = "비교할 실제 관측 트렌드가 없어 조회할 수 없습니다.";
-                  if (naverButton) naverButton.disabled = true;
-                  if (naverResults) { naverResults.innerHTML = `<span data-i18n="${esc(noNaverData)}">${esc(tr(noNaverData))}</span>`; }
-                  detail.querySelector(".ngi-detail-loading")?.remove(); detail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail);
-                }
-                return;
-              }
+              if (!configuredMarkets.has(code)) { selectUnconfiguredMarket(code); return; }
               load(code);
             };
             point.addEventListener("click", selectCountry);
