@@ -445,7 +445,12 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("?.fresh_signal_count ?? (selectedRegion ? selectedMarketFreshTrends.length : null)", self.js)
         self.assertIn("const selectedMarketTrends = selectedRegion", self.js)
         self.assertIn("trends.filter((trend)", self.js)
-        self.assertIn("selectedMarketTrends.slice(0, 4)", self.js)
+        # The selected-market detail pane lists the whole returned market inventory
+        # (Top 10 visible, overflow hidden until the 최신 신호 card expands it).
+        self.assertIn("selectedMarketTrends.map((trend, index)", self.js)
+        self.assertIn("const MARKET_TOP_LIMIT = 10;", self.js)
+        self.assertIn("data-market-signals-btn aria-expanded=\"false\"", self.js)
+        self.assertIn("data-market-row-overflow", self.js)
         self.assertIn("?.observation_count", self.js)
         self.assertIn("?.successful_source_count", self.js)
         self.assertIn("liveDetail.replaceWith(nextDetail)", self.js)

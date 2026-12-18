@@ -317,25 +317,21 @@ def _select_bounded_pages(client, table: str, params: dict, max_rows: int = 5000
             continue
     return rows[:safe_max]
 
-def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
-    """Return source-local ranks, measured history and honest per-market aggregates."""
-    if period_type not in ("daily", "weekly"):
-        raise ValueError("period_type must be daily or weekly")
-    safe_limit = max(1, min(100, int(limit)))
-    signal_select = (
-        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
-        "growth_pct,viral_score,ai_reason,created_at," + _IDENTITY_COLUMNS
-    )
-    rows, signal_identity_available = _select_with_identity_fallback(
-        client, "public_trend_signals", {
-            "select": signal_select,
-            "period_type": f"eq.{period_type}",
-            "order": "rank_no.asc,created_at.desc",
-            "limit": str(max(1, min(500, safe_limit * 20))),
-        },
-        "region,rank_no,topic,source_name,source_url,source_score,source_score_label,growth_pct,viral_score,ai_reason,created_at",
-    )
-    rows = rows or []
+_SIGNAL_SELECT_COLUMNS = (
+    "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
+    "growth_pct,viral_score,ai_reason,created_at," + _IDENTITY_COLUMNS
+)
+_LEGACY_SIGNAL_SELECT_COLUMNS = (
+    "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
+    "growth_pct,viral_score,ai_reason,created_at"
+)
+
+
+def _dedupe_shared_signal_rows(rows) -> list[dict]:
+    """Normalize and de-duplicate public trend signal rows."""
+    if not isinstance(rows, list):
+        return []
+    rows = [row for row in rows if isinstance(row, dict)]
     # Prefer an attributable URL over an invalid/missing URL for the same
     # market, provider label, and normalized title. This preserves legacy
     # duplicate suppression without collapsing distinct valid article URLs.
@@ -346,8 +342,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             " ".join(str(row.get("topic") or "").strip().casefold().split()),
         )
         for row in rows
-        if isinstance(row, dict)
-        and normalize_source_url(row.get("source_url"))
+        if normalize_source_url(row.get("source_url"))
         and str(row.get("topic") or "").strip()
     }
     all_items = []
@@ -383,17 +378,11 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             for field in ("canonical_topic_id", "canonical_topic_label", "canonical_topic_language", "canonical_topic_match_method", "canonical_topic_evidence", "canonical_topic_evidence_url"):
                 item.pop(field, None)
         all_items.append(item)
+    return all_items
 
-    scans = client.select("public_trend_scans", {
-        "select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at",
-        "period_type": f"eq.{period_type}",
-        "order": "updated_at.desc",
-        "limit": "1",
-    }) or []
-    scan = next((row for row in scans if isinstance(row, dict)), {
-        "status": "not_scanned", "completed_at": None, "item_count": 0,
-        "successful_sources": 0, "failed_sources": 0, "source_summary": {}, "updated_at": None,
-    })
+
+def _assign_source_rank_percentiles(all_items: list[dict]) -> None:
+    """Assign a within-market, within-source rank percentile to each signal."""
     # A percentile is only meaningful inside the same market and source. It is
     # deliberately not a cross-platform/global popularity score.
     source_groups = {}
@@ -438,6 +427,74 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
                 item["source_rank_percentile"] = percentile
                 item["rank_scope"] = "same_region_and_source"
             position = end
+
+
+def read_region_shared_trends(
+    client,
+    region: str,
+    limit: int = 10,
+    period_type: str = "daily",
+) -> list[dict]:
+    """Return one market's own signal inventory for the selected-market panel.
+
+    The global dashboard response keeps the top 100 signals across every market,
+    which leaves a busy market with only one or two visible rows. Selecting a
+    market reads that market's own signals directly (same source-local ranking and
+    de-duplication as ``read_shared_trends``) so the panel can show its real Top
+    10 instead of the global slice.
+    """
+    normalized_region = str(region or "").strip().upper()
+    if not normalized_region or period_type not in ("daily", "weekly"):
+        return []
+    safe_limit = max(1, min(100, int(limit)))
+    rows, _ = _select_with_identity_fallback(
+        client, "public_trend_signals", {
+            "select": _SIGNAL_SELECT_COLUMNS,
+            "period_type": f"eq.{period_type}",
+            "region": f"eq.{normalized_region}",
+            "order": "rank_no.asc,created_at.desc",
+            "limit": str(max(safe_limit * 4, 40)),
+        },
+        _LEGACY_SIGNAL_SELECT_COLUMNS,
+    )
+    items = [
+        item for item in _dedupe_shared_signal_rows(rows)
+        if item.get("region") == normalized_region
+    ]
+    _assign_source_rank_percentiles(items)
+    for item in items:
+        item.update(classify_revenue_topic(item.get("topic")))
+    return items[:safe_limit]
+
+
+def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
+    """Return source-local ranks, measured history and honest per-market aggregates."""
+    if period_type not in ("daily", "weekly"):
+        raise ValueError("period_type must be daily or weekly")
+    safe_limit = max(1, min(100, int(limit)))
+    signal_select = _SIGNAL_SELECT_COLUMNS
+    rows, signal_identity_available = _select_with_identity_fallback(
+        client, "public_trend_signals", {
+            "select": signal_select,
+            "period_type": f"eq.{period_type}",
+            "order": "rank_no.asc,created_at.desc",
+            "limit": str(max(1, min(500, safe_limit * 20))),
+        },
+        _LEGACY_SIGNAL_SELECT_COLUMNS,
+    )
+    all_items = _dedupe_shared_signal_rows(rows)
+
+    scans = client.select("public_trend_scans", {
+        "select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at",
+        "period_type": f"eq.{period_type}",
+        "order": "updated_at.desc",
+        "limit": "1",
+    }) or []
+    scan = next((row for row in scans if isinstance(row, dict)), {
+        "status": "not_scanned", "completed_at": None, "item_count": 0,
+        "successful_sources": 0, "failed_sources": 0, "source_summary": {}, "updated_at": None,
+    })
+    _assign_source_rank_percentiles(all_items)
 
     source_summary = scan.get("source_summary") if isinstance(scan.get("source_summary"), dict) else {}
     current_scan_at = _parse_timestamp(scan.get("completed_at"))

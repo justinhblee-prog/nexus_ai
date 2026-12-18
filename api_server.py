@@ -6540,23 +6540,57 @@ def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period:
     return result
 
 
+def _cached_hosted_region_trends(
+    workspace_id: str, request: Request, region: str, period: str = "daily", limit: int = 100,
+) -> list:
+    """Reuse one market's own signal inventory for its selected-market panel.
+
+    The caller must verify the requesting user's workspace membership first. The
+    global intelligence slice stops at 100 signals across every market, leaving a
+    busy market with one or two rows; selecting that market reads its own top
+    signals instead so the panel matches the market's observed fresh count.
+    """
+    normalized_region = str(region or "").strip().upper()
+    if not normalized_region:
+        return []
+    now = time.monotonic()
+    cache_key = (str(workspace_id), str(period), "region", normalized_region, int(limit))
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        cached = _HOSTED_TREND_SNAPSHOT_CACHE.get(cache_key)
+        if cached and now - cached[0] < _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS:
+            return copy.deepcopy(cached[1])
+    client = _hosted_rest_client(request)
+    from hosted_trend_store import read_region_shared_trends
+    items = read_region_shared_trends(
+        client, normalized_region, limit=limit, period_type=period,
+    )
+    if not isinstance(items, list):
+        items = []
+    with _HOSTED_TREND_SNAPSHOT_CACHE_LOCK:
+        _HOSTED_TREND_SNAPSHOT_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(items))
+        while len(_HOSTED_TREND_SNAPSHOT_CACHE) > _HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES:
+            _HOSTED_TREND_SNAPSHOT_CACHE.pop(next(iter(_HOSTED_TREND_SNAPSHOT_CACHE)), None)
+    return items
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/translate")
 def hosted_workspace_translate(workspace_id: str, request: Request, q: list[str] | None = None, target: str = "ko"):
     """Translate short live trend titles for a verified workspace member.
 
     The dashboard calls this for titles the intelligence response left in their
-    original language. It is deliberately small and cache-first: at most eight
-    short texts, a 1.5s provider budget, and a process-local TTL cache.
+    original language. It is cache-first with parallel provider calls: up to 25
+    short texts per request inside a shared time budget and a process-local TTL
+    cache.
     """
     _validate_workspace_id(workspace_id)
-    from hosted_translation import SUPPORTED_TARGETS, translate_texts
+    from hosted_translation import MAX_BATCH, SUPPORTED_TARGETS, translate_texts
     if target not in SUPPORTED_TARGETS:
         raise HTTPException(status_code=422, detail="target must be one of ko, en, ja")
     texts = [str(item) for item in (q or []) if str(item).strip()]
     if not texts:
         raise HTTPException(status_code=422, detail="at least one q parameter is required")
-    if len(texts) > 8:
-        raise HTTPException(status_code=422, detail="at most 8 texts per request")
+    if len(texts) > MAX_BATCH:
+        raise HTTPException(status_code=422, detail=f"at most {MAX_BATCH} texts per request")
     if any(len(text) > 240 for text in texts):
         raise HTTPException(status_code=422, detail="each text must be 240 characters or fewer")
     client = _hosted_rest_client(request)
@@ -6566,7 +6600,7 @@ def hosted_workspace_translate(workspace_id: str, request: Request, q: list[str]
         raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
-    items = translate_texts(texts, target, budget_seconds=1.5, max_items=8)
+    items = translate_texts(texts, target, budget_seconds=2.5, max_items=MAX_BATCH)
     return {
         "target": target,
         "provider": "google_translate_gtx",
@@ -6626,6 +6660,17 @@ def hosted_workspace_global_intelligence(
         # view so the global dashboard receives the opt-in public-feed fallback
         # when no fresh shared signals exist for a market.
         trend_data = _cached_hosted_workspace_trends(workspace_id, request, period="daily")
+        region_items = []
+        if selected_region:
+            # A selected market reads its own signal inventory: the global top-100
+            # slice only holds one or two rows per market, which made the right
+            # market panel disagree with the market's fresh_signal_count.
+            try:
+                region_items = _cached_hosted_region_trends(
+                    workspace_id, request, selected_region, period="daily", limit=limit,
+                )
+            except Exception:  # noqa: BLE001 - additive read; fall back to the global slice
+                region_items = []
         # Directional map routes are read only from the dedicated evidence table.
         # Exact-title overlap and observation chronology never create relationships.
         relationships = []
@@ -6715,6 +6760,8 @@ def hosted_workspace_global_intelligence(
             if exc.status_code != 404 and not missing_relationship_column:
                 raise
         items = trend_data.get("items") or []
+        if isinstance(region_items, list) and region_items:
+            items = region_items
         rows = [{
             **item,
             "category": item.get("category") or item.get("matched_channel") or "",

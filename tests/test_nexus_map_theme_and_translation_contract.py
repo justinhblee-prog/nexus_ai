@@ -148,16 +148,25 @@ class MapThemeContract(unittest.TestCase):
     def test_dashboard_requests_missing_translations_in_the_background(self):
         for marker in (
             "const translationCache = new Map();",
-            "const collectPendingTitles = (data) =>",
+            "const TRANSLATION_BATCH_SIZE = 25;",
+            "const TRANSLATION_TIMEOUT_MS = 5000;",
+            "const collectPendingTitles = (data, priorityTitles = []) =>",
             "const applyTitleTranslations = (root) =>",
-            "const requestTitleTranslations = (root, data) =>",
+            "const requestTitleTranslations = (root, data, options = {}) =>",
+            "const ensureTitleTranslation = (root, trend) =>",
             "try { controller.abort(); } catch (_) {}",
-            "2200",
-            "requestTitleTranslations(root, data);",
+            "5000",
+            "requestTitleTranslations(mapRoot || root, data, {",
+            "ensureTitleTranslation(root, trend);",
+            "data-ko-mode=\"line\"",
             '"/translate"',
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.js)
+        # All collected trends are queued: the pending-title collector has no slice cap.
+        pending_block = self.js[self.js.index("const collectPendingTitles = "):self.js.index("const applyTitleTranslations = ")]
+        self.assertNotIn("slice(0, 24)", pending_block)
+        self.assertNotIn("slice(0, 8)", pending_block)
         self.assertIn("ngi-title-ko", self.css)
 
     def test_translation_endpoint_and_enrichment_exist(self):
@@ -166,7 +175,7 @@ class MapThemeContract(unittest.TestCase):
         self.assertIn("from hosted_translation import enrich_snapshot as _enrich_translations", api)
         self.assertIn('target must be one of ko, en, ja', api)
         translation = TRANSLATION.read_text(encoding="utf-8")
-        for marker in ("def translate_texts(", "def enrich_snapshot(", "_CACHE_TTL_SECONDS", "NEXUS_TRANSLATION_ENABLED"):
+        for marker in ("def translate_texts(", "def enrich_snapshot(", "_CACHE_TTL_SECONDS", "NEXUS_TRANSLATION_ENABLED", "MAX_BATCH = 25", "ThreadPoolExecutor"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, translation)
 
@@ -186,6 +195,25 @@ class MapThemeContract(unittest.TestCase):
                 self.assertIn(marker, smoke)
         workflow = UI_WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("node integration_tests/nexus_map_theme_smoke.mjs", workflow)
+        self.assertIn("node integration_tests/nexus_translation_coverage_smoke.mjs", workflow)
+
+    def test_translation_coverage_smoke_covers_rows_past_thirty_and_market_top10(self):
+        smoke_path = SMOKE.parent / "nexus_translation_coverage_smoke.mjs"
+        self.assertTrue(smoke_path.is_file(), "translation coverage smoke script is missing")
+        smoke = smoke_path.read_text(encoding="utf-8")
+        for marker in (
+            "Reforma tributaria en vivo",
+            "ترامب يستخدم الفيتو",
+            "Auch US-Senat",
+            "data-spread-focus",
+            "data-ko-mode",
+            "data-market-signals-btn",
+            "data-country-spread-row",
+            "ngi-trending-item",
+            "translation-coverage-vn-top10.png",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, smoke)
 
 
 if __name__ == "__main__":

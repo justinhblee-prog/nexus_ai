@@ -99,6 +99,50 @@ class TranslationUnitTests(unittest.TestCase):
         self.assertEqual(hosted_translation._parse_response(payload), "상원 폐지")
         self.assertIsNone(hosted_translation._parse_response(b"not json"))
 
+    def test_large_batch_translates_concurrently_and_keeps_order(self):
+        import threading
+        import time
+
+        titles = [f"Noticia de prueba numero {index} sobre el senado {index}" for index in range(25)]
+        lock = threading.Lock()
+        state = {"active": 0, "peak": 0}
+
+        def slow_request(text, target, timeout):
+            with lock:
+                state["active"] += 1
+                state["peak"] = max(state["peak"], state["active"])
+            time.sleep(0.05)
+            with lock:
+                state["active"] -= 1
+            return "번역 " + text.rsplit(" ", 1)[-1].strip("s")
+
+        with patch.object(hosted_translation, "_request_translation", side_effect=slow_request):
+            started = time.monotonic()
+            items = hosted_translation.translate_texts(titles, "ko", budget_seconds=3.0, max_items=25)
+            elapsed = time.monotonic() - started
+        self.assertEqual(len(items), 25)
+        self.assertTrue(all(item["translated"] for item in items))
+        self.assertEqual([item["source"] for item in items], titles)
+        self.assertEqual(items[0]["text"], "번역 0")
+        self.assertEqual(items[24]["text"], "번역 24")
+        self.assertGreaterEqual(state["peak"], 2, "a 25-title batch must use parallel provider calls")
+        self.assertLess(elapsed, 1.0, "parallel calls finish far faster than 25 sequential 50ms calls")
+
+    def test_batch_larger_than_max_items_is_capped(self):
+        titles = [f"Titular extranjero numero {index}" for index in range(30)]
+        with patch.object(hosted_translation, "_request_translation", side_effect=lambda text, target, timeout: "번역"):
+            items = hosted_translation.translate_texts(titles, "ko", budget_seconds=3.0)
+        self.assertEqual(len(items), hosted_translation.MAX_BATCH)
+        self.assertEqual(hosted_translation.MAX_BATCH, 25)
+
+    def test_budget_exhausted_items_are_reported_for_retry(self):
+        titles = [f"Titular de noticias {index}" for index in range(4)]
+        with patch.object(hosted_translation, "_request_translation", side_effect=TimeoutError("slow")):
+            items = hosted_translation.translate_texts(titles, "ko", budget_seconds=0.05)
+        self.assertEqual(len(items), 4)
+        self.assertTrue(all(item["translated"] is False for item in items))
+        self.assertTrue(all(item["reason"] in {"budget_exhausted", "provider_unavailable"} for item in items))
+
 
 class TranslationEndpointTests(unittest.TestCase):
     @classmethod
@@ -161,7 +205,7 @@ class TranslationEndpointTests(unittest.TestCase):
             self.api, "_require_workspace_member", return_value="viewer"
         ):
             with self.assertRaises(HTTPException) as too_many:
-                self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=["a"] * 9)
+                self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=["a"] * (hosted_translation.MAX_BATCH + 1))
             with self.assertRaises(HTTPException) as bad_target:
                 self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=["a"], target="fr")
             with self.assertRaises(HTTPException) as empty:

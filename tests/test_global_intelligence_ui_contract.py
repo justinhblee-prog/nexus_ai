@@ -146,7 +146,8 @@ def test_country_detail_filters_trends_to_selected_market_only():
     assert "const selectedMarketTrends = selectedRegion" in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     assert 'String(trend.country_code || trend.region || "").trim().toUpperCase() === selectedRegion' in source
-    assert "selectedMarketTrends.slice(0, 4)" in source
+    assert "selectedMarketTrends.map((trend, index)" in source
+    assert "const MARKET_TOP_LIMIT = 10;" in source
     assert "selectedMarketFreshTrends.length : null" in source
 
 

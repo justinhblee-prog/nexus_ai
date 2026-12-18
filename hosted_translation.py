@@ -17,6 +17,7 @@ sites keep the original title.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -30,7 +31,8 @@ HANGUL = re.compile(r"[\uac00-\ud7a3\u1100-\u11ff\u3130-\u318f]")
 TRANSLATE_ENDPOINT = "https://translate.googleapis.com/translate_a/single"
 SUPPORTED_TARGETS = {"ko", "en", "ja"}
 MAX_TEXT_LENGTH = 240
-MAX_BATCH = 8
+MAX_BATCH = 25
+MAX_PARALLEL_REQUESTS = 6
 
 _CACHE_TTL_SECONDS = 6 * 60 * 60
 _FAILURE_TTL_SECONDS = 5 * 60
@@ -136,6 +138,12 @@ def translate_text(text: str, target: str = "ko", timeout: float = 1.2) -> str |
     return value
 
 
+def _result_item(source: str, value: str | None, reason: str = "provider_unavailable") -> dict[str, Any]:
+    if value:
+        return {"source": source, "text": value, "translated": True, "reason": "translated"}
+    return {"source": source, "text": None, "translated": False, "reason": reason}
+
+
 def translate_texts(
     texts: Iterable[str],
     target: str = "ko",
@@ -143,38 +151,64 @@ def translate_texts(
     budget_seconds: float = 1.5,
     max_items: int = MAX_BATCH,
 ) -> list[dict[str, Any]]:
-    """Translate up to ``max_items`` short texts inside one shared time budget."""
-    results: list[dict[str, Any]] = []
-    deadline = time.monotonic() + max(0.1, budget_seconds)
+    """Translate up to ``max_items`` short texts inside one shared time budget.
+
+    Uncached texts are sent to the provider with a small bounded worker pool so a
+    larger batch (up to ``MAX_BATCH``) still finishes inside the time the
+    dashboard waits for. Order and response shape are unchanged.
+    """
+    sources: list[str] = []
     seen: set[str] = set()
     for raw in texts:
-        if len(results) >= max_items:
+        if len(sources) >= max_items:
             break
         source = str(raw or "").strip()[:MAX_TEXT_LENGTH]
         if not source or source.casefold() in seen:
             continue
         seen.add(source.casefold())
+        sources.append(source)
+
+    results: list[dict[str, Any] | None] = [None] * len(sources)
+    pending: list[tuple[int, str]] = []
+    enabled = translation_enabled()
+    for index, source in enumerate(sources):
         if not needs_korean_translation(source):
-            results.append({"source": source, "text": source, "translated": False, "reason": "already_localized"})
+            results[index] = {"source": source, "text": source, "translated": False, "reason": "already_localized"}
             continue
         cached, value = _cache_get(target, source)
-        if not cached:
+        if cached:
+            results[index] = _result_item(source, value)
+            continue
+        if not enabled:
+            results[index] = {"source": source, "text": None, "translated": False, "reason": "provider_unavailable"}
+            continue
+        pending.append((index, source))
+
+    if pending:
+        deadline = time.monotonic() + max(0.1, budget_seconds)
+
+        def translate_pending(entry: tuple[int, str]) -> tuple[int, str, str | None, str]:
+            index, source = entry
             remaining = deadline - time.monotonic()
             if remaining <= 0.15:
-                results.append({"source": source, "text": None, "translated": False, "reason": "budget_exhausted"})
-                continue
-            value = None
-            if translation_enabled():
-                try:
-                    value = _request_translation(source, target, min(1.2, remaining))
-                except Exception:  # noqa: BLE001
-                    value = None
-                _cache_put(target, source, value)
-        if value:
-            results.append({"source": source, "text": value, "translated": True, "reason": "translated"})
+                return index, source, None, "budget_exhausted"
+            try:
+                value = _request_translation(source, target, min(1.2, remaining))
+            except Exception:  # noqa: BLE001
+                value = None
+            _cache_put(target, source, value)
+            return index, source, value, ("translated" if value else "provider_unavailable")
+
+        workers = min(MAX_PARALLEL_REQUESTS, len(pending))
+        if workers <= 1:
+            outcomes = [translate_pending(pending[0])]
         else:
-            results.append({"source": source, "text": None, "translated": False, "reason": "provider_unavailable"})
-    return results
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="nexus-translate") as pool:
+                outcomes = list(pool.map(translate_pending, pending))
+        for index, source, value, reason in outcomes:
+            results[index] = _result_item(source, value, reason)
+
+    return [item for item in results if item is not None]
 
 
 def enrich_snapshot(
