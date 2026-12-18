@@ -448,7 +448,7 @@ try {
         duplicateTitleHidden: getComputedStyle(document.querySelector("#view-dashboard>.dashboard-toolbar>div:first-child").parentElement.firstElementChild).display === "none",
         sampleControlVisible: getComputedStyle(document.querySelector("#sample-toggle")).display !== "none"
       }));
-      if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.countryShapes < 170 || dashboardCheck.pipelineStages !== 4 ||
+      if (dashboardCheck.mapMarkets !== 46 || dashboardCheck.countryShapes < 170 || dashboardCheck.pipelineStages !== 6 ||
           dashboardCheck.landmassFill === "rgb(0, 0, 0)" || !dashboardCheck.duplicateTitleHidden ||
           !dashboardCheck.sampleControlVisible) {
         throw new Error("Global Intelligence dashboard visual contract failed: " + JSON.stringify(dashboardCheck));
