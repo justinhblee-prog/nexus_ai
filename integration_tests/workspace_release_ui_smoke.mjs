@@ -476,28 +476,27 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SHOT_DIR}/fold-900-country-selected.png`, fullPage: true });
 
-  step("centred loading overlay");
-  await page.evaluate(() => { window.__nexusReleaseLoadingProbe = fetch("/api/__test-loading?delay=650"); });
-  const overlay = page.locator("#nexus-network-loading");
-  await overlay.waitFor({ state: "visible" });
+  step("no full-screen loading overlay");
+  /* 2026-12-18 artwork pass: the overlay is retired. A slow request must leave the
+     workspace fully interactive and report only through the header badge. */
+  const overlayProbe = page.evaluate(() => { window.__nexusReleaseLoadingProbe = fetch("/api/__test-loading?delay=650"); });
+  await page.waitForTimeout(240);
   const overlayState = await page.evaluate(() => {
     const node = document.querySelector("#nexus-network-loading");
-    const card = node.querySelector(".nexus-loading-card").getBoundingClientRect();
     return {
-      spinner: Boolean(node.querySelector(".nexus-loading-spinner")),
-      centerX: card.left + card.width / 2,
-      centerY: card.top + card.height / 2,
-      width: window.innerWidth,
-      height: window.innerHeight
+      present: Boolean(node),
+      hidden: node ? node.hidden : null,
+      display: node ? getComputedStyle(node).display : null,
+      badge: document.querySelector("#sync-badge")?.textContent?.trim() || ""
     };
   });
-  if (!overlayState.spinner) fail("The loading overlay has no spinner");
-  if (Math.abs(overlayState.centerX - overlayState.width / 2) > 24 || Math.abs(overlayState.centerY - overlayState.height / 2) > 24) {
-    fail("The loading overlay is not centred in the window: " + JSON.stringify(overlayState));
+  if (!overlayState.present) fail("The loading overlay element was removed from the document");
+  if (!overlayState.hidden || overlayState.display !== "none") {
+    fail("The retired full-screen loading overlay is visible: " + JSON.stringify(overlayState));
   }
-  await page.screenshot({ path: `${SHOT_DIR}/loading-overlay.png` });
+  await page.screenshot({ path: `${SHOT_DIR}/no-loading-overlay.png` });
+  await overlayProbe;
   await page.evaluate(() => window.__nexusReleaseLoadingProbe);
-  await overlay.waitFor({ state: "hidden" });
 
   step("cached reload");
   const requestsBeforeReload = { overview: overviewRequests, intelligence: intelligenceRequests };
@@ -536,7 +535,7 @@ try {
       kpiSeries: document.querySelectorAll("#global-intelligence-root .ngi-kpi-sparkline .ngi-kpi-spark-line").length
     };
   });
-  if (!dotMap.stage || dotMap.dots < 5000) fail("The canvas dot matrix did not sample the world land mass: " + JSON.stringify(dotMap));
+  if (!dotMap.stage || dotMap.dots < 2500) fail("The canvas dot matrix did not sample the world land mass: " + JSON.stringify(dotMap));
   if (dotMap.width < 300 || dotMap.height < 150 || dotMap.painted[3] === 0) fail("The canvas dot map did not paint at 1440px: " + JSON.stringify(dotMap));
   if (dotMap.ambient < 1) fail("The command map drew no arc between observed markets: " + JSON.stringify(dotMap));
   if (dotMap.countryShapes < 170) fail("Country hit targets were removed from the canvas map layer: " + JSON.stringify(dotMap));

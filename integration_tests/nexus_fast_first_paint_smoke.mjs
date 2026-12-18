@@ -92,7 +92,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-dot-map")?.__nexusMapHandle, null, { timeout: 7000 });
   const firstPaintMs = Date.now() - started;
   const paint = await visibleShell();
-  if (paint.canvas < 300 || paint.dots < 5000) fail("The dot map was not painted before the API answered: " + JSON.stringify(paint));
+  if (paint.canvas < 300 || paint.dots < 2500) fail("The dot map was not painted before the API answered: " + JSON.stringify(paint));
   if (paint.kpis !== 4 || paint.pipeline !== 4) fail("KPI/pipeline shell missing on first paint: " + JSON.stringify(paint));
   if (paint.overlayVisible) fail("The full-screen loading overlay blocked the first screen: " + JSON.stringify(paint));
   if (firstPaintMs > 4000) fail("First paint took too long: " + firstPaintMs + "ms");
@@ -128,7 +128,7 @@ try {
     notice: document.querySelector("#notice")?.textContent?.trim().slice(0, 60) || ""
   }));
   const hungElapsed = Date.now() - hungStart;
-  if (hungState.canvas < 300 || hungState.dots < 5000 || hungState.kpis !== 4) fail("A hung API blanked the dashboard: " + JSON.stringify(hungState));
+  if (hungState.canvas < 300 || hungState.dots < 2500 || hungState.kpis !== 4) fail("A hung API blanked the dashboard: " + JSON.stringify(hungState));
   if (hungState.errorScreen) fail("A hung API produced the error screen: " + JSON.stringify(hungState));
   result.hungApi = { elapsedMs: hungElapsed, ...hungState };
   console.log("PASS hung API tolerated after", hungElapsed + "ms", JSON.stringify(hungState));

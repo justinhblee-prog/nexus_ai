@@ -1912,3 +1912,21 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Tests**: `python -m unittest discover -s tests -p "test_*.py"` → **1,727 tests OK**; `node --check` on the three changed front-end modules; Playwright locally (127.0.0.1:4173): `hosted_global_intelligence_smoke` (with the new KPI-first, drawer-timeline, expand→ESC assertions), `ui_smoke`, `hosted_oauth_return_smoke`, `workspace_market_studio_smoke`, `workspace_release_ui_smoke`, `nexus_fast_first_paint_smoke`, `nexus_complete_ui_smoke` all pass.
 - **Exact GitHub Actions run ids**: NEXUS UI and runtime validation (workflow_dispatch, `b2f7b79e`) 50205089990 SUCCESS (`validate` with the four Playwright smokes, `render-integration`, Windows backup); Shorts runtime checks 50205072115 SUCCESS (`python-checks`, `render-integration`); Graphify 50205072051 SUCCESS; Vercel preview deployment SUCCESS. `Workers Builds: nexus-ai` fails on every commit of this branch including earlier ones (Cloudflare-side integration build; repo carries no worker config) and is unrelated to this change.
 - **Blocker and next safe action**: none on the code side. Next: merge PR #225 into `main`, confirm the Vercel Production deployment picks up `main`, and re-capture `output/nexus-sns-20261218/prod-command-centre-sns-1440.png`.
+
+## 2026-12-18 — 시안 1 아트워크 일치화: 도트 입자 지도, Top Markets / Pipeline Overview, 트렌드 근거·선택 제작, 지도 줌
+
+- **Branch + commit sha**: `integration/nexus-release-main-artwork-20261218` (base `main` `d6b4f81c`, Draft PR). No `.github/workflows` edit, no live Supabase migration, no worker activation, no paid provider call.
+- **Acceptance criteria**:
+  1. 대륙은 하늘색 면 채우기 없이 어두운 우주 배경 위 도트 입자(지역별 에메랄드·시안·핑크·퍼플 틴트)로만 그려지고, 국가 경계는 희미한 해안선만 남긴다.
+  2. 헤더는 한 줄로 슬림화되어 `GLOBAL INTELLIGENCE` → KPI 4카드 → 지도로 바로 이어지고, 테마·레이아웃·언어·워크스페이스·샘플·새로고침은 우측 컴팩트 컨트롤로 모인다.
+  3. 지도 우측에는 `Top Markets`(1~5위 + 관측 신호 + 상승률)과 `Pipeline Overview`(도넛 진행률 + 6단계 Discover→Plan→Create→Review→Approve→Publish + 네온 웨이브)가 기본 노출되고, 국가를 선택하면 같은 레일이 시장 상세로 바뀐다.
+  4. 하단은 `Trending Opportunities`(전체 제목 + 한국어 번역 병기 + SNS 플랫폼 + 급상승 근거 한 줄 + 상승률 + 체크박스), `Production Pipeline`, `Recent Activity` 3카드 + 빠른 실행 스트립.
+  5. 움직이는 확산 아크와 발원·도착 허브를 직접 클릭하면 우측 `확산 중인 트렌드` 패널에 제목·플랫폼·발원→도착·근거(점수·순위·상승률·시장 수)가 뜨고 `이 트렌드로 스튜디오 제작` 버튼이 주제·플랫폼·타깃 국가·근거를 안고 스튜디오로 넘어간다.
+  6. 체크한 트렌드 N건은 `선택한 N건 스튜디오 제작`으로 `/topic-queue`(source `trend_radar`)에 일괄 저장되고 스튜디오 화면으로 전환된다.
+  7. 지도는 `＋/−/↺` 컨트롤, 휠 줌, 드래그 패닝(1.0x~4.0x)을 지원하고 `⤢ 크게 보기` 오버레이에서도 동일하게 동작하며, 오버레이가 열린 동안 헤더 버튼은 `↙ 원래 크기로`로 바뀌어 같은 버튼으로 닫힌다. 오버레이 본문은 모달 높이를 꽉 채우고 우측 패널은 내부 스크롤한다.
+  8. 전체 화면 로딩 모달(`#nexus-network-loading`)은 부팅·새로고침·백그라운드 동기화 어디에서도 표시되지 않고, 진행 상태는 헤더 우측 `동기화 중… / Live` 배지로만 보고한다.
+  9. 관측 이력 재생 바(`실시간 보기`·`날짜별 관측 기록 재생`)는 기본 화면에서 `인텔리전스 상세 분석` 드로어로 이동한다.
+- **Dependencies**: `frontend/nexus-command-map.js` (도트 틴트·지터·줌/팬·아크/허브 히트테스트), `frontend/global-intelligence.js` (Top Markets·Pipeline Overview·Trending·Activity·확산 패널·한국어 제목·다중 선택), `frontend/global-intelligence.css` (아트워크 패스 8개 블록), `frontend/i18n.js` (신규 라벨 EN/JA), `workspace.html` (슬림 헤더·모달 제거·일괄 큐 핸들러), 계약 테스트 4종과 Playwright 스모크 6종.
+- **Tests**: `NEXUS_NODE_BIN=/workspace/tmp/node-v22.14.0-linux-x64/bin/node pytest -q tests/` → **1,727 tests / 1,665 subtests passed**; `node --check` on `global-intelligence.js`, `nexus-command-map.js`, `i18n.js`; Playwright locally (127.0.0.1:4173) `nexus_fast_first_paint_smoke`, `nexus_complete_ui_smoke`, `workspace_market_studio_smoke`, `hosted_global_intelligence_smoke`, `hosted_oauth_return_smoke` all exit 0.
+- **Root causes fixed**: (a) 도트 간격이 캔버스 폭과 무관하게 2 viewBox 단위로 고정돼 대륙이 하늘색 면처럼 메워지던 문제 → 화면 기준 입자 간격(4.0 CSS px, 상한 6.4)으로 재계산; (b) 부팅 시 `allowNetworkOverlay(true)`가 소프트 부트를 해제해 160ms 뒤 전체 화면 모달이 뜨던 문제 → 오버레이 요소는 DOM에만 두고 항상 `display:none`, 배지로만 보고; (c) 지도 스테이지가 pointerdown에서 곧바로 setPointerCapture를 걸어 국가 클릭이 스테이지로 재타깃되던 문제 → 실제 드래그가 시작될 때만 캡처.
+- **Blocker and next safe action**: `workspace_release_ui_smoke.mjs`의 Naver Markdown 다운로드 대기 지점은 base 커밋 `d6b4f81c`에서도 동일하게 "Target page closed"로 실패해 이 환경(헤드리스 셸 다운로드) 한정 문제로 확인됨. Next: PR CI 확인 후 `main` 병합 → Vercel Production 반영 확인 → `output/nexus-sns-20261218/prod-v2-command-centre-1440.png` 재캡처.
