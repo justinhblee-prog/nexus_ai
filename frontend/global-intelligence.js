@@ -1644,6 +1644,16 @@
     const bindEarlyControls = () => {
       if (root.dataset.ngiEarlyBound === "true") return;
       root.dataset.ngiEarlyBound = "true";
+      root.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const target = event.target.closest?.("[data-map-country]");
+        if (!target || target.closest("[data-map-detail], .ngi-intel-drawer, [data-propagation-panel]")) return;
+        const code = String(target.dataset.mapCountry || "").toUpperCase();
+        if (!code || !NEXUS_MARKET_COORDINATES[code]) return; // unconfigured markets never trigger a collector request
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        load(code);
+      });
       root.addEventListener("click", (event) => {
         const quick = event.target.closest("[data-quick-view]");
         if (quick && !quick.disabled) { onNavigate?.(quick.dataset.quickView); return; }
@@ -1656,7 +1666,7 @@
         const country = event.target.closest("[data-map-country]");
         if (country) {
           const code = String(country.dataset.mapCountry || "").toUpperCase();
-          if (code && !country.closest("[data-map-detail], .ngi-intel-drawer, [data-propagation-panel]")) { load(code); return; }
+          if (code && NEXUS_MARKET_COORDINATES[code] && !country.closest("[data-map-detail], .ngi-intel-drawer, [data-propagation-panel]")) { event.stopImmediatePropagation(); load(code); return; }
         }
       });
     };
