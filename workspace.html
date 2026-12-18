@@ -2460,6 +2460,15 @@ body{ text-rendering:optimizeLegibility; }
 #global-intelligence-root .ngi-ops-row>.ngi-quick .ngi-quick-action{padding:6px 8px;font-size:10px}
 #global-intelligence-root .ngi-ops-row>.ngi-quick .ngi-section-head h3{font-size:11px}
 #global-intelligence-root .ngi-ops-row>.ngi-quick .ngi-section-head .ngi-kicker{font-size:8px}
+
+/* 1366-class laptops: narrower rails keep the map the dominant surface. */
+@media(min-width:1181px) and (max-width:1440px){
+  #global-intelligence-root .ngi-command{grid-template-columns:minmax(0,1fr) 258px!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(172px,184px)!important}
+  #global-intelligence-root .ngi-map-side{max-height:min(404px,46vh)}
+  #global-intelligence-root .ngi-gauge-row{grid-template-columns:80px minmax(0,1fr)}
+  #global-intelligence-root .ngi-gauge,#global-intelligence-root .ngi-gauge svg{width:80px;height:80px}
+}
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><div class="nexus-loading-card"><span class="nexus-loading-spinner" aria-hidden="true"></span><span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b><small data-i18n="잠시만 기다려 주세요">잠시만 기다려 주세요</small></span></div><span class="nexus-network-loading-bar"></span></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>

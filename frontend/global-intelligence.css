@@ -2653,3 +2653,12 @@ body.ngi-map-expanded{overflow:hidden}
 #global-intelligence-root .ngi-rail-words .ngi-market-word{font-size:8.5px;padding:3px 7px;border-radius:99px;border:1px solid #1d3a58;background:rgba(10,26,42,.9);color:#8fc6ea;cursor:pointer;font-family:inherit}
 #global-intelligence-root .ngi-rail-words .ngi-market-word:hover{background:rgba(30,74,110,.9);color:#d5f2ff}
 #global-intelligence-root .ngi-rail-words .ngi-word-insight{margin:6px 0 0;font-size:8.5px;line-height:1.45;color:#6f8ba1}
+
+/* Narrower rails on 1366-class laptops keep the map the dominant surface. */
+#global-intelligence-root .ngi-map-side{max-height:min(420px,48vh)}
+@media(min-width:1181px) and (max-width:1440px){
+  #global-intelligence-root .ngi-command{grid-template-columns:minmax(0,1fr) 260px!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(176px,188px)!important}
+  #global-intelligence-root .ngi-gauge-row{grid-template-columns:82px minmax(0,1fr)}
+  #global-intelligence-root .ngi-gauge,#global-intelligence-root .ngi-gauge svg{width:82px;height:82px}
+}

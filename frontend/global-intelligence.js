@@ -818,7 +818,7 @@
       })
       .sort((a, b) => (b.signals ?? -1) - (a.signals ?? -1) || a.code.localeCompare(b.code))
       .slice(0, 5);
-    const railWords = collectTrendWords(freshTrends.length ? freshTrends : trends).slice(0, 8);
+    const railWords = collectTrendWords(freshTrends.length ? freshTrends : trends).slice(0, 6);
     const topMarketsMarkup = `<section class="ngi-top-markets" aria-label="${esc(tr("상위 시장"))}">
         <div class="ngi-rail-head"><div><span class="ngi-kicker">${esc(tr("시장 순위"))}</span><strong>${esc(tr("Top Markets"))}</strong></div><span>${esc(tr("관측 신호"))}</span></div>
         ${topMarkets.length ? `<ol class="ngi-top-market-list">${topMarkets.map((market, index) => `<li>
