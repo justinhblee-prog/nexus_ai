@@ -109,7 +109,10 @@ class ReleaseThemeMenuContract(unittest.TestCase):
             "readWorkspaceDataCache",
             "writeWorkspaceDataCache(data)",
             "hydrateWorkspaceCache",
-            "if(!(await hydrateWorkspaceCache()))await load();",
+            "const bootPaint=await hydrateWorkspaceCache();",
+            "async function refreshWorkspaceDataInBackground(){",
+            "allowNetworkOverlay(false);",
+            "const REQUEST_TIMEOUT_MS=4500;",
         ):
             self.assertIn(marker, self.html)
         # every write action still reads the server again

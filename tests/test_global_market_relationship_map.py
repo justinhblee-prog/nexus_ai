@@ -29,7 +29,7 @@ def test_country_selection_keeps_world_map_mounted_and_updates_only_detail_panel
     # mounted world map and refresh the live detail panel in place.
     assert 'const initialLoad = Boolean(options.initial) || !existingDetail;' in js
     assert 'existingDetail.setAttribute("aria-busy", "true")' in js
-    assert 'root.innerHTML = \'<div class="ngi-loading ngi-loading-state"' in js
+    assert "paint(cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline), normalizedRegion);" in js
     assert 'detail.removeAttribute("aria-busy")' in js
     assert 'nextDetail.removeAttribute("aria-busy")' in js
     assert 'liveDetail.replaceWith(nextDetail)' in js

@@ -2416,6 +2416,25 @@ const root=document.getElementById('app'),esc=v=>String(v??'').replace(/[&<>"']/
 const networkLoading=document.getElementById('nexus-network-loading');
 const nativeFetch=window.fetch.bind(window);
 let activeNetworkRequests=0,networkLoadingTimer=null;
+/* The full-screen loading overlay is reserved for user-initiated waits. Automatic
+   boot/background syncs paint the whole workspace first and only report through the
+   header badge, so the first screen is never blocked by a network round trip. */
+/* Boot paints the whole workspace first: the full-screen overlay stays quiet for
+   the first moments and is always released by a hard deadline, so a background
+   sync can never hold the screen hostage. */
+window.__nexusSoftBoot=true;
+window.setTimeout(()=>{window.__nexusSoftBoot=false},2500);
+let networkOverlayAllowed=true;
+const allowNetworkOverlay=value=>{networkOverlayAllowed=Boolean(value);window.__nexusSoftBoot=!networkOverlayAllowed;if(!networkOverlayAllowed&&networkLoading){window.clearTimeout(networkLoadingTimer);networkLoading.hidden=true;networkLoading.setAttribute('aria-hidden','true')}};
+const REQUEST_TIMEOUT_MS=4500;
+const fetchWithTimeout=(input,init={},timeoutMs=REQUEST_TIMEOUT_MS)=>{
+ const controller=new AbortController();
+ const timer=window.setTimeout(()=>controller.abort(new DOMException('timeout','TimeoutError')),Math.max(500,Number(timeoutMs)||REQUEST_TIMEOUT_MS));
+ const outer=init?.signal;
+ const onAbort=()=>controller.abort(outer?.reason);
+ if(outer){if(outer.aborted)onAbort();else outer.addEventListener('abort',onAbort,{once:true})}
+ return nativeFetch(input,{...init,signal:controller.signal}).finally(()=>{window.clearTimeout(timer);outer?.removeEventListener?.('abort',onAbort)});
+};
 window.fetch=(input,init)=>{
  let requestUrl;
  try{requestUrl=new URL(typeof input==='string'?input:input?.url||String(input),window.location.href)}catch(_){return nativeFetch(input,init)}
@@ -2429,8 +2448,8 @@ window.fetch=(input,init)=>{
  const tracked=(requestUrl.origin===window.location.origin&&requestUrl.pathname.startsWith('/api/'))||localServiceOrigins.has(requestUrl.origin)||supabaseDataEndpoint;
  if(!tracked)return nativeFetch(input,init);
  activeNetworkRequests+=1;
- if(activeNetworkRequests===1)networkLoadingTimer=window.setTimeout(()=>{
-  if(activeNetworkRequests&&networkLoading){networkLoading.hidden=false;networkLoading.setAttribute('aria-hidden','false')}
+ if(activeNetworkRequests===1&&!window.__nexusSoftBoot&&networkOverlayAllowed)networkLoadingTimer=window.setTimeout(()=>{
+  if(activeNetworkRequests&&networkLoading&&!window.__nexusSoftBoot&&networkOverlayAllowed){networkLoading.hidden=false;networkLoading.setAttribute('aria-hidden','false')}
  },160);
  return nativeFetch(input,init).finally(()=>{
   activeNetworkRequests=Math.max(0,activeNetworkRequests-1);
@@ -2696,7 +2715,12 @@ try{
  <div class="notice" id="ai-studio-health" role="status">AI Studio는 별도 실행 서비스입니다. NEXUS는 저장된 주소로만 접속하며 서버를 직접 시작하지 않습니다. 브라우저 연결이 막히면 AI Studio의 APP_CORS_ORIGINS에 이 사이트 주소가 허용됐는지 확인하세요.</div>
 </article><div class="setting"><label>메인 레이아웃</label><input type="hidden" id="layout" value="intelligence"><div class="layout-options" id="layout-options"><button type="button" class="layout-choice" data-layout-choice="intelligence" aria-pressed="false"><span class="wireframe a"><i></i><i></i><i></i><i></i></span><span><strong>A · Intelligence</strong><small>시장 기회와 핵심 지표 중심</small></span></button><button type="button" class="layout-choice" data-layout-choice="creator" aria-pressed="false"><span class="wireframe b"><i></i><i></i><i></i><i></i></span><span><strong>B · Creator</strong><small>콘텐츠 제작 흐름과 큐 중심</small></span></button><button type="button" class="layout-choice" data-layout-choice="global" aria-pressed="false"><span class="wireframe c"><i></i><i></i><i></i><i></i></span><span><strong>C · Global Analytics</strong><small>국가·출처·시장 비교 중심</small></span></button><button type="button" class="layout-choice" data-layout-choice="operations" aria-pressed="false"><span class="wireframe d"><i></i><i></i><i></i><i></i></span><span><strong>D · Executive</strong><small>큐·승인·워커 상태 중심</small></span></button></div><p class="layout-preview-note" id="layout-preview-note">전략형 대시보드 · 국가별 트렌드와 기회 지표를 우선합니다. 현재 승인된 디자인은 유지하고 메뉴 위치와 정보 배치만 변경합니다.</p></div><div class="settings-grid appearance-customization" hidden><div class="setting"><label for="accent-preset">강조 색상</label><select id="accent-preset"><option value="spotify">Spotify Green</option><option value="pinterest">Pinterest Red</option><option value="runwayml">Runway Silver</option><option value="apple">Apple Blue</option><option value="blue">Blue</option><option value="purple">Purple</option><option value="green">Green</option><option value="coral">Coral</option><option value="custom">Custom</option></select></div><div class="setting"><label for="accent-color">사용자 지정 강조색</label><input type="color" id="accent-color" value="#4d8dff"></div><div class="setting"><label for="card-style">카드 스타일</label><select id="card-style"><option value="flat">Flat</option><option value="rounded">Rounded</option><option value="glass">Glass</option></select></div><div class="setting"><label for="density">화면 밀도</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div><div class="setting"><label for="font-family">글꼴</label><select id="font-family"><option value="pretendard">Pretendard</option><option value="malgun">Malgun Gothic</option><option value="system">System UI</option></select></div><div class="setting"><label for="chart-style">차트 표시</label><select id="chart-style"><option value="expanded">Expanded</option><option value="compact">Compact</option></select></div></div><div class="toolbar section"><button class="btn primary" id="save-settings">설정 저장</button><button class="btn" id="reset-settings">기본값 복원</button></div><p class="muted">샘플 데이터는 실제 계정 지표와 혼동되지 않도록 기본 대시보드에 삽입하지 않습니다.</p></section>
 </main></div>`;
-const $=id=>document.getElementById(id),api=async(path,opts={})=>{const r=await fetch(path,{...opts,headers:{...headers,...(opts.headers||{})},cache:'no-store'});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'요청 실패 ('+r.status+')');return j};
+const $=id=>document.getElementById(id),api=async(path,opts={})=>{
+ const {timeoutMs=REQUEST_TIMEOUT_MS,...requestOptions}=opts||{};
+ let r;
+ try{r=await fetchWithTimeout(path,{...requestOptions,headers:{...headers,...(requestOptions.headers||{})},cache:'no-store'},timeoutMs)}
+ catch(error){if(error?.name==='AbortError'||error?.name==='TimeoutError')throw Error('응답이 지연되어 요청을 중단했습니다. 저장된 화면 데이터로 계속 표시합니다.');throw error}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'요청 실패 ('+r.status+')');return j};
 const localAgentApi=async(path,opts={})=>{
  const bases=['http://127.0.0.1:8503','http://localhost:8503'];let lastError=null;
  for(const base of bases){
@@ -2714,7 +2738,9 @@ const localAgentApi=async(path,opts={})=>{
 let noticeTimer=0;
 const say=(m,isErr=false)=>{const node=$('notice');if(!node)return;node.textContent=m;node.classList.toggle('error',isErr);node.classList.add('is-visible');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>node.classList.remove('is-visible'),isErr?9000:6000)};
 /* One compact badge carries the sync state that used to take a full row above every screen. */
-const setSyncBadge=(text,state='ok')=>{const node=$('sync-badge');if(!node)return;const time=node.querySelector('[data-sync-time]');if(time)time.textContent=text;node.dataset.state=state;node.title=(state==='error'?'동기화 실패':state==='warn'?'일부 영역 동기화 지연':'데이터 동기화 완료')+' · '+text};
+document.addEventListener('nexus:studio-draft',event=>{const detail=event.detail||{};const topic=String(detail.topic||'').trim();if(!topic)return;const platform=String(detail.platform||'').trim();try{const topicInput=$('topic');if(topicInput)topicInput.value=topic;const titleInput=$('studio-title');if(titleInput&&!titleInput.value.trim())titleInput.value=topic+' 정리';const scriptInput=$('studio-script');if(scriptInput&&!scriptInput.value.trim())scriptInput.value='Hook\n'+topic+'이(가) '+String(detail.region||'글로벌')+'에서 빠르게 확산 중입니다.\n\nBody\n'+platform+'에서 관측된 신호를 바탕으로 핵심 포인트를 정리했습니다.\n\nPayoff\n지금 제작하면 확산 초입을 선점할 수 있습니다.';go('studio');say(platform?platform+' 트렌드 “'+topic+'”을(를) 스튜디오 소재로 불러왔습니다.':'트렌드 “'+topic+'”을(를) 스튜디오 소재로 불러왔습니다.')}catch(error){}});
+document.addEventListener('nexus:intelligence-sync',event=>{const detail=event.detail||{};if(detail.text)setSyncBadge(detail.text,detail.state==='warn'?'warn':detail.state==='error'?'error':'ok')});
+const setSyncBadge=(text,state='ok')=>{const node=$('sync-badge');if(!node)return;const time=node.querySelector('[data-sync-time]');if(time)time.textContent=String(text||'').replace(/^동기화\s*/,'');node.dataset.state=state;node.title=(state==='error'?'동기화 실패':state==='warn'?'일부 영역 동기화 지연':'데이터 동기화 완료')+' · '+text};
 function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Dashboard',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name;if(name==='settings'){syncSettings();void loadSocialAccounts()}if(name==='operations'||name==='review'){void loadApprovalGovernance()}const main=document.querySelector('.main');if(main)main.scrollTo({top:0,behavior:'auto'});document.documentElement.scrollTo({top:0,behavior:'auto'});window.scrollTo({top:0,behavior:'auto'});const modeGroup={dashboard:'dashboard',discovery:'dashboard',studio:'studio',review:'review',publishing:'review',analytics:'analytics',operations:'settings',settings:'settings'};document.querySelectorAll('.top-modes button').forEach(b=>b.classList.toggle('is-active',b.dataset.goto===modeGroup[name]));const activeGroup=viewGroup[name]||name;document.querySelectorAll('[data-menu]').forEach(b=>{const on=b.dataset.menu===activeGroup;b.classList.toggle('is-group-active',on);if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('.nav-sub .nav-sub-item').forEach(b=>b.classList.toggle('is-active',b.dataset.view===name));document.querySelectorAll('.view-tab').forEach(b=>{const on=b.dataset.goto===name;b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on))});}
 /* Delegated navigation: theme chips, the five core menus, sub screens and view tabs
    are all handled from one listener so markup added later needs no rebinding. */
@@ -3173,13 +3199,18 @@ async function hydrateWorkspaceCache(){
  const payload=cached.payload||{};
  data={overview:payload.overview||{},channels:payload.channels||[],jobs:payload.jobs||[],schedules:payload.schedules??null,topics:payload.topics??null,trends:payload.trends??null,trendApprovals:payload.trendApprovals||[],analytics:payload.analytics??null};
  lastSuccessfulLoadAt=new Date(Number(cached.savedAt)||Date.now());
- render();renderTopics();renderTrends();await loadGlobalIntelligence(false);
+ render();renderTopics();renderTrends();void loadGlobalIntelligence(false);
  const ageMinutes=Math.max(0,Math.round((Date.now()-Number(cached.savedAt||Date.now()))/60000));
  say('저장된 화면 데이터로 즉시 표시했습니다 · '+ageMinutes+'분 전 동기화 · 새로고침을 누르면 서버에서 다시 불러옵니다.');
  return true;
 }
 
-async function load(){const loadOptions=arguments.length?arguments[0]:null;const forceRefresh=loadOptions===true||(loadOptions&&typeof loadOptions==='object'&&(loadOptions.force===true||loadOptions.type==='click'));const requestId=++loadRequestId,workspaceId=active.workspace_id;say('워크스페이스 데이터를 불러오는 중…');try{const id=encodeURIComponent(workspaceId);const [o,c,j]=await Promise.all([api('/api/hosted/workspaces/'+id+'/overview'),api('/api/hosted/workspaces/'+id+'/channels'),api('/api/hosted/workspaces/'+id+'/jobs?limit=50')]);const optional=await Promise.allSettled([api('/api/hosted/workspaces/'+id+'/topic-queue'),api('/api/hosted/workspaces/'+id+'/trends'),api('/api/hosted/workspaces/'+id+'/analytics'),api('/api/hosted/workspaces/'+id+'/schedules'),api('/api/hosted/workspaces/'+id+'/trend-approvals')]);if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const errors=[];const topicResult=optional[0],trendResult=optional[1],analyticsResult=optional[2],scheduleResult=optional[3],trendApprovalResult=optional[4];const topics=topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics;let trends=trendResult.status==='fulfilled'?trendResult.value:data.trends;let analytics=analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics;const trendApprovals=trendApprovalResult.status==='fulfilled'?(trendApprovalResult.value.items||[]):data.trendApprovals;if(trendApprovalResult.status==='rejected')errors.push('트렌드 승인 목록 조회 실패: '+trendApprovalResult.reason.message);if(topicResult.status==='rejected')errors.push('주제 큐 조회 실패: '+topicResult.reason.message);if(trendResult.status==='rejected')errors.push('트렌드 조회 실패: '+trendResult.reason.message);if(analyticsResult.status==='rejected')errors.push('Analytics 조회 실패: '+analyticsResult.reason.message);const schedules=scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules;if(scheduleResult.status==='rejected')errors.push('예약 목록 조회 실패: '+scheduleResult.reason.message);data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,trendApprovals,analytics};if(!errors.length)lastSuccessfulLoadAt=new Date();writeWorkspaceDataCache(data);render();renderTopics();renderTrends();await loadGlobalIntelligence(forceRefresh);const freshness=lastSuccessfulLoadAt?'마지막 전체 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR'):'전체 정상 동기화 기록 없음';setSyncBadge(lastSuccessfulLoadAt?lastSuccessfulLoadAt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'기록 없음',errors.length?'warn':'ok');say(errors.length?'기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다. '+errors.join(' · ')+' · '+freshness:'데이터 동기화 완료 · '+freshness,errors.length>0)}catch(e){if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const freshness=lastSuccessfulLoadAt?' 마지막 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR')+' 데이터가 유지됩니다.':' 아직 정상 동기화 기록이 없습니다.';setSyncBadge('실패','error');say('핵심 워크스페이스 데이터를 갱신하지 못했습니다: '+e.message+'.'+freshness,true)}}
+async function refreshWorkspaceDataInBackground(){
+ /* A silent refresh keeps the painted screen (and every cached panel) visible while
+    the server answers, so a slow or failed request never blanks the workspace. */
+ try{return await load({silent:true,force:true})}catch(_){setSyncBadge('동기화 지연','warn');return null}
+}
+async function load(){const loadOptions=arguments.length?arguments[0]:null;const silent=Boolean(loadOptions&&typeof loadOptions==='object'&&loadOptions.silent);const forceRefresh=loadOptions===true||(loadOptions&&typeof loadOptions==='object'&&(loadOptions.force===true||loadOptions.type==='click'));const requestId=++loadRequestId,workspaceId=active.workspace_id;allowNetworkOverlay(!silent);if(!silent)say('워크스페이스 데이터를 불러오는 중…');else setSyncBadge('동기화 중…','warn');try{const id=encodeURIComponent(workspaceId);const [o,c,j]=await Promise.all([api('/api/hosted/workspaces/'+id+'/overview'),api('/api/hosted/workspaces/'+id+'/channels'),api('/api/hosted/workspaces/'+id+'/jobs?limit=50')]);const optional=await Promise.allSettled([api('/api/hosted/workspaces/'+id+'/topic-queue'),api('/api/hosted/workspaces/'+id+'/trends'),api('/api/hosted/workspaces/'+id+'/analytics'),api('/api/hosted/workspaces/'+id+'/schedules'),api('/api/hosted/workspaces/'+id+'/trend-approvals')]);if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const errors=[];const topicResult=optional[0],trendResult=optional[1],analyticsResult=optional[2],scheduleResult=optional[3],trendApprovalResult=optional[4];const topics=topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics;let trends=trendResult.status==='fulfilled'?trendResult.value:data.trends;let analytics=analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics;const trendApprovals=trendApprovalResult.status==='fulfilled'?(trendApprovalResult.value.items||[]):data.trendApprovals;if(trendApprovalResult.status==='rejected')errors.push('트렌드 승인 목록 조회 실패: '+trendApprovalResult.reason.message);if(topicResult.status==='rejected')errors.push('주제 큐 조회 실패: '+topicResult.reason.message);if(trendResult.status==='rejected')errors.push('트렌드 조회 실패: '+trendResult.reason.message);if(analyticsResult.status==='rejected')errors.push('Analytics 조회 실패: '+analyticsResult.reason.message);const schedules=scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules;if(scheduleResult.status==='rejected')errors.push('예약 목록 조회 실패: '+scheduleResult.reason.message);data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,trendApprovals,analytics};if(!errors.length)lastSuccessfulLoadAt=new Date();writeWorkspaceDataCache(data);render();renderTopics();renderTrends();await loadGlobalIntelligence(forceRefresh);const freshness=lastSuccessfulLoadAt?'마지막 전체 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR'):'전체 정상 동기화 기록 없음';setSyncBadge(lastSuccessfulLoadAt?lastSuccessfulLoadAt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'기록 없음',errors.length?'warn':'ok');allowNetworkOverlay(true);if(!silent)say(errors.length?'기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다. '+errors.join(' · ')+' · '+freshness:'데이터 동기화 완료 · '+freshness,errors.length>0)}catch(e){if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const freshness=lastSuccessfulLoadAt?' 마지막 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR')+' 데이터가 유지됩니다.':' 아직 정상 동기화 기록이 없습니다.';setSyncBadge('실패','error');say('핵심 워크스페이스 데이터를 갱신하지 못했습니다: '+e.message+'.'+freshness,true)}}
 
 $('production-plan-form').onsubmit=async e=>{
  e.preventDefault();
@@ -3700,7 +3731,23 @@ renderAiStudioJobs();
 syncNaverButtons();
 refreshNaverAffiliatePreview();
 
-applySettings();syncSettings();await loadWorkspaceSettings();await loadApprovalGovernance();if(!(await hydrateWorkspaceCache()))await load();
+applySettings();syncSettings();
+/* Non-blocking boot: paint the cached snapshot (or the empty workspace shell) first,
+   then refresh settings/governance/data in the background through the header badge. */
+allowNetworkOverlay(false);window.setTimeout(()=>{if(!networkOverlayAllowed)allowNetworkOverlay(true)},2500);
+const bootPaint=await hydrateWorkspaceCache();
+setSyncBadge('불러오는 중…','warn');
+const backgroundSync=(async()=>{
+ const tasks=[
+  loadWorkspaceSettings().catch(()=>null),
+  loadApprovalGovernance().catch(()=>null)
+ ];
+ if(!bootPaint) tasks.push(load({silent:true}).catch(()=>null));
+ /* A fresh snapshot is reused as-is: the server is only queried again on an
+    explicit refresh or after the 5-minute TTL expires. */
+ await Promise.allSettled(tasks);
+})().finally(()=>{allowNetworkOverlay(true);setSyncBadge(lastSuccessfulLoadAt?'완료':'동기화 지연',lastSuccessfulLoadAt?'ok':'warn')});
+if(!bootPaint){render();renderTopics();renderTrends();void loadGlobalIntelligence(false);}
  const returnParams=new URLSearchParams(window.location.search);
  const requestedView=returnParams.get('view');
  const validViews=new Set(menus.map(menu=>menu[0]));
