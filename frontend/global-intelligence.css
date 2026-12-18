@@ -2964,3 +2964,83 @@ body.ngi-map-expanded{overflow:hidden}
    row; the spread-list row now has rank + checkbox + main + meta (full-width). */
 #global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-row{grid-template-columns:18px auto minmax(0,1fr)!important;align-items:center}
 #global-intelligence-root .ngi-market-trends-sns .ngi-market-trend-row .ngi-market-trend-meta{grid-column:1/-1;min-width:0}
+
+/* ============================================================================
+   2026-12-18 — map panning UX, channel-purpose split and honest signal labels
+   ========================================================================== */
+/* Pan / pinch surface: the page must never scroll or select text while a drag
+   or two-finger pinch is moving the map. touch-action is not inherited, so it is
+   set on the stage and every descendant; pointer capture keeps a drag alive when
+   the pointer leaves the stage. */
+#global-intelligence-root .ngi-map-stage,
+#global-intelligence-root .ngi-map-stage *{touch-action:none}
+#global-intelligence-root .ngi-map-stage{
+  touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
+  -webkit-user-drag:none;-webkit-touch-callout:none;overscroll-behavior:contain;
+}
+#global-intelligence-root .ngi-map-stage.is-panning{cursor:grabbing}
+#global-intelligence-root .ngi-map-stage.is-pinching{cursor:grabbing}
+#global-intelligence-root .ngi-map-stage.is-panning .ngi-country-shape,
+#global-intelligence-root .ngi-map-stage.is-panning .ngi-map-point{transition:none!important}
+#global-intelligence-root .ngi-map-stage.is-panning .ngi-world-map{pointer-events:none}
+#global-intelligence-root .ngi-map-frame .ngi-map-bubbles,
+#global-intelligence-root .ngi-map-stage .ngi-world-map,
+#global-intelligence-root .ngi-map-stage .ngi-topic-labels{will-change:transform;backface-visibility:hidden}
+#global-intelligence-root .ngi-map-stage svg text{user-select:none;-webkit-user-select:none;pointer-events:none}
+
+/* Content channel purpose tabs (전체 / 🎬 영상(유튜브·틱톡) / 📝 블로그(검색·쇼핑)) */
+#global-intelligence-root .ngi-channel-filter{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 4px}
+#global-intelligence-root .ngi-channel-filter-label{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7f96b5;margin-right:2px}
+#global-intelligence-root .ngi-channel-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;cursor:pointer;
+  border:1px solid #23415f;background:rgba(9,21,36,.88);color:#a9c6e4;font:inherit;font-size:10.5px;font-weight:700;line-height:1.2;
+  transition:border-color .15s ease,background .15s ease,color .15s ease;
+}
+#global-intelligence-root .ngi-channel-chip b{font-size:9.5px;font-weight:800;color:#6fe6cf}
+#global-intelligence-root .ngi-channel-chip.is-video{border-color:#3a5a86}
+#global-intelligence-root .ngi-channel-chip.is-blog{border-color:#2c5e6c}
+#global-intelligence-root .ngi-channel-chip:hover,#global-intelligence-root .ngi-channel-chip:focus-visible{border-color:#4d9fd6;color:#eaf7ff;outline:none}
+#global-intelligence-root .ngi-channel-chip.is-active{
+  border-color:#44d9c0;background:linear-gradient(120deg,rgba(18,92,96,.92),rgba(14,58,92,.92));color:#ecfffb;
+  box-shadow:0 0 14px rgba(56,224,190,.22);
+}
+#global-intelligence-root .ngi-channel-chip.is-video.is-active{border-color:#ff9d7a;background:linear-gradient(120deg,rgba(118,46,42,.92),rgba(86,40,72,.92));color:#fff3ec;box-shadow:0 0 14px rgba(255,130,96,.25)}
+#global-intelligence-root .ngi-channel-chip.is-blog.is-active{border-color:#6fe6d2;background:linear-gradient(120deg,rgba(18,92,96,.92),rgba(14,58,92,.92));color:#ecfffb}
+
+/* Channel badges: short-form video vs blog topic */
+#global-intelligence-root .ngi-channel-badge{
+  display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;padding:1px 7px;border-radius:999px;
+  font-size:9px;font-weight:800;letter-spacing:.01em;white-space:nowrap;border:1px solid transparent;
+}
+#global-intelligence-root .ngi-channel-badge.is-video{color:#ffd7c7;border-color:rgba(255,140,105,.55);background:rgba(120,44,40,.45)}
+#global-intelligence-root .ngi-channel-badge.is-blog{color:#c9fff2;border-color:rgba(96,226,200,.55);background:rgba(14,84,84,.45)}
+
+/* Factual tags replace unverified growth percentages */
+#global-intelligence-root .ngi-fact-tags{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center}
+#global-intelligence-root .ngi-fact-tag{
+  display:inline-flex;align-items:center;padding:1px 6px;border-radius:6px;font-size:8.5px;font-weight:700;white-space:nowrap;
+  border:1px solid rgba(94,140,180,.35);background:rgba(10,26,42,.72);color:#a9c8e4;
+}
+#global-intelligence-root .ngi-fact-tag.is-shared{color:#9ff5e6;border-color:rgba(90,224,200,.45)}
+#global-intelligence-root .ngi-fact-tag.is-rank{color:#ffe0a8;border-color:rgba(255,190,110,.4)}
+#global-intelligence-root .ngi-fact-tag.is-live{color:#bfe9ff;border-color:rgba(110,190,255,.4)}
+#global-intelligence-root .ngi-fact-tag.is-fallback{color:#ffd7a0;border-color:rgba(255,170,90,.45)}
+#global-intelligence-root .ngi-fact-tag.is-metric{color:#93a6bd;border-style:dashed}
+
+#global-intelligence-root .ngi-topic-shared{color:#9ff5e6!important}
+#global-intelligence-root .ngi-video-source-note{
+  margin:0;padding:6px 9px;border-radius:8px;border:1px solid rgba(255,140,105,.35);background:rgba(80,32,34,.35);
+  color:#ffd8ca;font-size:9.5px;line-height:1.35;
+}
+#global-intelligence-root .ngi-map-honesty{
+  margin:6px 0 0;font-size:9px;line-height:1.4;color:#7f95b0;
+}
+#global-intelligence-root .ngi-map-legend{margin-bottom:0}
+#global-intelligence-root .ngi-route-legend .is-not-causal{color:#9fb4cc;font-size:9px;font-weight:700;letter-spacing:.02em}
+#global-intelligence-root .ngi-trending-title{flex-wrap:wrap;gap:5px}
+#global-intelligence-root .ngi-trending-foot{flex-wrap:wrap;gap:5px}
+#global-intelligence-root .ngi-market-trend-main{flex-wrap:wrap}
+#global-intelligence-root .ngi-spread-badges{flex-wrap:wrap;gap:5px}
+/* Route legend sits to the right of the ＋/−/↺ zoom controls (no overlap). */
+#global-intelligence-root .ngi-map-frame .ngi-route-legend{left:48px;bottom:10px;max-width:calc(100% - 64px)}
+#global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-frame .ngi-route-legend{left:56px;bottom:14px}

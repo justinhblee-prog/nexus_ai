@@ -356,11 +356,11 @@
   function normalizeTopic(value) { return String(value || "").trim().replace(/\s+/g, " ").toLowerCase(); }
 
   /* Arc network derived from observed data only:
-   *  - "shared": markets that were observed with the same topic (cross_market_topics or
-   *    identical trend topics across markets); never labelled as a causal route.
-   *  - "network": the strongest observed hub linked to the other observed markets.
-   *  - "focus": the selected market's shared-topic targets (or its observed-hub links
-   *    when no shared topic exists for the selected market). */
+   *  - "shared": markets where the SAME topic was observed together (cross_market_topics
+   *    or identical trend topics across markets); never labelled as a causal route.
+   *  - "focus": the selected market's shared-topic partners only.
+   * There are no synthetic hub links: a line is drawn only when a country pair has an
+   * observed shared topic, so the map never shows an inferred route. */
   function buildArcs(options = {}) {
     const points = Array.isArray(options.points) ? options.points : [];
     const crossMarket = Array.isArray(options.crossMarket) ? options.crossMarket : [];
@@ -410,18 +410,9 @@
         for (let i = 0; i < ordered.length - 1; i += 1) addPair(ordered[i], ordered[i + 1], { topic, weight: regions.size });
       });
     }
+    // Only observed multi-market co-occurrence produces ambient arcs. A strongest
+    // hub is NOT linked to every other market: that link had no observed evidence.
     const ambient = [...shared.values()];
-
-    const observed = points.filter((point) => point && point.status === "observed").slice()
-      .sort((a, b) => (Number(b.signals) || 0) - (Number(a.signals) || 0) || String(a.code).localeCompare(String(b.code)));
-    if (observed.length >= 2) {
-      const hub = observed[0];
-      observed.slice(1).forEach((target) => {
-        const key = pairKey(hub.code, target.code);
-        if (shared.has(key)) return;
-        ambient.push({ id: "network:" + key, from: hub.code, to: target.code, kind: "network", weight: Math.max(1, Number(target.signals) || 1), topics: new Set() });
-      });
-    }
 
     const focus = [];
     if (selectedRegion && resolve(selectedRegion)) {
@@ -434,12 +425,6 @@
         }
       });
       targets.forEach((meta, code) => focus.push({ id: "focus:" + selectedRegion + ":" + code, from: selectedRegion, to: code, kind: "focus", weight: meta.weight, topic: meta.topic }));
-      if (!focus.length) {
-        observed.forEach((point) => {
-          if (String(point.code).toUpperCase() === selectedRegion) return;
-          focus.push({ id: "focus-observed:" + selectedRegion + ":" + point.code, from: selectedRegion, to: point.code, kind: "observed", weight: Math.max(1, Number(point.signals) || 1) });
-        });
-      }
     }
     return { ambient, focus };
   }
@@ -526,6 +511,14 @@
        click always lands on the country, hub or arc the user actually sees. */
     const MIN_ZOOM = 1, MAX_ZOOM = 4;
     const view = { k: 1, tx: 0, ty: 0 };
+    /* `goal` is where smooth zoom gestures (wheel / buttons / elastic snap-back) are
+       heading; the frame loop eases `view` toward it. Drag and pinch write both
+       directly so the map tracks the finger 1:1 without any smoothing lag. */
+    const goal = { k: 1, tx: 0, ty: 0 };
+    /* Zoom level the cached static bitmap was drawn for. Panning only blits this
+       bitmap at an offset (no redraw per frame); a zoom change blits it scaled
+       while the gesture is live and redraws it crisply once the zoom settles. */
+    let staticK = 1;
     let dotStep = dotStepFor(0);
     let dots = landDots(state.countries, dotStep);
     const shapeByCode = new Map(countryShapes(state.countries).map((shape) => [shape.code, shape]));
@@ -565,38 +558,48 @@
 
     function buildStatic() {
       staticLayer = document.createElement("canvas");
-      staticLayer.width = Math.max(1, Math.round(width * dpr));
-      staticLayer.height = Math.max(1, Math.round(height * dpr));
+      /* The cached bitmap covers the WHOLE map at the current static zoom (not just
+         the viewport), in zoom-space coordinates with no translation. Panning then
+         only blits this bitmap at (tx, ty): no dot sampling or path filling per
+         pointer move, so dragging stays smooth at 60fps. */
+      const worldW = Math.max(1, width * staticK), worldH = Math.max(1, height * staticK);
+      const layerCap = 4096;
+      const layerScale = Math.max(0.25, Math.min(dpr, layerCap / worldW, layerCap / worldH));
+      staticLayer.width = Math.max(1, Math.round(worldW * layerScale));
+      staticLayer.height = Math.max(1, Math.round(worldH * layerScale));
       const layer = staticLayer.getContext("2d");
       if (!layer) return;
-      layer.setTransform(dpr, 0, 0, dpr, 0, 0);
+      layer.setTransform(layerScale, 0, 0, layerScale, 0, 0);
+      const wx = (x) => (x / VIEW_WIDTH) * worldW;
+      const wy = (y) => (y / VIEW_HEIGHT) * worldH;
 
       // Ocean field behind the map: the theme decides whether this is deep navy
       // (dark themes) or a pale daylight plate (clean-light).
-      const ocean = layer.createRadialGradient(width * 0.5, height * 0.46, height * 0.05, width * 0.5, height * 0.5, width * 0.62);
+      const ocean = layer.createRadialGradient(worldW * 0.5, worldH * 0.46, worldH * 0.05, worldW * 0.5, worldH * 0.5, worldW * 0.62);
       ocean.addColorStop(0, palette.ocean1);
       ocean.addColorStop(0.55, palette.ocean2);
       ocean.addColorStop(1, palette.ocean3);
       layer.fillStyle = ocean;
-      layer.fillRect(0, 0, width, height);
+      layer.fillRect(0, 0, worldW, worldH);
 
       // Two soft nebula sweeps (top-left, right) for depth, tinted by the theme.
-      const nebulaA = layer.createRadialGradient(width * 0.22, height * 0.18, 0, width * 0.22, height * 0.18, width * 0.34);
+      const nebulaA = layer.createRadialGradient(worldW * 0.22, worldH * 0.18, 0, worldW * 0.22, worldH * 0.18, worldW * 0.34);
       nebulaA.addColorStop(0, hexToRgba(palette.nebulaA, palette.isLight ? 0.16 : 0.11));
       nebulaA.addColorStop(1, hexToRgba(palette.nebulaA, 0));
-      layer.fillStyle = nebulaA; layer.fillRect(0, 0, width, height);
-      const nebulaB = layer.createRadialGradient(width * 0.8, height * 0.3, 0, width * 0.8, height * 0.3, width * 0.3);
+      layer.fillStyle = nebulaA; layer.fillRect(0, 0, worldW, worldH);
+      const nebulaB = layer.createRadialGradient(worldW * 0.8, worldH * 0.3, 0, worldW * 0.8, worldH * 0.3, worldW * 0.3);
       nebulaB.addColorStop(0, hexToRgba(palette.nebulaB, palette.isLight ? 0.12 : 0.1));
       nebulaB.addColorStop(1, hexToRgba(palette.nebulaB, 0));
-      layer.fillStyle = nebulaB; layer.fillRect(0, 0, width, height);
+      layer.fillStyle = nebulaB; layer.fillRect(0, 0, worldW, worldH);
 
       // Far star field for the dark command-centre backdrop (skipped when the
       // theme sets --ngi-map-star-alpha:0, for example the light theme).
       if (palette.starAlpha > 0.01) {
-        for (let s = 0; s < 260; s += 1) {
+        const starCount = Math.round(260 * Math.max(1, Math.min(MAX_ZOOM, staticK)));
+        for (let s = 0; s < starCount; s += 1) {
           const h = hashString("star" + s);
-          const px = ((h % 10000) / 10000) * width;
-          const py = (((h >>> 13) % 10000) / 10000) * height * 0.94;
+          const px = ((h % 10000) / 10000) * worldW;
+          const py = (((h >>> 13) % 10000) / 10000) * worldH * 0.94;
           const size = 0.4 + ((h >>> 7) % 10) / 22;
           layer.fillStyle = `rgba(${170 + (h % 60)},${210 + (h % 40)},255,${(0.12 + ((h >>> 3) % 40) / 260) * palette.starAlpha})`;
           layer.beginPath(); layer.arc(px, py, size, 0, Math.PI * 2); layer.fill();
@@ -607,11 +610,11 @@
          approved artwork was liked for. The outlines are filled with the theme's
          land gradient and a soft outer glow, so continents read as glowing shapes
          instead of only a sprinkle of dots. */
-      const mapScaleX = (width * view.k) / VIEW_WIDTH;
-      const mapScaleY = (height * view.k) / VIEW_HEIGHT;
+      const mapScaleX = worldW / VIEW_WIDTH;
+      const mapScaleY = worldH / VIEW_HEIGHT;
       if (palette.landAlpha > 0.01) {
         layer.save();
-        layer.setTransform(dpr * mapScaleX, 0, 0, dpr * mapScaleY, dpr * view.tx, dpr * view.ty);
+        layer.setTransform(layerScale * mapScaleX, 0, 0, layerScale * mapScaleY, 0, 0);
         const landGradient = layer.createLinearGradient(60, 20, 940, 480);
         landGradient.addColorStop(0, hexToRgba(palette.land1, palette.landAlpha));
         landGradient.addColorStop(0.48, hexToRgba(palette.land2, palette.landAlpha * 0.94));
@@ -644,7 +647,7 @@
           ? [{ ...state.extraPoints[state.selectedRegion], code: state.selectedRegion, status: "observed", signals: 1, neon: { ...hubNeon(2), dot: hexToRgbTuple(palette.hubCore) }, radius: 20 }]
           : []);
       neonHubs.forEach((hub) => {
-        const px = sx(hub.x), py = sy(hub.y);
+        const px = wx(hub.x), py = wy(hub.y);
         const r = Math.max(28, hub.radius * Math.max(0.6, unit));
         const glow = layer.createRadialGradient(px, py, 0, px, py, r);
         glow.addColorStop(0, hexToRgba(hub.neon.core, palette.isLight ? 0.18 : 0.22));
@@ -685,7 +688,7 @@
         // land reads as scattered sparks rather than a printed dot grid.
         const jitterX = (((seed >>> 10) % 100) / 100 - 0.5) * 1.7;
         const jitterY = (((seed >>> 17) % 100) / 100 - 0.5) * 1.7;
-        const px = sx(dot.x) + jitterX, py = sy(dot.y) + jitterY;
+        const px = wx(dot.x) + jitterX, py = wy(dot.y) + jitterY;
         const tint = landTint(dot.x, dot.y, palette);
         let color = `rgba(${tint[0]},${tint[1]},${tint[2]},`;
         let alpha = baseAlpha + Math.pow(spark, 1.3) * sparkAlpha;
@@ -730,22 +733,6 @@
 
     /* --------------------------------------------------------------- zoom/pan -- */
     const zoomStage = canvas.parentElement;
-    let staticFrame = 0;
-    const scheduleStatic = () => {
-      if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") { ensureSize(); return; }
-      if (staticFrame) return;
-      staticFrame = window.requestAnimationFrame(() => {
-        staticFrame = 0;
-        if (disposed) return;
-        const nextStep = dotStepFor(width, view.k);
-        if (Math.abs(nextStep - dotStep) > 0.02 || !dots.length) {
-          dotStep = nextStep;
-          dots = landDots(state.countries, dotStep);
-        }
-        buildStatic();
-        paint();
-      });
-    };
     /* A theme switch (data-nexus-theme / data-theme on <html>) re-reads the palette
        and repaints the whole static layer — ocean gradient, continent silhouettes,
        particle tint, hub glow and coastline — so the map never stays on the previous
@@ -793,88 +780,283 @@
         node.style.transform = view.k === 1 && !view.tx && !view.ty ? "" : transform;
       });
     }
-    function clampView(next) {
+    const OVERSCROLL = 56;
+    function clampView(next, elastic = false) {
       const k = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(next.k) || 1));
-      const width_ = width, height_ = height;
-      const tx = Math.min(0, Math.max(-(k - 1) * width_, Number.isFinite(next.tx) ? next.tx : view.tx));
-      const ty = Math.min(0, Math.max(-(k - 1) * height_, Number.isFinite(next.ty) ? next.ty : view.ty));
+      const minTx = -(k - 1) * width, minTy = -(k - 1) * height;
+      let tx = Number.isFinite(next.tx) ? next.tx : view.tx;
+      let ty = Number.isFinite(next.ty) ? next.ty : view.ty;
+      if (elastic && k > MIN_ZOOM + 0.001) {
+        // Rubber-band: let a drag pull a little past the edge, then ease back.
+        tx = Math.min(OVERSCROLL, Math.max(minTx - OVERSCROLL, tx));
+        ty = Math.min(OVERSCROLL, Math.max(minTy - OVERSCROLL, ty));
+      } else {
+        tx = Math.min(0, Math.max(minTx, tx));
+        ty = Math.min(0, Math.max(minTy, ty));
+      }
       return { k, tx, ty };
     }
-    function setView(next, options_ = {}) {
-      const clamped = clampView(next);
-      const changed = clamped.k !== view.k || clamped.tx !== view.tx || clamped.ty !== view.ty;
-      view.k = clamped.k; view.tx = clamped.tx; view.ty = clamped.ty;
-      applyOverlayTransform();
-      if (changed) {
-        scheduleStatic();
-        if (prefersReduced) { ensureSize(); paint(); }
-        options_.onZoom?.(view.k);
+    let staticRebuildTimer = 0;
+    let lastZoomNotified = 1;
+    const notifyZoom = () => {
+      if (Math.abs(goal.k - lastZoomNotified) < 0.001) return;
+      lastZoomNotified = goal.k;
+      options?.onZoom?.(goal.k);
+    };
+    function rebuildStaticNow(k) {
+      if (staticRebuildTimer) { clearTimeout(staticRebuildTimer); staticRebuildTimer = 0; }
+      staticK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(k) || 1));
+      const nextStep = dotStepFor(width, staticK);
+      if (Math.abs(nextStep - dotStep) > 0.02 || !dots.length) {
+        dotStep = nextStep;
+        dots = landDots(state.countries, dotStep);
       }
-      return view.k;
+      buildStatic();
+      paint();
     }
-    /* Zoom around a point given in CSS pixels of the canvas. */
-    function zoomAt(factor, point) {
-      const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.k * factor));
-      if (nextK === view.k) return view.k;
+    function requestStaticRebuild(delay = 110) {
+      if (staticRebuildTimer) clearTimeout(staticRebuildTimer);
+      staticRebuildTimer = window.setTimeout(() => {
+        staticRebuildTimer = 0;
+        if (disposed) return;
+        rebuildStaticNow(view.k);
+      }, delay);
+    }
+    function syncViewToGoal(immediate = false) {
+      const clamped = clampView(goal, false);
+      goal.k = clamped.k; goal.tx = clamped.tx; goal.ty = clamped.ty;
+      if (immediate || prefersReduced) {
+        view.k = goal.k; view.tx = goal.tx; view.ty = goal.ty;
+        applyOverlayTransform();
+        notifyZoom();
+        if (prefersReduced) rebuildStaticNow(view.k); else requestStaticRebuild(20);
+        return;
+      }
+      notifyZoom();
+    }
+    function setGoal(next, immediate = false) {
+      const clamped = clampView(next, false);
+      goal.k = clamped.k; goal.tx = clamped.tx; goal.ty = clamped.ty;
+      syncViewToGoal(immediate);
+      return goal.k;
+    }
+    /* Zoom around a point given in CSS pixels of the map stage. The anchor is
+       computed against the zoom goal so repeated wheel ticks accumulate while the
+       view eases toward it. */
+    function zoomGoalAt(factor, point) {
+      const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, goal.k * factor));
+      if (nextK === goal.k) return goal.k;
       const anchor = point || { x: width / 2, y: height / 2 };
-      const ratio = nextK / view.k;
-      return setView({ k: nextK, tx: anchor.x - (anchor.x - view.tx) * ratio, ty: anchor.y - (anchor.y - view.ty) * ratio });
+      const ratio = nextK / goal.k;
+      return setGoal({ k: nextK, tx: anchor.x - (anchor.x - goal.tx) * ratio, ty: anchor.y - (anchor.y - goal.ty) * ratio });
     }
-    function zoomIn() { return zoomAt(1.35); }
-    function zoomOut() { return zoomAt(1 / 1.35); }
-    function zoomReset() { return setView({ k: 1, tx: 0, ty: 0 }); }
+    function zoomIn() { return zoomGoalAt(1.4); }
+    function zoomOut() { return zoomGoalAt(1 / 1.4); }
+    function zoomReset() {
+      goal.k = 1; goal.tx = 0; goal.ty = 0;
+      view.k = 1; view.tx = 0; view.ty = 0;
+      applyOverlayTransform();
+      notifyZoom();
+      rebuildStaticNow(1);
+      return 1;
+    }
+    /* Smooth ease of the displayed view toward the zoom goal. Called from the
+       animation frame loop (or a timer when the host prefers reduced motion). */
+    function easeViewTowardGoal() {
+      if (view.k === goal.k && view.tx === goal.tx && view.ty === goal.ty) return false;
+      const ease = 0.3;
+      const kDiff = goal.k - view.k;
+      let nk = Math.abs(kDiff) < 0.002 ? goal.k : view.k + kDiff * ease;
+      let ntx = view.tx + (goal.tx - view.tx) * ease;
+      let nty = view.ty + (goal.ty - view.ty) * ease;
+      if (Math.abs(goal.tx - ntx) < 0.35) ntx = goal.tx;
+      if (Math.abs(goal.ty - nty) < 0.35) nty = goal.ty;
+      view.k = nk; view.tx = ntx; view.ty = nty;
+      applyOverlayTransform();
+      const settled = view.k === goal.k && view.tx === goal.tx && view.ty === goal.ty;
+      if (settled && Math.abs(view.k - staticK) > 0.002) requestStaticRebuild(25);
+      return true;
+    }
 
-    /* Wheel zoom + drag panning. A drag suppresses the following click so panning the
-       map never selects the country that happens to sit under the pointer. */
+    /* Unified pointer handling: one finger/mouse pans 1:1, two fingers pinch-zoom
+       and pan around their midpoint, a tap without movement opens the hub/arc or
+       falls through to the country click, and a drag never selects a country. */
+    const activePointers = new Map();
     let dragState = null;
+    let pinchState = null;
     let suppressClick = false;
+    let suppressTimer = 0;
+    const markClickSuppressed = () => {
+      suppressClick = true;
+      if (suppressTimer) clearTimeout(suppressTimer);
+      suppressTimer = window.setTimeout(() => { suppressClick = false; }, 400);
+    };
     const stagePoint = (event) => {
       const rect = canvas.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
+    const pairGeometry = () => {
+      if (activePointers.size < 2) return null;
+      const rect = canvas.getBoundingClientRect();
+      const [a, b] = [...activePointers.values()];
+      const ax = a.x - rect.left, ay = a.y - rect.top;
+      const bx = b.x - rect.left, by = b.y - rect.top;
+      return {
+        dist: Math.max(1, Math.hypot(ax - bx, ay - by)),
+        mid: { x: (ax + bx) / 2, y: (ay + by) / 2 }
+      };
+    };
+    const beginPinch = () => {
+      const pair = pairGeometry();
+      if (!pair) return;
+      goal.k = view.k; goal.tx = view.tx; goal.ty = view.ty;
+      pinchState = { baseK: view.k, baseTx: view.tx, baseTy: view.ty, startDist: pair.dist, startMid: pair.mid };
+      dragState = null;
+      markClickSuppressed();
+      try { zoomStage?.classList.add("is-panning", "is-pinching"); } catch (_) {}
+    };
     const onStageWheel = (event) => {
       if (!event.ctrlKey && Math.abs(event.deltaY) < 1) return;
       event.preventDefault();
-      const factor = Math.exp(-event.deltaY * 0.0016);
-      zoomAt(factor, stagePoint(event));
+      const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * 120 : event.deltaY;
+      // Trackpad pinch arrives as ctrl+wheel with small deltas: give it a stronger,
+      // still bounded, step factor so the zoom follows the fingers.
+      const factor = Math.exp(-delta * (event.ctrlKey ? 0.006 : 0.0018));
+      zoomGoalAt(Math.max(0.55, Math.min(1.8, factor)), stagePoint(event));
+    };
+    const finishGestureClasses = () => {
+      try { zoomStage?.classList.remove("is-panning", "is-pinching"); } catch (_) {}
+    };
+    const settleElastic = () => {
+      const strict = clampView({ k: view.k, tx: view.tx, ty: view.ty });
+      if (strict.tx !== view.tx || strict.ty !== view.ty || strict.k !== view.k) {
+        goal.k = strict.k; goal.tx = strict.tx; goal.ty = strict.ty;
+        if (prefersReduced) {
+          view.k = strict.k; view.tx = strict.tx; view.ty = strict.ty;
+          applyOverlayTransform();
+          paint(0);
+        }
+      }
+      if (Math.abs(view.k - staticK) > 0.002) requestStaticRebuild(25);
     };
     const onStagePointerDownPan = (event) => {
-      if (event.button && event.button !== 0) return;
-      // Capture only once a real drag begins: capturing on pointerdown would retarget the
-      // following click to the stage and swallow country/arc selection.
-      dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, tx: view.tx, ty: view.ty, moved: false };
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (event.target instanceof Element && event.target.closest(".ngi-map-zoom")) return;
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType || "mouse" });
+      if (activePointers.size >= 2) { beginPinch(); return; }
+      if (pinchState) return;
+      // Freeze any in-flight zoom animation at the currently visible frame so the
+      // drag starts exactly under the pointer, then pan 1:1 from there.
+      goal.k = view.k; goal.tx = view.tx; goal.ty = view.ty;
+      dragState = {
+        id: event.pointerId, pointerType: event.pointerType || "mouse",
+        startX: event.clientX, startY: event.clientY,
+        baseTx: view.tx, baseTy: view.ty, baseK: view.k,
+        moved: false,
+        hit: hitTest(event.clientX, event.clientY)
+      };
     };
     const onStagePointerMovePan = (event) => {
+      if (!activePointers.has(event.pointerId)) return;
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType || "mouse" });
+      if (pinchState && activePointers.size >= 2) {
+        const pair = pairGeometry();
+        if (!pair) return;
+        const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchState.baseK * (pair.dist / pinchState.startDist)));
+        const ratio = nextK / pinchState.baseK;
+        const tx = pair.mid.x - (pinchState.startMid.x - pinchState.baseTx) * ratio;
+        const ty = pair.mid.y - (pinchState.startMid.y - pinchState.baseTy) * ratio;
+        const clamped = clampView({ k: nextK, tx, ty }, true);
+        view.k = goal.k = clamped.k; view.tx = goal.tx = clamped.tx; view.ty = goal.ty = clamped.ty;
+        applyOverlayTransform();
+        notifyZoom();
+        if (prefersReduced) paint(0);
+        return;
+      }
       if (!dragState || dragState.id !== event.pointerId) return;
-      const dx = event.clientX - dragState.x, dy = event.clientY - dragState.y;
-      if (!dragState.moved && Math.hypot(dx, dy) < 5) return;
-      dragState.moved = true;
-      try { zoomStage.setPointerCapture(dragState.id); } catch (_) {}
-      zoomStage.classList.add("is-panning");
-      setView({ k: view.k, tx: dragState.tx + dx, ty: dragState.ty + dy });
+      const dx = event.clientX - dragState.startX, dy = event.clientY - dragState.startY;
+      const threshold = dragState.pointerType === "mouse" ? 3 : 4;
+      if (!dragState.moved) {
+        if (Math.hypot(dx, dy) < threshold) return;
+        dragState.moved = true;
+        dragState.hit = null;
+        markClickSuppressed();
+        try { zoomStage.setPointerCapture(dragState.id); } catch (_) {}
+        try { zoomStage.classList.add("is-panning"); } catch (_) {}
+      }
+      if (event.cancelable) { try { event.preventDefault(); } catch (_) {} }
+      const clamped = clampView({ k: dragState.baseK, tx: dragState.baseTx + dx, ty: dragState.baseTy + dy }, dragState.baseK > MIN_ZOOM + 0.001);
+      view.k = goal.k = clamped.k; view.tx = goal.tx = clamped.tx; view.ty = goal.ty = clamped.ty;
+      applyOverlayTransform();
+      if (prefersReduced) paint(0);
     };
     const onStagePointerUpPan = (event) => {
-      if (!dragState || dragState.id !== event.pointerId) return;
-      const moved = dragState.moved;
-      dragState = null;
-      zoomStage.classList.remove("is-panning");
-      try { zoomStage.releasePointerCapture(event.pointerId); } catch (_) {}
-      if (moved) {
-        suppressClick = true;
-        window.setTimeout(() => { suppressClick = false; }, 60);
+      const tracked = activePointers.delete(event.pointerId);
+      try { zoomStage.releasePointerCapture?.(event.pointerId); } catch (_) {}
+      if (pinchState) {
+        if (activePointers.size >= 2) return;
+        pinchState = null;
+        settleElastic();
+        if (activePointers.size === 1) {
+          // One finger stays down after the pinch: keep panning from its position.
+          const [id, pointer] = [...activePointers.entries()][0];
+          dragState = {
+            id, pointerType: pointer.type,
+            startX: pointer.x, startY: pointer.y,
+            baseTx: view.tx, baseTy: view.ty, baseK: view.k,
+            moved: true, hit: null
+          };
+          markClickSuppressed();
+          return;
+        }
+        finishGestureClasses();
+        markClickSuppressed();
+        return;
+      }
+      const state = dragState;
+      if (state && state.id === event.pointerId) dragState = null;
+      if (state) {
+        try { zoomStage.classList.remove("is-panning"); } catch (_) {}
+        try { zoomStage.classList.remove("is-pinching"); } catch (_) {}
+      }
+      if (!tracked && !state) return;
+      if (!state || state.id !== event.pointerId) return;
+      if (state.moved) {
+        markClickSuppressed();
+        settleElastic();
+        return;
+      }
+      if (event.type === "pointercancel") return;
+      // A tap (no movement): a hub/arc hit reports its clue and swallows the
+      // country click underneath; otherwise the native country click proceeds.
+      if (state.hit) {
+        const hit = hitTest(event.clientX, event.clientY);
+        const same = hit && hit.kind === state.hit.kind && (hit.kind === "hub"
+          ? hit.code === state.hit.code
+          : hit.from === state.hit.from && hit.to === state.hit.to);
+        if (same) {
+          markClickSuppressed();
+          options.onHit?.(hit);
+        }
       }
     };
     if (zoomStage) {
       zoomStage.addEventListener("wheel", onStageWheel, { passive: false });
       zoomStage.addEventListener("pointerdown", onStagePointerDownPan);
-      zoomStage.addEventListener("pointermove", onStagePointerMovePan);
-      zoomStage.addEventListener("pointerup", onStagePointerUpPan);
-      zoomStage.addEventListener("pointercancel", onStagePointerUpPan);
       zoomStage.addEventListener("click", (event) => {
         if (!suppressClick) return;
+        suppressClick = false;
         event.stopPropagation();
         event.preventDefault();
       }, true);
+      zoomStage.addEventListener("contextmenu", (event) => {
+        if (dragState?.moved) event.preventDefault();
+      });
+      if (typeof window !== "undefined") {
+        window.addEventListener("pointermove", onStagePointerMovePan, { passive: false });
+        window.addEventListener("pointerup", onStagePointerUpPan);
+        window.addEventListener("pointercancel", onStagePointerUpPan);
+      }
     }
 
     function ensureSize() {
@@ -886,6 +1068,11 @@
       width = cssW; height = cssH; dpr = nextDpr; unit = width / VIEW_WIDTH;
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
+      // The new stage size changes the pan bounds: keep the current view inside them.
+      const bounded = clampView({ k: view.k, tx: view.tx, ty: view.ty });
+      view.k = bounded.k; view.tx = bounded.tx; view.ty = bounded.ty;
+      goal.k = view.k; goal.tx = view.tx; goal.ty = view.ty;
+      staticK = view.k;
       const nextStep = dotStepFor(width, view.k);
       if (Math.abs(nextStep - dotStep) > 0.02 || !dots.length) {
         dotStep = nextStep;
@@ -897,6 +1084,7 @@
       if (state.selectedRegion) codes.add(state.selectedRegion);
       highlightCodes = [...codes].filter((code) => shapeByCode.has(code));
       buildStatic();
+      applyOverlayTransform();
       return true;
     }
 
@@ -905,7 +1093,7 @@
       const from = resolvePoint(arc.from);
       const to = resolvePoint(arc.to);
       if (!from || !to) return;
-      const curve = quadraticArc(from, to, { curvature: arc.kind === "network" ? 0.22 : arc.kind === "focus" ? 0.32 : 0.28 });
+      const curve = quadraticArc(from, to, { curvature: arc.kind === "focus" ? 0.32 : 0.28 });
       const x1 = sx(curve.from.x), y1 = sy(curve.from.y);
       const cx = sx(curve.control.x), cy = sy(curve.control.y);
       const x2 = sx(curve.to.x), y2 = sy(curve.to.y);
@@ -916,9 +1104,6 @@
         gradient.addColorStop(0, hexToRgba(palette.arcFocus2, 1));
         gradient.addColorStop(0.5, hexToRgba(palette.arcFocus, 1));
         gradient.addColorStop(1, hexToRgba(palette.arcFocus2, 0.98));
-      } else if (arc.kind === "network") {
-        gradient.addColorStop(0, hexToRgba(palette.arcNetwork, 0.7));
-        gradient.addColorStop(1, hexToRgba(palette.arcA, 0.68));
       } else if (arc.platform && arc.platform.color) {
         gradient.addColorStop(0, hexToRgba(arc.platform.color, 0.9));
         gradient.addColorStop(0.5, hexToRgba(arc.platform.color, 0.75));
@@ -1105,39 +1290,16 @@
       if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
       return hubHitAt(x, y) || arcHitAt(x, y) || null;
     }
-    const stage = canvas.parentElement;
-    let pressedHit = null;
-    const onStagePointerDown = (event) => {
-      if (event.button && event.button !== 0) return;
-      const hit = hitTest(event.clientX, event.clientY);
-      if (!hit) return;
-      pressedHit = hit;
-      event.stopPropagation();
-      event.preventDefault();
-    };
-    const onStagePointerUp = (event) => {
-      if (!pressedHit) return;
-      const start = pressedHit;
-      pressedHit = null;
-      const hit = hitTest(event.clientX, event.clientY);
-      const same = hit && hit.kind === start.kind && (hit.kind === "hub"
-        ? hit.code === start.code
-        : hit.from === start.from && hit.to === start.to);
-      if (!same) return;
-      event.stopPropagation();
-      event.preventDefault();
-      options.onHit?.(hit);
-    };
-    if (stage) {
-      stage.addEventListener("pointerdown", onStagePointerDown, true);
-      stage.addEventListener("pointerup", onStagePointerUp, true);
-    }
+    /* Hub/arc taps are resolved by the unified gesture handler above, which only
+       reports a clue when the pointer did not move (a drag is always a pan). */
 
     function paint(time) {
       if (!staticLayer) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      ctx.drawImage(staticLayer, 0, 0, width, height);
+      // Blit the cached zoom-space bitmap at the current pan offset and zoom scale.
+      // Panning never rebuilds this layer, so dragging stays a single drawImage.
+      ctx.drawImage(staticLayer, 0, 0, staticLayer.width, staticLayer.height, view.tx, view.ty, width * view.k, height * view.k);
 
       // Ambient network arcs, then the selected market's highlighted spread arcs.
       const ambient = state.arcs.ambient || [];
@@ -1155,6 +1317,7 @@
 
     function frame(now) {
       if (disposed || !canvas.isConnected) { stop(); return; }
+      easeViewTowardGoal();
       paint((now - started) / 1000);
       if (!prefersReduced) raf = window.requestAnimationFrame(frame);
     }
@@ -1162,6 +1325,15 @@
       disposed = true;
       if (raf) window.cancelAnimationFrame(raf);
       raf = 0;
+      if (staticRebuildTimer) { clearTimeout(staticRebuildTimer); staticRebuildTimer = 0; }
+      if (suppressTimer) { clearTimeout(suppressTimer); suppressTimer = 0; }
+      // A repaint replaces the canvas: drop the window-level gesture listeners so
+      // detached map instances cannot linger between dashboard repaints.
+      if (typeof window !== "undefined") {
+        window.removeEventListener("pointermove", onStagePointerMovePan);
+        window.removeEventListener("pointerup", onStagePointerUpPan);
+        window.removeEventListener("pointercancel", onStagePointerUpPan);
+      }
     }
 
     ensureSize();
@@ -1178,22 +1350,33 @@
 
     const handle = {
       dispose() {
-        stop();
-        if (stage) {
-          stage.removeEventListener("pointerdown", onStagePointerDown, true);
-          stage.removeEventListener("pointerup", onStagePointerUp, true);
+        if (zoomStage) {
+          zoomStage.removeEventListener("wheel", onStageWheel);
+          zoomStage.removeEventListener("pointerdown", onStagePointerDownPan);
         }
+        if (typeof window !== "undefined") {
+          window.removeEventListener("pointermove", onStagePointerMovePan);
+          window.removeEventListener("pointerup", onStagePointerUpPan);
+          window.removeEventListener("pointercancel", onStagePointerUpPan);
+        }
+        activePointers.clear();
+        dragState = null;
+        pinchState = null;
+        try { zoomStage?.classList.remove("is-panning", "is-pinching"); } catch (_) {}
+        stop();
         try { resizeObserver?.disconnect(); } catch (_) {}
         try { themeObserver?.disconnect(); } catch (_) {}
         try { document.removeEventListener?.("nexus:theme-change", refreshPalette); } catch (_) {}
       },
       hitTest,
       zoomIn, zoomOut, zoomReset,
-      getZoom: () => view.k,
-      setZoom: (value) => setView({ k: Number(value) || 1, tx: 0, ty: 0 }),
+      getZoom: () => goal.k,
+      getView: () => ({ k: view.k, tx: view.tx, ty: view.ty }),
+      setZoom: (value) => setGoal({ k: Number(value) || 1, tx: 0, ty: 0 }, true),
       getState() {
         return {
           dotCount: dots.length, width, height, zoom: view.k, tx: view.tx, ty: view.ty,
+          goalZoom: goal.k, goalTx: goal.tx, goalTy: goal.ty, staticZoom: staticK,
           selectedRegion: state.selectedRegion, activeTopic: state.activeTopic || "",
           ambientArcs: state.arcs.ambient || [], focusArcs: state.arcs.focus || [], reducedMotion: prefersReduced,
           theme: palette.themeId, isLight: palette.isLight,
