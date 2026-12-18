@@ -9,11 +9,14 @@ instead of inventing content.
 """
 from __future__ import annotations
 
+import asyncio
 import importlib
+import json
 import os
 import sys
 import types
 import unittest
+from urllib.parse import quote
 from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
@@ -221,6 +224,56 @@ class TranslationEndpointTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as denied:
                 self.api.hosted_workspace_translate(WORKSPACE_ID, self.request(), q=[ENGLISH])
         self.assertEqual(denied.exception.status_code, 403)
+
+    def test_translate_route_parses_repeated_q_query_parameters_over_http(self):
+        """Regression: the FastAPI route must bind repeated ?q= values as query params.
+
+        The dashboard sends batches of 25 titles as repeated `q` query parameters.
+        Calling the Python function directly (the tests above) bypasses FastAPI's
+        parameter binding, which hid a production failure where `q: list[str] | None`
+        without Query() was never filled from the query string and every request
+        returned HTTP 422 "at least one q parameter is required".
+        """
+        titles = [f"Trend title number {index} in Spanish" for index in range(25)]
+        query = "&".join(f"q={quote(title)}" for title in titles) + "&target=ko"
+        path = f"/api/hosted/workspaces/{WORKSPACE_ID}/translate"
+        captured = []
+
+        def fake_translate(texts, target, budget_seconds=2.5, max_items=25):
+            captured.append((list(texts), target, budget_seconds, max_items))
+            return [{"source": text, "text": "번역된 " + text, "translated": True, "reason": "translated"} for text in texts]
+
+        fake_client = Mock()
+        fake_client.rpc.return_value = False
+        messages = []
+
+        async def receive():
+            return {"type": "http.request", "body": b"", "more_body": False}
+
+        async def send(message):
+            messages.append(message)
+
+        scope = {
+            "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1", "method": "GET", "scheme": "https",
+            "path": path, "raw_path": path.encode(), "query_string": query.encode(),
+            "headers": [(b"host", b"testserver"), (b"authorization", b"Bearer verified.user.jwt")],
+            "server": ("testserver", 443), "client": ("127.0.0.1", 12345), "state": {},
+        }
+        with patch.object(self.api, "verify_access_token", return_value={"user_id": USER_ID, "role": "authenticated"}), \
+                patch.object(self.api, "SupabaseRestClient", return_value=fake_client), \
+                patch.object(self.api, "_hosted_rest_client", return_value=fake_client), \
+                patch.object(self.api, "_require_workspace_member", return_value="owner"), \
+                patch.object(hosted_translation, "translate_texts", side_effect=fake_translate):
+            asyncio.run(self.api.app(scope, receive, send))
+        status = next(message["status"] for message in messages if message["type"] == "http.response.start")
+        body = b"".join(message.get("body", b"") for message in messages if message["type"] == "http.response.body")
+        self.assertEqual(status, 200, body[:400])
+        payload = json.loads(body)
+        self.assertEqual(len(payload["items"]), 25)
+        self.assertEqual(captured[0][0], titles)
+        self.assertEqual(captured[0][1], "ko")
+        self.assertEqual(payload["items"][24]["text"], "번역된 " + titles[24])
 
 
 if __name__ == "__main__":

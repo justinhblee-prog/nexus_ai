@@ -4,15 +4,16 @@ from pathlib import Path
 from datetime import date, datetime, timezone, timedelta
 from uuid import UUID, uuid4
 from urllib.parse import urlparse
-from fastapi import FastAPI, BackgroundTasks, HTTPException, Request
+from fastapi import FastAPI, BackgroundTasks, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from types import SimpleNamespace
 from hosted_auth import (
-    HostedAuthConfigurationError, HostedAuthError, extract_bearer_token,
-    is_hosted_auth_enabled, public_auth_config, verify_access_token,
+    HostedAuthConfigurationError, HostedAuthError, HostedAuthUnavailableError,
+    extract_bearer_token, is_hosted_auth_enabled, public_auth_config,
+    verify_access_token,
 )
 # Hosted ASGI runtimes do not render local media or run local analytics/radar
 # workers. Avoid importing the local video stack and schedulers in hosted mode.
@@ -342,6 +343,8 @@ async def enforce_local_origin_and_session(request, call_next):
                 return JSONResponse(status_code=503, content={"detail": "Account status could not be verified safely"})
             except HostedAuthConfigurationError as exc:
                 return JSONResponse(status_code=503, content={"detail": str(exc)})
+            except HostedAuthUnavailableError:
+                return JSONResponse(status_code=503, content={"detail": "Supabase Auth verification is temporarily unavailable"})
             except HostedAuthError:
                 return JSONResponse(status_code=401, content={"detail": "Valid Supabase bearer token required"})
             return await call_next(request)
@@ -6574,7 +6577,12 @@ def _cached_hosted_region_trends(
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/translate")
-def hosted_workspace_translate(workspace_id: str, request: Request, q: list[str] | None = None, target: str = "ko"):
+def hosted_workspace_translate(
+    workspace_id: str,
+    request: Request,
+    q: list[str] | None = Query(default=None),
+    target: str = "ko",
+):
     """Translate short live trend titles for a verified workspace member.
 
     The dashboard calls this for titles the intelligence response left in their

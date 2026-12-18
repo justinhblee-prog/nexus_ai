@@ -2541,6 +2541,120 @@ html,body{overflow-x:clip}
 .manual-hint{color:var(--muted)!important}
 @media(max-width:980px){.manual-channel-form{grid-template-columns:1fr 1fr}.manual-channel-form .manual-field:nth-child(4){grid-column:1 / -1}.manual-channel-form button{grid-column:1 / -1}}
 @media(max-width:620px){.manual-channel-form{grid-template-columns:1fr}}
+</style><style id="nexus-approval-flow-styles">
+/* Workflow bridge: one connected line from Intelligence → Studio → Approval */
+.flow-bridge{margin:0 0 10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text)}
+.flow-bridge[hidden]{display:none!important}
+.flow-bridge .flow-bridge-inner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.flow-bridge .flow-bridge-inner[hidden]{display:none!important}
+.flow-bridge-steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.flow-bridge .flow-step{display:flex;align-items:center;gap:7px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--inset);color:var(--muted);cursor:pointer;font:inherit;text-align:left}
+.flow-bridge .flow-step:hover{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));color:var(--text)}
+.flow-bridge .flow-step.is-done{color:var(--text);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.flow-bridge .flow-step.is-active{color:var(--text);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--inset));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent)}
+.flow-bridge .flow-step-no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,var(--inset));color:var(--accent);font-size:10.5px;font-weight:700;flex:none}
+.flow-bridge .flow-step-copy{display:flex;flex-direction:column;line-height:1.2}
+.flow-bridge .flow-step-copy b{font-size:12px;white-space:nowrap}
+.flow-bridge .flow-step-copy small{font-size:10px;color:var(--muted);white-space:nowrap}
+.flow-bridge .flow-step-arrow{color:var(--muted);font-size:12px}
+.flow-bridge .flow-bridge-context{font-size:12px;color:var(--text);min-width:0;overflow-wrap:anywhere}
+.flow-bridge .flow-bridge-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.flow-bridge .flow-bridge-count{font-size:11.5px;color:var(--amber)}
+.flow-bridge .flow-bridge-action{padding:6px 10px;font-size:11.5px;white-space:nowrap}
+.studio-handoff-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--inset));font-size:12px;color:var(--text)}
+.studio-handoff-banner[hidden]{display:none!important}
+.flow-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 22%,var(--inset));color:var(--accent);font-size:10.5px;font-weight:700;letter-spacing:.02em}
+.studio-handoff-banner b{overflow-wrap:anywhere}
+.studio-handoff-banner .muted{color:var(--muted)}
+.studio-handoff-banner .btn{padding:5px 9px;font-size:11.5px}
+.studio-source-context .studio-handoff-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.studio-source-context .studio-handoff-topic{display:block;font-size:14px;margin-bottom:3px;overflow-wrap:anywhere}
+.studio-source-context .studio-handoff-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* Approval preview modal */
+body.ap-modal-open{overflow:hidden}
+.ap-modal-backdrop{position:fixed;inset:0;z-index:260;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,16,.8);backdrop-filter:blur(4px)}
+.ap-modal{display:flex;flex-direction:column;width:min(1080px,100%);max-height:94vh;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);box-shadow:0 28px 80px rgba(0,0,0,.55);overflow:hidden}
+.ap-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--inset)}
+.ap-modal-head .ap-modal-kicker{font-size:10.5px;letter-spacing:.08em;color:var(--accent);font-weight:700}
+.ap-modal-head h3{margin:3px 0 0;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+.ap-modal-head small{display:block;margin-top:3px;color:var(--muted);font-size:11.5px}
+.ap-modal-close{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);width:32px;height:32px;font-size:16px;cursor:pointer;flex:none}
+.ap-modal-body{flex:1;min-height:0;overflow:auto;padding:16px 18px;background:color-mix(in srgb,var(--panel) 92%,#000)}
+.ap-modal-body .ap-loading{padding:28px;text-align:center;color:var(--muted)}
+.ap-modal-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--inset)}
+.ap-modal-foot .spacer{flex:1}
+.ap-modal-foot .ap-foot-note{font-size:11px;color:var(--muted);min-width:140px}
+.ap-preview{display:grid;gap:14px}
+.ap-preview-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ap-channel-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--accent) 18%,var(--inset));color:var(--accent);font-size:11px;font-weight:700}
+.ap-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid var(--line);font-size:10.5px;color:var(--text);background:var(--inset)}
+.ap-pill.amber{border-color:color-mix(in srgb,var(--amber) 55%,var(--line));color:var(--amber)}
+.ap-preview-note{font-size:11px;color:var(--muted)}
+.ap-note{margin:0;font-size:11.5px;color:var(--muted)}
+.ap-blog-sheet{max-width:820px;margin:0 auto;padding:22px 26px;border:1px solid var(--line);border-radius:14px;background:#fbfcfe;color:#18212f;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.ap-blog-sheet .ap-blog-title{margin:0 0 6px;font-size:22px;line-height:1.35;color:#0d1726}
+.ap-blog-sheet .ap-blog-meta{margin:0 0 14px;font-size:11.5px;color:#617086}
+.ap-blog-sheet .ap-blog-body{font-size:14px;line-height:1.75}
+.ap-blog-sheet .ap-blog-body h2,.ap-blog-sheet .ap-blog-body h3,.ap-blog-sheet .ap-blog-body h4{margin:18px 0 8px;line-height:1.35;color:#0d1726}
+.ap-blog-sheet .ap-blog-body h2{font-size:19px}.ap-blog-sheet .ap-blog-body h3{font-size:16px}.ap-blog-sheet .ap-blog-body h4{font-size:14.5px}
+.ap-blog-sheet .ap-blog-body p{margin:0 0 10px}
+.ap-blog-sheet .ap-table-wrap{overflow-x:auto;margin:12px 0}
+.ap-blog-sheet .ap-md-table{width:100%;border-collapse:collapse;font-size:13px}
+.ap-blog-sheet .ap-md-table th,.ap-blog-sheet .ap-md-table td{border:1px solid #cfd8e3;padding:7px 9px;text-align:left;vertical-align:top}
+.ap-blog-sheet .ap-md-table th{background:#eef3f9;font-weight:700}
+.ap-blog-sheet .ap-md-list{margin:0 0 10px;padding-left:20px}
+.ap-blog-sheet .ap-md-quote{margin:12px 0;padding:8px 12px;border-left:3px solid #7aa2f7;background:#eef3fb;color:#34435a}
+.ap-blog-sheet .ap-md-rule{border:0;border-top:1px solid #d8e0ea;margin:16px 0}
+.ap-blog-sheet .ap-md-figure{margin:12px 0;text-align:center}
+.ap-blog-sheet .ap-md-figure img,.ap-blog-sheet .ap-blog-image img{max-width:100%;height:auto;border-radius:10px;border:1px solid #d8e0ea}
+.ap-blog-sheet .ap-md-figure figcaption,.ap-blog-sheet .ap-blog-image figcaption{margin-top:5px;font-size:11.5px;color:#617086}
+.ap-blog-sheet .ap-code{background:#0d1726;color:#dbe7fb;padding:10px 12px;border-radius:10px;overflow:auto;font-size:12px}
+.ap-blog-sheet .ap-image-placeholder{padding:10px;border:1px dashed #9fb0c6;border-radius:8px;color:#617086;font-size:12px}
+.ap-blog-sheet a{color:#1f5fbf;text-decoration:underline;overflow-wrap:anywhere}
+.ap-blog-sheet .ap-hashtag{display:inline-block;padding:1px 4px;border-radius:4px;background:#eef3fb;color:#1f5fbf}
+.ap-blog-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0}
+.ap-blog-image{margin:0;text-align:center}
+.ap-affiliate-disclosure{margin:10px 0;padding:8px 10px;border-radius:8px;background:#fff5df;border:1px solid #f0cf8a;color:#5a4409;font-size:12px}
+.ap-affiliate{display:grid;gap:4px;margin:12px 0;padding:10px 12px;border:1px solid #d8e0ea;border-radius:10px;background:#f4f7fb}
+.ap-affiliate b{font-size:11.5px;color:#34435a}
+.ap-affiliate .ap-affiliate-link{font-size:12px;overflow-wrap:anywhere}
+.ap-blog-sheet .ap-note{color:#617086}
+.ap-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.ap-tags .ap-hashtag{display:inline-flex;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,var(--inset));color:var(--accent);font-size:11.5px}
+/* Video preview */
+.ap-video-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start}
+.ap-video-left,.ap-video-right{display:grid;gap:12px;min-width:0}
+.ap-video-player{width:100%;max-height:420px;border-radius:12px;background:#000;border:1px solid var(--line)}
+.ap-video-placeholder{display:grid;gap:5px;padding:26px 16px;border:1px dashed var(--line);border-radius:12px;text-align:center;background:var(--inset)}
+.ap-video-placeholder span{font-size:11.5px;color:var(--muted)}
+.ap-target-channel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--inset))}
+.ap-target-channel span{font-size:10.5px;letter-spacing:.06em;color:var(--muted)}
+.ap-target-channel b{font-size:13px;overflow-wrap:anywhere}
+.ap-block{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset)}
+.ap-block h4{margin:0 0 8px;font-size:12px;letter-spacing:.04em;color:var(--text)}
+.ap-block h4 small{margin-left:6px;font-weight:400;color:var(--muted)}
+.ap-video-title{margin:0;font-size:16px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.ap-scene-list{display:grid;gap:8px}
+.ap-scene-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.ap-scene-index{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:color-mix(in srgb,var(--accent) 18%,var(--inset));color:var(--accent);font-size:11px;font-weight:700}
+.ap-scene-card b{display:block;font-size:12.5px;margin-bottom:3px}
+.ap-scene-card p{margin:2px 0;font-size:12px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+.ap-script{margin:0;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:12px;line-height:1.6;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.ap-caption-list{display:grid;gap:6px;max-height:220px;overflow:auto}
+.ap-caption-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12px}
+.ap-caption-row time{color:var(--accent);font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ap-caption-row span{overflow-wrap:anywhere}
+.ap-variant-list{display:grid;gap:9px}
+.ap-variant-card{padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:grid;gap:6px}
+.ap-variant-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ap-variant-head b{font-size:12.5px}
+.ap-variant-field{display:grid;gap:2px;font-size:12px}
+.ap-variant-field>span{font-size:10.5px;color:var(--muted);letter-spacing:.03em}
+.ap-variant-field p{margin:0;overflow-wrap:anywhere;line-height:1.5}
+.ap-variant-field b{overflow-wrap:anywhere}
+.ap-variant-card .ap-tags{margin-top:2px}
+@media(max-width:860px){.ap-video-grid{grid-template-columns:minmax(0,1fr)}.ap-blog-sheet{padding:16px}.ap-modal{padding:0}}
+@media(max-width:640px){.ap-modal-backdrop{padding:8px}.ap-modal{max-height:96vh}.flow-bridge .flow-step-copy small{display:none}.flow-bridge .flow-bridge-actions{margin-left:0}}
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><div class="nexus-loading-card"><span class="nexus-loading-spinner" aria-hidden="true"></span><span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b><small data-i18n="잠시만 기다려 주세요">잠시만 기다려 주세요</small></span></div><span class="nexus-network-loading-bar"></span></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
@@ -2550,6 +2664,7 @@ html,body{overflow-x:clip}
 <script src="/frontend/ai-studio-bridge.js"></script>
 <script src="/frontend/naver-blog-package.js"></script>
 <script src="/frontend/publish-status.js"></script>
+<script src="/frontend/approval-preview.js"></script>
 <script src="/frontend/studio-nle.js"></script>
 <script>
 (async()=>{
@@ -2606,7 +2721,7 @@ try{
  if(!window.supabase?.createClient)throw Error('인증 라이브러리를 불러오지 못했습니다.');
  const cr=await fetch('/api/hosted/auth-config',{cache:'no-store'}),cfg=await cr.json();if(!cr.ok)throw Error(cfg.detail||'인증 설정 오류');
  const sb=window.supabase.createClient(cfg.supabase_url,cfg.publishable_key,{auth:{persistSession:true,storage: window.localStorage,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
- const {data:{session},error}=await sb.auth.getSession();if(error)throw error;if(!session){
+ let {data:{session},error}=await sb.auth.getSession();if(error)throw error;if(!session){
  const returnParams=new URLSearchParams(window.location.search);
  const redirectParams=new URLSearchParams();
  const youtubeReturn=returnParams.get('youtube');
@@ -2624,7 +2739,10 @@ try{
  return;
 }
  let headers={Authorization:'Bearer '+session.access_token};
- const [vr,wr]=await Promise.all([fetch('/api/hosted/session',{headers,cache:'no-store'}),fetch('/api/hosted/workspaces',{headers,cache:'no-store'})]);
+ /* Supabase refreshes the access token in the background while a long session stays
+    open. Keep the in-memory session and the mounted intelligence dashboard on the
+    refreshed token so API and translation requests never reuse an expired JWT. */
+ if(typeof sb.auth.onAuthStateChange==='function')sb.auth.onAuthStateChange((_event,nextSession)=>{if(nextSession&&nextSession.access_token){session=nextSession;window.NexusGlobalIntelligence?.setAccessToken?.(nextSession.access_token)}}); const [vr,wr]=await Promise.all([fetch('/api/hosted/session',{headers,cache:'no-store'}),fetch('/api/hosted/workspaces',{headers,cache:'no-store'})]);
  if(!vr.ok||!wr.ok){await sb.auth.signOut();location.replace('/signup?reason=session');return}
  const verify=await vr.json(),workspaces=(await wr.json()).items||[];
  if(!verify.authenticated||!workspaces.length)throw Error('접근 가능한 워크스페이스가 없습니다.');
@@ -2669,7 +2787,7 @@ try{
  const themeChoices=[['modern-dark','모던 다크'],['clean-light','클린 라이트'],['warm-amber','웜 앰버'],['deep-blue','딥 블루']];
  const themeAccents={'modern-dark':'#34d399','clean-light':'#4f46e5','warm-amber':'#f0b23f','deep-blue':'#4d8dff'};
  function themeAccent(name){return themeAccents[name]||themeAccents['deep-blue']}
- root.innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><span class="brand-mark" aria-hidden="true">N</span><span class="brand-copy"><strong>NEXUS STUDIO PRO</strong><small>CREATOR INTELLIGENCE</small></span></div><button type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="nexus-sidebar-nav" aria-expanded="true" aria-label="사이드바 접기" title="사이드바 접기"><span class="sidebar-toggle-icon" aria-hidden="true">«</span></button><nav id="nexus-sidebar-nav" class="nav" aria-label="주 메뉴">${menuGroups.map((g,i)=>'<button type="button" data-menu="'+g[0]+'" data-view="'+g[3]+'" class="'+(i===0?'active is-group-active':'')+'" title="'+g[2]+'"><span class="nav-icon">'+g[1]+'</span><span class="nav-label">'+g[2]+'</span>'+(g[0]==='approve'?'<span class="nav-badge" data-nav-badge="review" hidden></span>':'')+'<span class="nav-step" aria-hidden="true">'+String(i+1).padStart(2,'0')+'</span></button>').join('')}<div class="nav-sub" role="group" aria-label="하위 화면"><span class="nav-sub-label">서브 화면</span>${navSubViews.map(v=>'<button type="button" class="nav-sub-item" data-view="'+v[0]+'" data-parent="'+v[2]+'" title="'+v[1]+'"><span aria-hidden="true">·</span>'+v[1]+'</button>').join('')}</div></nav><div class="sidefoot"><div class="nexus-version"><span class="nexus-version-orb" aria-hidden="true"><i></i></span><span class="nexus-version-copy"><strong>NEXUS</strong><small>v2.6.0</small></span></div><span class="nexus-version-note">HUMAN-IN-THE-LOOP<br>최종 승인 후 게시 · 비공개 기본값</span><span id="layout-label"></span></div></aside><main class="main"><header class="top"><div class="top-title"><div class="eyebrow">NEXUS / CREATOR INTELLIGENCE</div><h1 id="heading">Global Intelligence</h1><div class="subline"><span id="workspace-name"></span><span class="top-sync" id="sync-badge" data-state="idle" role="status" aria-live="polite" title="데이터 동기화 상태"><i aria-hidden="true"></i><span class="top-sync-label">동기화</span><span class="top-sync-time" data-sync-time>대기</span></span></div></div><nav class="top-modes" aria-label="핵심 메뉴">${menuGroups.map((g,i)=>'<button type="button" data-goto="'+g[3]+'"'+(i===0?' class="is-active"':'')+'>'+g[2]+'</button>').join('')}</nav><div class="user-actions"><select id="workspace-choice" class="top-workspace" aria-label="워크스페이스 선택" title="워크스페이스 선택"></select><button class="btn top-action" id="sample-toggle">샘플 데이터 미리보기</button><button class="btn top-action" id="refresh">새로고침</button><div class="theme-switcher" role="group" aria-label="테마 선택">${themeChoices.map(t=>'<button type="button" class="theme-choice" data-theme-choice="'+t[0]+'" aria-pressed="false" title="'+t[1]+' 테마"><i aria-hidden="true"></i><span>'+t[1]+'</span></button>').join('')}</div><span class="user">${esc(session.user.email||'인증 사용자')}</span><select id="header-layout" aria-label="빠른 레이아웃 전환" title="빠른 레이아웃 전환"><option value="intelligence">A · Intelligence · 왼쪽 사이드바</option><option value="creator">B · Creator · 상단 내비게이션</option><option value="global">C · Global Analytics · 컴팩트 아이콘 레일</option><option value="operations">D · Executive · 오른쪽 사이드바</option></select><select id="header-locale" class="header-theme-select" aria-label="UI language" title="UI language"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><button class="btn icon-btn" id="settings-shortcut" title="화면 설정" aria-label="화면 설정">⚙</button><button class="btn icon-btn" id="logout" title="로그아웃" aria-label="로그아웃">⏻</button><span class="avatar" aria-hidden="true">${esc((session.user.email||'N').trim().slice(0,1).toUpperCase())}</span></div></header><div class="notice" id="notice" role="status"></div>
+ root.innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><span class="brand-mark" aria-hidden="true">N</span><span class="brand-copy"><strong>NEXUS STUDIO PRO</strong><small>CREATOR INTELLIGENCE</small></span></div><button type="button" class="sidebar-toggle" data-sidebar-toggle aria-controls="nexus-sidebar-nav" aria-expanded="true" aria-label="사이드바 접기" title="사이드바 접기"><span class="sidebar-toggle-icon" aria-hidden="true">«</span></button><nav id="nexus-sidebar-nav" class="nav" aria-label="주 메뉴">${menuGroups.map((g,i)=>'<button type="button" data-menu="'+g[0]+'" data-view="'+g[3]+'" class="'+(i===0?'active is-group-active':'')+'" title="'+g[2]+'"><span class="nav-icon">'+g[1]+'</span><span class="nav-label">'+g[2]+'</span>'+(g[0]==='approve'?'<span class="nav-badge" data-nav-badge="review" hidden></span>':'')+'<span class="nav-step" aria-hidden="true">'+String(i+1).padStart(2,'0')+'</span></button>').join('')}<div class="nav-sub" role="group" aria-label="하위 화면"><span class="nav-sub-label">서브 화면</span>${navSubViews.map(v=>'<button type="button" class="nav-sub-item" data-view="'+v[0]+'" data-parent="'+v[2]+'" title="'+v[1]+'"><span aria-hidden="true">·</span>'+v[1]+'</button>').join('')}</div></nav><div class="sidefoot"><div class="nexus-version"><span class="nexus-version-orb" aria-hidden="true"><i></i></span><span class="nexus-version-copy"><strong>NEXUS</strong><small>v2.6.0</small></span></div><span class="nexus-version-note">HUMAN-IN-THE-LOOP<br>최종 승인 후 게시 · 비공개 기본값</span><span id="layout-label"></span></div></aside><main class="main"><header class="top"><div class="top-title"><div class="eyebrow">NEXUS / CREATOR INTELLIGENCE</div><h1 id="heading">Global Intelligence</h1><div class="subline"><span id="workspace-name"></span><span class="top-sync" id="sync-badge" data-state="idle" role="status" aria-live="polite" title="데이터 동기화 상태"><i aria-hidden="true"></i><span class="top-sync-label">동기화</span><span class="top-sync-time" data-sync-time>대기</span></span></div></div><nav class="top-modes" aria-label="핵심 메뉴">${menuGroups.map((g,i)=>'<button type="button" data-goto="'+g[3]+'"'+(i===0?' class="is-active"':'')+'>'+g[2]+'</button>').join('')}</nav><div class="user-actions"><select id="workspace-choice" class="top-workspace" aria-label="워크스페이스 선택" title="워크스페이스 선택"></select><button class="btn top-action" id="sample-toggle">샘플 데이터 미리보기</button><button class="btn top-action" id="refresh">새로고침</button><div class="theme-switcher" role="group" aria-label="테마 선택">${themeChoices.map(t=>'<button type="button" class="theme-choice" data-theme-choice="'+t[0]+'" aria-pressed="false" title="'+t[1]+' 테마"><i aria-hidden="true"></i><span>'+t[1]+'</span></button>').join('')}</div><span class="user">${esc(session.user.email||'인증 사용자')}</span><select id="header-layout" aria-label="빠른 레이아웃 전환" title="빠른 레이아웃 전환"><option value="intelligence">A · Intelligence · 왼쪽 사이드바</option><option value="creator">B · Creator · 상단 내비게이션</option><option value="global">C · Global Analytics · 컴팩트 아이콘 레일</option><option value="operations">D · Executive · 오른쪽 사이드바</option></select><select id="header-locale" class="header-theme-select" aria-label="UI language" title="UI language"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><button class="btn icon-btn" id="settings-shortcut" title="화면 설정" aria-label="화면 설정">⚙</button><button class="btn icon-btn" id="logout" title="로그아웃" aria-label="로그아웃">⏻</button><span class="avatar" aria-hidden="true">${esc((session.user.email||'N').trim().slice(0,1).toUpperCase())}</span></div></header><div class="notice" id="notice" role="status"></div><div class="flow-bridge" id="nexus-flow-bridge" data-flow-bridge hidden></div><div id="approval-preview-root"></div>
 <section class="view active" id="view-dashboard"><div class="view-head dashboard-toolbar"><div><h2>Global Intelligence</h2><p>전 세계 시장의 트렌드 흐름과 국가별 차이를 분석하고, 검증된 기회를 선택해 AI Content Studio로 연결합니다.</p></div><div class="toolbar"></div></div><div id="global-intelligence-root"><div class="empty">Global Intelligence Radar를 준비하고 있습니다.</div></div><div class="nexus-global-banner" id="nexus-global-banner"><div class="ngb-copy"><div class="ngb-kicker">NEXUS GLOBAL INTELLIGENCE NETWORK</div><h2>세상의 흐름을 읽고,<br>다음 기회를 먼저 포착합니다.</h2><p>실제 관측된 국가별 신호와 시장 간 공통 주제를 바탕으로 콘텐츠 기회를 발견하세요.</p><div class="ngb-stats"><div><b id="ngb-markets">—</b><small>관측 시장</small></div><div><b id="ngb-signals">—</b><small>실제 수집 신호</small></div><div><b id="ngb-sources">—</b><small>관측 출처</small></div></div><button class="btn primary" type="button" id="ngb-discover">글로벌 트렌드 탐색 →</button></div><div class="ngb-visual" aria-hidden="true"><svg viewBox="0 0 460 330"><defs><radialGradient id="ngbEarth"><stop offset="0" stop-color="#60a5fa" stop-opacity=".52"/><stop offset=".68" stop-color="#2563eb" stop-opacity=".2"/><stop offset="1" stop-color="#312e81" stop-opacity=".08"/></radialGradient><filter id="ngbBlur"><feGaussianBlur stdDeviation="12"/></filter></defs><circle cx="240" cy="160" r="118" fill="#38bdf8" opacity=".16" filter="url(#ngbBlur)"/><circle cx="240" cy="160" r="104" fill="url(#ngbEarth)" stroke="#67e8f9" stroke-opacity=".7"/><ellipse cx="240" cy="160" rx="104" ry="40" fill="none" stroke="#67e8f9" stroke-opacity=".38"/><ellipse cx="240" cy="160" rx="50" ry="104" fill="none" stroke="#67e8f9" stroke-opacity=".3"/><path d="M137 160h206M240 56v208M157 111q83 48 166 0M157 209q83-48 166 0" fill="none" stroke="#93c5fd" stroke-opacity=".28"/><path d="M185 102l24 8 9 18-12 12-6 24-18 2-13-25 5-24zM259 93l32 6 22 19-8 20-25 4-7 23-17-4-7-22-19-11 4-24zM257 178l25 6 11 20-18 24-17-8-9-21z" fill="#67e8f9" fill-opacity=".3" stroke="#a5f3fc" stroke-opacity=".45"/><g fill="#c4b5fd"><circle cx="319" cy="103" r="5"/><circle cx="173" cy="180" r="4"/><circle cx="269" cy="219" r="4"/></g><g fill="#67e8f9"><circle cx="205" cy="111" r="4"/><circle cx="293" cy="154" r="5"/><circle cx="154" cy="139" r="4"/></g><g stroke="#67e8f9" stroke-opacity=".55" stroke-dasharray="4 5"><path d="M240 160L319 103M240 160L173 180M240 160L269 219M240 160L154 139"/></g><circle cx="240" cy="160" r="7" fill="#e0f2fe"/></svg><span class="ngb-orbit-label">COUNTRY SIGNALS · MARKET INTELLIGENCE</span></div></div><div class="market-hero"><article class="card"><div class="view-head"><div><h2>Global Trend Intelligence</h2><p>국가별 Google Trends·News·Hacker News 신호 · 관측 이력이 없으면 성장률을 만들지 않습니다.</p></div><span class="pill" id="market-freshness">데이터 확인 중</span></div><div class="market-countries" id="market-countries"></div><div class="notice" id="market-operational-status" role="status"></div></article><article class="card"><h3>Hot Signals · 출처별 순위 신호 (국가 간 종합 순위 아님)</h3><div class="market-feed" id="market-hot-signals"><div class="empty">실제 트렌드 데이터를 불러오는 중입니다.</div></div></article></div><div class="global-analysis-grid"><article class="card"><h3>Global Market Coverage · 글로벌 빅데이터 관측 범위</h3><div class="global-kpis" id="global-market-kpis"><div class="global-kpi"><b>—</b><small>관측 시장</small></div></div><p class="muted" id="global-coverage-note">실제 수집 결과를 확인 중입니다.</p><details class="coverage-details" open><summary>국가·시장별 수집 상태 전체 보기</summary><div class="coverage-list" id="country-coverage-list"></div></details></article><article class="card"><h3>Cross-market Signals · 국가 간 공통 트렌드</h3><p class="muted">동일 주제가 여러 시장에서 함께 관측된 경우만 표시합니다. 국가별 원천 순위를 임의로 합산하지 않습니다.</p><div class="list" id="cross-market-topics"><div class="empty">분석 데이터를 불러오는 중입니다.</div></div></article><article class="card"><h3>Category Intelligence · 콘텐츠 카테고리 관심도</h3><p class="muted">실제 수집된 트렌드를 NEXUS 콘텐츠 카테고리로 묶어 시장 수·출처 수와 함께 보여줍니다.</p><div class="list" id="category-breakdown"><div class="empty">카테고리 분석을 불러오는 중입니다.</div></div></article><article class="card"><h3>Global Trend Timeline · 글로벌 관측 추이</h3><p class="muted">저장된 관측 이력의 일별 신호량과 시장 수입니다. 인기도 점수로 환산하지 않습니다.</p><div class="bar-list" id="global-trend-timeline"></div></article><article class="card"><h3>Country Comparison · 국가별 비교</h3><p class="muted">각 시장의 실제 관측 신호·출처·성장 비교 가능 건수를 나란히 비교합니다.</p><div class="list" id="country-market-comparison"></div></article></div><div class="grid" id="metrics"></div>
 <div class="two section" id="dashboard-main"><article class="card"><h3>Production Queue · 최근 제작 작업</h3><div class="list" id="recent-jobs"></div></article><article class="card"><h3>채널 현황</h3><div id="channel-summary"></div><div class="section"><h3>워크스페이스</h3><div id="workspace-info"></div></div></article></div><div class="two section"><article class="card"><h3>Channel Performance · 최근 28일</h3><div id="dashboard-analytics" class="list"></div></article><article class="card"><h3>Content Mix · 채널별 제작량</h3><div id="content-mix" class="bar-list"></div></article></div><div class="three section"><article class="card"><h3>실시간 제작 상태</h3><div id="ops-summary"></div></article><article class="card"><h3>빠른 작업</h3><div class="list"><button class="btn" data-goto="discovery">트렌드 탐색</button><button class="btn" data-goto="studio">새 콘텐츠 제작</button><button class="btn" data-goto="review">승인 대기 확인</button></div></article></div></section>
 <section class="view" id="view-discovery"><div class="view-head"><div><span class="view-kicker">NEXUS / TREND RADAR</span><h2>Country & Trend Discovery</h2><p>설정된 전체 국가·시장의 Google Trends·News 신호를 탐색하고, 국가별 차이와 공통 트렌드를 비교한 뒤 선택한 주제를 Studio로 전달합니다.</p></div><div class="view-head-actions"><button class="btn" id="refresh-trends">트렌드 새로고침</button></div></div><div class="market-filter"><select id="trend-region-filter" aria-label="국가 필터"><option value="ALL">전체 국가</option><option value="KR">대한민국</option><option value="US">미국</option><option value="JP">일본</option><option value="GB">영국</option></select><input id="trend-search" placeholder="트렌드 키워드 검색" aria-label="트렌드 검색"><select id="trend-source-filter" aria-label="데이터 소스"><option value="ALL">전체 데이터 소스</option></select><select id="trend-period-filter" aria-label="기간"><option value="daily">일간 수집</option><option value="weekly">주간 수집</option></select></div><div class="nx-summary" id="trend-summary" aria-live="polite"></div><p class="muted">기간은 저장된 수집 주기입니다. 실시간 공개 피드 대체 경로는 현재 시점 스냅샷만 제공하며, 비교 가능한 과거 관측이 쌓이기 전에는 성장률을 표시하지 않습니다.</p><div class="two"><article class="card"><h3>Trend Radar · 공개 트렌드</h3><div class="muted" id="trend-scan-status">공개 트렌드 소스 상태 확인 대기</div><div class="list" id="trends"></div></article><article class="card"><h3>내 제작 주제 큐</h3><form class="form" id="topic-form"><input id="saved-topic" placeholder="보관할 콘텐츠 주제" maxlength="300"><button class="btn primary">주제 저장</button></form><div class="list" id="topic-list"></div></article></div></section>
@@ -2778,7 +2896,7 @@ try{
  </form>
  <div class="muted">자동 생성은 PC의 로컬 NEXUS API(8503)와 Ollama를 사용합니다. 선택한 각 플랫폼에 정확히 하나의 활성 채널과 준비된 어댑터가 필요하며, 생성된 작업은 검수 대기 전 렌더 큐에 등록됩니다.</div>
  <div id="production-plan-result" class="section"><div class="empty">플랫폼을 입력하고 계산하면 일일 생산 목표와 배분을 표시합니다.</div></div>
-</div><article class="card studio-workspace-card"><div class="studio-workspace-heading"><div><span class="studio-workspace-kicker">EDITING WORKSPACE</span><h3>콘텐츠 편집 작업 공간</h3><p>대본과 장면을 편집하고, 스토리보드 미리보기와 음성·자막 설정을 확인한 뒤 제작 요청을 보냅니다.</p></div><span class="pill">SCRIPT · STORYBOARD · VOICE</span><span class="pill" id="studio-format-badge" data-studio-format-badge hidden></span></div><form id="create-form"><div class="form"><select id="channel" required></select><input id="topic" placeholder="트렌드 또는 콘텐츠 주제" maxlength="300" required><input id="target-locale" placeholder="대상 언어 (예: en-US, ja-JP)" maxlength="32" aria-label="플랫폼별 번역 대상 언어"></div><div class="studio-source-context" id="studio-source-context" hidden></div><div class="studio-editor"><div class="studio-editor-main"><div class="studio-field"><label for="studio-title">콘텐츠 제목</label><input id="studio-title" maxlength="200" placeholder="시청자의 관심을 끄는 제목"></div><div class="studio-field"><label for="studio-script">대본 편집기 · 저장 후 생성 작업에 전달</label><textarea id="studio-script" maxlength="12000" placeholder="Hook&#10;첫 2초에 시선을 끄는 문장&#10;&#10;Body&#10;핵심 정보와 근거&#10;&#10;Payoff&#10;마지막 메시지와 행동 유도"></textarea></div><div class="studio-field"><label for="studio-scenes">장면 구성 메모</label><textarea id="studio-scenes" class="studio-scenes" placeholder="장면 1 · 오프닝 / 화면 아이디어&#10;장면 2 · 핵심 설명 / 시각 자료&#10;장면 3 · 결론 / CTA"></textarea><div class="scene-timeline" id="studio-scene-timeline" aria-label="장면 순서 타임라인"></div>
+</div><article class="card studio-workspace-card"><div class="studio-workspace-heading"><div><span class="studio-workspace-kicker">EDITING WORKSPACE</span><h3>콘텐츠 편집 작업 공간</h3><p>대본과 장면을 편집하고, 스토리보드 미리보기와 음성·자막 설정을 확인한 뒤 제작 요청을 보냅니다.</p></div><span class="pill">SCRIPT · STORYBOARD · VOICE</span><span class="pill" id="studio-format-badge" data-studio-format-badge hidden></span></div><div id="studio-handoff-banner" class="studio-handoff-banner" data-studio-handoff-banner hidden></div><form id="create-form"><div class="form"><select id="channel" required></select><input id="topic" placeholder="트렌드 또는 콘텐츠 주제" maxlength="300" required><input id="target-locale" placeholder="대상 언어 (예: en-US, ja-JP)" maxlength="32" aria-label="플랫폼별 번역 대상 언어"></div><div class="studio-source-context" id="studio-source-context" hidden></div><div class="studio-editor"><div class="studio-editor-main"><div class="studio-field"><label for="studio-title">콘텐츠 제목</label><input id="studio-title" maxlength="200" placeholder="시청자의 관심을 끄는 제목"></div><div class="studio-field"><label for="studio-script">대본 편집기 · 저장 후 생성 작업에 전달</label><textarea id="studio-script" maxlength="12000" placeholder="Hook&#10;첫 2초에 시선을 끄는 문장&#10;&#10;Body&#10;핵심 정보와 근거&#10;&#10;Payoff&#10;마지막 메시지와 행동 유도"></textarea></div><div class="studio-field"><label for="studio-scenes">장면 구성 메모</label><textarea id="studio-scenes" class="studio-scenes" placeholder="장면 1 · 오프닝 / 화면 아이디어&#10;장면 2 · 핵심 설명 / 시각 자료&#10;장면 3 · 결론 / CTA"></textarea><div class="scene-timeline" id="studio-scene-timeline" aria-label="장면 순서 타임라인"></div>
 <div class="studio-stage-card">
  <div class="studio-stage-head"><b>LIVE STORYBOARD PREVIEW</b><span class="pill">9:16 · 렌더 전 초안</span></div>
  <div class="studio-stage">
@@ -2847,7 +2965,7 @@ try{
   </div>
  </div>
 </article><article class="card section" id="studio-timeline-panel"><div class="studio-workspace-heading"><div><span class="studio-workspace-kicker">REVISIONED STUDIO PROJECT</span><h3>타임라인 · 자막 큐 편집</h3><p>SRT/VTT 자막을 가져오고, 밀리초 단위로 구간을 편집해 프로젝트 버전으로 저장합니다.</p></div><span class="pill" id="studio-project-revision">프로젝트 미선택</span></div><div class="toolbar"><select id="studio-caption-track" aria-label="자막 언어 트랙"><option value="ko">한국어 자막 트랙</option><option value="en">English subtitle track</option><option value="ja">日本語字幕トラック</option></select><button class="btn" id="studio-caption-track-add" type="button" disabled>언어 트랙 추가</button><input id="studio-media-file" type="file" accept="video/mp4,image/png,image/jpeg,audio/mpeg,audio/wav" disabled><button class="btn" id="studio-media-upload" type="button" disabled>미디어 업로드 · 트랙 추가</button><button class="btn" id="studio-cue-add" type="button" disabled>자막 구간 추가</button><label class="btn" for="studio-subtitle-import">SRT/VTT 가져오기</label><input id="studio-subtitle-import" type="file" accept=".srt,.vtt" hidden disabled><label class="btn" for="studio-asr-file">로컬 WhisperX 자동 자막</label><input id="studio-asr-file" type="file" accept="video/mp4,video/webm,audio/mpeg,audio/wav,audio/mp4" hidden disabled><select id="studio-asr-model" aria-label="ASR 모델" disabled><option value="base">ASR Base</option><option value="small">ASR Small</option><option value="medium">ASR Medium</option></select><button class="btn" id="studio-asr-generate" type="button" disabled>자막 생성</button><button class="btn" id="studio-subtitle-export" type="button" disabled>SRT 내보내기</button><button class="btn" id="studio-subtitle-export-vtt" type="button" disabled>VTT 내보내기</button><button class="btn" id="studio-undo" type="button" disabled aria-label="실행 취소">실행 취소</button><button class="btn" id="studio-redo" type="button" disabled aria-label="다시 실행">다시 실행</button><button class="btn primary" id="studio-project-save" type="button" disabled>프로젝트 저장</button></div><div class="muted" id="studio-project-status" role="status">최근 프로젝트에서 타임라인 편집을 선택하세요.</div><div class="studio-timeline-scroll"><div id="studio-timeline-visual" class="studio-timeline-visual"><div class="muted">프로젝트를 불러오면 타임라인이 표시됩니다.</div></div></div><div id="studio-media-preview" class="section" aria-live="polite"></div><section class="section studio-media-bin"><div class="section-heading"><h4>미디어 보관함</h4><button class="btn" id="studio-media-bin-refresh" type="button" disabled>새로고침</button></div><input id="studio-media-bin-search" type="search" placeholder="미디어 유형 또는 ID 검색" aria-label="미디어 보관함 검색" disabled><div id="studio-media-bin-items" aria-live="polite"><p class="muted">프로젝트를 불러오면 업로드된 미디어가 표시됩니다.</p></div></section><div class="studio-cue-table-wrap"><h4>미디어 트랙 · 클립 이동 / 트림 / 분할</h4><table class="studio-cue-table"><thead><tr><th>트랙 / 클립</th><th>타임라인 시작(ms)</th><th>소스 시작(ms)</th><th>소스 종료(ms)</th><th>명령</th></tr></thead><tbody id="studio-media-track-rows"><tr><td colspan="5">미디어가 없습니다.</td></tr></tbody></table></div><div class="studio-cue-table-wrap"><table class="studio-cue-table"><thead><tr><th>시작(ms)</th><th>종료(ms)</th><th>자막 내용</th><th></th></tr></thead><tbody id="studio-cue-rows"><tr><td colspan="4">편집할 프로젝트가 없습니다.</td></tr></tbody></table></div></article><p class="muted">선택한 연결 플랫폼별 파생본을 생성합니다. 사람의 최종 검수·승인 전에는 게시되지 않습니다.</p></form></article><article class="card section"><h3>최근 프로젝트</h3><div id="studio-jobs" class="list"></div></article></section>
-<section class="view" id="view-review"><div class="view-head"><div><span class="view-kicker">NEXUS / APPROVAL CENTER</span><h2>Human Review & Approval</h2><p>최종 검수 후 권한이 있는 소유자·관리자만 승인할 수 있습니다. 승인 전에는 어떤 콘텐츠도 비공개 상태를 벗어나지 않습니다.</p></div><div class="view-head-actions"><span class="pill amber">사람의 최종 승인 필수</span></div></div><div class="nx-summary" id="review-summary" aria-live="polite"></div><div id="review-list" class="list"></div></section>
+<section class="view" id="view-review"><div class="view-head"><div><span class="view-kicker">NEXUS / APPROVAL CENTER</span><h2>Human Review & Approval</h2><p>최종 검수 후 권한이 있는 소유자·관리자만 승인할 수 있습니다. 승인 전에는 어떤 콘텐츠도 비공개 상태를 벗어나지 않습니다.</p></div><div class="view-head-actions"><span class="pill amber">사람의 최종 승인 필수</span></div></div><div class="nx-summary" id="review-summary" aria-live="polite"></div><div id="review-list" class="list"></div><div id="review-blog-section" class="section"><div class="view-head"><div><span class="view-kicker">BLOG APPROVAL · NAVER / TISTORY</span><h3>블로그 글 승인 대기</h3><p>외부 발행 전 제목·본문·이미지·제휴 링크·태그를 확인하고 승인·수정·반려하세요.</p></div><div class="view-head-actions"><span class="pill amber" id="review-blog-pending-count" data-review-blog-count>0건</span></div></div><div id="review-blog-queue" class="list" data-review-blog-queue></div></div></section>
 <section class="view" id="view-publishing"><div class="view-head"><div><span class="view-kicker">NEXUS / DISTRIBUTION</span><h2>Publishing & Distribution</h2><p>승인된 비공개 작업의 예약 시간을 관리합니다. 실제 자동 업로드는 아직 비활성화되어 있습니다.</p></div><div class="view-head-actions"><button class="btn" type="button" data-open-account-management>Settings에서 계정 관리</button></div></div><div class="grid" id="publishing-metrics"></div><div class="two section"><article class="card"><h3>연결된 게시 채널</h3><div id="publishing-channels" class="list"></div></article><article class="card"><h3>게시 정책</h3><div class="statline"><span>최종 승인</span><b>필수</b></div><div class="statline"><span>YouTube 업로드 기본값</span><b>비공개</b></div><div class="statline"><span>예약 실행</span><b class="pill amber">비활성</b></div><p class="muted">예약 생성은 승인된 비공개 작업만 허용합니다. 이 단계에서는 일정만 저장되며 YouTube 업로드나 자동 게시가 실행되지 않습니다.</p></article></div><article class="card section"><h3>승인 콘텐츠 예약</h3><form class="form" id="schedule-form"><select id="schedule-job" required><option value="">승인된 비공개 작업 선택</option></select><input id="schedule-at" type="datetime-local" required><button class="btn primary" id="schedule-submit">예약 저장</button></form><p class="muted">워크스페이스 소유자·관리자만 예약할 수 있습니다. 예약 시간은 현재 이후 365일 이내여야 합니다.</p><div id="schedule-list" class="list section"></div></article><article class="card section" id="tiktok-inbox-panel"><h3>TikTok Creator Inbox</h3><p class="muted">최종 승인된 TikTok 파생본을 검토한 뒤, 건별 명시적 동의로 크리에이터 인박스에 전달합니다. 공개 게시가 아니며 마지막 게시 단계는 TikTok 앱에서 직접 완료해야 합니다.</p><div id="tiktok-inbox-list" class="list"></div></article><article class="card section" id="publish-report-panel">
  <div class="view-head"><div><span class="view-kicker">DISTRIBUTION / REGISTRATION STATUS</span><h3>발행 등록 현황 (네이버·티스토리)</h3><p>집 PC 워처와 티스토리에서 보고된 임시저장·발행·실패 상태를 채널별로 표시합니다.</p></div><span class="pill" id="publish-report-state">보고 대기</span></div>
  <div id="publish-report-list"><div class="empty">아직 등록 상태 보고가 없습니다.</div></div>
@@ -2899,7 +3017,7 @@ const localAgentApi=async(path,opts={})=>{
 let noticeTimer=0;
 const say=(m,isErr=false)=>{const node=$('notice');if(!node)return;node.textContent=m;node.classList.toggle('error',isErr);node.classList.add('is-visible');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>node.classList.remove('is-visible'),isErr?9000:6000)};
 /* One compact badge carries the sync state that used to take a full row above every screen. */
-document.addEventListener('nexus:studio-draft',event=>{const detail=event.detail||{};const topic=String(detail.topic||'').trim();if(!topic)return;const platform=String(detail.platform||'').trim();const evidence=String(detail.evidence||'').trim();const isBlog=String(detail.format||'').trim()==='blog';try{const regionLabel=String(detail.region||'KR').trim()||'KR';const topicTag=topic.replace(/[^\p{L}\p{N}]+/gu,'').slice(0,18)||'trend';const blogScript='제목\n'+topic+' — '+regionLabel+' 검색·쇼핑 트렌드 글감\n\n도입\n왜 지금 찾는지 독자 질문으로 시작합니다.\n\n본문\n① 추천 기준 ② 가격·후기 비교 ③ 구매 전 체크리스트\n\n마무리\n핵심 요약과 함께 저장할 포인트를 정리합니다.'+(evidence?'\n\nEvidence\n'+evidence:'');const blogScenes='개요 · 도입 / '+topic+'를 찾는 이유\n본문 1 · 추천 기준·비교표 / 스크린샷\n본문 2 · 가격·후기·체크리스트 / 이미지\n마무리 · 요약 + 저장 유도 / CTA';const videoScript='[후킹 · 0~2초]\n'+regionLabel+'에서 지금 막 포착된 "'+topic+'", 첫 컷에 궁금증을 남기세요.\n\n[장면 1 · 0~3초 | 후킹 컷]\n화면: '+topic+' 핵심 장면 클로즈업 + 큼직한 자막\n자막: "지금 '+regionLabel+'에서 이게 난리 났어요"\n\n[장면 2 · 3~9초 | 핵심 포인트]\n화면: '+platform+'에서 포착된 반응·장면 2~3컷 빠른 컷 편집\n자막: "포인트 1 · 포인트 2 · 포인트 3"\n\n[장면 3 · 9~15초 | 전개·반전]\n화면: 실제 사례·비교 컷 또는 리액션\n자막: "이유는 이거였습니다"\n\n[장면 4 · 15~20초 | 마무리 CTA]\n화면: 결과 화면 + 댓글 유도 오버레이\n자막: "여러분은 어떻게 생각하세요? 댓글로 알려주세요"\n\n[캡션 · 해시태그]\n#'+topicTag+' #'+regionLabel+' #숏폼트렌드 #'+platform+(evidence?'\n\n[근거] '+evidence:'');const videoScenes='장면 1 · 0~3초 후킹 / '+topic+' 클로즈업 + 큰 자막\n장면 2 · 3~9초 핵심 포인트 / '+platform+' 반응 컷 2~3개\n장면 3 · 9~15초 사례·반전 / 비교 컷\n장면 4 · 15~20초 CTA / 결과 화면 + 댓글 유도';const topicInput=$('topic');if(topicInput)topicInput.value=topic;const titleInput=$('studio-title');if(titleInput&&!titleInput.value.trim())titleInput.value=topic+(isBlog?' 정리':' 숏폼');const scriptInput=$('studio-script');const scenesInput=$('studio-scenes');const canReplace=node=>!node||!node.value.trim()||node.dataset.autoDraft==='true';if(canReplace(scriptInput)){scriptInput.value=isBlog?blogScript:videoScript;scriptInput.dataset.autoDraft='true'}if(canReplace(scenesInput)){scenesInput.value=isBlog?blogScenes:videoScenes;scenesInput.dataset.autoDraft='true'}const studioView=$('view-studio');if(studioView)studioView.dataset.studioFormat=isBlog?'blog':'video';const formatBadge=document.querySelector('[data-studio-format-badge]');if(formatBadge){formatBadge.hidden=false;formatBadge.textContent=isBlog?'📝 블로그 글감':'🎬 숏폼 영상';formatBadge.dataset.format=isBlog?'blog':'video'}if(!isBlog&&platform){const want=/tiktok/i.test(platform)?'tiktok':/instagram/i.test(platform)?'instagram':/youtube|shorts/i.test(platform)?'youtube':'';if(want)document.querySelectorAll('[data-target-platform]').forEach(cb=>{if(cb.dataset.targetPlatform===want&&!cb.disabled)cb.checked=true})}go('studio');say(isBlog?('“'+topic+'”을(를) 네이버·티스토리 블로그 글감으로 스튜디오에 불러왔습니다.'):(platform?platform+' 숏폼 트렌드 “'+topic+'”을(를) 숏폼 영상 대본·장면 컷 포맷으로 스튜디오에 불러왔습니다.':'트렌드 “'+topic+'”을(를) 숏폼 영상 포맷으로 스튜디오에 불러왔습니다.'))}catch(error){}});
+document.addEventListener('nexus:studio-draft',event=>{const detail=event.detail||{};const topic=String(detail.topic||'').trim();if(!topic)return;const platform=String(detail.platform||'').trim();const evidence=String(detail.evidence||'').trim();const isBlog=String(detail.format||'').trim()==='blog';try{const regionLabel=String(detail.region||'KR').trim()||'KR';const topicTag=topic.replace(/[^\p{L}\p{N}]+/gu,'').slice(0,18)||'trend';const blogScript='제목\n'+topic+' — '+regionLabel+' 검색·쇼핑 트렌드 글감\n\n도입\n왜 지금 찾는지 독자 질문으로 시작합니다.\n\n본문\n① 추천 기준 ② 가격·후기 비교 ③ 구매 전 체크리스트\n\n마무리\n핵심 요약과 함께 저장할 포인트를 정리합니다.'+(evidence?'\n\nEvidence\n'+evidence:'');const blogScenes='개요 · 도입 / '+topic+'를 찾는 이유\n본문 1 · 추천 기준·비교표 / 스크린샷\n본문 2 · 가격·후기·체크리스트 / 이미지\n마무리 · 요약 + 저장 유도 / CTA';const videoScript='[후킹 · 0~2초]\n'+regionLabel+'에서 지금 막 포착된 "'+topic+'", 첫 컷에 궁금증을 남기세요.\n\n[장면 1 · 0~3초 | 후킹 컷]\n화면: '+topic+' 핵심 장면 클로즈업 + 큼직한 자막\n자막: "지금 '+regionLabel+'에서 이게 난리 났어요"\n\n[장면 2 · 3~9초 | 핵심 포인트]\n화면: '+platform+'에서 포착된 반응·장면 2~3컷 빠른 컷 편집\n자막: "포인트 1 · 포인트 2 · 포인트 3"\n\n[장면 3 · 9~15초 | 전개·반전]\n화면: 실제 사례·비교 컷 또는 리액션\n자막: "이유는 이거였습니다"\n\n[장면 4 · 15~20초 | 마무리 CTA]\n화면: 결과 화면 + 댓글 유도 오버레이\n자막: "여러분은 어떻게 생각하세요? 댓글로 알려주세요"\n\n[캡션 · 해시태그]\n#'+topicTag+' #'+regionLabel+' #숏폼트렌드 #'+platform+(evidence?'\n\n[근거] '+evidence:'');const videoScenes='장면 1 · 0~3초 후킹 / '+topic+' 클로즈업 + 큰 자막\n장면 2 · 3~9초 핵심 포인트 / '+platform+' 반응 컷 2~3개\n장면 3 · 9~15초 사례·반전 / 비교 컷\n장면 4 · 15~20초 CTA / 결과 화면 + 댓글 유도';const topicInput=$('topic');if(topicInput)topicInput.value=topic;const titleInput=$('studio-title');if(titleInput&&!titleInput.value.trim())titleInput.value=topic+(isBlog?' 정리':' 숏폼');const scriptInput=$('studio-script');const scenesInput=$('studio-scenes');const canReplace=node=>!node||!node.value.trim()||node.dataset.autoDraft==='true';if(canReplace(scriptInput)){scriptInput.value=isBlog?blogScript:videoScript;scriptInput.dataset.autoDraft='true'}if(canReplace(scenesInput)){scenesInput.value=isBlog?blogScenes:videoScenes;scenesInput.dataset.autoDraft='true'}const studioView=$('view-studio');if(studioView)studioView.dataset.studioFormat=isBlog?'blog':'video';const formatBadge=document.querySelector('[data-studio-format-badge]');if(formatBadge){formatBadge.hidden=false;formatBadge.textContent=isBlog?'📝 블로그 글감':'🎬 숏폼 영상';formatBadge.dataset.format=isBlog?'blog':'video'}if(!isBlog&&platform){const want=/tiktok/i.test(platform)?'tiktok':/instagram/i.test(platform)?'instagram':/youtube|shorts/i.test(platform)?'youtube':'';if(want)document.querySelectorAll('[data-target-platform]').forEach(cb=>{if(cb.dataset.targetPlatform===want&&!cb.disabled)cb.checked=true})}setStudioHandoff({topic,platform,format:isBlog?'blog':'video'});go('studio');say(isBlog?('“'+topic+'”을(를) 네이버·티스토리 블로그 글감으로 스튜디오에 불러왔습니다.'):(platform?platform+' 숏폼 트렌드 “'+topic+'”을(를) 숏폼 영상 대본·장면 컷 포맷으로 스튜디오에 불러왔습니다.':'트렌드 “'+topic+'”을(를) 숏폼 영상 포맷으로 스튜디오에 불러왔습니다.'))}catch(error){}});
 
 /* Batch hand-off from the dashboard: every checked trend becomes one entry in the
    workspace production topic queue, then the studio opens for the first one. */
@@ -2925,6 +3043,7 @@ document.addEventListener('nexus:studio-queue',async event=>{
   $('topic').value=first.topic;
   if($('studio-title')&&!$('studio-title').value.trim())$('studio-title').value=first.topic+' 정리';
   await load({silent:true}).catch(()=>null);
+  setStudioHandoff({topic:first.topic,format:'queue',platform:''});
   go('studio');
  }
  say(failed.length?`${saved.length}건을 제작 주제 큐에 저장했고 ${failed.length}건은 저장하지 못했습니다.`:`선택한 ${saved.length}건을 제작 주제 큐에 저장했습니다.`,failed.length>0);
@@ -2932,7 +3051,7 @@ document.addEventListener('nexus:studio-queue',async event=>{
 document.addEventListener('nexus:intelligence-sync',event=>{const detail=event.detail||{};if(detail.text)setSyncBadge(detail.text,detail.state==='warn'?'warn':detail.state==='error'?'error':'ok')});
 const setSyncBadge=(text,state='ok')=>{const node=$('sync-badge');if(!node)return;const label=node.querySelector('.top-sync-label');if(label)label.textContent=state==='error'?'동기화 실패':state==='warn'?'동기화 중…':'Live';const time=node.querySelector('[data-sync-time]');if(time)time.textContent=/^동기화(\s*(중…?|지연|실패))?$/.test(String(text||''))?'':String(text||'').replace(/^동기화\s*/,'');node.dataset.state=state;node.title=(state==='error'?'동기화 실패':state==='warn'?'일부 영역 동기화 지연':'데이터 동기화 완료')+' · '+text};
 applySidebarCollapsed(sidebarCollapsed);
-function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Global Intelligence',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name;if(name==='settings'){syncSettings();void loadSocialAccounts()}if(name==='operations'||name==='review'){void loadApprovalGovernance()}const main=document.querySelector('.main');if(main)main.scrollTo({top:0,behavior:'auto'});document.documentElement.scrollTo({top:0,behavior:'auto'});window.scrollTo({top:0,behavior:'auto'});const modeGroup={dashboard:'dashboard',discovery:'dashboard',studio:'studio',review:'review',publishing:'review',analytics:'analytics',operations:'settings',settings:'settings'};document.querySelectorAll('.top-modes button').forEach(b=>b.classList.toggle('is-active',b.dataset.goto===modeGroup[name]));const activeGroup=viewGroup[name]||name;document.querySelectorAll('[data-menu]').forEach(b=>{const on=b.dataset.menu===activeGroup;b.classList.toggle('is-group-active',on);if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('.nav-sub .nav-sub-item').forEach(b=>b.classList.toggle('is-active',b.dataset.view===name));document.querySelectorAll('.view-tab').forEach(b=>{const on=b.dataset.goto===name;b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on))});}
+function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Global Intelligence',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name;if(name==='settings'){syncSettings();void loadSocialAccounts()}if(name==='operations'||name==='review'){void loadApprovalGovernance()}const main=document.querySelector('.main');if(main)main.scrollTo({top:0,behavior:'auto'});document.documentElement.scrollTo({top:0,behavior:'auto'});window.scrollTo({top:0,behavior:'auto'});const modeGroup={dashboard:'dashboard',discovery:'dashboard',studio:'studio',review:'review',publishing:'review',analytics:'analytics',operations:'settings',settings:'settings'};document.querySelectorAll('.top-modes button').forEach(b=>b.classList.toggle('is-active',b.dataset.goto===modeGroup[name]));const activeGroup=viewGroup[name]||name;document.querySelectorAll('[data-menu]').forEach(b=>{const on=b.dataset.menu===activeGroup;b.classList.toggle('is-group-active',on);if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('.nav-sub .nav-sub-item').forEach(b=>b.classList.toggle('is-active',b.dataset.view===name));document.querySelectorAll('.view-tab').forEach(b=>{const on=b.dataset.goto===name;b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on))});renderWorkflowBridge();if(name==='review'||name==='publishing'){void loadReviewBlogQueue()}}
 /* Delegated navigation: theme chips, the five core menus, sub screens and view tabs
    are all handled from one listener so markup added later needs no rebinding. */
 document.addEventListener('click',event=>{
@@ -2963,10 +3082,11 @@ function render(){
  $('studio-jobs').innerHTML=jobs.map(jobHtml).join('')||empty('새 제작 요청을 등록하면 여기에 표시됩니다.');
  const pending=jobs.filter(j=>j.approval_status==='pending'&&j.stage==='review_pending');
  const rejected=jobs.filter(j=>j.approval_status==='rejected'&&j.stage==='cancelled');
- const pendingCards=pending.map(j=>{const canReview=approvalCanReview&&!(approvalPreventSelf&&j.created_by===verify.user.user_id);const reviewChannel=channels.find(c=>c.channel_id===j.channel_id);return '<article class="card approval-card"><div class="approval-head"><div class="approval-head-copy"><span class="approval-overline">FINAL REVIEW · QUEUE</span><b>'+esc(j.title||j.topic||'제목 미정')+'</b><p class="muted">'+esc(j.stage)+' · 최종 승인 대기'+(approvalPreventSelf&&j.created_by===verify.user.user_id?' · 요청자 본인 승인 금지':'')+'</p></div><span class="pill amber">최종 승인 대기</span></div><div class="approval-facts">'+(j.created_at?'<span class="approval-fact">'+esc(new Date(j.created_at).toLocaleString('ko-KR'))+'</span>':'')+(reviewChannel?'<span class="approval-fact">'+esc(reviewChannel.display_name||reviewChannel.platform)+'</span>':'')+'<span class="approval-fact is-ok">사람의 최종 승인</span><span class="approval-fact is-ok">비공개 업로드 기본값</span><span class="approval-fact">파생본 동기화 확인</span></div><div class="approval-actions"><button class="btn" data-preview="'+esc(j.job_id)+'">원본 미리보기</button><button class="btn" data-platform-variants="'+esc(j.job_id)+'">플랫폼별 파생본</button><span class="spacer"></span><button class="btn danger" data-reject="'+esc(j.job_id)+'" '+(canReview?'':'disabled')+'>반려</button><button class="btn primary" data-approve="'+esc(j.job_id)+'" '+(canReview?'':'disabled')+'>최종 승인</button></div><div class="approval-preview"><div id="preview-'+esc(j.job_id)+'"></div><div id="variants-'+esc(j.job_id)+'" class="list"></div></div></article>'}).join('');
+ const pendingCards=pending.map(j=>{const canReview=approvalCanReview&&!(approvalPreventSelf&&j.created_by===verify.user.user_id);const reviewChannel=channels.find(c=>c.channel_id===j.channel_id);return '<article class="card approval-card"><div class="approval-head"><div class="approval-head-copy"><span class="approval-overline">FINAL REVIEW · QUEUE</span><b>'+esc(j.title||j.topic||'제목 미정')+'</b><p class="muted">'+esc(j.stage)+' · 최종 승인 대기'+(approvalPreventSelf&&j.created_by===verify.user.user_id?' · 요청자 본인 승인 금지':'')+'</p></div><span class="pill amber">최종 승인 대기</span></div><div class="approval-facts">'+(j.created_at?'<span class="approval-fact">'+esc(new Date(j.created_at).toLocaleString('ko-KR'))+'</span>':'')+(reviewChannel?'<span class="approval-fact">'+esc(reviewChannel.display_name||reviewChannel.platform)+'</span>':'')+'<span class="approval-fact is-ok">사람의 최종 승인</span><span class="approval-fact is-ok">비공개 업로드 기본값</span><span class="approval-fact">파생본 동기화 확인</span></div><div class="approval-actions"><button class="btn primary" data-approval-preview="'+esc(j.job_id)+'">승인 전 미리보기</button><button class="btn" data-preview="'+esc(j.job_id)+'">원본 미리보기</button><button class="btn" data-platform-variants="'+esc(j.job_id)+'">플랫폼별 파생본</button><span class="spacer"></span><button class="btn danger" data-reject="'+esc(j.job_id)+'" '+(canReview?'':'disabled')+'>반려</button><button class="btn primary" data-approve="'+esc(j.job_id)+'" '+(canReview?'':'disabled')+'>최종 승인</button></div><div class="approval-preview"><div id="preview-'+esc(j.job_id)+'"></div><div id="variants-'+esc(j.job_id)+'" class="list"></div></div></article>'}).join('');
  const rejectedCards=rejected.map(j=>'<article class="card"><div class="item-main"><b>'+esc(j.title||j.topic||'제목 미정')+'</b><p class="muted">반려됨 · 원본은 보존됩니다. 수정하면 새 제작 작업으로 다시 렌더링하고 QA를 거칩니다.</p></div><div class="form"><label>수정 주제<input data-revision-topic="'+esc(j.job_id)+'" maxlength="300" value="'+esc(j.topic||'')+'"></label><label>수정 제목<input data-revision-title="'+esc(j.job_id)+'" maxlength="200" value="'+esc(j.title||'')+'"></label><label>수정 대본<textarea data-revision-script="'+esc(j.job_id)+'" maxlength="12000" rows="5">'+esc(j.script||'')+'</textarea></label><button class="btn primary" type="button" data-revise-job="'+esc(j.job_id)+'">수정 후 재검수 요청</button></div></article>').join('');
  const reviewSummary=$('review-summary');if(reviewSummary){const reviewRows=[[pending.length,'최종 검수 대기','amber'],[rejected.length,'반려 콘텐츠 · 수정 후 재검수','rose'],[trendApprovalPending,'트렌드 1차 승인 대기','']];reviewSummary.innerHTML=reviewRows.map(r=>'<div class="nx-chip '+r[2]+'"><b>'+r[0]+'</b><span>'+esc(r[1])+'</span></div>').join('')}
  $('review-list').innerHTML=(pendingCards||'')+(rejectedCards?'<div class="section"><h3>반려 콘텐츠 · 수정 후 재검수</h3><p class="muted">반려된 작업은 승인 상태를 되돌리지 않습니다. 수정본은 별도 작업으로 생성되어 렌더·QA를 다시 통과해야 합니다.</p>'+rejectedCards+'</div>':'')||empty('현재 검토할 콘텐츠가 없습니다.');
+ renderWorkflowBridge();void loadReviewBlogQueue();
  const jobChannels=channels.filter(c=>c.connection_mode!=='manual'&&c.selectable_for_jobs!==false);
  $('channel').innerHTML=jobChannels.map(c=>'<option value="'+esc(c.channel_id)+'">'+esc(c.display_name||c.platform)+'</option>').join('')||'<option value="">먼저 채널을 연결하세요</option>';
   const activeTargets=new Map();jobChannels.filter(ch=>ch.is_active).forEach(ch=>{if(!activeTargets.has(ch.platform))activeTargets.set(ch.platform,[]);activeTargets.get(ch.platform).push(ch)});
@@ -3298,7 +3418,7 @@ function renderMarketIntelligence(){
  $('market-hot-signals').innerHTML=hot.map(t=>'<div class="item"><div class="item-main"><b>'+esc(t.topic)+'</b><div class="meta">'+esc([nameMap[t.region]||t.region,t.source_name,'출처 내 순위 '+(t.source_rank||t.rank_no||'—')+(t.source_rank_percentile!=null?' · 출처 내 상대순위 '+t.source_rank_percentile+'/100':'')].filter(Boolean).join(' · '))+'</div>'+trendSparkline(t)+'</div>'+(t.source_url?'<a class="btn" href="'+esc(t.source_url)+'" target="_blank" rel="noopener noreferrer">출처</a>':'')+'</div>').join('')||empty('현재 확인 가능한 트렌드 신호가 없습니다. 실제 데이터를 임의로 채우지 않습니다.');
  document.querySelectorAll('[data-market-region]').forEach(b=>b.onclick=()=>{$('trend-region-filter').value=b.dataset.marketRegion;renderTrends();go('discovery')});
 }
-function renderStudioTrendContext(){const node=$('studio-source-context');if(!node)return;if(!selectedTrendContext){node.hidden=true;node.innerHTML='';return}const ctx=selectedTrendContext;node.hidden=false;node.innerHTML='<div><b>DISCOVERY SOURCE CONTEXT</b><div class="meta">'+esc(ctx.region||'GLOBAL')+(ctx.category?' · '+esc(ctx.category):'')+' · '+esc(ctx.source_name||'출처 미상')+(ctx.source_score_label?' · '+esc(ctx.source_score_label):'')+(ctx.source_score!=null?' · '+esc(ctx.source_score):'')+(ctx.source_rank!=null?' · 출처 순위 '+esc(ctx.source_rank):'')+(ctx.observed_at?' · '+esc(ctx.observed_at):'')+'</div>'+(ctx.source_url&&ctx.source_url.startsWith('https://')?'<a href="'+esc(ctx.source_url)+'" target="_blank" rel="noopener noreferrer">원본 출처 열기</a>':'')+'</div><button class="btn" id="clear-studio-source" type="button">출처 연결 해제</button>';const clear=$('clear-studio-source');if(clear)clear.onclick=()=>{selectedTrendContext=null;renderStudioTrendContext();say('Studio 브리프에서 Discovery 출처 연결을 해제했습니다.')};window.__nexusNle?.syncSource?.();}
+function renderStudioTrendContext(){const node=$('studio-source-context');if(!node)return;if(!selectedTrendContext){node.hidden=true;node.innerHTML='';return}const ctx=selectedTrendContext;const topic=($('topic')?.value||'').trim()||($('studio-title')?.value||'').trim();node.hidden=false;node.innerHTML='<div><div class="studio-handoff-head"><span class="flow-pill">01 인텔리전스 → 02 스튜디오 연결됨</span><b>인텔리전스에서 보낸 트렌드</b></div><b class="studio-handoff-topic" data-studio-handoff-topic>“'+esc(topic||'트렌드')+'”</b><div class="meta">'+esc(ctx.region||'GLOBAL')+(ctx.category?' · '+esc(ctx.category):'')+' · '+esc(ctx.source_name||'출처 미상')+(ctx.source_score_label?' · '+esc(ctx.source_score_label):'')+(ctx.source_score!=null?' · '+esc(ctx.source_score):'')+(ctx.source_rank!=null?' · 출처 순위 '+esc(ctx.source_rank):'')+(ctx.observed_at?' · '+esc(ctx.observed_at):'')+'</div>'+(ctx.source_url&&ctx.source_url.startsWith('https://')?'<a href="'+esc(ctx.source_url)+'" target="_blank" rel="noopener noreferrer">원본 출처 열기</a>':'')+'</div><div class="studio-handoff-actions"><button class="btn" id="studio-back-to-intelligence" type="button">← 인텔리전스로 돌아가기</button><button class="btn" id="clear-studio-source" type="button">출처 연결 해제</button></div>';const clear=$('clear-studio-source');if(clear)clear.onclick=()=>{selectedTrendContext=null;renderStudioTrendContext();say('Studio 브리프에서 Discovery 출처 연결을 해제했습니다.')};const back=$('studio-back-to-intelligence');if(back)back.onclick=()=>go('dashboard');window.__nexusNle?.syncSource?.();}
 function trendSparkline(item){const points=(item.history||[]).filter(point=>point.source_score!=null).slice(-7);if(points.length<2)return '';const max=Math.max(1,...points.map(point=>Number(point.source_score)||0));return '<div class="trend-spark" aria-label="동일 출처 점수 이력">'+points.map(point=>'<i style="height:'+Math.max(3,Math.round((Number(point.source_score)||0)/max*27))+'px" title="'+esc(point.observed_at||'')+' · '+esc(point.source_score)+'"></i>').join('')+'<small>'+points.length+'회 관측</small></div>'}
 /* Growth % is shown only when the provider exposes a measured metric series (e.g.
    YouTube public video views). Google Trends RSS approximate traffic and curated
@@ -3526,6 +3646,7 @@ async function loadGlobalIntelligence(forceRefresh){
        observed_at:trend.observed_at||null
       };
       renderStudioTrendContext();
+      setStudioHandoff({topic:trend.topic,format:'video',platform:''});
       go('studio');
       $('studio-script').focus();
       say('1차 승인된 글로벌 트렌드를 AI Content Studio 제작 브리프에 연결했습니다. 채널과 제작 내용을 확인한 뒤 시작하세요.');
@@ -3688,7 +3809,7 @@ $('studio-subtitle-import').onchange=async e=>{const file=e.target.files?.[0];if
 $('studio-subtitle-export-vtt').onclick=()=>{if(!activeStudioProject)return;const cues=studioCueRowsForExport(),content=window.NEXUS_STUDIO_CUE_STATE?.formatSubtitles?window.NEXUS_STUDIO_CUE_STATE.formatSubtitles(cues,'vtt'):'',url=URL.createObjectURL(new Blob([content],{type:'text/vtt;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='nexus-subtitles.vtt';a.click();URL.revokeObjectURL(url)};
 $('studio-subtitle-export').onclick=()=>{if(!activeStudioProject)return;const cues=studioCueRowsForExport(),content=window.NEXUS_STUDIO_CUE_STATE?.formatSubtitles?window.NEXUS_STUDIO_CUE_STATE.formatSubtitles(cues,'srt'):'',url=URL.createObjectURL(new Blob([content],{type:'application/x-subrip;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='nexus-subtitles.srt';a.click();URL.revokeObjectURL(url)};
 $('studio-jobs').addEventListener('click',e=>{const b=e.target.closest('[data-studio-project]');if(b)loadStudioProject(b.dataset.studioProject,b.dataset.studioStage)});
-$('create-form').onsubmit=async e=>{e.preventDefault();const topic=$('topic').value.trim(),title=$('studio-title').value.trim(),draftScript=$('studio-script').value.trim(),script=draftScript,channel_id=$('channel').value,platform_ids=[...document.querySelectorAll('[data-target-platform]:checked')].map(node=>node.dataset.targetPlatform),locale=$('target-locale').value.trim(),platform_locales=locale?Object.fromEntries(platform_ids.map(platform_id=>[platform_id,locale])):{};if(!topic||!channel_id){say('게시 채널을 먼저 연결하고 주제를 입력하세요.',true);return}if(!platform_ids.length){say('파생 제작 플랫폼을 하나 이상 선택하세요.',true);return}const studio_settings={voice_profile:$('studio-voice').value,voice_rate:Number($('studio-voice-rate').value),voice_pitch:Number($('studio-voice-pitch').value),caption_style:$('studio-caption').value,caption_language:$('studio-caption-language').value,scene_plan:$('studio-scenes').value.split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,8),...(selectedTrendContext?{trend_context:selectedTrendContext}:{})},payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings},fingerprint=JSON.stringify(payload);if(!pendingCreateRequestKey||pendingCreateFingerprint!==fingerprint){pendingCreateRequestKey=crypto.randomUUID();pendingCreateFingerprint=fingerprint}try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,idempotency_key:pendingCreateRequestKey})});pendingCreateRequestKey=null;pendingCreateFingerprint=null;if(result.job?.job_id)await loadStudioProject(result.job.job_id,result.job.stage);$('topic').value='';$('studio-title').value='';$('studio-script').value='';$('studio-scenes').value='';$('target-locale').value='';selectedTrendContext=null;renderStudioTrendContext();say(result.idempotent_replay?'기존 제작 요청을 확인했습니다. 중복 작업은 생성되지 않았습니다.':'대본과 제작 브리프를 포함한 작업 요청을 등록했습니다.');await load()}catch(err){say(err.message,true)}};
+$('create-form').onsubmit=async e=>{e.preventDefault();const topic=$('topic').value.trim(),title=$('studio-title').value.trim(),draftScript=$('studio-script').value.trim(),script=draftScript,channel_id=$('channel').value,platform_ids=[...document.querySelectorAll('[data-target-platform]:checked')].map(node=>node.dataset.targetPlatform),locale=$('target-locale').value.trim(),platform_locales=locale?Object.fromEntries(platform_ids.map(platform_id=>[platform_id,locale])):{};if(!topic||!channel_id){say('게시 채널을 먼저 연결하고 주제를 입력하세요.',true);return}if(!platform_ids.length){say('파생 제작 플랫폼을 하나 이상 선택하세요.',true);return}const studio_settings={voice_profile:$('studio-voice').value,voice_rate:Number($('studio-voice-rate').value),voice_pitch:Number($('studio-voice-pitch').value),caption_style:$('studio-caption').value,caption_language:$('studio-caption-language').value,scene_plan:$('studio-scenes').value.split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,8),...(selectedTrendContext?{trend_context:selectedTrendContext}:{})},payload={channel_id,topic,title,script,platform_ids,platform_locales,studio_settings},fingerprint=JSON.stringify(payload);if(!pendingCreateRequestKey||pendingCreateFingerprint!==fingerprint){pendingCreateRequestKey=crypto.randomUUID();pendingCreateFingerprint=fingerprint}try{const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,idempotency_key:pendingCreateRequestKey})});pendingCreateRequestKey=null;pendingCreateFingerprint=null;if(result.job?.job_id)await loadStudioProject(result.job.job_id,result.job.stage);$('topic').value='';$('studio-title').value='';$('studio-script').value='';$('studio-scenes').value='';$('target-locale').value='';selectedTrendContext=null;renderStudioTrendContext();const submittedTitle=title||topic;if(studioHandoff)studioHandoff={...studioHandoff,topic,title:submittedTitle,message:'승인 · 배포 화면에서 작성물을 미리 본 뒤 승인하세요.'};workflowState={...workflowState,stage:'submitted',topic,title:submittedTitle,jobId:result.job?.job_id||'',format:studioHandoff?.format||workflowState.format||'video'};persistWorkflowState();renderStudioHandoffBanner();renderWorkflowBridge();say((result.idempotent_replay?'기존 제작 요청을 확인했습니다. 중복 작업은 생성되지 않았습니다.':'대본과 제작 브리프를 포함한 작업 요청을 등록했습니다.')+' 승인 · 배포 화면에서 작성물을 미리 본 뒤 승인하세요.');await load({silent:true})}catch(err){say(err.message,true)}};
 $('topic-form').onsubmit=async e=>{e.preventDefault();if(samplePreview){say('DEMO 샘플 미리보기에서는 주제 저장이 비활성화됩니다.');return}const topic=$('saved-topic').value.trim();if(!topic)return;try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/topic-queue',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({topic,source:'manual'})});$('saved-topic').value='';await load();say('제작 주제를 저장했습니다.')}catch(err){say(err.message,true)}};
 
 function applySettings(){if(window.NEXUS_I18N)window.NEXUS_I18N.setLocale(settings.locale||'ko');$('header-locale').value=settings.locale||'ko';document.documentElement.dataset.layout=layout;document.querySelectorAll('[data-layout-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.layoutChoice===layout)));const layoutNotes={ko:{intelligence:'메뉴를 왼쪽 세로 사이드바로 표시합니다.',creator:'제작 작업을 위한 상단 내비게이션을 표시합니다.',global:'글로벌 시장 비교를 위한 컴팩트 아이콘 레일을 표시합니다.',operations:'승인·워커·게시 상태를 우선하는 Executive 화면입니다.'},en:{intelligence:'Full menu in a vertical sidebar',creator:'Top navigation for creator workflows',global:'Compact icon rail for global market comparison',operations:'Executive view for approvals, workers and publishing status'},ja:{intelligence:'メニューを縦に表示',creator:'クリエイター作業向けの上部ナビゲーション',global:'グローバル市場比較用のコンパクトなアイコンレール',operations:'承認・ワーカー・公開状況を優先するエグゼクティブ画面'}};const locale=settings.locale||'ko';const note=document.getElementById('layout-preview-note');if(note)note.textContent=(layoutNotes[locale]||layoutNotes.ko)[layout]||(layoutNotes.ko[layout]||layoutNotes.ko.intelligence);document.documentElement.dataset.theme='nexus';document.documentElement.dataset.card='rounded';document.documentElement.dataset.density='comfortable';document.documentElement.dataset.chart='expanded';document.body.style.fontFamily='Pretendard, Malgun Gothic, system-ui, sans-serif';document.documentElement.style.setProperty('--accent',themeAccent(currentThemeName()));$('header-layout').value=layout;$('layout-label').textContent='VIEW · '+layout.toUpperCase()}
@@ -4050,8 +4171,239 @@ async function registerNaverBlogDraft(){
  if(!naverBlogPackage){say('먼저 네이버 블로그 SEO 패키지를 생성하세요.',true);return}
  if(!['owner','admin','editor'].includes(active.member_role)){say('발행 대기열 등록 권한이 없습니다. 워크스페이스 편집 권한이 필요합니다.',true);return}
  const mod=window.NexusPublishStatus;if(!mod){say('발행 상태 모듈을 불러오지 못했습니다.',true);return}
- try{const payload=mod.buildDraftPayload(naverBlogPackage,{channel:'naver_blog',status:'pending'});const result=await mod.registerDraft({workspaceId:active.workspace_id,accessToken:session.access_token,payload});say('네이버 블로그 초안을 발행 대기열에 등록했습니다. ('+((result.item&&result.item.post_id)||payload.post_id)+') 집 PC 워처가 매니페스트에서 가져가 임시저장합니다.');await refreshPublishReports()}catch(error){say(error.message||'발행 대기열 등록에 실패했습니다.',true)}
+ const payload=mod.buildDraftPayload(naverBlogPackage,{channel:'naver_blog',status:'pending'});
+ const nowIso=new Date().toISOString();
+ const localItem={post_id:payload.post_id,channel:payload.channel,title:payload.title,body_lines:payload.body_lines,markdown:payload.markdown,images:payload.images,tags:payload.tags,status:'pending',created_at:nowIso,updated_at:nowIso,affiliate:naverBlogPackage.affiliate||null,package:naverBlogPackage,server:false};
+ try{const result=await mod.registerDraft({workspaceId:active.workspace_id,accessToken:session.access_token,payload});const saved=result.item||{};upsertLocalBlogItem({...localItem,...saved,status:saved.status||'pending',affiliate:naverBlogPackage.affiliate||null,package:naverBlogPackage,server:true});say('네이버 블로그 초안을 발행 대기열에 등록했습니다. ('+(saved.post_id||payload.post_id)+') 승인 · 배포 화면에서 작성물을 미리 본 뒤 승인하세요. 집 PC 워처가 매니페스트에서 가져가 임시저장합니다.');await refreshPublishReports();void loadReviewBlogQueue()}catch(error){upsertLocalBlogItem(localItem);say('발행 대기열 서버 저장소에 연결하지 못해 이 브라우저의 승인 대기 목록에 보관했습니다. 승인 · 배포 화면에서 미리 본 뒤 승인할 수 있습니다. ('+(error.message||'저장 실패')+')',true);void loadReviewBlogQueue()}
 }
+/* ============================================================================
+   Workflow bridge (Intelligence → Studio → Approval) + pre-approval preview
+   ========================================================================== */
+const aprLib=window.NexusApprovalPreview||null;
+const workflowStorageKey=()=>'nexus-workflow:'+verify.user.user_id+':'+active.workspace_id;
+let workflowState={stage:'',topic:'',title:'',jobId:'',format:''};
+try{const cachedWorkflow=JSON.parse(localStorage.getItem('nexus-workflow:'+verify.user.user_id+':'+active.workspace_id)||'null');if(cachedWorkflow&&typeof cachedWorkflow==='object')workflowState={...workflowState,...cachedWorkflow}}catch(_){}
+let studioHandoff=null;
+let reviewBlogItems=[];
+let reviewBlogServerMessage='';
+let approvalPreviewModal={kind:'',jobId:'',postId:''};
+function persistWorkflowState(){try{localStorage.setItem('nexus-workflow:'+verify.user.user_id+':'+active.workspace_id,JSON.stringify(workflowState))}catch(_){}}
+function currentViewName(){return (document.querySelector('.view.active')?.id||'view-dashboard').replace('view-','')}
+function renderWorkflowBridge(){
+ const node=$('nexus-flow-bridge');if(!node)return;
+ const view=currentViewName();
+ const hasContext=Boolean(workflowState.topic||workflowState.title||workflowState.stage);
+ const show=hasContext||view==='studio'||view==='review'||view==='publishing';
+ node.hidden=!show;
+ if(!show){node.innerHTML='';return}
+ const pendingJobs=(data.jobs||[]).filter(j=>j.approval_status==='pending'&&j.stage==='review_pending').length;
+ const pendingBlogs=(reviewBlogItems||[]).filter(item=>aprLib&&aprLib.isAwaitingApprovalBlogStatus(item&&item.status)).length;
+ const fallbackStage=view==='studio'?'studio':(view==='review'||view==='publishing')?'submitted':'';
+ node.innerHTML=aprLib?aprLib.flowBridgeHtml({stage:workflowState.stage||fallbackStage,view,topic:workflowState.topic,title:workflowState.title,reviewCount:pendingJobs+pendingBlogs}):'';
+}
+function setStudioHandoff(detail){
+ const next=detail||{};const topic=String(next.topic||'').trim();if(!topic)return;
+ studioHandoff={topic,title:String(next.title||'').trim(),format:String(next.format||'').trim(),platform:String(next.platform||'').trim(),sourceJobId:String(next.sourceJobId||'').trim(),message:String(next.message||'').trim()};
+ workflowState={...workflowState,stage:'studio',topic,title:studioHandoff.title||workflowState.title||'',jobId:studioHandoff.sourceJobId||workflowState.jobId||'',format:studioHandoff.format||workflowState.format||''};
+ persistWorkflowState();renderStudioHandoffBanner();renderWorkflowBridge();
+}
+function renderStudioHandoffBanner(){
+ const node=$('studio-handoff-banner');if(!node)return;
+ if(!studioHandoff||!studioHandoff.topic){node.hidden=true;node.innerHTML='';return}
+ const formatLabel=studioHandoff.format==='blog'?'📝 블로그 글':studioHandoff.format==='revision'?'✏️ 승인 대기 작업 수정':studioHandoff.format==='blog-revision'?'📝 블로그 초안 수정':studioHandoff.format==='queue'?'제작 주제 큐':'🎬 숏폼 영상';
+ const parts=[studioHandoff.platform,formatLabel].filter(Boolean).join(' · ');
+ node.hidden=false;
+ node.innerHTML='<span class="flow-pill">01 인텔리전스 → 02 스튜디오 연결됨</span><b data-studio-handoff-topic>“'+esc(studioHandoff.topic)+'”</b><span class="muted">'+(parts?'· '+esc(parts)+' ':'')+esc(studioHandoff.message||'이 트렌드로 스튜디오에서 이어서 작성합니다.')+'</span><span style="flex:1"></span><button class="btn" type="button" data-flow-goto="dashboard">← 인텔리전스로 돌아가기</button><button class="btn" type="button" data-flow-goto="review">승인 · 배포로 이동 →</button>';
+}
+const blogQueueStorageKey=()=>'nexus-blog-approval-queue:'+verify.user.user_id+':'+active.workspace_id;
+function readLocalBlogQueue(){try{const parsed=JSON.parse(localStorage.getItem(blogQueueStorageKey())||'[]');return Array.isArray(parsed)?parsed.filter(item=>item&&item.post_id):[]}catch(_){return[]}}
+function writeLocalBlogQueue(items){try{localStorage.setItem(blogQueueStorageKey(),JSON.stringify((Array.isArray(items)?items:[]).slice(0,50)))}catch(_){}}
+function upsertLocalBlogItem(item){
+ if(!item||!item.post_id)return;
+ const items=readLocalBlogQueue().filter(existing=>String(existing.post_id)!==String(item.post_id));
+ items.unshift(item);writeLocalBlogQueue(items);
+}
+function findReviewBlogItem(postId){return (reviewBlogItems||[]).find(item=>String(item.post_id)===String(postId))||null}
+async function loadReviewBlogQueue(){
+ if(!active?.workspace_id)return;
+ const local=readLocalBlogQueue();
+ let server=[];reviewBlogServerMessage='';
+ try{
+  const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/naver-blog/drafts?limit=50');
+  server=Array.isArray(result.items)?result.items:[];
+ }catch(error){
+  reviewBlogServerMessage=error.message||'블로그 초안 저장소를 불러오지 못했습니다.';
+ }
+ const byId=new Map();
+ const localById=new Map(local.map(item=>[String(item.post_id),item]));
+ server.forEach(item=>{
+  if(!item||!item.post_id)return;
+  const localItem=localById.get(String(item.post_id))||{};
+  byId.set(String(item.post_id),{...item,affiliate:localItem.affiliate||null,package:localItem.package||null,server:true});
+ });
+ local.forEach(item=>{if(item&&item.post_id&&!byId.has(String(item.post_id)))byId.set(String(item.post_id),item)});
+ reviewBlogItems=[...byId.values()].sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')));
+ renderReviewBlogQueue();renderWorkflowBridge();
+}
+function renderReviewBlogQueue(){
+ const host=$('review-blog-queue');if(!host)return;
+ const pending=(reviewBlogItems||[]).filter(item=>aprLib&&aprLib.isAwaitingApprovalBlogStatus(item.status));
+ const countNode=$('review-blog-pending-count');if(countNode)countNode.textContent=pending.length+'건';
+ const serverNote=reviewBlogServerMessage?'<div class="empty">서버 블로그 초안 저장소를 불러오지 못해 이 브라우저에 보관된 승인 대기 글만 표시합니다. ('+esc(reviewBlogServerMessage)+')</div>':'';
+ if(!pending.length){host.innerHTML=serverNote+'<div class="empty">승인 대기 중인 블로그 글이 없습니다. 스튜디오의 네이버 블로그 SEO 패키지에서 발행 대기열에 등록하면 여기에서 미리보고 승인할 수 있습니다.</div>';return}
+ host.innerHTML=pending.map(item=>{
+  const channel=aprLib?aprLib.channelLabel(item.channel):(item.channel||'naver_blog');
+  const status=aprLib?aprLib.draftStatusLabel(item.status):(item.status||'pending');
+  const bodyPreview=String(item.markdown||(Array.isArray(item.body_lines)?item.body_lines.join(' '):'')||'').replace(/[#*>`|_\-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,140);
+  const meta=[channel,item.post_id?'ID '+item.post_id:'',item.updated_at||item.created_at].filter(Boolean).join(' · ');
+  return '<article class="card approval-card" data-review-blog-item data-blog-post-id="'+esc(item.post_id)+'"><div class="approval-head"><div class="approval-head-copy"><span class="approval-overline">BLOG APPROVAL · '+esc(channel)+'</span><b>'+esc(item.title||'제목 없음')+'</b><p class="muted">'+esc(bodyPreview||'본문 미리보기 없음')+'</p></div><span class="pill amber">'+esc(status)+'</span></div><div class="approval-facts"><span class="approval-fact">'+esc(meta)+'</span><span class="approval-fact is-ok">사람의 최종 승인</span><span class="approval-fact">외부 발행 전 미리보기</span></div><div class="approval-actions"><button class="btn primary" type="button" data-blog-preview="'+esc(item.post_id)+'">승인 전 미리보기</button><button class="btn" type="button" data-blog-revise="'+esc(item.post_id)+'">수정 · 스튜디오로</button><span class="spacer"></span><button class="btn danger" type="button" data-blog-reject="'+esc(item.post_id)+'" '+(['owner','admin','editor'].includes(active.member_role)?'':'disabled')+'>반려</button><button class="btn" type="button" data-blog-approve="'+esc(item.post_id)+'" '+(['owner','admin','editor'].includes(active.member_role)?'':'disabled')+'>승인</button></div></article>';
+ }).join('')+serverNote;
+}
+function closeApprovalPreviewModal(){
+ const root=$('approval-preview-root');if(root)root.innerHTML='';
+ document.body.classList.remove('ap-modal-open');approvalPreviewModal={kind:'',jobId:'',postId:''};
+}
+function showApprovalPreviewShell(model){
+ const root=$('approval-preview-root');if(!root)return;
+ const data=model||{};
+ root.innerHTML='<div class="ap-modal-backdrop" data-ap-modal-backdrop><div class="ap-modal" role="dialog" aria-modal="true" aria-label="'+esc(data.title||'승인 전 미리보기')+'" tabindex="-1"><div class="ap-modal-head"><div><div class="ap-modal-kicker">'+esc(data.kicker||'승인 전 최종 미리보기')+'</div><h3>'+esc(data.title||'')+'</h3><small>'+esc(data.subtitle||'')+'</small></div><button class="ap-modal-close" type="button" data-ap-modal-close aria-label="미리보기 닫기">✕</button></div><div class="ap-modal-body" data-ap-modal-body>'+String(data.bodyHtml||'')+'</div>'+(data.footHtml?'<div class="ap-modal-foot" data-ap-modal-foot>'+data.footHtml+'</div>':'')+'</div></div>';
+ root.querySelector('[data-ap-modal-close]')?.addEventListener('click',closeApprovalPreviewModal);
+ root.querySelector('[data-ap-modal-backdrop]')?.addEventListener('click',event=>{if(event.target===event.currentTarget)closeApprovalPreviewModal()});
+ document.body.classList.add('ap-modal-open');
+ const dialog=root.querySelector('.ap-modal');if(dialog&&typeof dialog.focus==='function')dialog.focus();
+}
+async function fetchJobApprovalExtras(job){
+ const jobId=encodeURIComponent(job.job_id),workspaceId=encodeURIComponent(active.workspace_id);
+ const [variantsRes,previewRes,projectRes]=await Promise.all([
+  api('/api/hosted/jobs/'+jobId+'/platform-variants').catch(()=>null),
+  job.has_preview?api('/api/hosted/jobs/'+jobId+'/preview').catch(()=>null):Promise.resolve(null),
+  api('/api/hosted/workspaces/'+workspaceId+'/jobs/'+jobId+'/studio-project').catch(()=>null)
+ ]);
+ return {variants:Array.isArray(variantsRes?.items)?variantsRes.items:[],signedUrl:previewRes?.signed_url||'',project:projectRes?.project||null};
+}
+async function openJobApprovalPreview(jobId){
+ const job=(data.jobs||[]).find(item=>String(item.job_id)===String(jobId));
+ if(!job){say('미리볼 작업을 찾을 수 없습니다.',true);return}
+ const channel=(data.channels||[]).find(c=>c.channel_id===job.channel_id)||null;
+ approvalPreviewModal={kind:'job',jobId:String(job.job_id),postId:''};
+ showApprovalPreviewShell({kicker:'승인 전 최종 미리보기 · 03 승인 · 배포',title:job.title||job.topic||'제목 미정',subtitle:['숏폼 영상',channel?channel.display_name||channel.platform:'',aprLib?aprLib.jobStageLabel(job.stage):(job.stage||'승인 대기')].filter(Boolean).join(' · '),bodyHtml:'<div class="ap-loading">영상·장면·자막·플랫폼 메타데이터를 불러오는 중…</div>'});
+ const extras=await fetchJobApprovalExtras(job);
+ if(approvalPreviewModal.kind!=='job'||approvalPreviewModal.jobId!==String(job.job_id))return;
+ const previewHtml=aprLib?aprLib.renderVideoPreview({job,variants:extras.variants,channel,project:extras.project,signed_url:extras.signedUrl}):'<div class="empty">미리보기 모듈을 불러오지 못했습니다.</div>';
+ const canReview=approvalCanReview&&!(approvalPreventSelf&&job.created_by===verify.user.user_id);
+ const footHtml='<span class="ap-foot-note">'+(canReview?'승인 권한 확인됨 · 비공개 업로드 기본값':'현재 정책상 승인 권한이 없습니다.')+'</span><span class="spacer"></span><button class="btn danger" type="button" data-ap-modal-reject '+(canReview?'':'disabled')+'>반려</button><button class="btn" type="button" data-ap-modal-revise>수정 · 스튜디오로 돌려보내기</button><button class="btn primary" type="button" data-ap-modal-approve '+(canReview?'':'disabled')+'>최종 승인</button>';
+ showApprovalPreviewShell({kicker:'승인 전 최종 미리보기 · 03 승인 · 배포',title:job.title||job.topic||'제목 미정',subtitle:['숏폼 영상',channel?channel.display_name||channel.platform:'',aprLib?aprLib.jobStageLabel(job.stage):(job.stage||'승인 대기')].filter(Boolean).join(' · '),bodyHtml:previewHtml,footHtml});
+ const root=$('approval-preview-root');
+ root.querySelector('[data-ap-modal-revise]')?.addEventListener('click',()=>sendJobToStudio(job));
+ const approveButton=root.querySelector('[data-ap-modal-approve]');
+ if(approveButton)approveButton.addEventListener('click',async()=>{
+  if(!canReview){say('현재 정책에 따라 최종 승인 권한이 없습니다.',true);return}
+  if(!confirm('이 콘텐츠를 최종 승인하시겠습니까?'))return;
+  approveButton.disabled=true;
+  try{const result=await api('/api/hosted/jobs/'+encodeURIComponent(job.job_id)+'/approve',{method:'POST'});say(result.variant_status_sync==='pending'?'최종 승인은 저장됐지만 파생본 상태 동기화는 재확인이 필요합니다.':'최종 승인과 파생본 상태 동기화가 저장되었습니다.');closeApprovalPreviewModal();workflowState={...workflowState,stage:workflowState.stage==='submitted'?'':workflowState.stage};persistWorkflowState();await load()}
+  catch(error){say(error.message,true);approveButton.disabled=false}
+ });
+ const rejectButton=root.querySelector('[data-ap-modal-reject]');
+ if(rejectButton)rejectButton.addEventListener('click',async()=>{
+  if(!canReview){say('현재 정책에 따라 검수 처리 권한이 없습니다.',true);return}
+  if(!confirm('이 콘텐츠를 반려하시겠습니까? 반려 원본은 보존되며 필요하면 수정 후 재검수 요청을 할 수 있습니다.'))return;
+  rejectButton.disabled=true;
+  try{const result=await api('/api/hosted/jobs/'+encodeURIComponent(job.job_id)+'/reject',{method:'POST'});say(result.variant_status_sync==='pending'?'반려는 저장됐지만 파생본 상태 동기화는 재확인이 필요합니다.':'콘텐츠와 파생본을 반려했습니다. 반려 원본은 보존되며 수정 후 재검수 요청이 가능합니다.');closeApprovalPreviewModal();await load()}
+  catch(error){say(error.message,true);rejectButton.disabled=false}
+ });
+}
+function sendJobToStudio(job){
+ if(!job)return;
+ closeApprovalPreviewModal();
+ const topic=String(job.topic||job.title||'').trim(),title=String(job.title||job.topic||'').trim();
+ if($('topic'))$('topic').value=topic;
+ if($('studio-title'))$('studio-title').value=title;
+ if($('studio-script'))$('studio-script').value=String(job.script||'');
+ selectedTrendContext=null;renderStudioTrendContext();
+ const message='승인 대기 작업을 스튜디오로 돌려보냈습니다. 내용을 수정한 뒤 다시 제출하면 새 검수 작업으로 등록됩니다.';
+ setStudioHandoff({topic:topic||title,title,format:'revision',sourceJobId:job.job_id,message});
+ if(job.job_id)void loadStudioProject(job.job_id,job.stage);
+ go('studio');
+ $('studio-script')?.focus?.();
+ say('“'+(title||topic)+'”을(를) 스튜디오로 돌려보냈습니다. 내용을 수정한 뒤 다시 제출하면 새 검수 작업으로 등록됩니다.');
+}
+async function openBlogApprovalPreview(postId){
+ const item=findReviewBlogItem(postId);
+ if(!item){say('미리볼 블로그 글을 찾을 수 없습니다.',true);return}
+ if(!aprLib){say('미리보기 모듈을 불러오지 못했습니다.',true);return}
+ approvalPreviewModal={kind:'blog',jobId:'',postId:String(item.post_id)};
+ const canManage=['owner','admin','editor'].includes(active.member_role);
+ const channel=aprLib.channelLabel(item.channel);
+ const status=aprLib.draftStatusLabel(item.status||'pending');
+ const footHtml='<span class="ap-foot-note">'+(canManage?'외부 발행 전 최종 확인 · 발행 대기열 저장소'+(item.server?'연결됨':'미연결(브라우저 보관)'):'현재 역할은 조회만 가능합니다.')+'</span><span class="spacer"></span><button class="btn danger" type="button" data-ap-blog-modal-reject '+(canManage?'':'disabled')+'>반려</button><button class="btn" type="button" data-ap-blog-modal-revise>수정 · 스튜디오로</button><button class="btn primary" type="button" data-ap-blog-modal-approve '+(canManage?'':'disabled')+'>승인</button>';
+ showApprovalPreviewShell({kicker:'승인 전 최종 미리보기 · 03 승인 · 배포',title:item.title||'제목 없음',subtitle:channel+' · '+status,bodyHtml:aprLib.renderBlogPreview(item),footHtml});
+ const root=$('approval-preview-root');
+ root.querySelector('[data-ap-blog-modal-revise]')?.addEventListener('click',()=>sendBlogDraftToStudio(item));
+ const approveButton=root.querySelector('[data-ap-blog-modal-approve]');
+ if(approveButton)approveButton.addEventListener('click',async()=>{approveButton.disabled=true;await decideBlogItem(item,'approved',{fromModal:true})});
+ const rejectButton=root.querySelector('[data-ap-blog-modal-reject]');
+ if(rejectButton)rejectButton.addEventListener('click',async()=>{rejectButton.disabled=true;await decideBlogItem(item,'cancelled',{fromModal:true})});
+}
+function blogDraftPayloadFromItem(item,status){
+ const channel=String(item.channel||'naver_blog');
+ if(item.package&&window.NexusPublishStatus&&window.NexusPublishStatus.buildDraftPayload){
+  return {...window.NexusPublishStatus.buildDraftPayload(item.package,{channel,status,post_id:item.post_id,title:item.title}),post_id:item.post_id};
+ }
+ return {post_id:item.post_id,channel,title:item.title||'제목 없음',body_lines:Array.isArray(item.body_lines)?item.body_lines:[],markdown:String(item.markdown||''),images:Array.isArray(item.images)?item.images:[],tags:Array.isArray(item.tags)?item.tags:[],status};
+}
+async function decideBlogItem(item,decision,options){
+ if(!item)return;
+ const opts=options||{};
+ if(!['owner','admin','editor'].includes(active.member_role)){say('발행 승인·반려 권한이 없습니다. 워크스페이스 편집 권한이 필요합니다.',true);return}
+ if(!opts.fromModal){
+  const promptText=decision==='approved'?'이 블로그 글을 발행 승인하시겠습니까? 승인 후 집 PC 워처가 네이버·티스토리 임시저장 단계로 가져갑니다.':'이 블로그 글을 반려하시겠습니까?';
+  if(!confirm(promptText))return;
+ }
+ const localStatus=decision==='approved'?'approved_local':'cancelled';
+ upsertLocalBlogItem({...item,status:localStatus,updated_at:new Date().toISOString(),server:false});
+ const payload=blogDraftPayloadFromItem(item,decision);
+ let saved=false,errorMessage='';
+ try{
+  const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/naver-blog/drafts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  saved=true;upsertLocalBlogItem({...item,...payload,status:(result.item&&result.item.status)||decision,updated_at:(result.item&&result.item.updated_at)||new Date().toISOString(),server:true,affiliate:item.affiliate||null,package:item.package||null});
+ }catch(error){errorMessage=error.message||'발행 대기열 저장에 실패했습니다.'}
+ closeApprovalPreviewModal();
+ if(decision==='approved'){
+  if(saved){say('“'+(item.title||'블로그 글')+'”을(를) 발행 승인했습니다. 발행 대기열에 승인 상태로 저장했습니다.');await refreshPublishReports()}
+  else say('발행 대기열 서버 저장소에 연결하지 못해 이 브라우저에서 승인 상태로 보관했습니다: '+errorMessage,true);
+ }else{
+  say(saved?'블로그 글을 반려했습니다.':'이 브라우저에서 반려 처리했습니다: '+errorMessage,!saved);
+ }
+ await loadReviewBlogQueue();
+}
+function sendBlogDraftToStudio(item){
+ if(!item)return;
+ closeApprovalPreviewModal();
+ const title=String(item.title||'').trim();
+ if($('topic'))$('topic').value=title;
+ if($('studio-title'))$('studio-title').value=title;
+ if($('studio-script'))$('studio-script').value=String(item.markdown||(Array.isArray(item.body_lines)?item.body_lines.join('\n'):'')||'');
+ selectedTrendContext=null;renderStudioTrendContext();
+ setStudioHandoff({topic:title,title,format:'blog-revision',message:'승인 대기 블로그 초안을 스튜디오로 돌려보냈습니다. 내용을 수정한 뒤 다시 등록하세요.'});
+ go('studio');
+ say('“'+title+'” 블로그 초안을 스튜디오로 돌려보냈습니다. 내용을 수정한 뒤 발행 대기열에 다시 등록하세요.');
+}
+document.addEventListener('click',event=>{
+ const node=event.target instanceof Element?event.target:null;if(!node)return;
+ const flowGoto=node.closest('[data-flow-goto]');
+ if(flowGoto){event.preventDefault();go(flowGoto.dataset.flowGoto);return}
+ const jobPreviewButton=node.closest('[data-approval-preview]');
+ if(jobPreviewButton){event.preventDefault();void openJobApprovalPreview(jobPreviewButton.dataset.approvalPreview);return}
+ const blogPreviewButton=node.closest('[data-blog-preview]');
+ if(blogPreviewButton){event.preventDefault();void openBlogApprovalPreview(blogPreviewButton.dataset.blogPreview);return}
+ const blogApproveButton=node.closest('[data-blog-approve]');
+ if(blogApproveButton){event.preventDefault();const item=findReviewBlogItem(blogApproveButton.dataset.blogApprove);if(item)void decideBlogItem(item,'approved');return}
+ const blogRejectButton=node.closest('[data-blog-reject]');
+ if(blogRejectButton){event.preventDefault();const item=findReviewBlogItem(blogRejectButton.dataset.blogReject);if(item)void decideBlogItem(item,'cancelled');return}
+ const blogReviseButton=node.closest('[data-blog-revise]');
+ if(blogReviseButton){event.preventDefault();const item=findReviewBlogItem(blogReviseButton.dataset.blogRevise);if(item)sendBlogDraftToStudio(item);return}
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&approvalPreviewModal&&approvalPreviewModal.kind)closeApprovalPreviewModal()});
 function bindIfPresent(id,handler){const node=$(id);if(node)node.onclick=handler}
 bindIfPresent('ai-studio-load',()=>void loadAiStudioAssets());
 bindIfPresent('ai-studio-sample',()=>showAiStudioSample());
