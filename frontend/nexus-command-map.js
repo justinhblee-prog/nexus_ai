@@ -216,8 +216,7 @@
     }).filter((shape) => shape.rings.length);
   }
 
-  /* Bounding-box centre (viewBox coordinates) for every country outline. Used as a
-   * fallback anchor when a selected country has no configured market coordinate. */
+  /* Bounding-box centre (viewBox coordinates) for every country outline. */
   function countryCenters(countries) {
     const centers = {};
     countryShapes(countries).forEach((shape) => {
@@ -225,6 +224,58 @@
       centers[shape.code] = { code: shape.code, x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
     });
     return centers;
+  }
+
+  /* Interior anchor (viewBox coordinates) for every country outline: the medoid of
+   * the largest ring's interior samples. A bounding-box centre drifts outside real
+   * shapes (Alaska pulls the US box west, the Sahara pulls Egypt's south), which made
+   * a market marker look like it pointed at a neighbouring country. Used as the
+   * fallback anchor for countries without a configured market coordinate. */
+  function countryAnchors(countries) {
+    const anchors = {};
+    countryShapes(countries).forEach((shape) => {
+      const [minX, minY, maxX, maxY] = shape.bbox;
+      let bestRing = null, bestArea = 0;
+      shape.rings.forEach((ring) => {
+        let area = 0;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+        area = Math.abs(area / 2);
+        if (area > bestArea) { bestArea = area; bestRing = ring; }
+      });
+      if (!bestRing || bestArea <= 0.02) {
+        anchors[shape.code] = { code: shape.code, x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+        return;
+      }
+      const xs = bestRing.map((point) => point[0]), ys = bestRing.map((point) => point[1]);
+      const rMinX = Math.min(...xs), rMaxX = Math.max(...xs), rMinY = Math.min(...ys), rMaxY = Math.max(...ys);
+      const interior = [];
+      const sample = (step) => {
+        for (let y = rMinY + step / 2; y < rMaxY; y += step) {
+          for (let x = rMinX + step / 2; x < rMaxX; x += step) {
+            if (pointInRing(x, y, bestRing)) interior.push([x, y]);
+          }
+        }
+      };
+      sample(Math.max(0.15, Math.min(3, Math.min(rMaxX - rMinX, rMaxY - rMinY) / 14)));
+      if (!interior.length) sample(0.08);
+      let center;
+      if (interior.length) {
+        const meanX = interior.reduce((sum, point) => sum + point[0], 0) / interior.length;
+        const meanY = interior.reduce((sum, point) => sum + point[1], 0) / interior.length;
+        let bestPoint = interior[0], bestDistance = Infinity;
+        interior.forEach((point) => {
+          const distance = Math.hypot(point[0] - meanX, point[1] - meanY);
+          if (distance < bestDistance) { bestDistance = distance; bestPoint = point; }
+        });
+        center = { x: bestPoint[0], y: bestPoint[1] };
+      } else if (bestArea > 20) {
+        center = { x: (rMinX + rMaxX) / 2, y: (rMinY + rMaxY) / 2 };
+      } else {
+        center = { x: bestRing.reduce((sum, point) => sum + point[0], 0) / bestRing.length, y: bestRing.reduce((sum, point) => sum + point[1], 0) / bestRing.length };
+      }
+      anchors[shape.code] = { code: shape.code, x: center.x, y: center.y };
+    });
+    return anchors;
   }
 
   /* Pure point-in-polygon land sampler (Node-tested fallback for the browser raster). */
@@ -1176,7 +1227,7 @@
   const api = {
     VIEW_WIDTH, VIEW_HEIGHT, DOT_STEP,
     THEME_PALETTE_VARS, DEFAULT_PALETTE, readPalette, currentThemeId, landTint,
-    parsePathRings, pointInRing, pointInRings, ringsBBox, countryShapes, countryCenters,
+    parsePathRings, pointInRing, pointInRings, ringsBBox, countryShapes, countryCenters, countryAnchors,
     buildLandDots, rasterLandDots, quadraticArc, pointOnQuadratic, buildArcs,
     sparkline, waveformPeaks, mountCanvas
   };

@@ -168,6 +168,36 @@ try {
   assert(deep.palette.land1.toLowerCase() !== deep.palette.ocean1.toLowerCase(), "continent fill must differ from the ocean colour");
   await page.locator("#global-intelligence-root .ngi-market-map").screenshot({ path: `${SHOT_DIR}/map-theme-deep-blue.png` });
 
+  /* Pin accuracy: every market marker must sit on its own country silhouette.
+     (Hong Kong / Singapore / Taiwan ship without their own outline in the dataset,
+     so they are exempt — they use the nearest-outline projection correction.) */
+  const pinAccuracy = await page.evaluate(() => {
+    const lib = window.NEXUS_COMMAND_MAP;
+    const shapes = [];
+    document.querySelectorAll("#global-intelligence-root .ngi-country-shape").forEach(node => shapes.push({ code: node.dataset.mapCountry, rings: lib.parsePathRings(node.getAttribute("d")) }));
+    const inside = (x, y, code) => {
+      const shape = shapes.find(item => item.code === code);
+      return shape ? lib.pointInRings(x, y, shape.rings) : null;
+    };
+    const rows = [];
+    document.querySelectorAll("#global-intelligence-root .ngi-map-point").forEach((point) => {
+      const match = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(point.getAttribute("transform") || "");
+      if (!match) return;
+      const code = point.dataset.mapCountry;
+      rows.push({ code, x: Number(match[1]), y: Number(match[2]), inside: inside(Number(match[1]), Number(match[2]), code) });
+    });
+    return rows;
+  });
+  const exempt = new Set(["HK", "SG", "TW"]);
+  const checked = pinAccuracy.filter(row => !exempt.has(row.code) && row.inside !== null);
+  const misplaced = checked.filter(row => row.inside === false);
+  assert(misplaced.length === 0, "market pins outside their country outline: " + JSON.stringify(misplaced));
+  assert(checked.length >= 40, "too few country outlines were checked: " + checked.length);
+  for (const code of ["US", "BR", "GB", "EG", "KR", "JP", "AU", "DE", "IN", "CA"]) {
+    const row = pinAccuracy.find(item => item.code === code);
+    assert(row && row.inside !== false, "pin for " + code + " is not on its country: " + JSON.stringify(row));
+  }
+
   /* Live-title translation: an English trend title becomes Korean without blocking
      the first paint (the server fills the top titles; the dashboard asks for the rest). */
   await page.waitForFunction(

@@ -432,10 +432,112 @@
     }).join("");
     return `<div class="ngi-topic-focus" role="tablist" aria-label="${esc(tr("SNS 트렌드 확산 필터"))}"><span class="ngi-topic-focus-label">${esc(tr("확산 트렌드"))}</span>${all}${chips}</div>`;
   };
-  const coordinateOf = (code) => {
+  /* --------------------------------------------------------- map anchoring ---
+     A market pin must sit on its own country silhouette. The country outlines were
+     projected when the dataset was built (a different scale and vertical offset
+     than a plain equirectangular fit), so a lat/lon → x/y conversion drifted north
+     and east of the drawn land — "US" over the Pacific, "EG" over the Sahara edge.
+     The anchor below is read from the silhouette itself: the interior centroid of
+     the country's largest ring (mainland), which is inside the shape by
+     construction. Lat/lon is only the fallback when no outline exists. */
+  const countryAnchorCache = new Map();
+  const latLonPoint = (code) => {
     const raw = NEXUS_MARKET_COORDINATES[String(code || "").toUpperCase()];
-    if (raw) return [20 + (raw[0] + 180) / 360 * 960, 18 + (90 - raw[1]) / 180 * 464];
-    return null;
+    return raw ? [20 + (raw[0] + 180) / 360 * 960, 18 + (90 - raw[1]) / 180 * 464] : null;
+  };
+  const outlineAnchorOf = (code) => {
+    const key = String(code || "").toUpperCase();
+    const country = NEXUS_WORLD_COUNTRIES.find((item) => String(item.code || "").toUpperCase() === key);
+    const lib = typeof window !== "undefined" ? window.NEXUS_COMMAND_MAP : null;
+    if (!country?.d || !lib?.parsePathRings || !lib?.pointInRing) return null;
+    let rings = [];
+    try { rings = lib.parsePathRings(country.d); } catch (_) { return null; }
+    let best = null;
+    rings.forEach((ring) => {
+      let area = 0;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+      area = Math.abs(area / 2);
+      if (!best || area > best.area) best = { ring, area };
+    });
+    if (!best || best.area <= 0.02) return null;
+    const xs = best.ring.map((point) => point[0]), ys = best.ring.map((point) => point[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const interior = [];
+    const sample = (step) => {
+      for (let y = minY + step / 2; y < maxY; y += step) {
+        for (let x = minX + step / 2; x < maxX; x += step) {
+          if (lib.pointInRing(x, y, best.ring)) interior.push([x, y]);
+        }
+      }
+    };
+    sample(Math.max(0.15, Math.min(3, Math.min(maxX - minX, maxY - minY) / 14)));
+    if (!interior.length) sample(0.08);
+    if (interior.length) {
+      // The medoid (interior sample closest to the average) stays inside even for
+      // concave outlines such as Norway or Vietnam, where a plain centroid can fall
+      // into a neighbouring country.
+      const meanX = interior.reduce((sum, point) => sum + point[0], 0) / interior.length;
+      const meanY = interior.reduce((sum, point) => sum + point[1], 0) / interior.length;
+      let best2 = interior[0], bestDistance = Infinity;
+      interior.forEach((point) => {
+        const distance = Math.hypot(point[0] - meanX, point[1] - meanY);
+        if (distance < bestDistance) { bestDistance = distance; best2 = point; }
+      });
+      return { x: best2[0], y: best2[1] };
+    }
+    if (best.area > 20) return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+    // Tiny islands: the vertex centroid is inside.
+    return {
+      x: best.ring.reduce((sum, point) => sum + point[0], 0) / best.ring.length,
+      y: best.ring.reduce((sum, point) => sum + point[1], 0) / best.ring.length
+    };
+  };
+  /* Cities/territories without their own outline in the dataset (Hong Kong,
+     Singapore, Taiwan) inherit the projection correction measured on the nearest
+     markets that do have one, instead of the raw equirectangular fit. */
+  let outlineDeltaTable = null;
+  const localProjectionDelta = (code) => {
+    if (!outlineDeltaTable) {
+      outlineDeltaTable = [];
+      Object.keys(NEXUS_MARKET_COORDINATES).forEach((marketCode) => {
+        const anchor = outlineAnchorOf(marketCode);
+        const base = latLonPoint(marketCode);
+        if (!anchor || !base) return;
+        outlineDeltaTable.push({ code: marketCode, lon: NEXUS_MARKET_COORDINATES[marketCode][0], lat: NEXUS_MARKET_COORDINATES[marketCode][1], dx: anchor.x - base[0], dy: anchor.y - base[1] });
+      });
+    }
+    const raw = NEXUS_MARKET_COORDINATES[code];
+    if (!raw || outlineDeltaTable.length === 0) return [0, 0];
+    const neighbours = outlineDeltaTable
+      .filter((entry) => entry.code !== code)
+      .map((entry) => ({ entry, distance: Math.hypot(entry.lon - raw[0], entry.lat - raw[1]) }))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 4);
+    if (!neighbours.length) return [0, 0];
+    const total = neighbours.reduce((sum, item) => sum + 1 / Math.max(1, item.distance), 0);
+    return [
+      neighbours.reduce((sum, item) => sum + item.entry.dx / Math.max(1, item.distance), 0) / total,
+      neighbours.reduce((sum, item) => sum + item.entry.dy / Math.max(1, item.distance), 0) / total
+    ];
+  };
+  const outlineAnchor = (code) => {
+    const key = String(code || "").toUpperCase();
+    if (countryAnchorCache.has(key)) return countryAnchorCache.get(key);
+    let anchor = outlineAnchorOf(key);
+    if (!anchor) {
+      const base = latLonPoint(key);
+      if (base) {
+        const [dx, dy] = localProjectionDelta(key);
+        anchor = { x: base[0] + dx, y: base[1] + dy };
+      }
+    }
+    countryAnchorCache.set(key, anchor);
+    return anchor;
+  };
+  const coordinateOf = (code) => {
+    const key = String(code || "").toUpperCase();
+    const anchor = outlineAnchor(key);
+    return anchor ? [anchor.x, anchor.y] : null;
   };
   /* One placement pass for the origin/spread pills. It returns the boxes as well as
      the markup so the callout cards can avoid them (the Europe/Middle-East cluster
@@ -798,8 +900,9 @@
 
     const mapPoints = Object.entries(NEXUS_MARKET_COORDINATES).map(([code, coordinates]) => {
       const country = coverageByRegion.get(code);
-      const x = 20 + (coordinates[0] + 180) / 360 * 960;
-      const y = 18 + (90 - coordinates[1]) / 180 * 464;
+      const anchor = outlineAnchor(code) || { x: 20 + (coordinates[0] + 180) / 360 * 960, y: 18 + (90 - coordinates[1]) / 180 * 464 };
+      const x = anchor.x;
+      const y = anchor.y;
       const status = country ? (country.coverage_status || "not_observed") : "not_configured";
       const knownName = localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || country?.name || code;
       return { code, name: knownName, x, y, status, signals: signalCount(country?.fresh_signal_count), observations: signalCount(country?.observation_count) };
@@ -810,10 +913,10 @@
     const globalWordMarkup = globalWordStats.map((word, index) => {
       let weightedX = 0, weightedY = 0, totalWeight = 0;
       word.marketCounts.forEach((count, code) => {
-        const coordinates = NEXUS_MARKET_COORDINATES[code]; if (!coordinates) return;
+        const anchor = coordinateOf(code); if (!anchor) return;
         const weight = Math.max(1, count);
-        weightedX += (20 + (coordinates[0] + 180) / 360 * 960) * weight;
-        weightedY += (18 + (90 - coordinates[1]) / 180 * 464) * weight; totalWeight += weight;
+        weightedX += anchor[0] * weight;
+        weightedY += anchor[1] * weight; totalWeight += weight;
       });
       const centerX = totalWeight ? weightedX / totalWeight : 500, centerY = totalWeight ? weightedY / totalWeight : 250;
       const fontSize = Math.round(Math.min(27, Math.max(12, 12 + Math.log2(word.count + 1) * 3.4)));
@@ -966,9 +1069,10 @@
       ordered.slice(1).forEach((code, index) => estimatedRoutePairs.push({ topic: item.topic, from: ordered[index], to: code }));
     });
     const estimatedRoutesMarkup = estimatedRoutePairs.slice(0, 4).map((route, index) => {
-      const from = NEXUS_MARKET_COORDINATES[route.from], to = NEXUS_MARKET_COORDINATES[route.to];
-      const x1 = 20 + (from[0] + 180) / 360 * 960, y1 = 18 + (90 - from[1]) / 180 * 464;
-      const x2 = 20 + (to[0] + 180) / 360 * 960, y2 = 18 + (90 - to[1]) / 180 * 464;
+      const from = coordinateOf(route.from), to = coordinateOf(route.to);
+      if (!from || !to) return "";
+      const x1 = from[0], y1 = from[1];
+      const x2 = to[0], y2 = to[1];
       const bend = Math.max(-40, Math.min(40, (x2 - x1) * 0.1));
       const title = `${route.topic} · ${tr("추정 경로")} · ${tr("동일 주제 공통 관측이며 전파 경로가 아닙니다")}`;
       return `<path class="ngi-map-estimated-route" data-estimated-route-order="${index + 1}" style="--ngi-estimated-delay:${index * 240}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1 + x2) / 2).toFixed(1)} ${((y1 + y2) / 2 - bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"><title>${esc(title)}</title></path>`;
@@ -988,10 +1092,10 @@
     const mapBubbleMarkup = `<div class="ngi-map-bubbles">${mapBubbleWords.map((word, index) => {
       let weightedX = 0, weightedY = 0, totalWeight = 0;
       word.marketCounts.forEach((count, code) => {
-        const coordinates = NEXUS_MARKET_COORDINATES[code]; if (!coordinates) return;
+        const anchor = coordinateOf(code); if (!anchor) return;
         const weight = Math.max(1, count);
-        weightedX += (20 + (coordinates[0] + 180) / 360 * 960) * weight;
-        weightedY += (18 + (90 - coordinates[1]) / 180 * 464) * weight; totalWeight += weight;
+        weightedX += anchor[0] * weight;
+        weightedY += anchor[1] * weight; totalWeight += weight;
       });
       const centerX = totalWeight ? weightedX / totalWeight : 500, centerY = totalWeight ? weightedY / totalWeight : 250;
       const ranked = freeBubbleSlots
@@ -1709,7 +1813,11 @@
     const dotCanvas = root.querySelector("[data-dot-map]");
     if (dotCanvas && window.NEXUS_COMMAND_MAP?.mountCanvas) {
       const commandMap = window.NEXUS_COMMAND_MAP;
-      const centers = commandMap.countryCenters(NEXUS_WORLD_COUNTRIES);
+      // Interior anchors (not bounding-box centres) so a selected country without a
+      // configured market still glows on its own land.
+      const centers = typeof commandMap.countryAnchors === "function"
+        ? commandMap.countryAnchors(NEXUS_WORLD_COUNTRIES)
+        : commandMap.countryCenters(NEXUS_WORLD_COUNTRIES);
       const statusByCode = {};
       mapPoints.forEach((point) => { statusByCode[String(point.code).toUpperCase()] = point.status; });
       if (selectedRegion) statusByCode[selectedRegion] = "selected";
@@ -2083,9 +2191,10 @@
       const routeMarkup = supportedRelationships.map((relationship, routeIndex) => {
         const fromCode = String(relationship.from_market).trim().toUpperCase();
         const toCode = String(relationship.to_market).trim().toUpperCase();
-        const from = NEXUS_MARKET_COORDINATES[fromCode], to = NEXUS_MARKET_COORDINATES[toCode];
-        const x1 = 20 + (from[0] + 180) / 360 * 960, y1 = 18 + (90 - from[1]) / 180 * 464;
-        const x2 = 20 + (to[0] + 180) / 360 * 960, y2 = 18 + (90 - to[1]) / 180 * 464;
+        const from = coordinateOf(fromCode), to = coordinateOf(toCode);
+        if (!from || !to) return "";
+        const x1 = from[0], y1 = from[1];
+        const x2 = to[0], y2 = to[1];
         const bend = Math.max(-34, Math.min(34, (x2 - x1) * 0.08));
         const isDirectedSourceLink = relationship.kind === "source_link";
         const title = isDirectedSourceLink

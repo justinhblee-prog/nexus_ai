@@ -99,6 +99,24 @@ class MapThemeContract(unittest.TestCase):
     def test_theme_palette_helpers_are_exported_for_unit_checks(self):
         self.assertIn("THEME_PALETTE_VARS, DEFAULT_PALETTE, readPalette, currentThemeId, landTint", self.map_js)
 
+    def test_market_pins_are_anchored_to_their_country_outline(self):
+        for marker in (
+            "const outlineAnchorOf = (code) => {",
+            "const localProjectionDelta = (code) => {",
+            "const coordinateOf = (code) => {",
+            "const anchor = outlineAnchor(code) || { x: 20 + (coordinates[0] + 180) / 360 * 960",
+            "The medoid (interior sample closest to the average) stays inside even for",
+        ):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.js)
+        # countries without their own outline inherit a measured projection correction
+        self.assertIn("outlineDeltaTable", self.js)
+        # the map module anchors countries the same way
+        self.assertIn("function countryCenters(countries)", self.map_js)
+        self.assertIn("bestRing.reduce((sum, point) => sum + point[0], 0) / bestRing.length", self.map_js)
+        smoke = SMOKE.read_text(encoding="utf-8") if SMOKE.is_file() else ""
+        self.assertIn("market pins outside their country outline", smoke)
+
     # ------------------------------------------------- readable map badges ----
     def test_origin_spread_pill_has_no_flag_emoji_and_no_zero_growth(self):
         self.assertIn('<span class="ngi-topic-label-pin" aria-hidden="true"></span>', self.js)
