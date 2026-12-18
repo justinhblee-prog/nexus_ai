@@ -25,6 +25,12 @@ mkdirSync(OUT_DIR, { recursive: true });
 const workspaceId = "wsp_77777777-7777-4777-8777-777777777777";
 const BASE = "http://127.0.0.1:4173/workspace.html";
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+/* Controllable API behaviour for the refresh-loading and timeout-recovery checks. */
+let intelligenceDelayMs = 0;
+let intelligenceFailureMode = null;
+let overviewFailuresRemaining = 0;
+let overviewRequests = 0;
+let intelligenceRequests = 0;
 
 const trend = (overrides) => ({
   category: "retail", source_status: "success", stale: false, observed_at: "2026-12-18T03:00:00Z",
@@ -130,10 +136,19 @@ async function routeApp(page) {
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS Pan QA", member_role: "owner" }] });
-    if (path.endsWith("/overview")) return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false } });
+    if (path.endsWith("/overview")) {
+      overviewRequests += 1;
+      if (overviewFailuresRemaining > 0) { overviewFailuresRemaining -= 1; return route.abort(); }
+      return json({ job_count: 0, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false } });
+    }
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "NEXUS QA Channel", is_active: true }] });
     if (path.endsWith("/jobs") || path.endsWith("/topic-queue") || path.endsWith("/trend-approvals") || path.endsWith("/schedules")) return json({ items: [] });
-    if (path.endsWith("/intelligence")) return json(payload);
+    if (path.endsWith("/intelligence")) {
+      intelligenceRequests += 1;
+      if (intelligenceDelayMs > 0) await new Promise(resolve => setTimeout(resolve, intelligenceDelayMs));
+      if (intelligenceFailureMode === "http500") return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "temporary upstream failure" }) });
+      return json(payload);
+    }
     if (path.endsWith("/translate")) {
       const titles = url.searchParams.getAll("q");
       return json({ target: "ko", provider: "mock_translation", persisted: false, items: titles.map(title => ({ source: title, text: KOREAN_TITLES[title.trim().toLowerCase()] || title, translated: true, reason: "translated" })) });
@@ -547,6 +562,143 @@ try {
   assert(Math.abs(reset.state.staticZoom - 1) < 1e-6, "reset did not rebuild the 1x static layer: " + reset.state.staticZoom);
   assert(reset.svgTransform === "none" || /matrix\(1, 0, 0, 1, 0, 0\)/.test(reset.svgTransform), "reset left a stale overlay transform: " + reset.svgTransform);
 
+  /* --- ⟳ / top 새로고침: non-blocking loading feedback, completion, failure recovery --- */
+  const refreshBefore = intelligenceRequests;
+  intelligenceDelayMs = 700;
+  await page.locator("#global-intelligence-root [data-intelligence-refresh]").click();
+  await page.waitForFunction(() => {
+    const root = document.querySelector("#global-intelligence-root");
+    const btn = root?.querySelector("[data-intelligence-refresh]");
+    const status = root?.querySelector("[data-refresh-status]");
+    return Boolean(btn?.classList.contains("is-loading") && btn.getAttribute("aria-busy") === "true"
+      && status && !status.hidden && status.textContent.includes("불러오는 중…"));
+  }, null, { timeout: 3000 });
+  const refreshLoading = await page.evaluate(() => {
+    const root = document.querySelector("#global-intelligence-root");
+    const btn = root.querySelector("[data-intelligence-refresh]");
+    const icon = btn.querySelector(".ngi-refresh-icon");
+    const status = root.querySelector("[data-refresh-status]");
+    const inline = root.querySelector("[data-inline-loading]");
+    const inlineStyle = getComputedStyle(inline);
+    const map = root.querySelector(".ngi-market-map");
+    const rect = inline.getBoundingClientRect();
+    const overlay = document.getElementById("nexus-network-loading");
+    return {
+      isBusy: btn.getAttribute("aria-busy"),
+      anim: icon ? getComputedStyle(icon).animationName : "",
+      statusText: status.textContent,
+      statusState: status.dataset.state || "",
+      inlineRefreshing: inline.classList.contains("is-refreshing"),
+      inlineVisible: inline.classList.contains("is-refreshing") && rect.height > 0 && inlineStyle.position === "static" && inlineStyle.visibility !== "hidden",
+      inlineText: inline.innerText.trim(),
+      mapPoints: root.querySelectorAll(".ngi-map-point").length,
+      mapVisible: Boolean(map && map.getBoundingClientRect().height > 100),
+      overlayHidden: !overlay || overlay.hidden || getComputedStyle(overlay).display === "none",
+      blockingDialog: Boolean(document.querySelector("dialog[open]")),
+      statusBesideButton: Boolean(status.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING)
+    };
+  });
+  assert(refreshLoading.isBusy === "true", "⟳ button must expose aria-busy=true while loading: " + JSON.stringify(refreshLoading));
+  assert(refreshLoading.anim.includes("ngi-refresh-spin"), "⟳ icon has no CSS spin animation: " + JSON.stringify(refreshLoading));
+  assert(refreshLoading.statusText.includes("불러오는 중…") && refreshLoading.statusState === "loading", "Header status chip missing 불러오는 중…: " + JSON.stringify(refreshLoading));
+  assert(refreshLoading.inlineRefreshing && refreshLoading.inlineVisible && refreshLoading.inlineText.includes("불러오는 중…"), "Inline map loading strip not shown non-blocking: " + JSON.stringify(refreshLoading));
+  assert(refreshLoading.mapPoints > 0 && refreshLoading.mapVisible, "Dashboard/map disappeared while refreshing: " + JSON.stringify(refreshLoading));
+  assert(refreshLoading.overlayHidden && !refreshLoading.blockingDialog, "Refresh must not cover the screen with a blocking overlay: " + JSON.stringify(refreshLoading));
+  assert(refreshLoading.statusBesideButton, "Status chip is not beside the ⟳ button: " + JSON.stringify(refreshLoading));
+  await page.screenshot({ path: `${OUT_DIR}/refresh-loading-desktop.png` });
+
+  await page.waitForFunction(() => {
+    const root = document.querySelector("#global-intelligence-root");
+    const btn = root?.querySelector("[data-intelligence-refresh]");
+    const status = root?.querySelector("[data-refresh-status]");
+    return Boolean(btn && !btn.classList.contains("is-loading") && btn.getAttribute("aria-busy") === "false"
+      && status && status.dataset.state === "done" && status.textContent.includes("동기화 완료"));
+  }, null, { timeout: 8000 });
+  assert(intelligenceRequests > refreshBefore, "⟳ refresh did not re-request intelligence: " + JSON.stringify({ before: refreshBefore, after: intelligenceRequests }));
+  const refreshDone = await page.evaluate(() => {
+    const root = document.querySelector("#global-intelligence-root");
+    const status = root.querySelector("[data-refresh-status]");
+    const live = root.querySelector(".ngi-header .ngi-live");
+    const inline = root.querySelector("[data-inline-loading]");
+    return { statusText: status.textContent, liveText: live?.textContent || "", inlineRefreshing: inline.classList.contains("is-refreshing"), mapPoints: root.querySelectorAll(".ngi-map-point").length };
+  });
+  assert(refreshDone.statusText.includes("동기화 완료") && refreshDone.statusText.includes("2026-12-18T03:00:00Z"), "Completion chip lost 동기화 완료/as_of: " + JSON.stringify(refreshDone));
+  assert(refreshDone.liveText.includes("2026-12-18T03:00:00Z"), "Header live timestamp was not refreshed: " + JSON.stringify(refreshDone));
+  assert(!refreshDone.inlineRefreshing && refreshDone.mapPoints > 0, "Refresh did not clear loading and keep the dashboard: " + JSON.stringify(refreshDone));
+
+  /* Failure path: loading must always clear and show guidance while keeping the dashboard. */
+  intelligenceFailureMode = "http500";
+  await page.locator("#global-intelligence-root [data-intelligence-refresh]").click();
+  await page.waitForFunction(() => {
+    const root = document.querySelector("#global-intelligence-root");
+    const btn = root?.querySelector("[data-intelligence-refresh]");
+    const status = root?.querySelector("[data-refresh-status]");
+    return Boolean(btn && !btn.classList.contains("is-loading") && btn.getAttribute("aria-busy") === "false"
+      && status && status.dataset.state === "warn" && status.textContent.includes("동기화 지연"));
+  }, null, { timeout: 5000 });
+  const refreshWarn = await page.evaluate(() => ({
+    status: document.querySelector("#global-intelligence-root [data-refresh-status]")?.textContent || "",
+    inlineRefreshing: document.querySelector("#global-intelligence-root [data-inline-loading]")?.classList.contains("is-refreshing") || false,
+    mapPoints: document.querySelectorAll("#global-intelligence-root .ngi-map-point").length,
+    notice: (document.querySelector("#global-intelligence-root .ngi-sync-notice")?.innerText || "").trim()
+  }));
+  assert(refreshWarn.status.includes("동기화 지연") && refreshWarn.inlineRefreshing === false && refreshWarn.mapPoints > 0, "Failed refresh did not recover loading state with guidance: " + JSON.stringify(refreshWarn));
+  assert(refreshWarn.notice.includes("불러오지 못했습니다"), "Failed refresh did not surface inline guidance: " + JSON.stringify(refreshWarn));
+  intelligenceFailureMode = null;
+
+  /* Top 새로고침 button: same 불러오는 중… feedback + one automatic retry of a transient network failure. */
+  intelligenceDelayMs = 700;
+  overviewFailuresRemaining = 1;
+  const overviewBefore = overviewRequests;
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => {
+    const btn = document.getElementById("refresh");
+    return Boolean(btn && btn.classList.contains("is-loading") && btn.textContent.includes("불러오는 중…"));
+  }, null, { timeout: 3000 });
+  const topBusy = await page.evaluate(() => ({
+    disabled: document.getElementById("refresh").disabled,
+    label: document.getElementById("refresh").textContent,
+    ariaBusy: document.getElementById("refresh").getAttribute("aria-busy"),
+    giBusy: document.querySelector("#global-intelligence-root [data-intelligence-refresh]")?.classList.contains("is-loading") || false
+  }));
+  assert(topBusy.disabled && topBusy.label.includes("불러오는 중…") && topBusy.ariaBusy === "true", "Top refresh button has no loading feedback: " + JSON.stringify(topBusy));
+  assert(topBusy.giBusy, "GI refresh button did not show loading while the top refresh runs: " + JSON.stringify(topBusy));
+  await page.waitForFunction(() => {
+    const btn = document.getElementById("refresh");
+    const giBtn = document.querySelector("#global-intelligence-root [data-intelligence-refresh]");
+    const giStatus = document.querySelector("#global-intelligence-root [data-refresh-status]");
+    return Boolean(btn && !btn.disabled && !btn.classList.contains("is-loading") && btn.textContent.trim() === "새로고침"
+      && giBtn && !giBtn.classList.contains("is-loading") && giStatus && giStatus.textContent.includes("동기화 완료"));
+  }, null, { timeout: 12000 });
+  assert(overviewRequests >= overviewBefore + 2, "Transient network failure was not retried once: " + JSON.stringify({ before: overviewBefore, after: overviewRequests }));
+  const topDone = await page.evaluate(() => ({
+    giStatus: document.querySelector("#global-intelligence-root [data-refresh-status]")?.textContent || "",
+    notice: document.getElementById("notice")?.textContent || "",
+    syncLabel: document.querySelector("#sync-badge .top-sync-label")?.textContent || ""
+  }));
+  assert(topDone.giStatus.includes("동기화 완료"), "Top refresh did not end with the 동기화 완료 chip: " + JSON.stringify(topDone));
+  assert(!topDone.notice.includes(".."), "Top refresh completion notice has a duplicated period: " + topDone.notice);
+
+  /* Core failure: the grouped error copy must not duplicate periods and must not leave spinners stuck. */
+  overviewFailuresRemaining = 5;
+  intelligenceDelayMs = 0;
+  await page.locator("#refresh").click();
+  await page.waitForFunction(() => {
+    const notice = document.getElementById("notice");
+    return Boolean(notice && notice.textContent.includes("핵심 워크스페이스 데이터를 갱신하지 못했습니다"));
+  }, null, { timeout: 8000 });
+  const coreFailure = await page.evaluate(() => ({
+    notice: document.getElementById("notice")?.textContent || "",
+    giStatus: document.querySelector("#global-intelligence-root [data-refresh-status]")?.textContent || "",
+    button: { disabled: document.getElementById("refresh").disabled, text: document.getElementById("refresh").textContent, busy: document.getElementById("refresh").getAttribute("aria-busy") },
+    mapPoints: document.querySelectorAll("#global-intelligence-root .ngi-map-point").length
+  }));
+  assert(!coreFailure.notice.includes(".."), "Core sync error copy has a duplicated period: " + coreFailure.notice);
+  assert(coreFailure.giStatus.includes("동기화 지연"), "GI refresh state did not return from loading to guidance: " + JSON.stringify(coreFailure));
+  assert(!coreFailure.button.disabled && !coreFailure.button.text.includes("불러오는 중") && (coreFailure.button.busy === null || coreFailure.button.busy === "false"), "Top refresh button stayed stuck in loading: " + JSON.stringify(coreFailure));
+  assert(coreFailure.mapPoints > 0, "Failed core refresh lost the painted dashboard: " + JSON.stringify(coreFailure));
+  overviewFailuresRemaining = 0;
+
   assert(errors.length === 0, "desktop console errors: " + errors.join(" | "));
   await context.close();
 
@@ -640,7 +792,9 @@ try {
       "studio-video-format", "studio-blog-format", "collected-source-chips", "collected-feed-full-list",
       "collected-feed-honest-unconnected", "collected-feed-toggle", "collected-feed-studio-video-blog",
       "mouse-drag-1to1", "hub-start-drag-pan", "wheel-cursor-anchor",
-      "reset-immediate", "touch-action-none", "touch-pinch-zoom", "touch-drag-1to1-no-scroll"
+      "reset-immediate", "touch-action-none", "touch-pinch-zoom", "touch-drag-1to1-no-scroll",
+      "refresh-spinner-status-chip", "refresh-completion-as-of", "refresh-failure-recovery",
+      "top-refresh-feedback", "core-load-auto-retry", "core-error-copy-single-period"
     ],
     zoomAfterPinch: mview.state.zoom
   }));

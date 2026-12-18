@@ -1203,7 +1203,6 @@
         <div class="ngi-header-actions">
           <span class="ngi-header-chip">${esc(tr("AI 기반 트렌드 분석"))}</span>
           <span class="ngi-live"><i aria-hidden="true"></i>${esc(tr("실시간 업데이트"))} · ${esc(data.as_of || "관측 시각 없음 · 데이터 대기 중")}</span>
-          <button type="button" class="ngi-refresh" data-intelligence-refresh aria-label="${esc(tr("데이터 새로고침"))}" title="${esc(tr("데이터 새로고침"))}">⟳</button>
         </div>
       </header>`;
     // Callout cards: strongest observed markets only, spaced so cards never overlap
@@ -1573,7 +1572,7 @@
         <button type="button" class="ngi-channel-chip is-blog${activeChannelPurpose === "blog" ? " is-active" : ""}" data-channel-purpose="blog" role="tab" aria-selected="${activeChannelPurpose === "blog"}">📝 ${esc(tr("블로그(검색·쇼핑)"))}${channelPurposeCounts.blog ? `<b>${number(channelPurposeCounts.blog)}</b>` : ""}</button>
       </div>`;
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="${esc(tr("세계 시장 지도"))}">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("글로벌 시장 지도"))}</span><h3>${esc(tr("글로벌 트렌드 확산 지도"))}</h3><p class="ngi-disclaimer">${esc(tr("국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."))}</p></div><div class="ngi-section-actions"><span>${countLabel(NEXUS_WORLD_COUNTRIES.length, "개 국가 경계")} · ${countLabel(mapPoints.length, "개 수집 대상 시장")}</span><button type="button" class="ngi-map-expand" data-map-expand aria-pressed="false" aria-label="${esc(tr("지도 크게 보기"))}" title="${esc(tr("지도 크게 보기"))}"><span aria-hidden="true">⤢</span>${esc(tr("크게 보기"))}</button></div><button type="button" class="ngi-map-collapse" data-map-collapse aria-label="${esc(tr("지도 크게 보기 닫기"))}" title="${esc(tr("지도 크게 보기 닫기"))}" hidden><span aria-hidden="true">✕</span>${esc(tr("닫기"))}</button></div>
+      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("글로벌 시장 지도"))}</span><h3>${esc(tr("글로벌 트렌드 확산 지도"))}</h3><p class="ngi-disclaimer">${esc(tr("국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."))}</p></div><div class="ngi-section-actions"><span>${countLabel(NEXUS_WORLD_COUNTRIES.length, "개 국가 경계")} · ${countLabel(mapPoints.length, "개 수집 대상 시장")}</span><span class="ngi-refresh-status" data-refresh-status role="status" aria-live="polite" hidden></span><button type="button" class="ngi-refresh" data-intelligence-refresh aria-label="${esc(tr("데이터 새로고침"))}" title="${esc(tr("데이터 새로고침"))}"><span class="ngi-refresh-icon" aria-hidden="true">⟳</span></button><button type="button" class="ngi-map-expand" data-map-expand aria-pressed="false" aria-label="${esc(tr("지도 크게 보기"))}" title="${esc(tr("지도 크게 보기"))}"><span aria-hidden="true">⤢</span>${esc(tr("크게 보기"))}</button></div><button type="button" class="ngi-map-collapse" data-map-collapse aria-label="${esc(tr("지도 크게 보기 닫기"))}" title="${esc(tr("지도 크게 보기 닫기"))}" hidden><span aria-hidden="true">✕</span>${esc(tr("닫기"))}</button></div>
       <div class="ngi-loading ngi-loading-state" data-inline-loading role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label" data-i18n="글로벌 트렌드 데이터를 불러오는 중…">${esc(tr("글로벌 트렌드 데이터를 불러오는 중…"))}</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>
       <div class="ngi-map-layout"><div class="ngi-map-column">${channelFilterMarkup}${revenueFilterMarkup}${topicChipsMarkup(topicFocus, activeTopicKey)}<div class="ngi-map-frame"><div class="ngi-map-stage"><canvas class="ngi-dot-map" data-dot-map aria-hidden="true"></canvas><svg class="ngi-world-map" viewBox="0 0 1000 500" preserveAspectRatio="none" role="group" aria-label="${esc(tr("세계 시장 지도"))}">
         <defs><radialGradient id="ngi-map-hub-glow"><stop offset="0" stop-color="#6fe3ff" stop-opacity=".55"/><stop offset=".55" stop-color="#3ba7ff" stop-opacity=".16"/><stop offset="1" stop-color="#3ba7ff" stop-opacity="0"/></radialGradient><radialGradient id="ngi-map-ocean"><stop offset="0" stop-color="#0d2b4d"/><stop offset=".62" stop-color="#071a30"/><stop offset="1" stop-color="#040d19"/></radialGradient><filter id="ngi-map-soft-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient><marker id="ngi-map-route-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#63d9ff"/></marker></defs>
@@ -2892,7 +2891,7 @@
     fallback_scan: null, fallback_scanned_regions: [], fallback_regions: [],
     pipeline: pipelineData || {}
   });
-  const INTELLIGENCE_TIMEOUT_MS = 4500;
+  const INTELLIGENCE_TIMEOUT_MS = 20000;
   const fetchWithDeadline = async (url, init = {}, timeoutMs = INTELLIGENCE_TIMEOUT_MS) => {
     if (typeof AbortController === "undefined") return fetch(url, init);
     const controller = new AbortController();
@@ -2917,6 +2916,38 @@
     let requestSequence = 0;
     let currentRegion = "", currentData = null;
     let cacheBypassed = Boolean(forceRefresh);
+    /* Non-blocking refresh feedback shared by the ⟳ button, the status chip beside it
+       and the slim inline strip above the map. Nothing here covers the dashboard or
+       the map: it reports an in-flight fetch, then the completion time or a delay note. */
+    let refreshFeedback = { state: "idle", asOf: "" };
+    const applyRefreshFeedback = (state, info = {}) => {
+      refreshFeedback = { state, asOf: info.asOf ? String(info.asOf) : "" };
+      const loading = state === "loading";
+      root.querySelectorAll("[data-intelligence-refresh]").forEach((button) => {
+        button.classList.toggle("is-loading", loading);
+        button.setAttribute("aria-busy", loading ? "true" : "false");
+      });
+      let statusText = "";
+      if (state === "loading") statusText = window.NEXUS_I18N?.translate?.("불러오는 중…") || "불러오는 중…";
+      else if (state === "done") statusText = (window.NEXUS_I18N?.translate?.("동기화 완료") || "동기화 완료") + (refreshFeedback.asOf ? " · " + refreshFeedback.asOf : "");
+      else if (state === "warn") statusText = window.NEXUS_I18N?.translate?.("동기화 지연 · 표시 중인 화면 유지") || "동기화 지연 · 표시 중인 화면 유지";
+      root.querySelectorAll("[data-refresh-status]").forEach((status) => {
+        status.hidden = !statusText;
+        status.textContent = statusText;
+        if (statusText) status.dataset.state = state; else delete status.dataset.state;
+      });
+      const inline = root.querySelector("[data-inline-loading]");
+      if (inline) {
+        inline.classList.toggle("is-refreshing", loading);
+        inline.setAttribute("aria-busy", loading ? "true" : "false");
+        const label = inline.querySelector(".ngi-loading-label");
+        if (label) {
+          const source = "글로벌 트렌드 데이터를 불러오는 중…";
+          label.textContent = window.NEXUS_I18N?.translate?.(source) || source;
+        }
+      }
+    };
+    root.__nexusSetRefreshState = (state, info) => applyRefreshFeedback(state, info || {});
     /* Revenue-category chip + include-news toggle state for this mounted dashboard.
        category changes repaint from the loaded payload; the news toggle refetches
        with include_news=true so exduded news rows can be shown again. */
@@ -2934,7 +2965,18 @@
         }
       }
       cacheBypassed = false;
-      const response = await fetch(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });
+      let response = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          response = await fetchWithDeadline(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });
+          break;
+        } catch (error) {
+          const transient = error?.name === "AbortError" || error?.name === "TimeoutError" || error instanceof TypeError || String(error?.message || "").includes("지연");
+          if (attempt === 0 && transient) { await new Promise((resolve) => window.setTimeout(resolve, 400)); continue; }
+          throw error;
+        }
+      }
+      if (!response) throw new Error("응답이 지연되어 요청을 중단했습니다.");
       if (!response.ok) {
         let message = "Intelligence API returned " + response.status;
         try {
@@ -3143,12 +3185,24 @@
         /* DEMO preview data is already local: never let a cached live snapshot stand in
            for it, otherwise toggling the preview would show the real workspace data. */
         const samplePayload = sampleData && typeof sampleData === "object" ? sampleData : null;
-        const cachedSnapshot = options.skipCache || normalizedRegion || samplePayload ? null : readIntelligenceCache(workspaceId);
-        paint(samplePayload || (cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline)), normalizedRegion);
-        if (cachedSnapshot) {
-          notifySync("저장된 인텔리전스 화면을 즉시 표시했습니다.", "ok");
-          if (!cacheBypassed && !options.force && !normalizedRegion) return; // fresh global snapshot: no refetch inside the TTL
-        } else notifySync("동기화 중…", "warn");
+        if (options.keepPainted) {
+          /* A manual refresh keeps the painted dashboard and map on screen; only the
+             non-blocking loading indicators change until the live answer lands. */
+          notifySync("동기화 중…", "warn");
+          applyRefreshFeedback("loading");
+        } else {
+          const cachedSnapshot = options.skipCache || normalizedRegion || samplePayload ? null : readIntelligenceCache(workspaceId);
+          paint(samplePayload || (cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline)), normalizedRegion);
+          if (cachedSnapshot) {
+            if (!cacheBypassed && !options.force && !normalizedRegion) { // fresh global snapshot: no refetch inside the TTL
+              notifySync("저장된 인텔리전스 화면을 즉시 표시했습니다.", "ok");
+              applyRefreshFeedback("idle");
+              return;
+            }
+            notifySync("동기화 중…", "warn");
+          } else notifySync("동기화 중…", "warn");
+          applyRefreshFeedback("loading");
+        }
       } else {
         existingDetail.setAttribute("aria-busy", "true");
         existingDetail.querySelector(".ngi-detail-loading")?.remove();
@@ -3168,6 +3222,7 @@
           word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(normalizedRegion));
         });
         root.querySelector("[data-dot-map]")?.__nexusMapHandle?.select?.(normalizedRegion);
+        applyRefreshFeedback("loading");
       }
       try {
         const data = await fetchIntelligence(normalizedRegion);
@@ -3185,6 +3240,7 @@
         if (initialLoad) {
           render(root, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);
           notifySync("동기화 완료", "ok");
+          applyRefreshFeedback("done", { asOf: data.as_of || "" });
           root.dataset.ngiLiveBound = "true";
           root.querySelector("[data-open-operations]")?.addEventListener("click", () => onNavigate?.("operations"));
           /* Quick actions reuse the workspace router, so the first screen ends in the next real task. */
@@ -3225,6 +3281,9 @@
           root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
             word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(normalizedRegion));
           });
+          applyRefreshFeedback("done", { asOf: data.as_of || "" });
+          const liveStatus = root.querySelector(".ngi-header .ngi-live");
+          if (liveStatus && data.as_of) liveStatus.innerHTML = `<i aria-hidden="true"></i>${esc(tr("실시간 업데이트"))} · ${esc(data.as_of)}`;
         }
         return data;
       } catch (error) {
@@ -3232,6 +3291,7 @@
         if (initialLoad) {
           /* Keep the already painted dashboard on a slow/failed sync. */
           notifySync("실시간 동기화 지연 · 표시 중인 화면 유지", "warn");
+          applyRefreshFeedback("warn");
           const errorBox = document.createElement("div");
           errorBox.className = "ngi-error";
           errorBox.setAttribute("role", "alert");
@@ -3260,6 +3320,7 @@
         } else {
           const detail = root.querySelector("[data-map-detail]");
           detail?.querySelector(".ngi-detail-loading")?.remove();
+          applyRefreshFeedback("warn");
           if (detail) {
             const errorBox = document.createElement("div");
             errorBox.className = "ngi-detail-error";
@@ -3281,7 +3342,7 @@
         throw error;
       }
     };
-    root.__nexusRefreshIntelligence = () => { cacheBypassed = true; try { window.sessionStorage.removeItem(intelligenceCacheKey(workspaceId)); } catch (_) {} try { window.sessionStorage.removeItem(intelligenceRegionCacheKey(workspaceId, currentRegion)); } catch (_) {} return load(currentRegion, { initial: false }); };
+    root.__nexusRefreshIntelligence = () => { cacheBypassed = true; try { window.sessionStorage.removeItem(intelligenceCacheKey(workspaceId)); } catch (_) {} try { window.sessionStorage.removeItem(intelligenceRegionCacheKey(workspaceId, currentRegion)); } catch (_) {} notifySync("동기화 중…", "warn"); return load(currentRegion, { initial: true, skipCache: true, keepPainted: true, refresh: true }).catch(() => null); };
     root.addEventListener("click", async (event) => {
       const button = event.target.closest("[data-naver-datalab]");
       if (!button || button.disabled) return;
@@ -3383,6 +3444,7 @@
       }
     });
     document.addEventListener("nexus:localechange", () => {
+      applyRefreshFeedback(refreshFeedback.state, { asOf: refreshFeedback.asOf });
       root.querySelectorAll("h3[data-i18n], .ngi-kicker[data-i18n], .ngi-disclaimer[data-i18n]").forEach((node) => {
         const sourceText = node.dataset.i18n || "";
         if (sourceText) node.textContent = window.NEXUS_I18N?.translate?.(sourceText) || sourceText;
