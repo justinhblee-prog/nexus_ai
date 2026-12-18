@@ -93,7 +93,7 @@ try {
   const firstPaintMs = Date.now() - started;
   const paint = await visibleShell();
   if (paint.canvas < 300 || paint.dots < 2500) fail("The dot map was not painted before the API answered: " + JSON.stringify(paint));
-  if (paint.kpis !== 4 || paint.pipeline !== 4) fail("KPI/pipeline shell missing on first paint: " + JSON.stringify(paint));
+  if (paint.kpis !== 4 || paint.pipeline !== 6) fail("KPI/pipeline shell missing on first paint: " + JSON.stringify(paint));
   if (paint.overlayVisible) fail("The full-screen loading overlay blocked the first screen: " + JSON.stringify(paint));
   if (firstPaintMs > 4000) fail("First paint took too long: " + firstPaintMs + "ms");
   result.firstPaintMs = firstPaintMs;

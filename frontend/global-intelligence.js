@@ -818,7 +818,7 @@
       })
       .sort((a, b) => (b.signals ?? -1) - (a.signals ?? -1) || a.code.localeCompare(b.code))
       .slice(0, 5);
-    const railWords = collectTrendWords(freshTrends.length ? freshTrends : trends).slice(0, 6);
+    const railWords = collectTrendWords(freshTrends.length ? freshTrends : trends).slice(0, 5);
     const topMarketsMarkup = `<section class="ngi-top-markets" aria-label="${esc(tr("상위 시장"))}">
         <div class="ngi-rail-head"><div><span class="ngi-kicker">${esc(tr("시장 순위"))}</span><strong>${esc(tr("Top Markets"))}</strong></div><span>${esc(tr("관측 신호"))}</span></div>
         ${topMarkets.length ? `<ol class="ngi-top-market-list">${topMarkets.map((market, index) => `<li>
@@ -828,8 +828,8 @@
               <span class="ngi-top-topic">${market.topic ? esc(shortTopic(market.topic, 20)) : esc(tr("관측 주제 미제공"))}</span></span>
             <span class="ngi-top-values"><b>${number(market.signals)}</b><em class="${market.velocity === null ? "is-flat" : market.velocity >= 0 ? "is-up" : "is-down"}">${market.velocity === null ? "—" : `${market.velocity >= 0 ? "▲" : "▼"} ${Math.abs(market.velocity).toFixed(1)}%`}</em></span>
           </button></li>`).join("")}</ol>` : `<p class="ngi-rail-empty">${esc(tr("아직 관측된 시장 신호가 없습니다."))}</p>`}
-        <p class="ngi-rail-note">${esc(tr("실제 관측 신호 수 기준입니다. 국가를 선택하면 상세 분석이 이 패널에 열립니다."))}</p>
-        ${!selectedRegion && railWords.length ? `<div class="ngi-rail-words"><div class="ngi-rail-words-head"><strong>${esc(tr("주요 키워드"))}</strong><span>${countLabel(railWords.length, "개 키워드")}</span></div><div class="ngi-market-word-list">${railWords.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")}"><span>#${esc(word.term)}</span></button>`).join("")}</div><p class="ngi-word-insight" data-word-insight role="status" aria-live="polite">${esc(tr("단어를 선택하면 관련 트렌드와 국가를 확인할 수 있습니다."))}</p></div>` : ""}
+        <p class="ngi-rail-note">${esc(tr("관측 신호 기준"))}</p>
+        ${!selectedRegion && railWords.length ? `<div class="ngi-rail-words"><div class="ngi-rail-words-head"><strong>${esc(tr("주요 키워드"))}</strong><span>${countLabel(railWords.length, "개 키워드")}</span></div><div class="ngi-market-word-list">${railWords.map((word) => `<button type="button" class="ngi-market-word" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")}"><span>#${esc(word.term)}</span></button>`).join("")}</div><p class="ngi-word-insight" data-word-insight role="status" aria-live="polite"></p></div>` : ""}
       </section>`;
 
     const countryShapes = NEXUS_WORLD_COUNTRIES.map((country) => {
@@ -934,19 +934,6 @@
       const statusLabel = stage === "review_pending" ? tr("최종 검토 대기") : stage === "published" ? tr("게시 완료") : stage === "failed" ? tr("실패") : stage === "queued" ? tr("제작 대기") : tr(stage);
       return `<div class="ngi-pipeline-job"><span class="ngi-job-state state-${esc(stage)}"></span><div><strong>${esc(title)}</strong><small>${esc(statusLabel)}</small></div></div>`;
     }).join("");
-    const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="${esc(tr("전체 작업 진행 현황"))}">
-      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("작업 진행 관리"))}</span><h3>${esc(tr("전체 작업 진행 현황"))}</h3><p class="ngi-disclaimer">${esc(tr("워크스페이스 작업 API와 승인 목록 기준"))}</p></div><span>${countLabel(overview.job_count ?? jobs.length, "개 작업")}</span></div>
-      <div class="ngi-pipeline-flow">${pipelineStages.map(([key,label,count,slug],index)=>`<div class="ngi-pipeline-stage stage-${slug}"><small>${esc(key)}</small><strong>${number(count)}</strong><span>${esc(label)}</span></div>${index<3?'<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>':''}`).join("")}</div>
-      <div class="ngi-pipeline-footer"><span>${esc(tr("수집·제작 실패"))} <b>${number(failedJobs)}</b></span><span>${esc(tr("검수 대기"))} <b>${number(pendingReview)}</b></span><span>${esc(tr("승인 요청"))} <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>${esc(tr("승인·전결 관리"))} ↗</button></div>
-      <div class="ngi-pipeline-recent">${recentJobs || `<p class="ngi-empty">${esc(tr("연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요."))}</p>`}</div>
-    </section>`;
-    /* ------------------------------------------------------------ 시안 1 chrome --
-       The approved artwork keeps four surfaces on the first screen: the ranked
-       Top Markets rail inside the map card, the Pipeline Overview gauge beside it,
-       and below the fold a Trending / Pipeline / Activity strip. Everything below is
-       measured from the API response only: no stage count or growth rate is invented. */
-
-    // ---- Pipeline Overview gauge (도넛 + 6단계 + 네온 웨이브) -----------------
     const jobStageOf = (job) => String(job?.stage || "").toLowerCase();
     const jobApprovalOf = (job) => String(job?.approval_status || "").toLowerCase();
     const totalJobs = Math.max(Number(overview.job_count ?? jobs.length) || 0, jobs.length);
@@ -965,6 +952,20 @@
     const stagePercent = (count) => totalJobs ? Math.max(0, Math.min(100, Math.round(count / totalJobs * 100))) : 0;
     const overallProgress = totalJobs ? Math.max(0, Math.min(100, Math.round(publishedTotal / totalJobs * 100))) : 0;
     const overviewWave = (timeline.length ? timeline.map((point) => Math.max(0, Number(point.observation_count) || 0)) : []);
+    const pipelineMarkup = `<section class="ngi-section ngi-pipeline" aria-label="${esc(tr("전체 작업 진행 현황"))}">
+      <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("작업 진행 관리"))} · ${esc(tr("전체 작업 진행 현황"))}</span><h3>${esc(tr("Production Pipeline"))}</h3><p class="ngi-disclaimer">${esc(tr("워크스페이스 작업 API와 승인 목록 기준"))}</p></div><span>${countLabel(overview.job_count ?? jobs.length, "개 작업")}</span></div>
+      <div class="ngi-pipeline-flow">${overviewStages.map((stage, index) => `<div class="ngi-pipeline-stage stage-${stage.slug}"><span class="ngi-stage-icon" aria-hidden="true">${["◎","✦","▶","✓","✔","↥"][index]}</span><small>${esc(["Discover","Plan","Create","Review","Approve","Publish"][index])}</small><strong>${number(stage.count)}</strong><span>${esc(stage.key)} · ${stagePercent(stage.count)}%</span></div>${index < 5 ? '<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>' : ""}`).join("")}</div>
+      <div class="ngi-pipeline-bottleneck"><strong>${esc(tr("현재 병목"))}</strong><span>${esc(pendingReview >= pendingDiscovery ? tr("검토 대기") : tr("트렌드 승인 대기"))} ${number(Math.max(pendingReview, pendingDiscovery))}${tr("건")}</span><button type="button" class="ngi-approval-link" data-pipeline-resolve>${esc(tr("해결하기"))} →</button></div>
+      <div class="ngi-pipeline-footer"><span>${esc(tr("수집·제작 실패"))} <b>${number(failedJobs)}</b></span><span>${esc(tr("검수 대기"))} <b>${number(pendingReview)}</b></span><span>${esc(tr("승인 요청"))} <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>${esc(tr("승인·전결 관리"))} ↗</button></div>
+      <div class="ngi-pipeline-recent">${recentJobs || `<p class="ngi-empty">${esc(tr("연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요."))}</p>`}</div>
+    </section>`;
+    /* ------------------------------------------------------------ 시안 1 chrome --
+       The approved artwork keeps four surfaces on the first screen: the ranked
+       Top Markets rail inside the map card, the Pipeline Overview gauge beside it,
+       and below the fold a Trending / Pipeline / Activity strip. Everything below is
+       measured from the API response only: no stage count or growth rate is invented. */
+
+    // ---- Pipeline Overview gauge (도넛 + 6단계 + 네온 웨이브) -----------------
     const donutRadius = 34, donutCircumference = 2 * Math.PI * donutRadius;
     const pipelineOverviewMarkup = `<aside class="ngi-pipeline-overview" aria-label="${esc(tr("파이프라인 개요"))}">
         <div class="ngi-rail-head"><div><span class="ngi-kicker">${esc(tr("파이프라인"))}</span><strong>${esc(tr("Pipeline Overview"))}</strong></div><button type="button" class="ngi-rail-link" data-rail-operations>${esc(tr("전체 보기"))} ↗</button></div>
@@ -2146,7 +2147,7 @@
           if (drawer) { drawer.open = true; drawer.scrollIntoView({ block: "start" }); }
           return;
         }
-        if (event.target.closest("[data-open-operations], [data-rail-operations]")) { onNavigate?.("operations"); return; }
+        if (event.target.closest("[data-open-operations], [data-rail-operations], [data-pipeline-resolve]")) { onNavigate?.("operations"); return; }
         const country = event.target.closest("[data-map-country]");
         if (country) {
           const code = String(country.dataset.mapCountry || "").toUpperCase();
