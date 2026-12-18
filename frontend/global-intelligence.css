@@ -1987,3 +1987,69 @@
 #global-intelligence-root .ngi-ops-row > .ngi-pipeline{grid-column:auto}
 #global-intelligence-root .ngi-market-map .ngi-map-layout{align-items:start}
 #global-intelligence-root .ngi-market-map .ngi-map-detail{align-self:start;max-height:min(460px,48vh);overflow:auto}
+
+/* ==========================================================================
+   2026-12-18 — Jarvis dot-matrix command map, glow arcs and KPI sparklines
+   The HTML5 canvas paints the land dot matrix, curved arcs, pulse particles
+   and hub ripples; the SVG stays as the accessible interaction layer (country
+   hit areas, hub dots, callouts) with faint outlines and no opaque fills.
+   ========================================================================== */
+#global-intelligence-root .ngi-market-map .ngi-map-stage{position:relative;width:100%;min-width:0}
+#global-intelligence-root .ngi-market-map .ngi-dot-map{position:absolute;left:0;top:0;width:100%;height:100%;z-index:0;display:block;pointer-events:none;border-radius:10px}
+#global-intelligence-root .ngi-market-map .ngi-world-map{position:relative;z-index:1;background:transparent}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-graticule path{stroke-opacity:.08}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-gridline{stroke:rgba(112,153,194,.08)}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape{fill:rgba(72,126,176,.05);stroke:#4a7da8;stroke-opacity:.42;stroke-width:.7;transition:fill .16s ease,stroke .16s ease,filter .16s ease}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape.is-observed{fill:rgba(66,214,196,.10);stroke:#63e6d2;stroke-opacity:.72}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape.is-stale_only{fill:rgba(224,176,98,.10);stroke:#e0b062;stroke-opacity:.62}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape.is-scanned_no_signals{fill:rgba(40,73,101,.09);stroke:#5b93be;stroke-opacity:.5}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape.is-source_failed{fill:rgba(150,60,80,.14);stroke:#f28b9c;stroke-opacity:.72}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape.is-not_observed{fill:rgba(24,58,90,.08);stroke:#5689b0;stroke-opacity:.5}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape.is-not_configured{fill:rgba(16,38,57,.05);stroke:#3e6281;stroke-opacity:.34;stroke-dasharray:2 5}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape.is-selected{fill:rgba(120,230,255,.16);stroke:#b3f2ff;stroke-opacity:1;stroke-width:1.5;filter:drop-shadow(0 0 8px rgba(111,227,255,.75))}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape:hover{fill:rgba(110,200,255,.16);stroke:#8fd8ff;stroke-opacity:.9}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape:focus-visible{stroke:#c6f3ff;stroke-width:2.2;stroke-opacity:1;outline:none}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point text{fill:#d5ecff;stroke:#04101e;stroke-width:3px}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-observed .ngi-map-dot{fill:#ffe3bd;stroke:#fff6e8;filter:drop-shadow(0 0 10px #ffb45c)}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-selected .ngi-map-dot{fill:#f2fdff;stroke:#ffffff;filter:drop-shadow(0 0 12px #7fe9ff)}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-label{fill:#7fb0d8;fill-opacity:.5}
+#global-intelligence-root .ngi-map-replay-overlay{z-index:4}
+
+/* KPI cards: mini SVG sparklines with glow, matching the command-centre brief. */
+#global-intelligence-root .ngi-kpis>div{position:relative;overflow:hidden;min-height:92px;padding:16px 118px 16px 17px;
+  border-color:color-mix(in srgb,var(--accent,#4d8dff) 26%,var(--line,#263c5d));
+  background:radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--accent,#4d8dff) 16%,transparent),transparent 60%),var(--panel,#0b101d);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent,#4d8dff) 8%,transparent),0 10px 26px rgba(0,0,0,.32)}
+#global-intelligence-root .ngi-kpis>div:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(180deg,transparent,var(--accent,#4d8dff),transparent);opacity:.7}
+#global-intelligence-root .ngi-kpis strong{text-shadow:0 0 18px color-mix(in srgb,var(--accent,#4d8dff) 45%,transparent)}
+#global-intelligence-root .ngi-kpi-sparkline{position:absolute;right:14px;bottom:14px;width:96px;height:30px;overflow:visible}
+#global-intelligence-root .ngi-kpi-sparkline .ngi-kpi-spark-line{fill:none;stroke:#5fd0ff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#global-intelligence-root .ngi-kpi-sparkline .ngi-kpi-spark-glow{fill:none;stroke:#5fd0ff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.22;filter:blur(2px)}
+#global-intelligence-root .ngi-kpi-sparkline .ngi-kpi-spark-area{fill:rgba(95,208,255,.14);stroke:none}
+#global-intelligence-root .ngi-kpi-sparkline .ngi-kpi-spark-dot{fill:#eaf9ff;stroke:#5fd0ff;stroke-width:1.2}
+#global-intelligence-root .ngi-kpi-sparkline.tone-violet .ngi-kpi-spark-line{stroke:#a78bfa}
+#global-intelligence-root .ngi-kpi-sparkline.tone-violet .ngi-kpi-spark-glow{stroke:#a78bfa}
+#global-intelligence-root .ngi-kpi-sparkline.tone-violet .ngi-kpi-spark-area{fill:rgba(167,139,250,.14)}
+#global-intelligence-root .ngi-kpi-sparkline.tone-mint .ngi-kpi-spark-line{stroke:#5eead4}
+#global-intelligence-root .ngi-kpi-sparkline.tone-mint .ngi-kpi-spark-glow{stroke:#5eead4}
+#global-intelligence-root .ngi-kpi-sparkline.tone-mint .ngi-kpi-spark-area{fill:rgba(94,234,212,.14)}
+#global-intelligence-root .ngi-kpi-sparkline.tone-amber .ngi-kpi-spark-line{stroke:#f6c26b}
+#global-intelligence-root .ngi-kpi-sparkline.tone-amber .ngi-kpi-spark-glow{stroke:#f6c26b}
+#global-intelligence-root .ngi-kpi-sparkline.tone-amber .ngi-kpi-spark-area{fill:rgba(246,194,107,.14)}
+#global-intelligence-root .ngi-kpi-sparkline.is-empty .ngi-kpi-spark-baseline{fill:none;stroke:color-mix(in srgb,var(--muted,#91a0b8) 40%,transparent);stroke-width:1;stroke-dasharray:3 4}
+@media(max-width:760px){
+  #global-intelligence-root .ngi-kpis>div{padding:13px 13px 12px;min-height:0}
+  #global-intelligence-root .ngi-kpi-sparkline{position:static;display:block;margin-top:8px;width:100%;height:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  #global-intelligence-root .ngi-market-map .ngi-world-map .ngi-country-shape{transition:none}
+}
+
+/* Dot-matrix pass: quiet the unobserved hub markers so the glowing observed
+   hubs and their ripples read as the command-centre focal points. */
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-not_configured .ngi-map-dot,
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-not_observed .ngi-map-dot{fill:#3f9fd6;stroke:#9ed8f5;opacity:.5;filter:none}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-not_configured .ngi-map-pulse,
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-not_observed .ngi-map-pulse{display:none}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-observed .ngi-map-pulse{fill:#ffb45c;fill-opacity:.16;stroke:#ffcf8a;stroke-opacity:.7}
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point.is-selected .ngi-map-pulse{fill:#7fe9ff;fill-opacity:.2;stroke:#b7f4ff;stroke-opacity:.9}

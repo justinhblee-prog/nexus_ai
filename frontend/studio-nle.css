@@ -1,0 +1,139 @@
+/* NEXUS Studio NLE — multi-track timeline editor, program monitor, inspector.
+   Scoped to #studio-nle-editor so the legacy Studio panels keep their styles. */
+#studio-nle-editor{position:relative;padding:16px 18px;margin-bottom:16px;overflow:hidden;--nle-lane-head:84px}
+#studio-nle-editor *{box-sizing:border-box}
+#studio-nle-editor button{font:inherit}
+#studio-nle-editor .nle-head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+#studio-nle-editor .nle-kicker{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:700}
+#studio-nle-editor .nle-head h3{margin:2px 0 4px;font-size:18px;letter-spacing:-.01em}
+#studio-nle-editor .nle-head p{margin:0;color:var(--muted);font-size:12px;line-height:1.45}
+#studio-nle-editor .nle-head-actions{display:flex;flex-wrap:wrap;gap:8px}
+#studio-nle-editor .nle-body{display:grid;grid-template-columns:minmax(200px,232px) minmax(0,1fr) minmax(212px,250px);gap:12px;align-items:start}
+#studio-nle-editor .nle-left,
+#studio-nle-editor .nle-right{background:var(--inset);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;min-width:0}
+#studio-nle-editor .nle-center{min-width:0;background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--accent,#4d8dff) 12%,transparent),transparent 62%),var(--inset);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}
+#studio-nle-editor .nle-monitor-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+#studio-nle-editor .nle-ratio-group{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px;gap:2px}
+#studio-nle-editor .nle-ratio{font-size:11px;font-weight:700;border:0;background:transparent;color:var(--muted);padding:4px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
+#studio-nle-editor .nle-ratio.is-active{background:var(--accent);color:var(--on-accent,#fff)}
+#studio-nle-editor .nle-stage{position:relative;display:flex;justify-content:center;align-items:center;min-width:0;border-radius:12px;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 40%,#12365c,#040a14 75%);padding:12px;min-height:260px;overflow:hidden}
+#nle-preview-canvas{display:block;width:auto;height:min(440px,52vh);max-width:100%;border-radius:10px;background:#040a14;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(120,200,255,.18)}
+#nle-preview-canvas[data-ratio="16:9"]{width:min(100%,720px);height:auto;aspect-ratio:16/9;max-height:min(405px,52vh)}
+#studio-nle-editor .nle-transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#studio-nle-editor .nle-tbtn{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font-size:14px;cursor:pointer;flex:0 0 auto}
+#studio-nle-editor .nle-tbtn:hover{border-color:var(--accent)}
+#studio-nle-editor .nle-tbtn:focus-visible,
+#studio-nle-editor .btn:focus-visible,
+#studio-nle-editor select:focus-visible,
+#studio-nle-editor input:focus-visible,
+#studio-nle-editor textarea:focus-visible,
+#studio-nle-editor [data-nle-clip]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#studio-nle-editor .nle-timecode{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;font-variant-numeric:tabular-nums;color:#bfe4ff;background:#040b16;border:1px solid var(--line);border-radius:8px;padding:6px 9px;flex:0 0 auto;white-space:nowrap}
+#nle-scrubber{flex:1 1 160px;min-width:80px;accent-color:var(--accent)}
+#nle-transition-preview{background:var(--inset);color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px;font-size:11px;max-width:100%}
+#studio-nle-editor .nle-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#studio-nle-editor .nle-panel-head strong{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#studio-nle-editor .nle-chip{font-size:10px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
+#studio-nle-editor .nle-source{font-size:11.5px;color:var(--muted);line-height:1.5;border-left:2px solid var(--accent);padding-left:8px;overflow-wrap:anywhere}
+#studio-nle-editor .nle-field{display:grid;gap:4px;font-size:10.5px;color:var(--muted);min-width:0}
+#studio-nle-editor .nle-field input,
+#studio-nle-editor .nle-field select,
+#studio-nle-editor .nle-field textarea{width:100%;min-width:0;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:12px}
+#studio-nle-editor .nle-field textarea{resize:vertical;line-height:1.5}
+#studio-nle-editor .nle-asset-block{display:grid;gap:6px}
+#studio-nle-editor .nle-asset-list{display:grid;gap:6px;max-height:156px;overflow:auto}
+#studio-nle-editor .nle-asset-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-width:0}
+#studio-nle-editor .nle-asset-item>div{min-width:0}
+#studio-nle-editor .nle-asset-item strong{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:132px}
+#studio-nle-editor .nle-asset-item small{display:block;font-size:9.5px;color:var(--muted)}
+#studio-nle-editor .nle-mini{font-size:10px;padding:3px 8px;border-radius:7px;border:1px solid var(--line);background:var(--inset);color:var(--text);cursor:pointer;white-space:nowrap}
+#studio-nle-editor .nle-mini:disabled{opacity:.45;cursor:not-allowed}
+#studio-nle-editor .nle-empty{font-size:11px;color:var(--muted);margin:0;line-height:1.5}
+#studio-nle-editor .nle-add-row{display:flex;gap:6px;flex-wrap:wrap}
+#studio-nle-editor .nle-add-row .btn{flex:1 1 auto;font-size:11px;padding:6px 8px}
+#studio-nle-editor .nle-keywords{display:flex;flex-wrap:wrap;gap:4px}
+#studio-nle-editor .nle-keywords:empty{display:none}
+#studio-nle-editor .nle-keywords span{font-size:10px;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent,#4d8dff) 14%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent,#4d8dff) 30%,transparent);overflow-wrap:anywhere}
+#nle-inspector{display:grid;gap:8px}
+#studio-nle-editor .nle-meta-form,
+#studio-nle-editor .nle-clip-form{display:grid;gap:8px}
+#studio-nle-editor .nle-field-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#studio-nle-editor .nle-inspector-actions{display:flex;gap:6px;flex-wrap:wrap}
+#studio-nle-editor .nle-inspector-actions .btn{flex:1 1 auto;font-size:11px;padding:6px 8px}
+#studio-nle-editor .nle-export{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+#studio-nle-editor .nle-export-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#studio-nle-editor .nle-export-grid .btn{font-size:11px;padding:7px 6px;text-align:center}
+#studio-nle-editor .nle-render-status{font-size:10.5px;color:var(--muted);line-height:1.45;min-height:15px}
+#studio-nle-editor .nle-note{font-size:10px;color:var(--muted);margin:0;line-height:1.4}
+#studio-nle-editor .nle-json summary{cursor:pointer;font-size:11px;color:var(--muted)}
+#nle-json-view{max-height:130px;overflow:auto;background:#040b16;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:10px;line-height:1.4;white-space:pre;margin:6px 0 0;color:#bfe4ff}
+
+/* ------------------------------------------------------------- timeline -- */
+#studio-nle-editor .nle-timeline{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--inset);overflow:hidden}
+#studio-nle-editor .nle-tl-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line)}
+#studio-nle-editor .nle-tl-toolbar .btn{font-size:11px;padding:6px 10px}
+#studio-nle-editor .nle-tl-toolbar .btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+#studio-nle-editor .nle-zoom{display:flex;align-items:center;gap:4px;margin-left:auto}
+#nle-zoom{width:96px;accent-color:var(--accent)}
+#studio-nle-editor .nle-tl-scroll{overflow-x:auto;overflow-y:hidden;background:#040b16;-webkit-overflow-scrolling:touch}
+#studio-nle-editor .nle-tl-inner{position:relative;min-width:100%;padding:0 0 10px}
+#studio-nle-editor .nle-tl-ruler{position:relative;height:26px;margin-left:84px;border-bottom:1px solid var(--line);cursor:ew-resize;user-select:none;touch-action:none}
+#studio-nle-editor .nle-tick{position:absolute;top:0;bottom:0;pointer-events:none}
+#studio-nle-editor .nle-tick i{position:absolute;left:0;top:14px;width:1px;height:12px;background:rgba(120,170,220,.35)}
+#studio-nle-editor .nle-tick.is-major i{top:8px;height:18px;background:rgba(140,200,255,.6)}
+#studio-nle-editor .nle-tick b{position:absolute;left:4px;top:4px;font-size:9px;font-weight:600;color:var(--muted);font-family:ui-monospace,SFMono-Regular,monospace;white-space:nowrap}
+#studio-nle-editor .nle-lane{display:flex;align-items:stretch;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#studio-nle-editor .nle-lane:last-child{border-bottom:0}
+#studio-nle-editor .nle-lane-head{position:sticky;left:0;z-index:3;flex:0 0 84px;width:84px;background:var(--panel);border-right:1px solid var(--line);padding:8px;display:grid;gap:2px;align-content:center}
+#studio-nle-editor .nle-lane-head b{font-size:11px;color:var(--accent);font-family:ui-monospace,SFMono-Regular,monospace}
+#studio-nle-editor .nle-lane-head small{font-size:8.5px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+#studio-nle-editor .nle-lane-rail{position:relative;height:46px;min-width:calc(100% - 84px);background:repeating-linear-gradient(90deg,transparent 0,transparent 59px,rgba(120,170,220,.06) 59px,rgba(120,170,220,.06) 60px)}
+#studio-nle-editor .nle-lane-empty{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--muted);white-space:nowrap;pointer-events:none}
+#studio-nle-editor .nle-clip{position:absolute;top:5px;height:36px;border-radius:8px;border:1px solid rgba(130,200,255,.35);background:linear-gradient(180deg,#1d4f86,#123458);color:#eaf6ff;font-size:10px;display:flex;align-items:center;gap:4px;overflow:hidden;cursor:grab;user-select:none;touch-action:none;padding:0 6px;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#studio-nle-editor .nle-clip.kind-video{background:linear-gradient(180deg,#1c5b96,#0f3358)}
+#studio-nle-editor .nle-clip.kind-audio{background:linear-gradient(180deg,#1d6a6a,#0d3d44)}
+#studio-nle-editor .nle-clip.kind-caption{background:linear-gradient(180deg,#a86a1c,#6a3f0c);border-color:rgba(255,214,130,.4)}
+#studio-nle-editor .nle-clip.is-selected{border-color:#ffffff;box-shadow:0 0 0 1.5px #7fe9ff,0 0 16px rgba(111,227,255,.6);z-index:2}
+#studio-nle-editor .nle-clip:focus-visible{outline:2px solid #a5e7ff;outline-offset:2px}
+#studio-nle-editor .nle-clip-label{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;pointer-events:none}
+#studio-nle-editor .nle-clip-thumb{flex:0 0 auto;width:18px;height:24px;border-radius:4px;background:linear-gradient(135deg,#63d8ff,#1d6fd0);pointer-events:none}
+#studio-nle-editor .nle-clip-thumb.palette-1{background:linear-gradient(135deg,#b79cff,#5b3fd4)}
+#studio-nle-editor .nle-clip-thumb.palette-2{background:linear-gradient(135deg,#6ff4e2,#0f8f8a)}
+#studio-nle-editor .nle-clip-thumb.palette-3{background:linear-gradient(135deg,#ffc56b,#c2631f)}
+#studio-nle-editor .nle-clip-thumb.palette-4{background:linear-gradient(135deg,#ff9ec7,#b3316c)}
+#studio-nle-editor .nle-clip-wave{position:absolute;left:4px;right:4px;top:6px;bottom:6px;display:flex;align-items:center;gap:1px;opacity:.55;pointer-events:none}
+#studio-nle-editor .nle-clip-wave i{flex:1;display:block;background:#8ff5e8;border-radius:1px;min-height:2px}
+#studio-nle-editor .nle-clip-badge{position:absolute;right:4px;top:3px;font-size:8px;font-style:normal;padding:0 4px;border-radius:4px;background:rgba(4,12,24,.7);color:#a8d8ff;pointer-events:none}
+#studio-nle-editor .nle-clip-caption-mark{flex:0 0 auto;font-size:8px;font-weight:800;background:rgba(0,0,0,.35);border-radius:3px;padding:0 3px;pointer-events:none}
+#studio-nle-editor .nle-trim{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:2}
+#studio-nle-editor .nle-trim-start{left:0;border-radius:8px 0 0 8px;background:linear-gradient(90deg,rgba(255,255,255,.35),transparent)}
+#studio-nle-editor .nle-trim-end{right:0;border-radius:0 8px 8px 0;background:linear-gradient(270deg,rgba(255,255,255,.35),transparent)}
+#studio-nle-editor .nle-trim:hover{background:color-mix(in srgb,#7fe9ff 45%,transparent)}
+#studio-nle-editor .nle-playhead{position:absolute;top:0;bottom:0;width:2px;background:#ff5d73;z-index:4;pointer-events:none;box-shadow:0 0 8px rgba(255,93,115,.8)}
+#studio-nle-editor .nle-playhead i{position:absolute;left:-5px;top:0;width:12px;height:12px;background:#ff5d73;clip-path:polygon(0 0,100% 0,50% 100%)}
+#studio-nle-editor .nle-playhead:after{content:"";position:absolute;left:8px;top:0;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.5)}
+
+@media(max-width:1100px){
+  #studio-nle-editor .nle-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #studio-nle-editor .nle-center{grid-column:1 / -1;order:-1}
+}
+@media(max-width:720px){
+  #studio-nle-editor{padding:12px}
+  #studio-nle-editor .nle-body{grid-template-columns:minmax(0,1fr)}
+  #studio-nle-editor .nle-center{order:-1}
+  #studio-nle-editor .nle-export-grid{grid-template-columns:1fr}
+  #studio-nle-editor .nle-field-row{grid-template-columns:1fr}
+  #nle-preview-canvas{height:min(380px,52vh)}
+  #studio-nle-editor .nle-zoom{margin-left:0}
+}
+@media(max-width:400px){
+  #studio-nle-editor .nle-tl-toolbar .btn{font-size:10px;padding:5px 7px}
+  #studio-nle-editor .nle-asset-item{flex-direction:column;align-items:flex-start}
+}
+@media(prefers-reduced-motion:reduce){
+  #studio-nle-editor *{transition:none!important;animation:none!important}
+}
+
+#studio-nle-editor .nle-script-edit{border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+#studio-nle-editor .nle-script-edit summary{cursor:pointer;font-size:11px;color:var(--muted);margin-bottom:6px}
+#studio-nle-editor .nle-script-edit textarea{min-height:84px}

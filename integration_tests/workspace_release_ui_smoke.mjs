@@ -120,7 +120,15 @@ try {
         cross_market_topics: [{ topic: "Shared AI Trend", regions: ["KR", "US"], market_count: 2, source_count: 2 }],
         relationships: [],
         category_summary: [{ category: "Future Leak", regions: ["KR", "US"], signal_count: 2, market_count: 2, source_count: 2 }],
-        global_timeseries: [],
+        global_timeseries: [
+          { date: "2026-12-10", observation_count: 1, market_count: 1, source_count: 1 },
+          { date: "2026-12-11", observation_count: 2, market_count: 1, source_count: 1 },
+          { date: "2026-12-12", observation_count: 2, market_count: 2, source_count: 2 },
+          { date: "2026-12-13", observation_count: 3, market_count: 2, source_count: 2 },
+          { date: "2026-12-14", observation_count: 3, market_count: 3, source_count: 3 },
+          { date: "2026-12-15", observation_count: 4, market_count: 3, source_count: 3 },
+          { date: "2026-12-16", observation_count: 4, market_count: 4, source_count: 4 }
+        ],
         scan: { status: "success", item_count: 4, completed_at: "2026-12-16T00:00:00Z" },
         fallback_scan: null, fallback_scanned_regions: [], fallback_regions: []
       });
@@ -503,6 +511,133 @@ try {
   }
   await page.screenshot({ path: `${SHOT_DIR}/fold-900-cached-reload.png`, fullPage: true });
 
+  step("jarvis dot-arc command map");
+  /* --------------------- Jarvis dot-matrix map + glow arcs (canvas) ----- */
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.locator('.nav [data-menu="intelligence"]').click();
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-dot-map")?.__nexusMapHandle, null, { timeout: 15000 });
+  await page.waitForTimeout(900);
+  const dotMap = await page.evaluate(() => {
+    const canvas = document.querySelector("#global-intelligence-root .ngi-dot-map");
+    const state = canvas.__nexusMapHandle.getState();
+    const rect = canvas.getBoundingClientRect();
+    const context = canvas.getContext("2d");
+    const sample = context.getImageData(Math.round(canvas.width * 0.5), Math.round(canvas.height * 0.5), 1, 1).data;
+    return {
+      dots: state.dotCount,
+      ambient: state.ambientArcs.length,
+      focus: state.focusArcs.length,
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      painted: [sample[0], sample[1], sample[2], sample[3]],
+      stage: Boolean(document.querySelector("#global-intelligence-root .ngi-map-stage .ngi-dot-map")),
+      countryShapes: document.querySelectorAll("#global-intelligence-root .ngi-country-shape").length,
+      kpiSparklines: document.querySelectorAll("#global-intelligence-root .ngi-kpi-sparkline").length,
+      kpiSeries: document.querySelectorAll("#global-intelligence-root .ngi-kpi-sparkline .ngi-kpi-spark-line").length
+    };
+  });
+  if (!dotMap.stage || dotMap.dots < 5000) fail("The canvas dot matrix did not sample the world land mass: " + JSON.stringify(dotMap));
+  if (dotMap.width < 300 || dotMap.height < 150 || dotMap.painted[3] === 0) fail("The canvas dot map did not paint at 1440px: " + JSON.stringify(dotMap));
+  if (dotMap.ambient < 1) fail("The command map drew no arc between observed markets: " + JSON.stringify(dotMap));
+  if (dotMap.countryShapes < 170) fail("Country hit targets were removed from the canvas map layer: " + JSON.stringify(dotMap));
+  if (dotMap.kpiSparklines !== 4 || dotMap.kpiSeries < 4) fail("Every KPI card must carry a plotted mini SVG sparkline: " + JSON.stringify(dotMap));
+  await page.locator('#global-intelligence-root .ngi-country-shape[data-map-country="KR"]').click({ force: true });
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-dot-map")?.__nexusMapHandle?.getState()?.selectedRegion === "KR", null, { timeout: 15000 });
+  await page.waitForTimeout(400);
+  const focusArcs = await page.evaluate(() => document.querySelector("#global-intelligence-root .ngi-dot-map").__nexusMapHandle.getState().focusArcs.map(arc => ({ from: arc.from, to: arc.to, kind: arc.kind })));
+  if (!focusArcs.length || !focusArcs.some(arc => arc.from === "KR")) fail("Selecting a market did not highlight its spread arcs: " + JSON.stringify(focusArcs));
+  if (!(await page.locator("#global-intelligence-root .ngi-map-detail-head strong").innerText()).includes("대한민국")) fail("Selecting a market on the canvas map did not update the right panel");
+  await page.screenshot({ path: `${SHOT_DIR}/command-centre-dots-1440.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOT_DIR}/command-centre-map-detail-1440.png`, clip: await page.locator("#global-intelligence-root .ngi-market-map").boundingBox() });
+  await page.setViewportSize({ width: 900, height: 1200 });
+  await page.waitForTimeout(700);
+  const foldMap = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    width: window.innerWidth,
+    canvas: Math.round(document.querySelector("#global-intelligence-root .ngi-dot-map").getBoundingClientRect().width),
+    detailWidth: Math.round(document.querySelector("#global-intelligence-root .ngi-map-detail").getBoundingClientRect().width)
+  }));
+  if (foldMap.scrollWidth > foldMap.width + 2 || foldMap.canvas < 150 || foldMap.detailWidth < 248 || foldMap.detailWidth > 260) {
+    fail("The dot map broke the Fold7 layout: " + JSON.stringify(foldMap));
+  }
+  await page.screenshot({ path: `${SHOT_DIR}/command-centre-dots-900.png`, fullPage: true });
+
+  step("studio NLE timeline editor");
+  /* ------------------------- Studio NLE (timeline editor) --------------- */
+  await page.locator('.nav [data-menu="studio"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"));
+  await page.locator("#studio-title").fill("AI 크리에이터 트렌드 정리");
+  await page.locator("#studio-script").fill("Hook\nAI 크리에이터 시장이 빠르게 커지고 있습니다.\n\nBody\n국내외 크리에이터가 같은 도구를 씁니다. 편집 자동화가 핵심입니다. 숏폼 제작 비용이 절반으로 줄었습니다.\n\nPayoff\n다음 트렌드를 미리 잡는 사람이 유리합니다.");
+  await page.locator("#studio-scenes").fill("장면 1 · 오프닝 / 시장 그래프\n장면 2 · 핵심 설명 / 편집 자동화 화면\n장면 3 · 결론 / CTA");
+  await page.locator("#nle-duration").selectOption("30000");
+  await page.locator("#nle-ai-draft").click();
+  await page.waitForFunction(() => {
+    const timeline = document.getElementById("studio-nle-editor")?.__nexusNleHandle?.getTimeline?.();
+    return Boolean(timeline) && timeline.tracks.every(track => track.clips.length > 0);
+  }, null, { timeout: 10000 });
+  const nleDraft = await page.evaluate(() => {
+    const handle = document.getElementById("studio-nle-editor").__nexusNleHandle;
+    const timeline = handle.getTimeline();
+    return {
+      ratio: timeline.ratio, duration: timeline.duration_ms,
+      tracks: timeline.tracks.map(track => track.kind + ":" + track.clips.length),
+      timecode: document.getElementById("nle-timecode").textContent,
+      clipBlocks: document.querySelectorAll("#nle-tl-tracks .nle-clip").length,
+      trimHandles: document.querySelectorAll("#nle-tl-tracks .nle-trim").length,
+      lanes: [...document.querySelectorAll("#nle-tl-tracks .nle-lane")].map(node => node.dataset.nleLane),
+      canvasRatio: document.getElementById("nle-preview-canvas").dataset.ratio
+    };
+  });
+  if (nleDraft.tracks.join(",") !== "video:3,audio:3,caption:5") fail("AI draft did not lay out the three timeline tracks: " + JSON.stringify(nleDraft));
+  if (JSON.stringify(nleDraft.lanes) !== JSON.stringify(["video", "audio", "caption"])) fail("Timeline lost its multi-track lanes: " + JSON.stringify(nleDraft));
+  if (nleDraft.clipBlocks < 11 || nleDraft.trimHandles < 22) fail("Timeline clips or trim handles are missing: " + JSON.stringify(nleDraft));
+  if (!/^00:00\.0 \/ 00:30\.0$/.test(nleDraft.timecode)) fail("Timecode format mismatch: " + nleDraft.timecode);
+  if (nleDraft.canvasRatio !== "9:16") fail("Program monitor did not start on the 9:16 shorts ratio: " + nleDraft.canvasRatio);
+  // scrub to the first caption, split the first video clip at the playhead, then undo + redo
+  await page.evaluate(() => { const el = document.getElementById("nle-scrubber"); el.value = "3200"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.waitForTimeout(150);
+  const scrubState = await page.evaluate(() => document.getElementById("studio-nle-editor").__nexusNleHandle.getState().playMs);
+  if (Math.abs(scrubState - 3200) > 30) fail("Playhead scrubber did not move to 3.2s: " + scrubState);
+  await page.locator("#nle-tl-tracks .nle-clip.kind-video").first().click();
+  await page.locator("#nle-split").click();
+  await page.waitForFunction(() => document.getElementById("studio-nle-editor").__nexusNleHandle.getState().timeline.tracks[0].clips.length === 4, null, { timeout: 5000 });
+  await page.locator("#nle-undo").click();
+  await page.waitForFunction(() => document.getElementById("studio-nle-editor").__nexusNleHandle.getState().timeline.tracks[0].clips.length === 3, null, { timeout: 5000 });
+  await page.locator("#nle-redo").click();
+  await page.waitForFunction(() => document.getElementById("studio-nle-editor").__nexusNleHandle.getState().timeline.tracks[0].clips.length === 4, null, { timeout: 5000 });
+  // 16:9 program-monitor ratio toggle
+  await page.locator('[data-nle-ratio="16:9"]').click();
+  const ratioDims = await page.locator("#nle-preview-canvas").evaluate(el => ({ w: el.width, h: el.height, ratio: el.dataset.ratio }));
+  if (ratioDims.w !== 960 || ratioDims.h !== 540 || ratioDims.ratio !== "16:9") fail("16:9 program monitor ratio failed: " + JSON.stringify(ratioDims));
+  await page.locator('[data-nle-ratio="9:16"]').click();
+  // timeline JSON export
+  const jsonDownload = page.waitForEvent("download", { timeout: 8000 });
+  await page.locator("#nle-export-json").click();
+  const jsonFile = await jsonDownload;
+  const exported = JSON.parse(await readFile(await jsonFile.path(), "utf8"));
+  if (exported.version !== 1 || exported.tracks.length !== 3 || exported.tracks[2].clips.length !== 5 || exported.tracks[0].clips.length !== 4) {
+    fail("Exported timeline JSON is incomplete: " + JSON.stringify({ version: exported.version, tracks: exported.tracks?.map(t => t.kind + ":" + t.clips.length) }));
+  }
+  // SRT caption export
+  const srtDownload = page.waitForEvent("download", { timeout: 8000 });
+  await page.locator("#nle-export-srt").click();
+  const srtFile = await srtDownload;
+  const srtText = await readFile(await srtFile.path(), "utf8");
+  if (!srtText.includes("-->") || !srtText.includes("AI 크리에이터")) fail("SRT caption export is empty: " + srtText.slice(0, 80));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOT_DIR}/studio-nle-timeline-1440.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOT_DIR}/studio-nle-editor-1440.png`, clip: await page.locator("#studio-nle-editor").boundingBox() });
+  await page.setViewportSize({ width: 900, height: 1100 });
+  await page.waitForTimeout(500);
+  const foldNle = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    width: window.innerWidth,
+    monitor: Math.round(document.getElementById("nle-preview-canvas").getBoundingClientRect().width),
+    timelineScrollable: document.getElementById("nle-tl-scroll").scrollWidth >= document.getElementById("nle-tl-scroll").clientWidth
+  }));
+  if (foldNle.scrollWidth > foldNle.width + 2 || foldNle.monitor < 100) fail("The NLE broke the Fold7 layout: " + JSON.stringify(foldNle));
+  await page.screenshot({ path: `${SHOT_DIR}/studio-nle-timeline-900.png`, fullPage: true });
+
   Object.assign(result, {
     result: "passed",
     cachedReload: "passed",
@@ -518,7 +653,9 @@ try {
     naverPackage: { titles: packageState.titles.length, sections: packageState.sections.length, hashtags: packageState.hashtags.length, imageGuides: packageState.images, affiliateDisclosure: "top+bottom" },
     naverExports: ["markdown", "html"],
     responsive: responsive.map(item => item.width),
-    preferencesTheme: preferencesSaveBody?.theme || null
+    preferencesTheme: preferencesSaveBody?.theme || null,
+    dotArcMap: { dots: dotMap.dots, ambientArcs: dotMap.ambient, focusArcs: focusArcs.map(arc => arc.from + ">" + arc.to), kpiSparklines: dotMap.kpiSparklines, foldMap },
+    studioNle: { tracks: nleDraft.tracks, timecode: nleDraft.timecode, lanes: nleDraft.lanes, ratio168: ratioDims, exportedTracks: exported.tracks.map(t => t.kind + ":" + t.clips.length), srt: srtFile.suggestedFilename(), foldNle }
   });
   console.log(JSON.stringify(result, null, 2));
 } catch (error) {
