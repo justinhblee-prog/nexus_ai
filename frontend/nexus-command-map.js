@@ -1025,6 +1025,14 @@
         ctx.arc(px, py, radius, 0, Math.PI * 2);
         ctx.stroke();
       }
+      // Amber spread ring: the reference artwork pairs every market core with a warm
+      // outer ripple, which is what makes the spread network read as "trending out".
+      const warmPhase = ((time * 0.22 + (hashString(point.code) % 70) / 70) % 1 + 1) % 1;
+      ctx.beginPath();
+      ctx.strokeStyle = hexToRgba(palette.arcFocus, (1 - warmPhase) * (selected ? 0.42 : 0.3));
+      ctx.lineWidth = Math.max(1.1, unit * (selected ? 2.2 : 1.6));
+      ctx.arc(px, py, base * (0.5 + warmPhase * 2.05), 0, Math.PI * 2);
+      ctx.stroke();
       // Core dot.
       ctx.beginPath();
       ctx.fillStyle = selected ? palette.hub : palette.hubCore;
