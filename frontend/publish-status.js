@@ -219,7 +219,9 @@
     });
     var body = await response.json().catch(function () { return {}; });
     if (!response.ok) {
-      throw new Error(typeof body.detail === "string" ? body.detail : "발행 대기열 등록에 실패했습니다. (" + response.status + ")");
+      var error = new Error(typeof body.detail === "string" ? body.detail : "발행 대기열 등록에 실패했습니다. (" + response.status + ")");
+      error.status = response.status;
+      throw error;
     }
     return body;
   }

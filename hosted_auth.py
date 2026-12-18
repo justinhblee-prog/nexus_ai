@@ -7,8 +7,11 @@ loads or exposes a service-role key.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
+import threading
+import time
 import uuid
 from typing import Mapping
 
@@ -17,8 +20,69 @@ class HostedAuthError(ValueError):
     """Raised when a hosted access token is invalid or lacks required claims."""
 
 
+class HostedAuthUnavailableError(HostedAuthError):
+    """Raised when Supabase Auth could not be reached to verify a legacy token."""
+
+
 class HostedAuthConfigurationError(RuntimeError):
     """Raised when hosted auth is enabled without safe public/JWKS configuration."""
+
+
+# A legacy HS256 token is verified by calling Supabase Auth /auth/v1/user. The
+# hosted workspace fires ~15 API requests at page load and then background
+# translation batches, all with the same bearer token. Calling /auth/v1/user for
+# every request trips Supabase's Auth rate limit and turns later requests into
+# 401s, so a successful verification is cached briefly for that exact token and
+# concurrent requests for the same token share one upstream call.
+_LEGACY_VERIFICATION_CACHE_TTL_SECONDS = 300.0
+_LEGACY_VERIFICATION_CACHE_MAX_ENTRIES = 512
+_LEGACY_VERIFICATION_CACHE: dict[str, tuple[float, dict]] = {}
+_LEGACY_VERIFICATION_IN_FLIGHT: dict[str, threading.Event] = {}
+_LEGACY_VERIFICATION_LOCK = threading.Lock()
+_LEGACY_VERIFICATION_WAIT_SECONDS = 6.0
+
+
+def clear_verification_cache() -> None:
+    """Drop cached legacy-token verifications (used by tests and shutdown)."""
+    with _LEGACY_VERIFICATION_LOCK:
+        _LEGACY_VERIFICATION_CACHE.clear()
+
+
+def _legacy_cache_key(token: str, issuer: str) -> str:
+    return hashlib.sha256((issuer + "\n" + token).encode("utf-8")).hexdigest()
+
+
+def _copy_verified_user(user: dict) -> dict:
+    copied = dict(user)
+    if isinstance(copied.get("amr"), list):
+        copied["amr"] = [dict(item) for item in copied["amr"]]
+    return copied
+
+
+def _legacy_cache_get(key: str) -> dict | None:
+    now = time.monotonic()
+    with _LEGACY_VERIFICATION_LOCK:
+        entry = _LEGACY_VERIFICATION_CACHE.get(key)
+        if not entry:
+            return None
+        expires_at, user = entry
+        if expires_at <= now:
+            _LEGACY_VERIFICATION_CACHE.pop(key, None)
+            return None
+        return _copy_verified_user(user)
+
+
+def _legacy_cache_put(key: str, user: dict, ttl: float) -> None:
+    if ttl <= 0:
+        return
+    with _LEGACY_VERIFICATION_LOCK:
+        if len(_LEGACY_VERIFICATION_CACHE) >= _LEGACY_VERIFICATION_CACHE_MAX_ENTRIES:
+            now = time.monotonic()
+            for stale in [k for k, (exp, _) in _LEGACY_VERIFICATION_CACHE.items() if exp <= now]:
+                _LEGACY_VERIFICATION_CACHE.pop(stale, None)
+            if len(_LEGACY_VERIFICATION_CACHE) >= _LEGACY_VERIFICATION_CACHE_MAX_ENTRIES:
+                _LEGACY_VERIFICATION_CACHE.pop(next(iter(_LEGACY_VERIFICATION_CACHE)), None)
+        _LEGACY_VERIFICATION_CACHE[key] = (time.monotonic() + ttl, _copy_verified_user(user))
 
 
 def _enabled(env: Mapping[str, str]) -> bool:
@@ -126,7 +190,31 @@ def verify_access_token(
     if header.get("alg") == "HS256":
         # Supabase's legacy symmetric JWT secret has no public JWKS key. Follow
         # Supabase's documented verification path: ask Auth /user to validate
-        # the token with the browser-safe publishable key.
+        # the token with the browser-safe publishable key. Successful results
+        # are cached per token (and shared by concurrent callers) so a workspace
+        # page load does not spend the Supabase Auth hourly quota on the same token.
+        cache_key = _legacy_cache_key(token, issuer)
+        cached = _legacy_cache_get(cache_key)
+        if cached is not None:
+            return cached
+        in_flight = None
+        with _LEGACY_VERIFICATION_LOCK:
+            entry = _LEGACY_VERIFICATION_CACHE.get(cache_key)
+            if entry and entry[0] > time.monotonic():
+                return _copy_verified_user(entry[1])
+            existing = _LEGACY_VERIFICATION_IN_FLIGHT.get(cache_key)
+            if existing is None:
+                existing = threading.Event()
+                _LEGACY_VERIFICATION_IN_FLIGHT[cache_key] = existing
+            else:
+                in_flight = existing
+        if in_flight is not None:
+            # Another request for this exact token is already asking Supabase Auth.
+            in_flight.wait(timeout=_LEGACY_VERIFICATION_WAIT_SECONDS)
+            cached = _legacy_cache_get(cache_key)
+            if cached is not None:
+                return cached
+            # The first attempt failed; fall through and try once more directly.
         try:
             unverified_claims = jwt_module.decode(
                 token,
@@ -137,6 +225,10 @@ def verify_access_token(
                     "verify_iss": False,
                 },
             )
+            exp = unverified_claims.get("exp")
+            now = time.time()
+            if isinstance(exp, (int, float)) and not isinstance(exp, bool) and exp <= now:
+                raise HostedAuthError("Supabase access token has expired")
             publishable_key = values.get("NEXUS_SUPABASE_PUBLISHABLE_KEY", "").strip()
             if not publishable_key or _is_service_role_key(publishable_key):
                 raise HostedAuthConfigurationError("A safe Supabase publishable key is required for legacy token verification")
@@ -146,6 +238,8 @@ def verify_access_token(
                 headers={"apikey": publishable_key, "Authorization": f"Bearer {token}"},
                 timeout=5,
             )
+            if response.status_code == 429 or response.status_code >= 500:
+                raise HostedAuthUnavailableError("Supabase Auth verification is temporarily unavailable")
             if response.status_code != 200:
                 raise HostedAuthError("Supabase Auth rejected the access token")
             user = response.json()
@@ -163,6 +257,10 @@ def verify_access_token(
             amr = _verified_amr_entries(unverified_claims.get("amr"))
             if amr:
                 verified_user["amr"] = amr
+            ttl = _LEGACY_VERIFICATION_CACHE_TTL_SECONDS
+            if isinstance(exp, (int, float)) and not isinstance(exp, bool):
+                ttl = max(0.0, min(ttl, float(exp) - now))
+            _legacy_cache_put(cache_key, verified_user, ttl)
             return verified_user
         except HostedAuthError:
             raise
@@ -170,6 +268,13 @@ def verify_access_token(
             raise
         except Exception as exc:
             raise HostedAuthError("Legacy Supabase access token validation failed") from exc
+        finally:
+            if in_flight is None:
+                with _LEGACY_VERIFICATION_LOCK:
+                    event = _LEGACY_VERIFICATION_IN_FLIGHT.pop(cache_key, None)
+                    if event is not None:
+                        event.set()
+
 
     try:
         client = jwks_client or jwt_module.PyJWKClient(jwks_url, cache_keys=True)

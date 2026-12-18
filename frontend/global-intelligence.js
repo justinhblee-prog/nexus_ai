@@ -237,6 +237,12 @@
   const translationCache = new Map();
   const translationAttempts = new Map();
   let translationContext = null;
+  /* Supabase rotates the browser access token while a long page stays open.
+     The workspace calls setAccessToken on auth state changes; the mounted
+     dashboard applies the new token to its closure so every request from this
+     dashboard (intelligence, translation queue, evidence, NAVER lookup) uses
+     the current token instead of the one captured at mount. */
+  let applyRefreshedAccessToken = null;
   let translationAbort = null;
   let translationQueue = [];
   let translationQueued = new Set();
@@ -3057,11 +3063,13 @@
     } finally { window.clearTimeout(timer); }
   };
 
-  async function mount({ root, workspaceId, accessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null, forceRefresh = false }) {
-    if (!root || !workspaceId || !accessToken) throw new Error("root, workspaceId and accessToken are required");
+  async function mount({ root, workspaceId, accessToken: initialAccessToken, apiBase = "", onSelect, onNavigate, pipeline = {}, sampleData = null, forceRefresh = false }) {
+    if (!root || !workspaceId || !initialAccessToken) throw new Error("root, workspaceId and accessToken are required");
+    let accessToken = initialAccessToken;
     const baseUrl = apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/intelligence";
     // Background title translation endpoint for this mount (see requestTitleTranslations).
     resetTitleTranslationQueue();
+    applyRefreshedAccessToken = (next) => { accessToken = next; };
     translationContext = { url: apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/translate", accessToken };
     const selectTrend = (trend) => {
       root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
@@ -3648,5 +3656,11 @@
     });
     return load("", { initial: true });
   }
-  window.NexusGlobalIntelligence = { mount, render };
+  const setAccessToken = (token) => {
+    const next = String(token || "").trim();
+    if (!next) return;
+    applyRefreshedAccessToken?.(next);
+    if (translationContext) translationContext.accessToken = next;
+  };
+  window.NexusGlobalIntelligence = { mount, render, setAccessToken };
 })();

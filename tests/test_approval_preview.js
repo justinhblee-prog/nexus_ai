@@ -1,0 +1,165 @@
+/* Unit checks for the approval preview renderer (no browser needed).
+   Run: node tests/test_approval_preview.js */
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const lib = require("../frontend/approval-preview.js");
+
+assert.equal(typeof lib.renderBlogPreview, "function");
+assert.equal(typeof lib.renderVideoPreview, "function");
+assert.equal(typeof lib.flowBridgeHtml, "function");
+assert.equal(lib.channelLabel("naver_blog"), "네이버 블로그");
+assert.equal(lib.channelLabel("tistory"), "티스토리");
+assert.equal(lib.platformLabel("youtube"), "YouTube Shorts");
+assert.equal(lib.safeUrl("javascript:alert(1)"), "");
+assert.equal(lib.safeUrl("https://link.coupang.com/a/abc"), "https://link.coupang.com/a/abc");
+assert.equal(lib.isPendingBlogStatus("pending"), true);
+assert.equal(lib.isPendingBlogStatus("published"), false);
+assert.equal(lib.isAwaitingApprovalBlogStatus("pending"), true);
+assert.equal(lib.isAwaitingApprovalBlogStatus("approved_local"), true);
+assert.equal(lib.isAwaitingApprovalBlogStatus("approved"), false);
+assert.equal(lib.isAwaitingApprovalBlogStatus("cancelled"), false);
+
+/* ---- Blog preview: title, formatted body (heading/table/list/quote), images,
+        coupang affiliate link + disclosure, tags ---- */
+const markdown = [
+  "# 경량패딩 핵심 정리",
+  "",
+  "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+  "",
+  "> 왜 지금 찾는지 한 줄 요약",
+  "",
+  "## 추천 기준",
+  "",
+  "가볍고 보온성이 좋은 제품을 먼저 봅니다.",
+  "",
+  "| 구분 | 기준 | 메모 |",
+  "| --- | --- | --- |",
+  "| 무게 | 500g 이하 | 경량 |",
+  "| 보온 | 다운 80% | 한파용 |",
+  "",
+  "- 가성비 제품",
+  "- 브랜드 비교",
+  "",
+  "![경량패딩 비교 이미지](https://cdn.example.com/padding.jpg)",
+  "",
+  "---",
+  "",
+  "제휴 링크: https://link.coupang.com/a/xyz123",
+  "",
+  "#경량패딩 #패션 #겨울"
+].join("\n");
+const blog = lib.renderBlogPreview({
+  post_id: "nexus-padding-1",
+  channel: "naver_blog",
+  title: "경량패딩 핵심 정리",
+  markdown,
+  images: [{ url: "https://cdn.example.com/padding.jpg", alt: "경량패딩 비교 이미지", caption: "비교 표" }],
+  tags: ["#경량패딩", "패션", "겨울"],
+  affiliate: { platform: "coupang", label: "쿠팡 파트너스", url: "https://link.coupang.com/a/xyz123", disclosure: "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.", active: true },
+  status: "pending"
+});
+assert.match(blog, /data-ap-blog-preview/);
+assert.match(blog, /data-ap-blog-title>경량패딩 핵심 정리</);
+assert.match(blog, /data-ap-blog-channel="네이버 블로그"/);
+assert.match(blog, /<h3 class="ap-md-heading">추천 기준<\/h3>/, "## heading renders as a body subheading");
+assert.match(blog, /data-ap-md-table><table class="ap-md-table">/, "markdown table renders as a table");
+assert.match(blog, /<th>구분<\/th><th>기준<\/th><th>메모<\/th>/);
+assert.match(blog, /<td>무게<\/td><td>500g 이하<\/td><td>경량<\/td>/);
+assert.match(blog, /<ul class="ap-md-list"><li>가성비 제품<\/li><li>브랜드 비교<\/li><\/ul>/, "list items render as a list");
+assert.match(blog, /<blockquote class="ap-md-quote">왜 지금 찾는지 한 줄 요약<\/blockquote>/);
+assert.match(blog, /<figure class="ap-md-figure" data-ap-md-image><img src="https:\/\/cdn\.example\.com\/padding\.jpg" alt="경량패딩 비교 이미지"/);
+assert.match(blog, /data-ap-blog-image><img src="https:\/\/cdn\.example\.com\/padding\.jpg"/, "attached image gallery renders");
+assert.match(blog, /data-ap-affiliate data-ap-affiliate-active="true"/);
+assert.match(blog, /class="ap-affiliate-link" href="https:\/\/link\.coupang\.com\/a\/xyz123" target="_blank" rel="sponsored nofollow noopener noreferrer"/);
+assert.match(blog, /data-ap-affiliate-disclosure data-placement="top"/);
+assert.match(blog, /data-ap-affiliate-disclosure data-placement="bottom"/);
+assert.match(blog, /data-ap-blog-tags><span class="ap-hashtag">#경량패딩<\/span><span class="ap-hashtag">#패션<\/span><span class="ap-hashtag">#겨울<\/span><\/div>/, "tags render without a duplicated #");
+
+/* A Tistory draft with body_lines only and an unsafe URL is rendered safely. */
+const tistory = lib.renderBlogPreview({
+  post_id: "t-1",
+  channel: "tistory",
+  title: "가습기 <script>alert(1)</script>",
+  body_lines: ["## 소제목", "본문 문단", "- 항목 하나"],
+  images: [{ url: "javascript:alert(1)", alt: "bad" }, { url: "https://cdn.example.com/humid.png", alt: "가습기" }],
+  tags: ["가습기"],
+  status: "pending"
+});
+assert.match(tistory, /data-ap-blog-channel="티스토리"/);
+assert.ok(!tistory.includes("<script>"), "title HTML is escaped");
+assert.match(tistory, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+assert.ok(!tistory.includes("javascript:alert(1)\""), "unsafe image URL is dropped");
+assert.match(tistory, /<h3 class="ap-md-heading">소제목<\/h3>/);
+assert.match(tistory, /<li>항목 하나<\/li>/);
+assert.match(tistory, /data-ap-affiliate-empty>제휴·쿠팡 링크 없음/);
+
+/* Affiliate link detected from markdown when no structured affiliate object is passed. */
+const detected = lib.renderBlogPreview({
+  channel: "naver_blog", title: "감지", markdown: "본문\n\n제휴 링크: https://link.coupang.com/a/detect\n\n이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+});
+assert.match(detected, /href="https:\/\/link\.coupang\.com\/a\/detect"/);
+assert.match(detected, /ap-affiliate-disclosure/);
+
+/* ---- Video preview: target channel, scenes, captions, voice script,
+        per-platform title/description/hashtags ---- */
+const video = lib.renderVideoPreview({
+  job: {
+    job_id: "job-1",
+    topic: "경량패딩",
+    title: "경량패딩 3초 만에 비교 끝내기",
+    script: "[후킹 · 0~2초]\n화면: 경량패딩 클로즈업\n자막: 지금 이게 난리 났어요\n\n[장면 1 · 3~9초]\n화면: 비교 컷\n자막: 세 가지 기준으로 봅니다",
+    stage: "review_pending",
+    privacy_status: "private"
+  },
+  channel: { channel_id: "ch-1", platform: "youtube", display_name: "JTRENDS" },
+  variants: [
+    {
+      variant_id: "v-1", platform_id: "youtube", locale: "ko", status: "review_pending",
+      metadata: { width: 1080, height: 1920, content: { title: "경량패딩 3초 비교", description: "이번 겨울 경량패딩 고르는 기준", hashtags: ["#경량패딩", "#쇼츠"] } },
+      signed_url: "https://storage.example.com/signed-video.mp4"
+    },
+    {
+      variant_id: "v-2", platform_id: "tiktok", locale: "ko", status: "review_pending",
+      metadata: { width: 1080, height: 1920, content: { title: "경량패딩 틱톡", description: "틱톡용 설명", hashtags: ["#패션"] } }
+    }
+  ],
+  project: { tracks: [{ id: "cap-1", kind: "caption", language: "ko", cues: [{ start_ms: 0, end_ms: 2000, text: "지금 이게 난리 났어요" }, { start_ms: 3000, end_ms: 9000, text: "세 가지 기준으로 봅니다" }] }] }
+});
+assert.match(video, /data-ap-video-preview/);
+assert.match(video, /data-ap-video-target><span>대상 채널<\/span><b>YouTube · JTRENDS · 비공개 업로드<\/b>/, "destination channel + private upload is explicit");
+assert.match(video, /data-ap-video-title>경량패딩 3초 만에 비교 끝내기</);
+assert.match(video, /<video class="preview ap-video-player" controls playsinline preload="metadata" src="https:\/\/storage\.example\.com\/signed-video\.mp4"/);
+assert.match(video, /data-ap-video-scene><span class="ap-scene-index">01<\/span><div><b>후킹 · 0~2초<\/b><p>화면: 경량패딩 클로즈업<\/p><p>자막: 지금 이게 난리 났어요<\/p>/, "scene script is parsed");
+assert.match(video, /data-ap-video-scene><span class="ap-scene-index">02<\/span><div><b>장면 1 · 3~9초<\/b>/);
+assert.match(video, /data-ap-video-script>\[후킹 · 0~2초\]/, "voice/script full text renders");
+assert.match(video, /data-ap-caption-cue><time>00:00 → 00:02<\/time><span>지금 이게 난리 났어요<\/span>/, "caption cues render with timing");
+assert.match(video, /data-ap-caption-cue><time>00:03 → 00:09<\/time><span>세 가지 기준으로 봅니다<\/span>/);
+assert.match(video, /data-ap-video-variant data-platform="youtube"/);
+assert.match(video, /data-ap-variant-title>경량패딩 3초 비교</);
+assert.match(video, /data-ap-variant-description>이번 겨울 경량패딩 고르는 기준</);
+assert.match(video, /data-ap-variant-hashtags><span class="ap-hashtag">#경량패딩<\/span><span class="ap-hashtag">#쇼츠<\/span>/);
+assert.match(video, /data-ap-video-variant data-platform="tiktok"/);
+assert.match(video, /data-ap-video-stage>최종 승인 대기</);
+const noVideo = lib.renderVideoPreview({ job: { topic: "가습기", title: "가습기", script: "한 줄 대본", stage: "review_pending" }, variants: [] });
+assert.match(noVideo, /data-ap-video-player-missing/);
+assert.match(noVideo, /대상 채널 미지정 · 비공개 업로드/);
+assert.match(noVideo, /data-ap-video-scene><span class="ap-scene-index">01<\/span><div><b>도입<\/b>/);
+
+/* ---- Flow bridge: three connected steps with the active step + context ---- */
+const bridge = lib.flowBridgeHtml({ stage: "studio", view: "studio", topic: "경량패딩", title: "경량패딩 정리", reviewCount: 2 });
+assert.match(bridge, /data-flow-step="dashboard" data-flow-goto="dashboard"/);
+assert.match(bridge, /data-flow-step="studio" data-flow-goto="studio" aria-current="step"/);
+assert.match(bridge, /data-flow-step="review" data-flow-goto="review"/);
+assert.match(bridge, /data-flow-context>트렌드 “경량패딩” · 작성물 “경량패딩 정리”</);
+assert.match(bridge, /data-flow-action="review" data-flow-goto="review">승인 · 배포에서 확인 →</);
+const reviewBridge = lib.flowBridgeHtml({ stage: "submitted", view: "review", topic: "경량패딩", reviewCount: 3 });
+assert.match(reviewBridge, /data-flow-step="review" data-flow-goto="review" aria-current="step"/);
+assert.match(reviewBridge, /data-flow-review-count>승인 대기 3건</);
+assert.match(reviewBridge, /data-flow-action="studio" data-flow-goto="studio">스튜디오로 돌아가기</);
+const submittedBridge = lib.flowBridgeHtml({ stage: "submitted", view: "studio", topic: "경량패딩", title: "경량패딩 정리", reviewCount: 1 });
+assert.match(submittedBridge, /data-flow-step="review" data-flow-goto="review" aria-current="step"/);
+assert.match(submittedBridge, /data-flow-action="review" data-flow-goto="review">승인 화면에서 미리보기 →</);
+
+console.log("NEXUS_APPROVAL_PREVIEW: all checks passed");
