@@ -1930,3 +1930,11 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Tests**: `NEXUS_NODE_BIN=/workspace/tmp/node-v22.14.0-linux-x64/bin/node pytest -q tests/` → **1,727 tests / 1,665 subtests passed**; `node --check` on `global-intelligence.js`, `nexus-command-map.js`, `i18n.js`; Playwright locally (127.0.0.1:4173) `nexus_fast_first_paint_smoke`, `nexus_complete_ui_smoke`, `workspace_market_studio_smoke`, `hosted_global_intelligence_smoke`, `hosted_oauth_return_smoke` all exit 0.
 - **Root causes fixed**: (a) 도트 간격이 캔버스 폭과 무관하게 2 viewBox 단위로 고정돼 대륙이 하늘색 면처럼 메워지던 문제 → 화면 기준 입자 간격(4.0 CSS px, 상한 6.4)으로 재계산; (b) 부팅 시 `allowNetworkOverlay(true)`가 소프트 부트를 해제해 160ms 뒤 전체 화면 모달이 뜨던 문제 → 오버레이 요소는 DOM에만 두고 항상 `display:none`, 배지로만 보고; (c) 지도 스테이지가 pointerdown에서 곧바로 setPointerCapture를 걸어 국가 클릭이 스테이지로 재타깃되던 문제 → 실제 드래그가 시작될 때만 캡처.
 - **Blocker and next safe action**: `workspace_release_ui_smoke.mjs`의 Naver Markdown 다운로드 대기 지점은 base 커밋 `d6b4f81c`에서도 동일하게 "Target page closed"로 실패해 이 환경(헤드리스 셸 다운로드) 한정 문제로 확인됨. Next: PR CI 확인 후 `main` 병합 → Vercel Production 반영 확인 → `output/nexus-sns-20261218/prod-v2-command-centre-1440.png` 재캡처.
+
+## 2026-12-18 — 시안 1 후속: Production Pipeline 6단계·레일 밀도·1365 오버플로 가드
+
+- **Branch + commit sha**: `integration/nexus-release-main-artwork-followup-20261218` (base `main` `cad6fbc6`, Draft PR). 시안 1 캡처에서 하단 `Production Pipeline` 카드가 여전히 4단계(탐색/제작/검토/게시)였던 점, 키워드 칩이 레일 하단에서 잘리던 점, CI `validate`가 1365px에서 6px 가로 오버플로를 잡은 점을 고쳤습니다.
+- **Acceptance criteria**: 하단 파이프라인 카드가 Discover→Plan→Create→Review→Approve→Publish 6단계(아이콘·실측 건수·단계 도달 %)와 `현재 병목` 행을 표시하고, 레일의 주요 키워드 칩이 잘리지 않으며, 1365px에서 `documentElement.scrollWidth`가 뷰포트를 넘지 않는다.
+- **Dependencies**: `frontend/global-intelligence.js` (단계 계산을 `pipelineMarkup` 앞으로 이동, 6단계 렌더, 키워드 5개), `frontend/i18n.js` (신규 라벨 EN/JA), `workspace.html` (헤더 컴팩트화·`overflow-x:clip` 가드), 스모크 2종(파이프라인 단계 4→6).
+- **Tests**: `pytest -q tests/` 1,727 passed; Playwright 로컬 5종 전부 exit 0.
+- **Blocker and next safe action**: 없음. Vercel Production 재배포 후 `prod-v2-command-centre-1440.png` 재캡처.
