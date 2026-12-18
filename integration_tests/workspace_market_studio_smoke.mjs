@@ -713,7 +713,43 @@ try {
       naverState.sections < 3 || naverState.exportTitles < 3) {
     throw new Error("Naver Blog SEO package is incomplete: " + JSON.stringify(naverState));
   }
+  // 2026-12-18 completion pass: Studio NLE timeline + Jarvis dot-arc command map.
+  await page.locator("#studio-title").fill("AI 크리에이터 트렌드 정리");
+  await page.locator("#nle-ai-draft").click();
+  await page.waitForFunction(() => {
+    const timeline = document.getElementById("studio-nle-editor")?.__nexusNleHandle?.getTimeline?.();
+    return Boolean(timeline) && timeline.tracks.every(track => track.clips.length > 0);
+  }, null, { timeout: 10000 });
+  const nleDraft = await page.evaluate(() => {
+    const state = document.getElementById("studio-nle-editor").__nexusNleHandle.getState();
+    return {
+      tracks: state.timeline.tracks.map(track => track.kind + ":" + track.clips.length),
+      timecode: document.getElementById("nle-timecode").textContent,
+      lanes: [...document.querySelectorAll("#nle-tl-tracks .nle-lane")].map(node => node.dataset.nleLane)
+    };
+  });
+  if (nleDraft.tracks.join(",") !== "video:2,audio:2,caption:3" || nleDraft.lanes.join(",") !== "video,audio,caption" || nleDraft.timecode !== "00:00.0 / 00:30.0") {
+    throw new Error("Studio NLE AI draft timeline is incomplete: " + JSON.stringify(nleDraft));
+  }
+  await page.setViewportSize({ width: 900, height: 1100 });
+  await page.waitForTimeout(400);
+  const nleFold = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, width: innerWidth, monitor: Math.round(document.getElementById("nle-preview-canvas").getBoundingClientRect().width) }));
+  if (nleFold.scrollWidth > nleFold.width + 2 || nleFold.monitor < 100) throw new Error("Studio NLE overflowed at 900px: " + JSON.stringify(nleFold));
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await page.locator('[data-view="dashboard"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-dot-map")?.__nexusMapHandle, null, { timeout: 15000 });
+  const dotMap = await page.evaluate(() => {
+    const canvas = document.querySelector("#global-intelligence-root .ngi-dot-map");
+    const state = canvas.__nexusMapHandle.getState();
+    return { dots: state.dotCount, ambient: state.ambientArcs.length, kpi: document.querySelectorAll("#global-intelligence-root .ngi-kpi-sparkline").length, shapes: document.querySelectorAll("#global-intelligence-root .ngi-country-shape").length };
+  });
+  if (dotMap.dots < 5000 || dotMap.shapes < 170 || dotMap.kpi !== 4 || dotMap.ambient < 1) throw new Error("Jarvis dot-arc command map is incomplete: " + JSON.stringify(dotMap));
+  await page.setViewportSize({ width: 900, height: 1100 });
+  await page.waitForTimeout(500);
+  const mapFold = await page.evaluate(() => { const canvas = document.querySelector("#global-intelligence-root .ngi-dot-map"); return { scrollWidth: document.documentElement.scrollWidth, width: innerWidth, dots: canvas.__nexusMapHandle.getState().dotCount, canvasWidth: Math.round(canvas.getBoundingClientRect().width) }; });
+  if (mapFold.scrollWidth > mapFold.width + 2 || mapFold.dots < 5000 || mapFold.canvasWidth < 150) throw new Error("Jarvis dot-arc map broke the Fold7 900px layout: " + JSON.stringify(mapFold));
 
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
