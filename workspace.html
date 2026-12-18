@@ -2469,6 +2469,24 @@ body{ text-rendering:optimizeLegibility; }
   #global-intelligence-root .ngi-gauge-row{grid-template-columns:80px minmax(0,1fr)}
   #global-intelligence-root .ngi-gauge,#global-intelligence-root .ngi-gauge svg{width:80px;height:80px}
 }
+
+/* Header controls stay inside the viewport on 1280–1440 laptops (Korean text metrics
+   differ between platforms, so the row shrinks and wraps instead of overflowing). */
+:root[data-layout] .top{flex-wrap:wrap;row-gap:6px;min-width:0}
+:root[data-layout] .top-title{min-width:0;overflow:hidden}
+:root[data-layout] .user-actions{flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%;gap:5px!important}
+@media(max-width:1440px){
+  :root[data-layout] .top-workspace{max-width:150px;font-size:10px}
+  :root[data-layout] #header-layout{max-width:118px;font-size:10px}
+  :root[data-layout] #header-locale{max-width:70px;font-size:10px}
+  :root[data-layout] .top-action{padding:0 8px;font-size:9.5px}
+  :root[data-layout] .theme-choice{width:22px;height:22px}
+  :root[data-layout] .avatar{width:26px;height:26px}
+}
+
+/* Guard: the workspace never scrolls sideways; a couple of pixels of layout rounding
+   (platform font metrics) must not create a horizontal scrollbar. */
+html,body{overflow-x:clip}
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><div class="nexus-loading-card"><span class="nexus-loading-spinner" aria-hidden="true"></span><span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b><small data-i18n="잠시만 기다려 주세요">잠시만 기다려 주세요</small></span></div><span class="nexus-network-loading-bar"></span></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/i18n.js"></script>
