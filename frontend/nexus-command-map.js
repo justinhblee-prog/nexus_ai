@@ -19,6 +19,42 @@
   ];
   const neonColorFor = (code) => NEON_PALETTE[hashString(code) % NEON_PALETTE.length];
 
+  /* Land-dot tints sampled from the approved 시안 1 artwork: emerald and cyan over
+   * North America, magenta over Europe, teal over Africa, violet over the Middle East
+   * and Oceania, cyan over East Asia, blue over South America. Every land dot is a
+   * blend of the nearby anchors over a steel-blue base so the continents read as
+   * thousands of coloured particles instead of one filled sky-blue landmass. */
+  const REGION_TINTS = [
+    { x: 225, y: 170, color: [96, 255, 205] },
+    { x: 175, y: 300, color: [78, 240, 235] },
+    { x: 335, y: 355, color: [86, 190, 255] },
+    { x: 520, y: 125, color: [255, 120, 205] },
+    { x: 600, y: 105, color: [130, 160, 255] },
+    { x: 545, y: 265, color: [80, 225, 215] },
+    { x: 655, y: 205, color: [172, 140, 255] },
+    { x: 800, y: 175, color: [92, 232, 255] },
+    { x: 855, y: 365, color: [162, 130, 255] }
+  ];
+  const LAND_BASE = [116, 176, 226];
+  function landTint(x, y) {
+    let r = 0, g = 0, b = 0, total = 0;
+    for (let i = 0; i < REGION_TINTS.length; i += 1) {
+      const anchor = REGION_TINTS[i];
+      const distance = Math.hypot(x - anchor.x, y - anchor.y);
+      if (distance > 300) continue;
+      const weight = Math.pow(1 - distance / 300, 2);
+      r += anchor.color[0] * weight; g += anchor.color[1] * weight; b += anchor.color[2] * weight;
+      total += weight;
+    }
+    if (!total) return LAND_BASE.slice();
+    // 66% regional tint over the steel-blue land base keeps the map readable at dusk.
+    return [
+      Math.round((r / total) * 0.66 + LAND_BASE[0] * 0.34),
+      Math.round((g / total) * 0.66 + LAND_BASE[1] * 0.34),
+      Math.round((b / total) * 0.66 + LAND_BASE[2] * 0.34)
+    ];
+  }
+
   /* ------------------------------------------------------------ geometry -- */
   function parsePathRings(d) {
     const rings = [];
@@ -333,10 +369,18 @@
     // The land dot matrix keeps a constant on-screen density: a larger canvas (for
     // example the expanded map overlay) samples the outlines more finely instead of
     // stretching the same dots apart and looking sparse.
-    const dotStepFor = (pixelWidth) => {
-      const ratio = VIEW_WIDTH / Math.max(1, pixelWidth);
-      return Math.max(0.55, Math.min(2, DOT_STEP * ratio));
+    /* One particle every ~4.6 CSS pixels: fine enough to draw the coastline, far
+       enough apart that each dot stays a separate spark instead of merging into a
+       solid cyan landmass. */
+    const dotStepFor = (pixelWidth, zoom = 1) => {
+      const ratio = VIEW_WIDTH / Math.max(1, pixelWidth * Math.max(1, zoom));
+      return Math.max(0.55, Math.min(6.4, 4.0 * ratio));
     };
+    /* Zoom & pan view: 1.0x–4.0x, offsets in CSS pixels of the map stage. The dot
+       canvas, the SVG country layer and the floating labels all share this view so a
+       click always lands on the country, hub or arc the user actually sees. */
+    const MIN_ZOOM = 1, MAX_ZOOM = 4;
+    const view = { k: 1, tx: 0, ty: 0 };
     let dotStep = dotStepFor(0);
     let dots = landDots(state.countries, dotStep);
     const shapeByCode = new Map(countryShapes(state.countries).map((shape) => [shape.code, shape]));
@@ -347,8 +391,8 @@
     };
     const statusOf = (code) => String(options.statusByCode?.[String(code || "").toUpperCase()] || pointByCode.get(String(code || "").toUpperCase())?.status || "");
 
-    const sx = (x) => (x / VIEW_WIDTH) * width;
-    const sy = (y) => (y / VIEW_HEIGHT) * height;
+    const sx = (x) => (x / VIEW_WIDTH) * width * view.k + view.tx;
+    const sy = (y) => (y / VIEW_HEIGHT) * height * view.k + view.ty;
 
     function dotStateFor(dot) {
       for (let i = 0; i < highlightCodes.length; i += 1) {
@@ -371,21 +415,22 @@
       if (!layer) return;
       layer.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Deep space ocean field behind the dot matrix.
+      // Deep space ocean field behind the dot matrix: near-black navy so the neon
+      // particles, not a land fill, carry the continent shapes.
       const ocean = layer.createRadialGradient(width * 0.5, height * 0.46, height * 0.05, width * 0.5, height * 0.5, width * 0.62);
-      ocean.addColorStop(0, "#0b2742");
-      ocean.addColorStop(0.55, "#071a2e");
-      ocean.addColorStop(1, "#030912");
+      ocean.addColorStop(0, "#061223");
+      ocean.addColorStop(0.55, "#040b18");
+      ocean.addColorStop(1, "#02060e");
       layer.fillStyle = ocean;
       layer.fillRect(0, 0, width, height);
 
       // Two soft nebula sweeps (top-left cyan, right magenta-blue) for depth.
       const nebulaA = layer.createRadialGradient(width * 0.22, height * 0.18, 0, width * 0.22, height * 0.18, width * 0.34);
-      nebulaA.addColorStop(0, "rgba(45,140,220,0.16)");
-      nebulaA.addColorStop(1, "rgba(45,140,220,0)");
+      nebulaA.addColorStop(0, "rgba(38,120,200,0.11)");
+      nebulaA.addColorStop(1, "rgba(38,120,200,0)");
       layer.fillStyle = nebulaA; layer.fillRect(0, 0, width, height);
       const nebulaB = layer.createRadialGradient(width * 0.8, height * 0.3, 0, width * 0.8, height * 0.3, width * 0.3);
-      nebulaB.addColorStop(0, "rgba(120,90,230,0.13)");
+      nebulaB.addColorStop(0, "rgba(110,80,220,0.10)");
       nebulaB.addColorStop(1, "rgba(120,90,230,0)");
       layer.fillStyle = nebulaB; layer.fillRect(0, 0, width, height);
 
@@ -418,8 +463,10 @@
         layer.beginPath(); layer.arc(px, py, r, 0, Math.PI * 2); layer.fill();
       });
 
-      // Land dot matrix.
-      const radius = Math.max(1, Math.min(1.75, unit * 1.75));
+      /* Land dot matrix: small, spaced, region-tinted particles over the dark ocean.
+         Each dot keeps its own deterministic brightness so the field shimmers without
+         ever closing into a solid land fill. */
+      const radius = Math.max(0.8, Math.min(1.3, 1.12 * Math.max(0.78, unit)));
       const neonForDot = (dot) => {
         for (let h = 0; h < neonHubs.length; h += 1) {
           const hub = neonHubs[h];
@@ -430,46 +477,171 @@
       };
       for (let i = 0; i < dots.length; i += 1) {
         const dot = dots[i];
-        const px = sx(dot.x), py = sy(dot.y);
-        let color = "rgba(104,212,255,";
-        let alpha = 0.7 + ((i * 2654435761 >>> 0) % 100) / 100 * 0.3;
+        const seed = ((i * 2654435761) >>> 0);
+        const spark = (seed % 1000) / 1000;
+        // Sub-pixel jitter and a wider size spread break the sampling lattice so the
+        // land reads as scattered sparks rather than a printed dot grid.
+        const jitterX = (((seed >>> 10) % 100) / 100 - 0.5) * 1.7;
+        const jitterY = (((seed >>> 17) % 100) / 100 - 0.5) * 1.7;
+        const px = sx(dot.x) + jitterX, py = sy(dot.y) + jitterY;
+        if (!dot.tint) dot.tint = landTint(dot.x, dot.y);
+        const [r, g, b] = dot.tint;
+        let color = `rgba(${r},${g},${b},`;
+        let alpha = 0.19 + Math.pow(spark, 1.3) * 0.5;
+        let dotRadius = radius * (0.75 + spark * 0.7);
         let code = "";
         if (highlightCodes.length) {
           code = dotStateFor(dot);
           if (code) {
             const status = code === state.selectedRegion ? "selected" : statusOf(code);
-            if (status === "selected") { color = "rgba(226,252,255,"; alpha = 0.98; }
-            else if (status === "observed") { color = "rgba(150,255,236,"; alpha = 0.9; }
-            else if (status === "stale_only") { color = "rgba(246,204,126,"; alpha = 0.86; }
-            else if (status === "source_failed") { color = "rgba(255,142,160,"; alpha = 0.86; }
-            else if (status === "scanned_no_signals") { color = "rgba(150,208,255,"; alpha = 0.78; }
-            else { color = "rgba(120,196,255,"; alpha = 0.7; }
+            if (status === "selected") { color = "rgba(226,252,255,"; alpha = 0.95; dotRadius = radius * 1.25; }
+            else if (status === "observed") { color = "rgba(126,255,226,"; alpha = 0.82; dotRadius = radius * 1.15; }
+            else if (status === "stale_only") { color = "rgba(246,204,126,"; alpha = 0.66; }
+            else if (status === "source_failed") { color = "rgba(255,142,160,"; alpha = 0.66; }
+            else if (status === "scanned_no_signals") { color = "rgba(150,208,255,"; alpha = 0.44; }
+            else { color = "rgba(150,196,255,"; alpha = 0.34; }
           }
         }
         const tinted = !code && neonForDot(dot);
         if (tinted) {
-          const [r, g, b] = tinted.neon.dot;
-          color = `rgba(${r},${g},${b},`;
-          alpha = Math.min(1, alpha + 0.12 + tinted.strength * 0.26);
+          const [nr, ng, nb] = tinted.neon.dot;
+          color = `rgba(${nr},${ng},${nb},`;
+          alpha = Math.min(1, alpha + 0.24 + tinted.strength * 0.42);
+          dotRadius = radius * (1.1 + tinted.strength * 0.35);
         }
         layer.fillStyle = color + alpha.toFixed(2) + ")";
         layer.beginPath();
-        layer.arc(px, py, tinted ? radius * (1 + tinted.strength * 0.1) : radius, 0, Math.PI * 2);
+        layer.arc(px, py, dotRadius, 0, Math.PI * 2);
         layer.fill();
-        if (alpha > 0.86 || tinted) {
-          layer.fillStyle = color + (tinted ? "0.16)" : "0.09)");
+        // A soft halo only for the bright particles, so land keeps a fine sparkle
+        // instead of a glowing wash.
+        if (alpha > 0.62) {
+          layer.fillStyle = color + (tinted ? "0.13)" : "0.06)");
           layer.beginPath();
-          layer.arc(px, py, tinted ? radius * 2.2 : radius * 1.9, 0, Math.PI * 2);
+          layer.arc(px, py, dotRadius * 2.4, 0, Math.PI * 2);
           layer.fill();
         }
       }
+    }
 
-      // A faint horizon glow along the bottom edge, echoing the hologram reference.
-      const horizon = layer.createLinearGradient(0, height * 0.78, 0, height);
-      horizon.addColorStop(0, "rgba(60,140,220,0)");
-      horizon.addColorStop(1, "rgba(70,150,235,0.14)");
-      layer.fillStyle = horizon;
-      layer.fillRect(0, height * 0.78, width, height * 0.22);
+    /* --------------------------------------------------------------- zoom/pan -- */
+    const zoomStage = canvas.parentElement;
+    let staticFrame = 0;
+    const scheduleStatic = () => {
+      if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") { ensureSize(); return; }
+      if (staticFrame) return;
+      staticFrame = window.requestAnimationFrame(() => {
+        staticFrame = 0;
+        if (disposed) return;
+        const nextStep = dotStepFor(width, view.k);
+        if (Math.abs(nextStep - dotStep) > 0.02 || !dots.length) {
+          dotStep = nextStep;
+          dots = landDots(state.countries, dotStep);
+        }
+        buildStatic();
+        paint();
+      });
+    };
+    const overlayNodes = () => {
+      const nodes = [];
+      const svg = zoomStage?.querySelector?.(".ngi-world-map");
+      if (svg) nodes.push(svg);
+      const labels = zoomStage?.querySelector?.(".ngi-topic-labels");
+      if (labels) nodes.push(labels);
+      const frame = zoomStage?.parentElement;
+      const bubbles = frame?.querySelector?.(".ngi-map-bubbles");
+      if (bubbles) nodes.push(bubbles);
+      return nodes;
+    };
+    function applyOverlayTransform() {
+      const transform = `translate(${view.tx.toFixed(2)}px,${view.ty.toFixed(2)}px) scale(${view.k.toFixed(4)})`;
+      overlayNodes().forEach((node) => {
+        node.style.transformOrigin = "0 0";
+        node.style.transform = view.k === 1 && !view.tx && !view.ty ? "" : transform;
+      });
+    }
+    function clampView(next) {
+      const k = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(next.k) || 1));
+      const width_ = width, height_ = height;
+      const tx = Math.min(0, Math.max(-(k - 1) * width_, Number.isFinite(next.tx) ? next.tx : view.tx));
+      const ty = Math.min(0, Math.max(-(k - 1) * height_, Number.isFinite(next.ty) ? next.ty : view.ty));
+      return { k, tx, ty };
+    }
+    function setView(next, options_ = {}) {
+      const clamped = clampView(next);
+      const changed = clamped.k !== view.k || clamped.tx !== view.tx || clamped.ty !== view.ty;
+      view.k = clamped.k; view.tx = clamped.tx; view.ty = clamped.ty;
+      applyOverlayTransform();
+      if (changed) {
+        scheduleStatic();
+        if (prefersReduced) { ensureSize(); paint(); }
+        options_.onZoom?.(view.k);
+      }
+      return view.k;
+    }
+    /* Zoom around a point given in CSS pixels of the canvas. */
+    function zoomAt(factor, point) {
+      const nextK = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.k * factor));
+      if (nextK === view.k) return view.k;
+      const anchor = point || { x: width / 2, y: height / 2 };
+      const ratio = nextK / view.k;
+      return setView({ k: nextK, tx: anchor.x - (anchor.x - view.tx) * ratio, ty: anchor.y - (anchor.y - view.ty) * ratio });
+    }
+    function zoomIn() { return zoomAt(1.35); }
+    function zoomOut() { return zoomAt(1 / 1.35); }
+    function zoomReset() { return setView({ k: 1, tx: 0, ty: 0 }); }
+
+    /* Wheel zoom + drag panning. A drag suppresses the following click so panning the
+       map never selects the country that happens to sit under the pointer. */
+    let dragState = null;
+    let suppressClick = false;
+    const stagePoint = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    const onStageWheel = (event) => {
+      if (!event.ctrlKey && Math.abs(event.deltaY) < 1) return;
+      event.preventDefault();
+      const factor = Math.exp(-event.deltaY * 0.0016);
+      zoomAt(factor, stagePoint(event));
+    };
+    const onStagePointerDownPan = (event) => {
+      if (event.button && event.button !== 0) return;
+      // Capture only once a real drag begins: capturing on pointerdown would retarget the
+      // following click to the stage and swallow country/arc selection.
+      dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, tx: view.tx, ty: view.ty, moved: false };
+    };
+    const onStagePointerMovePan = (event) => {
+      if (!dragState || dragState.id !== event.pointerId) return;
+      const dx = event.clientX - dragState.x, dy = event.clientY - dragState.y;
+      if (!dragState.moved && Math.hypot(dx, dy) < 5) return;
+      dragState.moved = true;
+      try { zoomStage.setPointerCapture(dragState.id); } catch (_) {}
+      zoomStage.classList.add("is-panning");
+      setView({ k: view.k, tx: dragState.tx + dx, ty: dragState.ty + dy });
+    };
+    const onStagePointerUpPan = (event) => {
+      if (!dragState || dragState.id !== event.pointerId) return;
+      const moved = dragState.moved;
+      dragState = null;
+      zoomStage.classList.remove("is-panning");
+      try { zoomStage.releasePointerCapture(event.pointerId); } catch (_) {}
+      if (moved) {
+        suppressClick = true;
+        window.setTimeout(() => { suppressClick = false; }, 60);
+      }
+    };
+    if (zoomStage) {
+      zoomStage.addEventListener("wheel", onStageWheel, { passive: false });
+      zoomStage.addEventListener("pointerdown", onStagePointerDownPan);
+      zoomStage.addEventListener("pointermove", onStagePointerMovePan);
+      zoomStage.addEventListener("pointerup", onStagePointerUpPan);
+      zoomStage.addEventListener("pointercancel", onStagePointerUpPan);
+      zoomStage.addEventListener("click", (event) => {
+        if (!suppressClick) return;
+        event.stopPropagation();
+        event.preventDefault();
+      }, true);
     }
 
     function ensureSize() {
@@ -481,8 +653,8 @@
       width = cssW; height = cssH; dpr = nextDpr; unit = width / VIEW_WIDTH;
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
-      const nextStep = dotStepFor(width);
-      if (Math.abs(nextStep - dotStep) > 0.02) {
+      const nextStep = dotStepFor(width, view.k);
+      if (Math.abs(nextStep - dotStep) > 0.02 || !dots.length) {
         dotStep = nextStep;
         dots = landDots(state.countries, dotStep);
       }
@@ -598,7 +770,7 @@
       if (!selected && !observed) return;
       const signals = Math.max(1, Number(point.signals) || 1);
       const base = (selected ? 34 : 22 + Math.min(12, signals * 2.5)) * Math.max(0.7, unit);
-      const color = selected ? "#7fe9ff" : "#ffb45c";
+      const color = selected ? "#bff8ff" : "#5ff2d0";
 
       const glow = ctx.createRadialGradient(px, py, 0, px, py, base * 1.9);
       glow.addColorStop(0, hexToRgba(color, selected ? 0.5 : 0.42));
@@ -641,6 +813,82 @@
         ctx.lineTo(px, py - beamHeight);
         ctx.stroke();
       }
+    }
+
+    /* --------------------------------------------------- interactive network --
+       The bezier spread arcs and the hub dots are real click targets: the stage
+       captures the pointer, tests the drawn geometry and reports the trend behind
+       the line, so a click on a moving arc opens its spread evidence instead of
+       only reacting to the country polygon underneath. */
+    function arcHitAt(cx, cy) {
+      let best = null;
+      const groups = [state.arcs.focus || [], state.arcs.ambient || []];
+      groups.forEach((list) => {
+        list.forEach((arc) => {
+          const from = resolvePoint(arc.from);
+          const to = resolvePoint(arc.to);
+          if (!from || !to) return;
+          const curve = quadraticArc(from, to, { curvature: arc.kind === "network" ? 0.22 : arc.kind === "focus" ? 0.32 : 0.28 });
+          for (let step = 0; step <= 26; step += 1) {
+            const point = pointOnQuadratic(curve, step / 26);
+            const distance = Math.hypot(sx(point.x) - cx, sy(point.y) - cy);
+            if (distance <= 9 && (!best || distance < best.distance)) {
+              best = {
+                kind: "arc", distance,
+                from: String(arc.from || "").toUpperCase(), to: String(arc.to || "").toUpperCase(),
+                topic: (arc.topics && typeof arc.topics.values === "function" ? [...arc.topics.values()][0] : arc.topic) || "",
+                arcKind: arc.kind || "shared",
+                platform: arc.platform?.label || ""
+              };
+            }
+          }
+        });
+      });
+      return best;
+    }
+    function hubHitAt(cx, cy) {
+      let best = null;
+      state.points.forEach((point) => {
+        if (!point || !point.code) return;
+        const distance = Math.hypot(sx(point.x) - cx, sy(point.y) - cy);
+        if (distance <= Math.max(13, unit * 15) && (!best || distance < best.distance)) {
+          best = { kind: "hub", distance, code: String(point.code).toUpperCase() };
+        }
+      });
+      return best;
+    }
+    function hitTest(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left, y = clientY - rect.top;
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
+      return hubHitAt(x, y) || arcHitAt(x, y) || null;
+    }
+    const stage = canvas.parentElement;
+    let pressedHit = null;
+    const onStagePointerDown = (event) => {
+      if (event.button && event.button !== 0) return;
+      const hit = hitTest(event.clientX, event.clientY);
+      if (!hit) return;
+      pressedHit = hit;
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    const onStagePointerUp = (event) => {
+      if (!pressedHit) return;
+      const start = pressedHit;
+      pressedHit = null;
+      const hit = hitTest(event.clientX, event.clientY);
+      const same = hit && hit.kind === start.kind && (hit.kind === "hub"
+        ? hit.code === start.code
+        : hit.from === start.from && hit.to === start.to);
+      if (!same) return;
+      event.stopPropagation();
+      event.preventDefault();
+      options.onHit?.(hit);
+    };
+    if (stage) {
+      stage.addEventListener("pointerdown", onStagePointerDown, true);
+      stage.addEventListener("pointerup", onStagePointerUp, true);
     }
 
     function paint(time) {
@@ -689,10 +937,18 @@
     const handle = {
       dispose() {
         stop();
+        if (stage) {
+          stage.removeEventListener("pointerdown", onStagePointerDown, true);
+          stage.removeEventListener("pointerup", onStagePointerUp, true);
+        }
         try { resizeObserver?.disconnect(); } catch (_) {}
       },
+      hitTest,
+      zoomIn, zoomOut, zoomReset,
+      getZoom: () => view.k,
+      setZoom: (value) => setView({ k: Number(value) || 1, tx: 0, ty: 0 }),
       getState() {
-        return { dotCount: dots.length, width, height, selectedRegion: state.selectedRegion, activeTopic: state.activeTopic || "", ambientArcs: state.arcs.ambient || [], focusArcs: state.arcs.focus || [], reducedMotion: prefersReduced };
+        return { dotCount: dots.length, width, height, zoom: view.k, tx: view.tx, ty: view.ty, selectedRegion: state.selectedRegion, activeTopic: state.activeTopic || "", ambientArcs: state.arcs.ambient || [], focusArcs: state.arcs.focus || [], reducedMotion: prefersReduced };
       },
       setTopic(topicKey) {
         state.activeTopic = String(topicKey || "");

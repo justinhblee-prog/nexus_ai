@@ -55,7 +55,9 @@ def test_country_selection_renders_adjacent_market_intelligence_panel():
     styles = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
 
     assert 'class="ngi-map-layout"' in source
-    assert 'class="ngi-map-detail" data-map-detail' in source
+    # The 2026-12-18 artwork pass adds an is-idle modifier while the rail waits for a
+    # country, so the panel is matched by its data hook plus the base class.
+    assert 'class="ngi-map-detail${selectedRegion ? "" : " is-idle"}" data-map-detail' in source
     assert 'data-map-summary' in source
     assert 'ngi-map-detail-metrics' in source
     assert 'ngi-map-detail-trends' in source
@@ -156,7 +158,9 @@ def test_agreed_dashboard_uses_map_first_command_center_hierarchy():
     # follow it instead of competing for the map's right-hand detail rail.
     assert "#global-intelligence-root .ngi-map-intelligence{\n  display:grid;\n  grid-template-columns:minmax(0,1fr);" in styles
     assert "#global-intelligence-root .ngi-market-map .ngi-map-layout{\n  grid-template-columns:minmax(0,1.72fr) minmax(270px,.78fr);" in styles
-    assert "class=\"ngi-map-detail\" data-map-detail" in source
+    # The 2026-12-18 artwork pass adds an is-idle modifier while the rail waits for a
+    # country, so the panel is matched by its data hook plus the base class.
+    assert 'class="ngi-map-detail${selectedRegion ? "" : " is-idle"}" data-map-detail' in source
     assert "class=\"ngi-section ngi-cross-market\"" in source
     assert "class=\"ngi-section ngi-cross-language\"" in source
     assert "@media(max-width:900px)" in styles
@@ -589,10 +593,14 @@ class TestDynamicGlobalIntelligenceI18n(unittest.TestCase):
 
 def test_global_dashboard_shell_is_korean_and_compact_above_map():
     workspace = (ROOT / "workspace.html").read_text(encoding="utf-8")
-    assert '<h1 id="heading">Dashboard</h1>' in workspace
+    assert '<h1 id="heading">Global Intelligence</h1>' in workspace
+    # the page title reads GLOBAL INTELLIGENCE on the dashboard, as in the approved artwork
+    assert "\u200b" not in workspace
     assert 'id="global-intelligence-root"' in workspace
     assert 'id="header-layout"' in workspace
     assert ".top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}" in workspace
+    # one slim header row: the compact controls live in the header, not a second toolbar
+    assert "#view-dashboard>.dashboard-toolbar{display:none!important}" in workspace
     assert "#view-dashboard > .market-hero" in workspace
     assert "display:none !important;" in workspace
 

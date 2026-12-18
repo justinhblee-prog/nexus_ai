@@ -130,7 +130,7 @@ try {
       ratio: rect.width / rect.height
     };
   });
-  assert(mapState.dots > 5000, "dot matrix too sparse: " + JSON.stringify(mapState));
+  assert(mapState.dots > 2500, "dot matrix too sparse: " + JSON.stringify(mapState));
   assert(Math.abs(mapState.ratio - 2) < 0.08, "map canvas is not 2:1: " + JSON.stringify(mapState));
   assert(mapState.ambient.length >= 2, "no ambient arcs: " + JSON.stringify(mapState.ambient));
   assert(mapState.kpi === 4 && mapState.kpiPlotted === 4, "KPI sparklines missing: " + JSON.stringify(mapState));
@@ -158,7 +158,7 @@ try {
     dots: document.querySelector("#global-intelligence-root .ngi-dot-map").__nexusMapHandle.getState().dotCount
   }));
   assert(fold.scrollWidth <= fold.width + 2, "900px horizontal overflow: " + JSON.stringify(fold));
-  assert(fold.canvas >= 150 && fold.dots > 5000, "900px dot map did not resize: " + JSON.stringify(fold));
+  assert(fold.canvas >= 150 && fold.dots > 2500, "900px dot map did not resize: " + JSON.stringify(fold));
   assert(fold.detail >= 248 && fold.detail <= 260, "900px country rail outside 248-260px: " + JSON.stringify(fold));
   await page.screenshot({ path: `${SHOT_DIR}/complete-command-centre-900.png`, fullPage: true });
 

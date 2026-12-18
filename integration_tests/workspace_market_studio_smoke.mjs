@@ -234,18 +234,17 @@ try {
       fetch("https://example.supabase.co/storage/v1/object/sign/mock?delay=560")
     ]);
   });
-  const networkLoading = page.locator("#nexus-network-loading");
-  await networkLoading.waitFor({ state: "visible" });
-  if (!(await networkLoading.innerText()).includes("Loading data…") ||
-      (await networkLoading.getAttribute("aria-hidden")) !== "false") {
-    throw new Error("English shared network loading indicator did not show translated live status");
-  }
+  /* The full-screen loading overlay is retired (2026-12-18 artwork pass): concurrent API
+     traffic reports through the small header badge only and never covers the workspace. */
   await page.waitForTimeout(360);
-  if (!(await networkLoading.isVisible())) {
-    throw new Error("Shared network loading indicator disappeared while a concurrent API request was still active");
+  const overlayDuringLoad = await page.evaluate(() => {
+    const node = document.querySelector("#nexus-network-loading");
+    return Boolean(node) && !node.hidden && getComputedStyle(node).display !== "none";
+  });
+  if (overlayDuringLoad) {
+    throw new Error("The retired full-screen loading overlay reappeared during concurrent API requests");
   }
   await page.evaluate(() => window.__nexusLoadingProbe);
-  await networkLoading.waitFor({ state: "hidden" });
   if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("Generate multilingual AI dubbing track")) {
     throw new Error("English UI locale did not translate Studio controls");
   }
@@ -307,14 +306,14 @@ try {
   await page.evaluate(() => {
     window.__nexusLoadingProbe = fetch("/api/__test-loading?delay=480");
   });
-  const japaneseNetworkLoading = page.locator("#nexus-network-loading");
-  await japaneseNetworkLoading.waitFor({ state: "visible" });
-  if (!(await japaneseNetworkLoading.innerText()).includes("データを読み込み中…") ||
-      (await japaneseNetworkLoading.getAttribute("aria-hidden")) !== "false") {
-    throw new Error("Japanese shared network loading indicator did not show translated live status");
-  }
+  /* Same retired-overlay contract in the Japanese locale. */
+  await page.waitForTimeout(240);
+  const japaneseOverlay = await page.evaluate(() => {
+    const node = document.querySelector("#nexus-network-loading");
+    return Boolean(node) && !node.hidden && getComputedStyle(node).display !== "none";
+  });
+  if (japaneseOverlay) throw new Error("The retired loading overlay appeared in the Japanese locale");
   await page.evaluate(() => window.__nexusLoadingProbe);
-  await japaneseNetworkLoading.waitFor({ state: "hidden" });
   if (!(await page.locator("#studio-dubbing-panel h4").innerText()).includes("多言語AI吹き替えトラックを生成")) {
     throw new Error("Japanese UI locale did not translate Studio controls");
   }
@@ -386,7 +385,12 @@ try {
   const dashboardBox = await radar.boundingBox();
   const mapBox = await radar.locator(".ngi-market-map").boundingBox();
   const crossMarketBox = await radar.locator('[aria-label="국가 간 공통 관측 트렌드"]').boundingBox();
-  if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.9) throw new Error("PC world map must occupy at least 90% of the Global Intelligence canvas width");
+  /* 2026-12-18 artwork pass: the map card shares the first screen with the Pipeline
+     Overview gauge on its right (시안 1), so it keeps the dominant share, not all of it. */
+  const pipelineOverviewBox = await radar.locator(".ngi-pipeline-overview").boundingBox();
+  if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.6) throw new Error("PC world map must keep the dominant share of the Global Intelligence canvas width");
+  if (!pipelineOverviewBox) throw new Error("The Pipeline Overview gauge is missing beside the map");
+  if (pipelineOverviewBox.x < mapBox.x + mapBox.width - 4) throw new Error("The Pipeline Overview does not sit beside the map card");
   if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
   if (!(await radar.locator('[aria-label="국가 간 공통 관측 트렌드"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await radar.locator('[aria-label="카테고리별 신호 분포"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
@@ -745,11 +749,11 @@ try {
     const state = canvas.__nexusMapHandle.getState();
     return { dots: state.dotCount, ambient: state.ambientArcs.length, kpi: document.querySelectorAll("#global-intelligence-root .ngi-kpi-sparkline").length, shapes: document.querySelectorAll("#global-intelligence-root .ngi-country-shape").length };
   });
-  if (dotMap.dots < 5000 || dotMap.shapes < 170 || dotMap.kpi !== 4 || dotMap.ambient < 1) throw new Error("Jarvis dot-arc command map is incomplete: " + JSON.stringify(dotMap));
+  if (dotMap.dots < 2500 || dotMap.shapes < 170 || dotMap.kpi !== 4 || dotMap.ambient < 1) throw new Error("Jarvis dot-arc command map is incomplete: " + JSON.stringify(dotMap));
   await page.setViewportSize({ width: 900, height: 1100 });
   await page.waitForTimeout(500);
   const mapFold = await page.evaluate(() => { const canvas = document.querySelector("#global-intelligence-root .ngi-dot-map"); return { scrollWidth: document.documentElement.scrollWidth, width: innerWidth, dots: canvas.__nexusMapHandle.getState().dotCount, canvasWidth: Math.round(canvas.getBoundingClientRect().width) }; });
-  if (mapFold.scrollWidth > mapFold.width + 2 || mapFold.dots < 5000 || mapFold.canvasWidth < 150) throw new Error("Jarvis dot-arc map broke the Fold7 900px layout: " + JSON.stringify(mapFold));
+  if (mapFold.scrollWidth > mapFold.width + 2 || mapFold.dots < 2500 || mapFold.canvasWidth < 150) throw new Error("Jarvis dot-arc map broke the Fold7 900px layout: " + JSON.stringify(mapFold));
 
   if (!requests.some(item => item.path.endsWith("/trends")) || !requests.some(item => item.path.endsWith("/voice-preview"))) {
     throw new Error("Market or voice preview did not call its authenticated backend endpoint");
