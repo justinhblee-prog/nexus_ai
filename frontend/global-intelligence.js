@@ -357,6 +357,60 @@
     });
     return [...stats.values()].sort((a, b) => b.count - a.count || a.platform.label.localeCompare(b.platform.label));
   };
+  /* ------------------------------------------------------- honest signal layer --
+     A growth % is printed only when the provider exposes a measured metric series
+     (for example YouTube public video views). Google Trends RSS approximate traffic,
+     Hacker News points and the curated NEXUS fallback are observations, not measured
+     time series, so their growth_pct is never shown as a rise. Those rows instead
+     carry the observed facts: live capture, source rank and multi-market capture. */
+  const VERIFIED_VELOCITY_LABEL = /(youtube public video views|naver datalab|search interest index|measured views|실측 조회수)/i;
+  const hasVerifiedVelocityMetric = (trend) => {
+    if (!trend || trend.velocity_pct === null || trend.velocity_pct === undefined) return false;
+    if (!Number.isFinite(Number(trend.velocity_pct))) return false;
+    if (trend.velocity_verified === true) return true;
+    return VERIFIED_VELOCITY_LABEL.test(String(trend.source_score_label || ""));
+  };
+  /* Channel purpose: YouTube / TikTok / Instagram are short-form video signals;
+     the KR 검색·쇼핑 source and blog-flagged rows are blog topics. Everything else
+     (plain search / news feeds) is its own neutral capture channel. */
+  const CHANNEL_PURPOSES = ["video", "blog", "search"];
+  const channelPurposeOf = (trend) => {
+    if (trend?.kr_search_shopping === true || trend?.blog_topic === true) return "blog";
+    const platform = classifyTrendPlatform(trend);
+    if (platform.id === "search_shopping") return "blog";
+    if (["youtube", "shorts", "tiktok", "instagram"].includes(platform.id)) return "video";
+    return "search";
+  };
+  const videoFormatLabel = (platform) => platform.id === "tiktok" ? tr("틱톡 숏폼")
+    : platform.id === "instagram" ? tr("인스타 숏폼")
+      : platform.id === "shorts" ? tr("영상 쇼츠") : tr("유튜브 숏폼");
+  const studioFormatOf = (trend) => channelPurposeOf(trend) === "blog" ? "blog" : "video";
+  const channelBadgeMarkup = (trend) => {
+    const purpose = channelPurposeOf(trend);
+    if (purpose === "blog") return `<span class="ngi-channel-badge is-blog ngi-blog-badge" data-channel-badge="blog">📝 ${esc(tr("블로그 글감"))}</span>`;
+    if (purpose === "video") {
+      const platform = classifyTrendPlatform(trend);
+      return `<span class="ngi-channel-badge is-video" data-channel-badge="video" data-video-platform="${esc(platform.id)}">🎬 ${esc(videoFormatLabel(platform))}</span>`;
+    }
+    return "";
+  };
+  const crossMarketCountOf = (trend, crossMarketList) => {
+    const key = normalizeTopic(trend?.topic);
+    const match = (Array.isArray(crossMarketList) ? crossMarketList : []).find((item) => normalizeTopic(item?.topic) === key);
+    return match ? Math.max(0, Number(match.market_count) || (Array.isArray(match.regions) ? match.regions.length : 0)) : 0;
+  };
+  const factTagsMarkup = (trend, crossMarketList, extra = {}) => {
+    const tags = [];
+    const sharedMarkets = Math.max(crossMarketCountOf(trend, crossMarketList), Number(extra.marketCount) || 0);
+    if (sharedMarkets >= 2) tags.push(`<span class="ngi-fact-tag is-shared" data-fact-tag="shared">${esc(`${sharedMarkets}${tr("개국 동시 포착")}`)}</span>`);
+    const rank = Number(trend?.source_rank);
+    const region = String(trend?.country_code || trend?.region || "").toUpperCase();
+    if (Number.isFinite(rank) && rank > 0) tags.push(`<span class="ngi-fact-tag is-rank" data-fact-tag="rank">${esc(`${region || tr("전체")} ${rank}${tr("위")}`)}</span>`);
+    if (trend?.curated_fallback) tags.push(`<span class="ngi-fact-tag is-fallback" data-fact-tag="fallback">${esc(tr("큐레이션 폴백"))}</span>`);
+    else if (isFreshSignal(trend)) tags.push(`<span class="ngi-fact-tag is-live" data-fact-tag="live">${esc(tr("실시간 포착"))}</span>`);
+    if (trend?.velocity_unverified === true) tags.push(`<span class="ngi-fact-tag is-metric" data-fact-tag="metric" title="${esc(tr("실측 시계열 API(조회수·검색량) 미연동 · 상승률을 표시하지 않습니다"))}">${esc(tr("실측 API 미연동"))}</span>`);
+    return tags.join("");
+  };
   const dominantPlatformByTopic = (items) => {
     const tally = new Map();
     (Array.isArray(items) ? items : []).forEach((trend) => {
@@ -381,9 +435,11 @@
     (Array.isArray(items) ? items : []).forEach((trend) => {
       const key = normalizeTopic(trend?.topic);
       if (!key) return;
-      const entry = groups.get(key) || { key, topic: String(trend.topic || "").trim(), platforms: new Map(), markets: new Map() };
+      const entry = groups.get(key) || { key, topic: String(trend.topic || "").trim(), platforms: new Map(), purposes: new Map(), markets: new Map() };
       const platform = classifyTrendPlatform(trend);
       entry.platforms.set(platform.id, (entry.platforms.get(platform.id) || 0) + 1);
+      const purpose = channelPurposeOf(trend);
+      entry.purposes.set(purpose, (entry.purposes.get(purpose) || 0) + 1);
       const code = String(trend.country_code || "").toUpperCase();
       if (code) {
         const previous = entityMapGet(entry.markets, code);
@@ -402,11 +458,12 @@
     });
     return [...groups.values()].map((entry) => {
       const [platformId] = [...entry.platforms.entries()].sort((a, b) => b[1] - a[1])[0] || ["search"];
+      const [purpose] = [...entry.purposes.entries()].sort((a, b) => b[1] - a[1])[0] || ["search"];
       const markets = [...entry.markets.values()].sort((a, b) => (a.observedAt - b.observedAt) || (b.score - a.score));
       const origin = markets[0] || null;
       const destinations = markets.slice(1).sort((a, b) => (Number(b.velocity ?? -Infinity) - Number(a.velocity ?? -Infinity)) || (b.score - a.score));
       const growth = markets.reduce((best, market) => Number.isFinite(market.velocity) && (best === null || market.velocity > best) ? market.velocity : best, null);
-      return { key: entry.key, topic: entry.topic, platform: platformById(platformId), origin, destinations, markets, growth, marketCount: markets.length };
+      return { key: entry.key, topic: entry.topic, purpose, platform: platformById(platformId), origin, destinations, markets, growth, marketCount: markets.length };
     }).sort((a, b) => b.marketCount - a.marketCount || (Number(b.growth ?? -Infinity) - Number(a.growth ?? -Infinity)));
   };
   const entityMapGet = (map, key) => (map && typeof map.get === "function" ? map.get(key) : undefined);
@@ -443,9 +500,14 @@
     return Number.isFinite(Number(topic.score)) && Number(topic.score) > 0 ? Number(topic.score) : null;
   };
   const topicGrowthMarkup = (topic, className) => {
+    /* Only a verified measured-series change is shown as a %; otherwise the chip
+       states the observed fact — how many markets captured the topic together. */
     const growth = Number(topic.growth);
     if (Number.isFinite(growth) && Math.abs(growth) >= 0.5) {
-      return `<b class="${className} ngi-topic-growth ${growth >= 0 ? "is-up" : "is-down"}">${growth >= 0 ? "▲" : "▼"} ${Math.round(Math.abs(growth))}%</b>`;
+      return `<b class="${className} ngi-topic-growth ${growth >= 0 ? "is-up" : "is-down"}" title="${esc(tr("실측 시계열 변화율"))}">${growth >= 0 ? "▲" : "▼"} ${Math.round(Math.abs(growth))}%</b>`;
+    }
+    if (Number(topic.marketCount) >= 2) {
+      return `<b class="${className} ngi-topic-signal ngi-topic-shared" title="${esc(tr("같은 주제가 여러 국가에서 동시에 포착됨"))}">${esc(`${topic.marketCount}${tr("개국 동시 포착")}`)}</b>`;
     }
     const score = topicScoreOf(topic);
     if (score !== null) return `<b class="${className} ngi-topic-signal" title="${esc(tr("관측 신호 점수 · 상승률 비교 이력 없음"))}">◈ ${Math.round(score)}</b>`;
@@ -454,18 +516,32 @@
   const topicChipsMarkup = (topics, activeKey) => {
     if (!topics.length) return "";
     const all = `<button type="button" class="ngi-topic-chip ${!activeKey ? "is-active" : ""}" data-topic-focus="" role="tab" aria-selected="${!activeKey}"><span>${esc(tr("전체"))}</span></button>`;
-    const chips = topics.slice(0, 3).map((topic, index) => {
+    /* Channel-diverse pick: the strongest topic first, then at least one short-form
+       video topic and one blog topic when the data carries them, so short-form
+       (YouTube / TikTok / Instagram) never disappears under blog keywords. */
+    const ordered = [];
+    const push = (topic) => { if (topic && !ordered.includes(topic)) ordered.push(topic); };
+    push(topics[0]);
+    ["video", "blog"].forEach((purpose) => {
+      if (!ordered.some((topic) => topic.purpose === purpose)) push(topics.find((topic) => topic.purpose === purpose));
+    });
+    topics.forEach((topic) => { if (ordered.length < 4) push(topic); });
+    const chips = ordered.slice(0, 4).map((topic, index) => {
       const active = topic.key === activeKey;
       const title = koreanTrendTitle(topic);
       const koFirst = activeLocale() === "ko" && title.translated;
       const primary = koFirst ? title.ko : title.original;
       const secondary = koFirst ? title.original : "";
-      const titleAttr = [title.original, title.translated ? title.ko : "", topic.platform.label, countLabel(topic.marketCount, "개국")].filter(Boolean).join(" · ");
-      return `<button type="button" class="ngi-topic-chip ${active ? "is-active" : ""}" data-topic-focus="${esc(topic.key)}" role="tab" aria-selected="${active}" title="${esc(titleAttr)}">
+      const titleAttr = [title.original, title.translated ? title.ko : "", topic.platform.label, topic.purpose === "video" ? videoFormatLabel(topic.platform) : topic.purpose === "blog" ? tr("블로그 글감") : "", countLabel(topic.marketCount, "개국")].filter(Boolean).join(" · ");
+      const purposeBadge = topic.purpose === "video"
+        ? `<span class="ngi-channel-badge is-video" data-channel-badge="video">🎬 ${esc(videoFormatLabel(topic.platform))}</span>`
+        : topic.purpose === "blog" ? `<span class="ngi-channel-badge is-blog" data-channel-badge="blog">📝 ${esc(tr("블로그 글감"))}</span>` : "";
+      return `<button type="button" class="ngi-topic-chip ${active ? "is-active" : ""}" data-topic-focus="${esc(topic.key)}" data-channel-purpose="${esc(topic.purpose || "search")}" role="tab" aria-selected="${active}" title="${esc(titleAttr)}">
         <i class="ngi-topic-rank">${index + 1}</i>
         <span class="ngi-topic-name" data-ko-source="${esc(translationKey(topic.topic))}" data-ko-mode="replace">${esc(shortTopic(primary, 20))}</span>
         ${secondary ? `<em class="ngi-topic-original" lang="en">${esc(shortTopic(secondary, 18))}</em>` : ""}
         <span class="ngi-platform-badge" style="--platform-color:${topic.platform.color}"><i aria-hidden="true"></i>${esc(topic.platform.label)}</span>
+        ${purposeBadge}
         ${topicGrowthMarkup(topic, "")}
       </button>`;
     }).join("");
@@ -666,6 +742,7 @@
     const stageRect = stage.getBoundingClientRect();
     if (!stageRect.width || !stageRect.height) return;
     const scale = stageRect.width / 1000;
+    const scaleY = stageRect.height / 500;
     const rectOf = (node) => {
       const r = node.getBoundingClientRect();
       return { x: r.left - stageRect.left, y: r.top - stageRect.top, w: r.width, h: r.height };
@@ -729,8 +806,8 @@
     });
     // Cards: keep them off the pills and off every pin. Offsets are rewritten in
     // view units on the card's own group, so the leader line follows.
-    const pillViewBoxes = pillBoxes.map((box) => ({ x: box.x / scale, y: box.y / scale, w: box.w / scale, h: box.h / scale }));
-    const pinViewBoxes = dots.map((dot) => ({ x: dot.box.x / scale, y: dot.box.y / scale, w: dot.box.w / scale, h: dot.box.h / scale, code: dot.code }));
+    const pillViewBoxes = pillBoxes.map((box) => ({ x: box.x / scale, y: box.y / scaleY, w: box.w / scale, h: box.h / scaleY }));
+    const pinViewBoxes = dots.map((dot) => ({ x: dot.box.x / scale, y: dot.box.y / scaleY, w: dot.box.w / scale, h: dot.box.h / scaleY, code: dot.code }));
     const cardBoxes = [];
     root.querySelectorAll(".ngi-map-callout").forEach((card) => {
       const rect = card.querySelector("rect");
@@ -790,21 +867,38 @@
     // curated_fallback=true so the UI labels it 폴백). Normalize only its display
     // status so the existing freshness filters keep including it; stale rows are
     // untouched and never become fresh.
-    const allTrends = (Array.isArray(data.trends) ? data.trends : []).map((trend) => (
-      trend && String(trend.source_status || "").trim().toLowerCase() === "fallback"
+    const allTrends = (Array.isArray(data.trends) ? data.trends : []).map((trend) => {
+      if (!trend || typeof trend !== "object") return trend;
+      let next = String(trend.source_status || "").trim().toLowerCase() === "fallback"
         ? { ...trend, source_status: "success", curated_fallback: true }
-        : trend
-    ));
+        : trend;
+      // Honest display: a growth % is valid only for a measured metric API series
+      // (e.g. YouTube public video views). RSS approximate traffic, Hacker News
+      // points and the curated fallback are observations, so their growth_pct is
+      // kept out of every growth slot and surfaced only as a "미연동" fact tag.
+      if (next.velocity_pct !== null && next.velocity_pct !== undefined && !hasVerifiedVelocityMetric(next)) {
+        next = { ...next, velocity_pct: null, velocity_unverified_pct: next.velocity_pct, velocity_unverified: true };
+      }
+      return next;
+    });
     const includeNews = Boolean(viewOptions.includeNews);
     const activeRevenueCategory = String(viewOptions.revenueCategory || "");
+    const activeChannelPurpose = ["video", "blog"].includes(String(viewOptions.channelPurpose || "")) ? String(viewOptions.channelPurpose) : "";
     root.dataset.ngiRevenueCategory = activeRevenueCategory;
     root.dataset.ngiIncludeNews = String(includeNews);
+    root.dataset.ngiChannelPurpose = activeChannelPurpose;
     // Politics/crime/disaster news is hidden by default; the include-news toggle
     // restores it. The revenue chip narrows every panel to one of six verticals.
     const newsFilteredTrends = includeNews ? allTrends : allTrends.filter((trend) => !trend.revenue_excluded);
-    const trends = activeRevenueCategory
+    const purposeFilteredTrends = activeChannelPurpose
+      ? newsFilteredTrends.filter((trend) => channelPurposeOf(trend) === activeChannelPurpose)
+      : newsFilteredTrends;
+    const revenueFilteredTrends = activeRevenueCategory
       ? newsFilteredTrends.filter((trend) => (trend.revenue_category || "other") === activeRevenueCategory)
       : newsFilteredTrends;
+    const trends = activeChannelPurpose
+      ? revenueFilteredTrends.filter((trend) => channelPurposeOf(trend) === activeChannelPurpose)
+      : revenueFilteredTrends;
     // Keep historical signals visible in the evidence list, but never count them as
     // current market momentum or live map vocabulary.
     const freshTrends = trends.filter(isFreshSignal);
@@ -1138,7 +1232,11 @@
       const ordered = codes.slice().sort((a, b) => NEXUS_MARKET_COORDINATES[a][0] - NEXUS_MARKET_COORDINATES[b][0]);
       ordered.slice(1).forEach((code, index) => estimatedRoutePairs.push({ topic: item.topic, from: ordered[index], to: code }));
     });
-    const estimatedRoutesMarkup = estimatedRoutePairs.slice(0, 4).map((route, index) => {
+    /* Estimated dotted routes are NOT drawn by default: co-observation pairs without
+       directional evidence used to look like a measured spread path. Only the
+       observed shared-topic arcs (same topic captured in several markets) stay. */
+    const estimatedRoutesVisible = false;
+    const estimatedRoutesMarkup = estimatedRoutesVisible ? estimatedRoutePairs.slice(0, 4).map((route, index) => {
       const from = coordinateOf(route.from), to = coordinateOf(route.to);
       if (!from || !to) return "";
       const x1 = from[0], y1 = from[1];
@@ -1146,7 +1244,7 @@
       const bend = Math.max(-40, Math.min(40, (x2 - x1) * 0.1));
       const title = `${route.topic} · ${tr("추정 경로")} · ${tr("동일 주제 공통 관측이며 전파 경로가 아닙니다")}`;
       return `<path class="ngi-map-estimated-route" data-estimated-route-order="${index + 1}" style="--ngi-estimated-delay:${index * 240}ms" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${((x1 + x2) / 2).toFixed(1)} ${((y1 + y2) / 2 - bend).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"><title>${esc(title)}</title></path>`;
-    }).join("");
+    }).join("") : "";
     // Hashtag bubbles float over open water near the markets that produced the
     // keyword, so they never cover a country hit target or a callout card.
     const mapBubbleSlots = [[150, 130], [300, 330], [430, 402], [560, 432], [690, 420], [830, 402], [930, 250], [250, 70]];
@@ -1176,7 +1274,7 @@
       const slot = mapBubbleSlots[slotIndex] || [500, 250];
       return `<button type="button" class="ngi-map-bubble tone-${index % 3}" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" style="left:${(slot[0] / 10).toFixed(1)}%;top:${(slot[1] / 5).toFixed(1)}%" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")}">#${esc(word.term)}</button>`;
     }).join("")}</div>`;
-    const routeLegendMarkup = `<div class="ngi-route-legend"><span class="is-confirmed"><i aria-hidden="true"></i>${esc(tr("확인된 확산 경로"))}</span><span class="is-estimated"><i aria-hidden="true"></i>${esc(tr("추정 경로"))}</span></div>`;
+    const routeLegendMarkup = `<div class="ngi-route-legend"><span class="is-confirmed"><i aria-hidden="true"></i>${esc(tr("다국가 동시 포착 연결"))}</span><span class="is-not-causal">${esc(tr("전파 인과 아님"))}</span></div>`;
     const marketSeries = (() => {
       const totals = new Map();
       replayRows.forEach((row) => {
@@ -1260,20 +1358,43 @@
         || String(a.topic).localeCompare(String(b.topic)));
     })() : [];
     const selectedMarketHasKrShopping = selectedMarketTopicRows.some((row) => row.trend?.kr_search_shopping === true);
+    /* Keep the widest-spread topic first, then interleave short-form video rows
+       with blog rows so YouTube/TikTok/Instagram signals are never buried under
+       KR 검색·쇼핑 blog keywords. */
+    const selectedMarketTopRows = (() => {
+      const limit = 6;
+      const list = selectedMarketTopicRows;
+      if (list.length <= limit) return list;
+      const videoRows = list.filter((row) => channelPurposeOf(row.trend) === "video");
+      if (!videoRows.length) return list.slice(0, limit);
+      const out = [];
+      const first = list[0];
+      out.push(first);
+      const videoQueue = videoRows.filter((row) => row !== first);
+      const restQueue = list.filter((row) => row !== first && channelPurposeOf(row.trend) !== "video");
+      while (out.length < limit && (videoQueue.length || restQueue.length)) {
+        if (restQueue.length) out.push(restQueue.shift());
+        if (videoQueue.length && out.length < limit) out.push(videoQueue.shift());
+      }
+      return out;
+    })();
+    const selectedMarketHasVideo = selectedMarketTopRows.some((row) => channelPurposeOf(row.trend) === "video");
     const selectedTrendStudioMarkup = selectedMarketTopicRows.length ? `<section class="ngi-market-trends-sns" data-country-spread-list aria-label="${esc(tr("이 나라에서 퍼지는 트렌드"))}">
       <div class="ngi-market-platforms-head"><strong>${esc(tr("이 나라에서 퍼지는 트렌드 Top"))}</strong><span>${countLabel(selectedMarketTopicRows.length, "개 트렌드")}</span></div>
       ${selectedMarketHasKrShopping ? `<p class="ngi-kr-source-note" data-kr-search-shopping-note>${esc(tr("KR 검색·쇼핑 소스가 포함되어 있습니다. 블로그 글감으로 바로 스튜디오 제작에 넘길 수 있습니다."))}</p>` : ""}
-      <ol class="ngi-market-trend-rows">${selectedMarketTopicRows.slice(0, 6).map((row, index) => {
+      ${selectedMarketHasVideo ? `<p class="ngi-video-source-note" data-shortform-source-note>${esc(tr("유튜브·틱톡·인스타그램 숏폼 신호는 🎬 영상 쇼츠 포맷으로, 검색·쇼핑 신호는 📝 블로그 글감으로 스튜디오에 넘길 수 있습니다."))}</p>` : ""}
+      <ol class="ngi-market-trend-rows">${selectedMarketTopRows.map((row, index) => {
         const meta = revenueCategoryOf(row.trend);
         const spread = [...row.spreadRegions];
         const spreadMarkup = spread.length
           ? `<span class="ngi-spread-countries" title="${esc(spread.map((code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code).join(", "))}">${spread.slice(0, 4).map((code) => `<i>${flagEmoji(code)} ${esc(code)}</i>`).join("")}${spread.length > 4 ? `<em>+${spread.length - 4}</em>` : ""}</span>`
           : `<span class="ngi-spread-countries is-empty">${esc(tr("확산 관측 없음"))}</span>`;
-        return `<li class="ngi-market-trend-row" data-country-spread-row>
+        const purpose = channelPurposeOf(row.trend);
+        return `<li class="ngi-market-trend-row" data-country-spread-row data-channel-purpose="${esc(purpose)}">
         <span class="ngi-spread-rank" aria-hidden="true">${index + 1}</span>
-        <label class="ngi-trend-check"><input type="checkbox" data-trend-select="market" data-trend-topic="${esc(row.topic || "")}" data-trend-platform="${esc(row.platform.label)}" data-trend-region="${esc(selectedRegion)}" data-trend-category="${esc(row.trend?.revenue_category || row.trend?.category || "")}" data-trend-source="${esc(row.trend?.source_name || row.trend?.source || "")}" data-trend-url="${esc(row.trend?.source_url || "")}" aria-label="${esc(tr("선택"))}: ${esc(row.topic || "")}"><span aria-hidden="true"></span></label>
-        <div class="ngi-market-trend-main"><span class="ngi-platform-badge" style="--platform-color:${row.platform.color}"><i aria-hidden="true"></i>${esc(row.platform.label)}</span><span class="ngi-revenue-badge" data-revenue-badge="${esc(meta.key)}">${esc(meta.emoji)} ${esc(tr(meta.label))}</span>${row.trend?.kr_search_shopping ? `<span class="ngi-blog-badge">${esc(tr("블로그 글감"))}</span>` : ""}${row.trend?.curated_fallback ? `<span class="ngi-fallback-badge" title="${esc(tr("외부 실시간 조회 실패 시에도 글감을 제공하는 NEXUS 큐레이션"))}">${esc(tr("폴백"))}</span>` : ""}<strong title="${esc(row.topic)}" data-ko-source="${esc(translationKey(row.topic))}" data-ko-mode="replace">${esc(shortTopic(row.topic, 26))}</strong></div>
-        <div class="ngi-market-trend-meta"><span class="ngi-spread-meta"><small>${esc(tr("확산 국가"))}</small>${spreadMarkup}</span>${isMeaningfulGrowth(row.velocity) ? `<b class="${row.velocity >= 0 ? "is-up" : "is-down"}">${row.velocity >= 0 ? "▲" : "▼"} ${Math.abs(row.velocity).toFixed(0)}%</b>` : `<em>${esc(tr("변화율 미제공"))}</em>`}<button type="button" class="ngi-trend-studio" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}"${row.trend?.kr_search_shopping ? ` data-studio-format="blog"` : ""}>${esc(tr("스튜디오 제작"))} →</button></div>
+        <label class="ngi-trend-check"><input type="checkbox" data-trend-select="market" data-trend-topic="${esc(row.topic || "")}" data-trend-platform="${esc(row.platform.label)}" data-trend-region="${esc(selectedRegion)}" data-trend-category="${esc(row.trend?.revenue_category || row.trend?.category || "")}" data-trend-source="${esc(row.trend?.source_name || row.trend?.source || "")}" data-trend-url="${esc(row.trend?.source_url || "")}" data-trend-format="${esc(studioFormatOf(row.trend))}" aria-label="${esc(tr("선택"))}: ${esc(row.topic || "")}"><span aria-hidden="true"></span></label>
+        <div class="ngi-market-trend-main"><span class="ngi-platform-badge" style="--platform-color:${row.platform.color}"><i aria-hidden="true"></i>${esc(row.platform.label)}</span><span class="ngi-revenue-badge" data-revenue-badge="${esc(meta.key)}">${esc(meta.emoji)} ${esc(tr(meta.label))}</span>${channelBadgeMarkup(row.trend)}${row.trend?.curated_fallback ? `<span class="ngi-fallback-badge" title="${esc(tr("외부 실시간 조회 실패 시에도 글감을 제공하는 NEXUS 큐레이션"))}">${esc(tr("폴백"))}</span>` : ""}<strong title="${esc(row.topic)}" data-ko-source="${esc(translationKey(row.topic))}" data-ko-mode="replace">${esc(shortTopic(row.topic, 26))}</strong></div>
+        <div class="ngi-market-trend-meta"><span class="ngi-spread-meta"><small>${esc(tr("확산 국가"))}</small>${spreadMarkup}</span>${isMeaningfulGrowth(row.velocity) ? `<b title="${esc(tr("실측 시계열 변화율"))}" class="${row.velocity >= 0 ? "is-up" : "is-down"}">${row.velocity >= 0 ? "▲" : "▼"} ${Math.abs(row.velocity).toFixed(0)}%</b>` : `<span class="ngi-fact-tags">${factTagsMarkup(row.trend, crossMarket)}</span>`}<button type="button" class="ngi-trend-studio" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}"${studioFormatOf(row.trend) === "blog" ? ` data-studio-format="blog"` : ` data-studio-format="video"`}>${esc(tr("스튜디오 제작"))} →</button></div>
       </li>`;
       }).join("")}</ol>
       <div class="ngi-trend-batch-row"><button type="button" class="ngi-trend-batch" data-trend-batch hidden>${esc(tr("선택한"))} <b>0</b>${esc(tr("건 스튜디오 제작"))} →</button></div>
@@ -1394,10 +1515,25 @@
           ${activeRevenueCategory ? `<button type="button" class="ngi-filter-reset" data-revenue-reset>${esc(tr("필터 초기화"))}</button>` : ""}
         </div>
       </div>`;
+    /* Channel-purpose filter: short-form video (YouTube · TikTok · Instagram) and
+       blog (KR 검색·쇼핑) trends are shown side by side and can be narrowed here
+       without a refetch, so blog keywords never hide the short-form signals. */
+    const channelPurposeCounts = { video: 0, blog: 0, search: 0 };
+    allTrends.forEach((trend) => {
+      if (!includeNews && trend.revenue_excluded) return;
+      if (activeRevenueCategory && (trend.revenue_category || "other") !== activeRevenueCategory) return;
+      channelPurposeCounts[channelPurposeOf(trend)] += 1;
+    });
+    const channelFilterMarkup = `<div class="ngi-channel-filter" data-channel-filter role="tablist" aria-label="${esc(tr("콘텐츠 채널 필터"))}">
+        <span class="ngi-channel-filter-label">${esc(tr("콘텐츠 채널"))}</span>
+        <button type="button" class="ngi-channel-chip${!activeChannelPurpose ? " is-active" : ""}" data-channel-purpose="" role="tab" aria-selected="${!activeChannelPurpose}">${esc(tr("전체"))}</button>
+        <button type="button" class="ngi-channel-chip is-video${activeChannelPurpose === "video" ? " is-active" : ""}" data-channel-purpose="video" role="tab" aria-selected="${activeChannelPurpose === "video"}">🎬 ${esc(tr("영상(유튜브·틱톡)"))}${channelPurposeCounts.video ? `<b>${number(channelPurposeCounts.video)}</b>` : ""}</button>
+        <button type="button" class="ngi-channel-chip is-blog${activeChannelPurpose === "blog" ? " is-active" : ""}" data-channel-purpose="blog" role="tab" aria-selected="${activeChannelPurpose === "blog"}">📝 ${esc(tr("블로그(검색·쇼핑)"))}${channelPurposeCounts.blog ? `<b>${number(channelPurposeCounts.blog)}</b>` : ""}</button>
+      </div>`;
     const mapMarkup = `<section class="ngi-section ngi-market-map" aria-label="${esc(tr("세계 시장 지도"))}">
       <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("글로벌 시장 지도"))}</span><h3>${esc(tr("글로벌 트렌드 확산 지도"))}</h3><p class="ngi-disclaimer">${esc(tr("국가별 신호와 근거가 확인된 전파 경로를 표시합니다. 키워드 분석은 지도와 분리해 아래에서 확인할 수 있습니다."))}</p></div><div class="ngi-section-actions"><span>${countLabel(NEXUS_WORLD_COUNTRIES.length, "개 국가 경계")} · ${countLabel(mapPoints.length, "개 수집 대상 시장")}</span><button type="button" class="ngi-map-expand" data-map-expand aria-pressed="false" aria-label="${esc(tr("지도 크게 보기"))}" title="${esc(tr("지도 크게 보기"))}"><span aria-hidden="true">⤢</span>${esc(tr("크게 보기"))}</button></div><button type="button" class="ngi-map-collapse" data-map-collapse aria-label="${esc(tr("지도 크게 보기 닫기"))}" title="${esc(tr("지도 크게 보기 닫기"))}" hidden><span aria-hidden="true">✕</span>${esc(tr("닫기"))}</button></div>
       <div class="ngi-loading ngi-loading-state" data-inline-loading role="status" aria-live="polite" aria-busy="true"><span class="ngi-loading-label" data-i18n="글로벌 트렌드 데이터를 불러오는 중…">${esc(tr("글로벌 트렌드 데이터를 불러오는 중…"))}</span><div class="ngi-loading-skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div></div>
-      <div class="ngi-map-layout"><div class="ngi-map-column">${revenueFilterMarkup}${topicChipsMarkup(topicFocus, activeTopicKey)}<div class="ngi-map-frame"><div class="ngi-map-stage"><canvas class="ngi-dot-map" data-dot-map aria-hidden="true"></canvas><svg class="ngi-world-map" viewBox="0 0 1000 500" role="group" aria-label="${esc(tr("세계 시장 지도"))}">
+      <div class="ngi-map-layout"><div class="ngi-map-column">${channelFilterMarkup}${revenueFilterMarkup}${topicChipsMarkup(topicFocus, activeTopicKey)}<div class="ngi-map-frame"><div class="ngi-map-stage"><canvas class="ngi-dot-map" data-dot-map aria-hidden="true"></canvas><svg class="ngi-world-map" viewBox="0 0 1000 500" preserveAspectRatio="none" role="group" aria-label="${esc(tr("세계 시장 지도"))}">
         <defs><radialGradient id="ngi-map-hub-glow"><stop offset="0" stop-color="#6fe3ff" stop-opacity=".55"/><stop offset=".55" stop-color="#3ba7ff" stop-opacity=".16"/><stop offset="1" stop-color="#3ba7ff" stop-opacity="0"/></radialGradient><radialGradient id="ngi-map-ocean"><stop offset="0" stop-color="#0d2b4d"/><stop offset=".62" stop-color="#071a30"/><stop offset="1" stop-color="#040d19"/></radialGradient><filter id="ngi-map-soft-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter><pattern id="ngi-map-grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" class="ngi-map-gridline" fill="none"/></pattern><linearGradient id="ngi-map-land" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#244968"/><stop offset="1" stop-color="#10283e"/></linearGradient><marker id="ngi-map-route-arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#63d9ff"/></marker></defs>
         <rect width="1000" height="500" fill="none"/><rect width="1000" height="500" fill="url(#ngi-map-grid)"/>
         <g class="ngi-graticule"><path d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/></g>
@@ -1409,6 +1545,7 @@
         <text class="ngi-map-label" x="115" y="275">${esc(tr("아메리카"))}</text><text class="ngi-map-label" x="475" y="55">${esc(tr("유럽·아프리카"))}</text><text class="ngi-map-label" x="770" y="300">${esc(tr("아시아·태평양"))}</text>
       </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkupFromLayout(pillLayout)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div></div>
         <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
+        <p class="ngi-map-honesty" data-map-honesty-note>${esc(tr("연결선은 같은 주제가 여러 국가에서 동시에 포착된 관계입니다(전파 인과 아님). 상승률(%)은 실측 시계열 API가 연결된 경우에만 표시하며, 그 외에는 실시간 포착·출처 순위·동시 포착 국가 수를 표시합니다."))}</p>
       </div>
       <div class="ngi-map-side${selectedRegion ? " has-detail" : " is-idle"}">
       <section class="ngi-spread-focus" data-spread-focus aria-live="polite" hidden></section>
@@ -1531,54 +1668,72 @@
         <p class="ngi-rail-note">${esc(tr("작업·승인 API 기준 단계별 도달 수입니다. 게시 완료 비율을 전체 진행률로 표시합니다."))}</p>
       </aside>`;
 
-    // ---- Trending Opportunities (전체 제목 + 플랫폼 + 급상승 근거 + 제작 버튼) --
-    const trendingRows = (freshTrends.length ? freshTrends : trends).slice()
-      .sort((a, b) => (Number(b.velocity_pct) || 0) - (Number(a.velocity_pct) || 0))
+    // ---- Trending Opportunities (전체 제목 + 플랫폼 + 실측 근거 + 제작 버튼) --
+    /* Rank by observed facts only (shared-market capture count, source score, source
+       rank) and keep a short-form video row beside blog rows so YouTube / TikTok /
+       Instagram signals are not crowded out by 검색·쇼핑 blog keywords. */
+    const trendingCandidates = (freshTrends.length ? freshTrends : trends).slice()
+      .sort((a, b) => (crossMarketCountOf(b, crossMarket) - crossMarketCountOf(a, crossMarket))
+        || ((Number(b.source_score) || 0) - (Number(a.source_score) || 0))
+        || ((Number(a.source_rank) || 99) - (Number(b.source_rank) || 99)))
       .reduce((rows, trend) => {
         const key = normalizeTopic(trend.topic);
         if (!key || rows.some((row) => row.key === key)) return rows;
         rows.push({ key, trend });
         return rows;
-      }, [])
-      .slice(0, 3);
+      }, []);
+    const trendingRows = (() => {
+      const limit = 4;
+      const picked = [];
+      const push = (row) => { if (row && !picked.includes(row) && picked.length < limit) picked.push(row); };
+      push(trendingCandidates[0]);
+      ["video", "blog"].forEach((purpose) => {
+        if (!picked.some((row) => channelPurposeOf(row.trend) === purpose)) {
+          push(trendingCandidates.find((row) => channelPurposeOf(row.trend) === purpose));
+        }
+      });
+      trendingCandidates.forEach(push);
+      return picked;
+    })();
     const trendEvidenceLine = (trend) => {
       const parts = [];
       const platform = classifyTrendPlatform(trend);
       const rank = Number(trend.source_rank);
       const sourceName = trend.source_name || trend.source || "";
-      parts.push(platform.id === "search" ? tr("검색·뉴스 신호") : `${platform.label} ${tr("SNS 신호")}`);
+      parts.push(platform.id === "search" ? tr("검색·뉴스 신호")
+        : platform.id === "search_shopping" ? tr("검색·쇼핑 신호 · 블로그 글감")
+          : `${platform.label} ${tr("숏폼 영상 신호")}`);
       if (sourceName) parts.push(Number.isFinite(rank) && rank > 0 ? `${sourceName} ${rank}${tr("위")}` : sourceName);
       const categoryLabel = shortsInterestCategoryLabel(trend.content_category || "unclassified");
       if (categoryLabel) parts.push(categoryLabel);
-      const sharedMarkets = crossMarket.filter((item) => Array.isArray(item.regions)
-        && item.regions.map((code) => String(code).toUpperCase()).includes(String(trend.country_code || "").toUpperCase())
-        && normalizeTopic(item.topic) === normalizeTopic(trend.topic)).map((item) => Number(item.market_count) || 0);
-      if (sharedMarkets.length) parts.push(`${countLabel(Math.max(...sharedMarkets), "개 시장 동시 관측")}`);
+      const sharedMarkets = crossMarketCountOf(trend, crossMarket);
+      if (sharedMarkets >= 2) parts.push(`${sharedMarkets}${tr("개국 동시 포착")}`);
       return parts.filter(Boolean).join(" · ");
     };
     const trendingMarkup = `<section class="ngi-section ngi-trending" aria-label="${esc(tr("상승 기회"))}">
-        <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("SNS 상승 신호"))}</span><h3>${esc(tr("Trending Opportunities"))}</h3></div><span>${countLabel(trendingRows.length, "개 트렌드")}</span></div>
+        <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("실시간 포착 신호"))}</span><h3>${esc(tr("Trending Opportunities"))}</h3></div><span>${countLabel(trendingRows.length, "개 트렌드")}</span></div>
         ${trendingRows.length ? `<ol class="ngi-trending-list">${trendingRows.map(({ trend }, index) => {
           const platform = classifyTrendPlatform(trend);
           const velocity = Number(trend.velocity_pct);
+          const purpose = channelPurposeOf(trend);
           const series = marketSeriesFor(trend.country_code);
-          return `<li class="ngi-trending-item" data-trend-topic="${esc(trend.topic || "")}" data-trend-platform="${esc(platform.label)}" data-trend-region="${esc(String(trend.country_code || "").toUpperCase())}" data-trend-category="${esc(trend.content_category || trend.category || "")}" data-trend-source="${esc(trend.source_name || trend.source || "")}" data-trend-url="${esc(trend.source_url || "")}">
-            <label class="ngi-trend-check"><input type="checkbox" data-trend-select="${index}" data-trend-topic="${esc(trend.topic || "")}" data-trend-platform="${esc(platform.label)}" data-trend-region="${esc(String(trend.country_code || "").toUpperCase())}" data-trend-category="${esc(trend.content_category || trend.category || "")}" data-trend-source="${esc(trend.source_name || trend.source || "")}" data-trend-url="${esc(trend.source_url || "")}" aria-label="${esc(tr("선택"))}: ${esc(trend.topic || "")}"><span aria-hidden="true"></span></label>
+          return `<li class="ngi-trending-item" data-trend-topic="${esc(trend.topic || "")}" data-trend-platform="${esc(platform.label)}" data-trend-region="${esc(String(trend.country_code || "").toUpperCase())}" data-trend-category="${esc(trend.content_category || trend.category || "")}" data-trend-source="${esc(trend.source_name || trend.source || "")}" data-trend-url="${esc(trend.source_url || "")}" data-channel-purpose="${esc(purpose)}">
+            <label class="ngi-trend-check"><input type="checkbox" data-trend-select="${index}" data-trend-topic="${esc(trend.topic || "")}" data-trend-platform="${esc(platform.label)}" data-trend-region="${esc(String(trend.country_code || "").toUpperCase())}" data-trend-category="${esc(trend.content_category || trend.category || "")}" data-trend-source="${esc(trend.source_name || trend.source || "")}" data-trend-url="${esc(trend.source_url || "")}" data-trend-format="${esc(studioFormatOf(trend))}" aria-label="${esc(tr("선택"))}: ${esc(trend.topic || "")}"><span aria-hidden="true"></span></label>
             <span class="ngi-trending-rank" aria-hidden="true">${index + 1}</span>
             <div class="ngi-trending-body">
-              <div class="ngi-trending-title">${trendTitleMarkup(trend)}<span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span></div>
+              <div class="ngi-trending-title">${trendTitleMarkup(trend)}<span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span>${channelBadgeMarkup(trend)}</div>
               <p class="ngi-trending-why">${esc(trendEvidenceLine(trend))}</p>
               <div class="ngi-trending-foot">
                 <span class="ngi-trending-market">${flagEmoji(trend.country_code)} ${esc(marketNameOf(trend.country_code))}</span>
-                ${isMeaningfulGrowth(velocity) ? `<em class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</em>` : `<em class="is-flat" title="${esc(tr("비교 가능한 관측 이력 없음"))}">${esc(tr("변화율 미제공"))}</em>`}
+                ${isMeaningfulGrowth(velocity) ? `<em title="${esc(tr("실측 시계열 변화율"))}" class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</em>` : `<span class="ngi-fact-tags">${factTagsMarkup(trend, crossMarket)}</span>`}
                 ${series ? miniSparkline(series.totals.map((value) => value === null ? 0 : value), "mint", 76, 22) : ""}
-                <button type="button" class="ngi-trending-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(String(trend.country_code || "").toUpperCase())}">${esc(tr("스튜디오 제작"))} →</button>
+                <button type="button" class="ngi-trending-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(String(trend.country_code || "").toUpperCase())}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(trendEvidenceLine(trend))}">${esc(tr("스튜디오 제작"))} →</button>
               </div>
             </div>
           </li>`;
         }).join("")}</ol>` : `<p class="ngi-state-line" data-compact-state><span>${esc(tr("상승 기회"))}</span><em>${esc(tr("표시할 트렌드 신호가 없습니다."))}</em></p>`}
         <div class="ngi-trend-batch-row"><button type="button" class="ngi-trend-batch" data-trend-batch hidden>${esc(tr("선택한"))} <b>0</b>${esc(tr("건 스튜디오 제작"))} →</button></div>
-        <p class="ngi-rail-note">${esc(tr("제목·플랫폼·출처 순위는 수집된 원본 신호 그대로이며, 상승률은 비교 가능한 관측 이력이 있을 때만 표시합니다."))}</p>
+        <p class="ngi-rail-note">${esc(tr("제목·플랫폼·출처 순위는 수집된 원본 신호 그대로이며, 상승률(%)은 실측 시계열 API가 연결된 경우에만 표시합니다."))}</p>
       </section>`;
 
     // ---- Recent Activity (작업·승인·발행 등록 기록) ---------------------------
@@ -1896,28 +2051,30 @@
       const platform = classifyTrendPlatform(trend);
       const { ko, original, translated } = koreanTrendTitle(trend);
       const koreanFirst = activeLocale() === "ko" && translated;
-      const velocity = Number(trend.velocity_pct);
+      const velocity = trend.velocity_pct === null || trend.velocity_pct === undefined || trend.velocity_pct === "" ? Number.NaN : Number(trend.velocity_pct);
       const fromCode = String(route.from || trend.country_code || "").toUpperCase();
+      const purpose = channelPurposeOf(trend);
       const toCode = String(route.to || "").toUpperCase();
       const originLabel = fromCode ? `${flagEmoji(fromCode)} ${marketNameOf(fromCode)}` : tr("발원 시장 미확인");
       const targetLabel = toCode ? `${flagEmoji(toCode)} ${marketNameOf(toCode)}` : "";
+      const shared = crossMarket.find((item) => normalizeTopic(item.topic) === normalizeTopic(trend.topic));
+      const marketsObserved = shared ? Number(shared.market_count) || 0 : 1;
       const evidenceBits = [
         Number.isFinite(Number(trend.source_score)) ? `${tr("출처 점수")} ${number(trend.source_score)}` : "",
         Number.isFinite(Number(trend.source_rank)) ? `${tr("출처 순위")} ${number(trend.source_rank)}` : "",
-        Number.isFinite(velocity) ? `${tr("상승률")} ${pct(velocity)}` : tr("변화율 미제공"),
+        Number.isFinite(velocity) ? `${tr("실측 변화율")} ${pct(velocity)}` : tr("실측 시계열 API 미연동 · 상승률 미표시"),
+        marketsObserved >= 2 ? `${marketsObserved}${tr("개국 동시 포착")}` : "",
         (trend.source_name || trend.source) ? `${trend.source_name || trend.source}` : ""
       ].filter(Boolean);
-      const shared = crossMarket.find((item) => normalizeTopic(item.topic) === normalizeTopic(trend.topic));
-      const marketsObserved = shared ? Number(shared.market_count) || 0 : 1;
       const summary = `${platform.id === "search" ? tr("검색·뉴스") : platform.label} ${tr("신호")} · ${countLabel(marketsObserved, "개 시장 관측")}${Number.isFinite(velocity) ? ` · ${pct(velocity)}` : ""}`;
       const evidenceText = `${originLabel}${targetLabel ? ` → ${targetLabel}` : ""} · ${platform.label} · ${evidenceBits.join(" · ")}`;
       panel.innerHTML = `<div class="ngi-spread-head"><span class="ngi-kicker">${esc(tr("확산 중인 트렌드"))}</span><span class="ngi-live"><i aria-hidden="true"></i>${esc(tr("실시간 신호"))}</span></div>
         <div class="ngi-spread-title">${koreanFirst ? `<strong>${esc(ko)}</strong><em lang="en">${esc(original)}</em>` : `<strong>${esc(original)}</strong>`}</div>
-        <div class="ngi-spread-badges"><span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span><span class="ngi-spread-category">${esc(shortsInterestCategoryLabel(trend.content_category || "unclassified"))}</span>${Number.isFinite(velocity) ? `<b class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</b>` : ""}</div>
+        <div class="ngi-spread-badges"><span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span>${channelBadgeMarkup(trend)}<span class="ngi-spread-category">${esc(shortsInterestCategoryLabel(trend.content_category || "unclassified"))}</span>${Number.isFinite(velocity) ? `<b class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</b>` : ""}</div>
         <div class="ngi-spread-route"><span>${esc(tr("발원"))}</span><strong>${esc(originLabel)}</strong>${targetLabel ? `<i aria-hidden="true">→</i><span>${esc(tr("확산"))}</span><strong>${esc(targetLabel)}</strong>` : `<i aria-hidden="true">→</i><span>${esc(tr("확산 대상"))}</span><strong>${esc(tr("다중 시장"))}</strong>`}</div>
         <ul class="ngi-spread-evidence">${evidenceBits.map((bit) => `<li>${esc(bit)}</li>`).join("")}</ul>
         <p class="ngi-spread-summary">${esc(summary)}</p>
-        <button type="button" class="ngi-spread-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(fromCode)}" data-studio-evidence="${esc(evidenceText)}">${esc(tr("이 트렌드로 스튜디오 제작"))} →</button>
+        <button type="button" class="ngi-spread-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(fromCode)}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(evidenceText)}">${esc(tr("이 트렌드로 스튜디오 제작"))} →</button>
         <p class="ngi-rail-note">${esc(tr("확산 선·허브·국가를 누르면 이 패널에 해당 트렌드의 근거가 표시됩니다."))}</p>`;
       panel.hidden = false;
       window.NEXUS_I18N?.apply(panel);
@@ -2066,6 +2223,11 @@
         }
         if (event.target.closest("[data-revenue-reset]")) {
           root.__nexusRevenueFilter?.({ category: "" });
+          return;
+        }
+        const channelChip = event.target.closest(".ngi-channel-chip[data-channel-purpose]");
+        if (channelChip) {
+          root.__nexusChannelPurpose?.(String(channelChip.dataset.channelPurpose || ""));
           return;
         }
         const chip = event.target.closest("[data-topic-focus]");
@@ -2632,6 +2794,7 @@
        category changes repaint from the loaded payload; the news toggle refetches
        with include_news=true so exduded news rows can be shown again. */
     const revenueFilterState = { revenueCategory: "", includeNews: false };
+    revenueFilterState.channelPurpose = "";
     const fetchIntelligence = async (region) => {
       const url = new URL(baseUrl, window.location.origin);
       if (region) url.searchParams.set("region", region);
@@ -2684,7 +2847,24 @@
     root.__nexusViewOptions = {
       get revenueCategory() { return revenueFilterState.revenueCategory; },
       get includeNews() { return revenueFilterState.includeNews; },
+      get channelPurpose() { return revenueFilterState.channelPurpose; },
       onRevenueFilter: (next) => root.__nexusRevenueFilter?.(next)
+    };
+    /* Channel-purpose tabs (전체 / 🎬 영상 / 📝 블로그) repaint from the loaded
+       payload exactly like the revenue chips: no refetch, no lost selection. */
+    root.__nexusChannelPurpose = (purpose) => {
+      const next = ["video", "blog"].includes(String(purpose || "")) ? String(purpose) : "";
+      if (next === revenueFilterState.channelPurpose) return;
+      revenueFilterState.channelPurpose = next;
+      /* The selected country is read from the live DOM so a remount between the
+         click and this repaint cannot lose the open market panel. */
+      const selectedCode = String(root.querySelector(".ngi-map-point.is-selected")?.dataset.mapCountry || currentRegion || "").toUpperCase();
+      const lastRegion = root.__nexusLastRegionPayload && String(root.__nexusLastRegionPayload.region || "").toUpperCase() === selectedCode
+        ? root.__nexusLastRegionPayload.payload : null;
+      const basePayload = readIntelligenceCache(workspaceId)?.payload || null;
+      const source = lastRegion || (selectedCode && currentRegion === selectedCode ? currentData : null) || currentData || basePayload;
+      if (!source) return;
+      paint(source, selectedCode);
     };
     root.__nexusRevenueFilter = (patchState = {}) => {
       if (typeof patchState.category === "string") revenueFilterState.revenueCategory = patchState.category;
@@ -2860,6 +3040,7 @@
         const data = await fetchIntelligence(normalizedRegion);
         if (requestId !== requestSequence) return data;
         currentData = data;
+        root.__nexusLastRegionPayload = { region: normalizedRegion, payload: data };
         if (!Array.isArray(data.trends)) throw new Error("Invalid intelligence response");
         const fetchEvidence = async (trend) => {
           const url = new URL(baseUrl + "/news-evidence", window.location.origin);

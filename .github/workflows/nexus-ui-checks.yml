@@ -107,6 +107,7 @@ jobs:
           node integration_tests/workspace_market_studio_smoke.mjs
           node integration_tests/hosted_global_intelligence_smoke.mjs
           node integration_tests/nexus_map_theme_smoke.mjs
+          node integration_tests/nexus_map_pan_shorts_smoke.mjs
       - name: Upload workspace desktop and mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4

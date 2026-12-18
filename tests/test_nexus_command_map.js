@@ -73,12 +73,8 @@ const arcs = map.buildArcs({ points, extraPoints, crossMarket: [{ topic: "Shared
 const shared = arcs.ambient.filter(arc => arc.kind === "shared").map(arc => `${arc.from}>${arc.to}`);
 /* regions sorted west to east; CA anchors at its outline centre, the chain is CA>US>DE>KR */
 equal(shared, ["CA>US", "US>DE", "DE>KR"], "shared-topic chain sorted west to east");
-assert(arcs.ambient.some(arc => arc.kind === "network"), "observed hubs form the ambient network");
-const networkTargets = arcs.ambient.filter(arc => arc.kind === "network").map(arc => `${arc.from}>${arc.to}`);
-assert(!networkTargets.some(pair => pair.includes("BR") || pair.includes("JP")), "non-observed markets join no network arc");
-assert(networkTargets.includes("KR>US"), "strongest observed hub links the other observed markets: " + JSON.stringify(networkTargets));
-assert(!networkTargets.includes("KR>DE"), "a hub pair already joined by a shared topic is not duplicated: " + JSON.stringify(networkTargets));
-assert(!networkTargets.includes("KR>KR"), "hub never arcs to itself");
+assert(arcs.ambient.every(arc => arc.kind === "shared"), "only observed shared-topic arcs are drawn (no inferred hub network)");
+equal(arcs.ambient.length, 3, "no synthetic hub links are added to the ambient arcs");
 assert(arcs.focus.length === 0, "no focus arcs without a selection");
 
 /* fallback: without cross_market_topics, identical trend topics across markets build the shared arcs */
@@ -87,21 +83,19 @@ const trendArcs = map.buildArcs({ points, trends: [
   { country_code: "KR", topic: "Other" }, { country_code: "JP", topic: "Third Thing" }
 ], crossMarket: [], selectedRegion: "KR" });
 assert(trendArcs.ambient.some(arc => arc.kind === "shared" && arc.from === "US" && arc.to === "DE"), "trend topics create shared arcs");
-/* KR shares no topic -> falls back to observed-hub links, still never labelled shared */
-const krFocus = trendArcs.focus.map(arc => `${arc.kind}:${arc.from}>${arc.to}`);
-assert(krFocus.includes("observed:KR>US") && krFocus.includes("observed:KR>DE"), "KR focus falls back to observed hubs: " + JSON.stringify(krFocus));
-assert(!trendArcs.focus.some(arc => arc.to === "JP" || arc.to === "BR"), "focus arcs stay on observed markets");
+/* KR shares no topic with another market: no arc is invented from observation order */
+equal(trendArcs.focus.length, 0, "no inferred focus arcs without a shared topic");
 
 /* selection with a shared topic highlights only those partner arcs */
 const selected = map.buildArcs({ points, crossMarket: [{ topic: "Shared AI Trend", regions: ["US", "DE", "KR"], market_count: 3 }], selectedRegion: "KR" });
 const focusPairs = selected.focus.map(arc => `${arc.kind}:${arc.from}>${arc.to}`);
 equal(focusPairs, ["focus:KR>DE"], "selected market's shared-topic focus arc");
 
-/* selecting a non-configured country (centre only) draws observed-hub links to it */
+/* selecting a non-configured country (centre only) draws no inferred links */
 const unconfigured = map.buildArcs({ points, extraPoints, crossMarket: [], selectedRegion: "CA" });
-assert(unconfigured.focus.length === 3 && unconfigured.focus.every(arc => arc.from === "CA" && arc.kind === "observed"), "unconfigured country focus uses its centre: " + JSON.stringify(unconfigured.focus.map(a => a.from + ">" + a.to)));
+equal(unconfigured.focus.length, 0, "no inferred focus arcs for a country without shared observations");
 
-/* a single observed market spawns no network arc */
+/* a single observed market spawns no ambient arc */
 const single = map.buildArcs({ points: [{ code: "KR", x: 855, y: 157, status: "observed", signals: 2 }], crossMarket: [], trends: [], selectedRegion: "" });
 equal(single.ambient.length, 0, "one observed market has no arc");
 equal(single.focus.length, 0, "no focus arc without selection");
