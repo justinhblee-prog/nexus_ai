@@ -45,14 +45,13 @@ const TRENDS = [
     source_rank: 1, source_score: 85, source_score_label: "TikTok rank", velocity_pct: 22.5, revenue_category: "comedy_meme", revenue_category_label: "코믹·엔터", revenue_category_emoji: "😂" }),
   trend({ topic: "AI 크리에이터 브이로그", country_code: "KR", source: "YouTube mostPopular KR", source_name: "YouTube mostPopular KR", source_url: "https://www.youtube.com/feed/trending",
     source_rank: 2, source_score: 120000, source_score_label: "YouTube public video views", views: 120000, velocity_pct: 12.0, revenue_category: "ai_tech", revenue_category_label: "AI·테크", revenue_category_emoji: "🤖", video_performance_evidence: true }),
-  trend({ topic: "인스타 릴스 패션 하울", country_code: "KR", source: "Instagram KR", source_name: "Instagram KR", source_url: "https://www.instagram.com/explore/tags/fashionhaul/",
-    source_rank: 3, source_score: 70, source_score_label: "Instagram tag rank", velocity_pct: null, revenue_category: "fashion_beauty", revenue_category_label: "패션·뷰티", revenue_category_emoji: "👗" }),
   /* partner markets for cross-market co-observation (same topics captured together) */
   trend({ topic: "숏폼 댄스 챌린지", country_code: "US", source: "TikTok US", source_name: "TikTok US", source_url: "https://www.tiktok.com/discover/dance-challenge", source_rank: 1, source_score: 90, source_score_label: "TikTok rank", velocity_pct: null, revenue_category: "comedy_meme", revenue_category_label: "코믹·엔터", revenue_category_emoji: "😂" }),
   trend({ topic: "숏폼 댄스 챌린지", country_code: "JP", source: "TikTok JP", source_name: "TikTok JP", source_url: "https://www.tiktok.com/discover/dance-challenge", source_rank: 2, source_score: 80, source_score_label: "TikTok rank", velocity_pct: null, revenue_category: "comedy_meme", revenue_category_label: "코믹·엔터", revenue_category_emoji: "😂" }),
   trend({ topic: "경량패딩 추천", country_code: "US", source: "Google Trends US", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", source_rank: 2, source_score: 74, source_score_label: "Google Trends approximate search traffic", velocity_pct: 18.0, revenue_category: "fashion_beauty", revenue_category_label: "패션·뷰티", revenue_category_emoji: "👗" }),
   trend({ topic: "경량패딩 추천", country_code: "JP", source: "Google Trends JP", source_name: "Google Trends JP", source_url: "https://trends.google.com/trending?geo=JP", source_rank: 3, source_score: 68, source_score_label: "Google Trends approximate search traffic", velocity_pct: null, revenue_category: "fashion_beauty", revenue_category_label: "패션·뷰티", revenue_category_emoji: "👗" }),
-  trend({ topic: "AI 크리에이터 브이로그", country_code: "US", source: "YouTube mostPopular US", source_name: "YouTube mostPopular US", source_url: "https://www.youtube.com/feed/trending", source_rank: 3, source_score: 95000, source_score_label: "YouTube public video views", views: 95000, velocity_pct: 9.5, revenue_category: "ai_tech", revenue_category_label: "AI·테크", revenue_category_emoji: "🤖", video_performance_evidence: true })
+  trend({ topic: "AI 크리에이터 브이로그", country_code: "US", source: "YouTube mostPopular US", source_name: "YouTube mostPopular US", source_url: "https://www.youtube.com/feed/trending", source_rank: 3, source_score: 95000, source_score_label: "YouTube public video views", views: 95000, velocity_pct: 9.5, revenue_category: "ai_tech", revenue_category_label: "AI·테크", revenue_category_emoji: "🤖", video_performance_evidence: true }),
+  trend({ topic: "Puffer Jacket Sale", topic_ko: "경량패딩 할인", country_code: "US", source: "Google Trends US", source_name: "Google Trends US", source_url: "https://trends.google.com/trending?geo=US", source_rank: 4, source_score: 64, source_score_label: "Google Trends approximate search traffic", velocity_pct: 18.0, revenue_category: "fashion_beauty", revenue_category_label: "패션·뷰티", revenue_category_emoji: "👗" })
 ];
 
 const payload = {
@@ -101,7 +100,14 @@ const payload = {
       curated: { name: "KR 검색·쇼핑 큐레이션", status: "fallback", item_count: 1 }
     },
     updated_at: "2026-12-18T03:00:00Z", item_count: 3
-  }
+  },
+  source_inventory: [
+    { id: "youtube", label: "YouTube", purpose: "video", count: 2, connected: true, status: "collected", note: "YouTube Data API · 공개 영상 지표" },
+    { id: "tiktok", label: "TikTok", purpose: "video", count: 3, connected: true, status: "collected", note: "TikTok 공개 신호" },
+    { id: "instagram", label: "Instagram", purpose: "video", count: 0, connected: false, status: "not_connected", note: "수집 소스 미연결 · 0건" },
+    { id: "search_shopping", label: "검색·쇼핑", purpose: "blog", count: 3, connected: true, status: "collected", note: "KR Google Trends RSS · NEXUS 큐레이션" },
+    { id: "search_news", label: "검색·뉴스", purpose: "search", count: 3, connected: true, status: "collected", note: "Google Trends RSS · 공개 뉴스 피드" }
+  ]
 };
 
 const KOREAN_TITLES = {
@@ -222,6 +228,72 @@ try {
   assert(!honesty.mapText.includes("▲ 43%"), "43% fabricated rise is still shown on the map");
   // The verified YouTube public video views series may show its measured rise (12.0% for KR views)
   assert(/▲ 12(\.0)?%|실측 변화율|실측 시계열 변화율/.test(honesty.mapText + honesty.trendingText), "verified measured growth missing for YouTube views metric");
+  const collected = await page.evaluate(() => {
+    const root = document.querySelector("#global-intelligence-root");
+    return {
+      hasSection: Boolean(root.querySelector("[data-collected-feed]")),
+      heading: root.querySelector("[data-collected-feed] h3")?.textContent.trim() || "",
+      chips: [...root.querySelectorAll("[data-source-chip]")].map(n => ({ id: n.dataset.sourceChip, count: Number(n.dataset.sourceCount), status: n.dataset.sourceStatus, connected: n.dataset.sourceConnected, text: n.innerText.replace(/\s+/g, " ").trim(), title: n.title })),
+      catChips: [...root.querySelectorAll("[data-shorts-category-chip]")].map(n => ({ key: n.dataset.shortsCategoryChip, count: Number(n.dataset.shortsCategoryCount), text: n.innerText.replace(/\s+/g, " ").trim() })),
+      rows: [...root.querySelectorAll("[data-collected-row]")].map(n => ({ source: n.dataset.collectedSource, purpose: n.dataset.channelPurpose, topic: n.dataset.trendTopic, region: n.dataset.trendRegion, platform: n.dataset.trendPlatform, text: n.innerText.replace(/\s+/g, " ").trim(), format: n.querySelector("[data-studio-format]")?.dataset.studioFormat || "", studio: n.querySelector("[data-studio-draft]")?.textContent.trim() || "" })),
+      toggle: { text: root.querySelector("[data-collected-toggle]")?.innerText.replace(/\s+/g, " ").trim() || "", expanded: root.querySelector("[data-collected-toggle]")?.getAttribute("aria-expanded"), bodyHidden: root.querySelector("[data-collected-body]")?.hidden },
+      total: root.querySelector("[data-collected-total]")?.textContent.trim() || "",
+      scrollBox: (() => { const el = root.querySelector(".ngi-collected-list"); if (!el) return null; const r = el.getBoundingClientRect(); return { h: Math.round(r.height), scrollHeight: el.scrollHeight, overflow: getComputedStyle(el).overflowY }; })()
+    };
+  });
+  assert(collected.hasSection && collected.heading.includes("취합된 트렌드 전체 보기"), "collected trend feed section missing: " + JSON.stringify({ hasSection: collected.hasSection, heading: collected.heading }));
+  assert(collected.chips.length === 5, "source chips should list YouTube/TikTok/Instagram/검색·쇼핑/검색·뉴스: " + JSON.stringify(collected.chips));
+  const chipById = Object.fromEntries(collected.chips.map(c => [c.id, c]));
+  assert(chipById.youtube && chipById.youtube.count === 2 && chipById.youtube.text.includes("YouTube") && chipById.youtube.text.includes("2건"), "YouTube chip count wrong: " + JSON.stringify(chipById.youtube));
+  assert(chipById.tiktok && chipById.tiktok.count === 3 && chipById.tiktok.text.includes("TikTok") && chipById.tiktok.text.includes("3건"), "TikTok chip count wrong: " + JSON.stringify(chipById.tiktok));
+  assert(chipById.search_shopping && chipById.search_shopping.count === 3 && chipById.search_shopping.text.includes("검색·쇼핑") && chipById.search_shopping.text.includes("3건"), "검색·쇼핑 chip count wrong: " + JSON.stringify(chipById.search_shopping));
+  assert(chipById.search_news && chipById.search_news.count === 3 && chipById.search_news.text.includes("검색·뉴스") && chipById.search_news.text.includes("3건"), "검색·뉴스 chip count wrong: " + JSON.stringify(chipById.search_news));
+  assert(chipById.instagram && chipById.instagram.count === 0 && chipById.instagram.status === "not_connected" && chipById.instagram.connected === "false", "Instagram missing-source chip must be honestly not connected: " + JSON.stringify(chipById.instagram));
+  assert(chipById.instagram.text.includes("0건") && chipById.instagram.text.includes("미연결"), "Instagram chip copy must read 0건 · 미연결: " + JSON.stringify(chipById.instagram.text));
+  assert(chipById.instagram.text.match(/Instagram\s*0건 · 미연결/) && /YouTube\s*2건/.test(chipById.youtube.text) && /TikTok\s*3건/.test(chipById.tiktok.text) && /검색·쇼핑\s*3건/.test(chipById.search_shopping.text), "source chip format is not '소스 N건': " + JSON.stringify(collected.chips.map(c => c.text)));
+  assert(collected.rows.length === 11 && collected.total === "11", "collected feed must list every collected trend (11): " + JSON.stringify({ rows: collected.rows.length, total: collected.total }));
+  assert(collected.toggle.expanded === "true" && collected.toggle.bodyHidden === false, "collected feed should be visible by default: " + JSON.stringify(collected.toggle));
+  assert(collected.toggle.text.includes("취합된 트렌드 전체 보기") && collected.toggle.text.includes("11건"), "collected toggle label missing: " + collected.toggle.text);
+  assert(collected.scrollBox && collected.scrollBox.overflow === "auto" && collected.scrollBox.h <= 430, "collected list should be a scrollable feed: " + JSON.stringify(collected.scrollBox));
+  for (const row of collected.rows) {
+    assert(/대한민국|미국|일본|글로벌/.test(row.text), "collected row missing country: " + row.text.slice(0, 120));
+    assert(/Google Trends|YouTube|TikTok|Instagram|큐레이션/.test(row.text), "collected row missing source: " + row.text.slice(0, 120));
+    assert(/\d{1,2}\. \d{1,2}\.|오전|오후/.test(row.text), "collected row missing observed time: " + row.text.slice(0, 160));
+    assert(row.studio.includes("스튜디오 제작"), "collected row missing one-click studio button: " + row.studio);
+    assert(row.format === (row.purpose === "blog" ? "blog" : "video"), "collected row studio format mismatch: " + JSON.stringify(row));
+  }
+  // The collection summary shows the five confirmed short-form categories in order.
+  assert(collected.catChips.length === 5, "collected summary must show the five shorts categories: " + JSON.stringify(collected.catChips));
+  const expectedCat = { ai_tech: 2, comedy_meme: 3, living_appliance: 0, fashion_beauty: 0, kids_pet: 0 };
+  for (const [key, count] of Object.entries(expectedCat)) {
+    const chip = collected.catChips.find(c => c.key === key);
+    assert(chip && chip.count === count, "shorts category chip count wrong for " + key + ": " + JSON.stringify(chip));
+  }
+  for (const [key, label] of Object.entries({ ai_tech: "AI·테크", comedy_meme: "코미디·밈", living_appliance: "리빙·꿀템", fashion_beauty: "패션·뷰티", kids_pet: "펫·키즈" })) {
+    const chip = collected.catChips.find(c => c.key === key);
+    assert(chip.text.includes(label) && chip.text.includes(expectedCat[key] + "건"), "shorts category chip label/count missing: " + JSON.stringify(chip));
+  }
+  // Rows that are blog topics use the blog categories (리빙·가전 / 패션·뷰티 / 꿀템 비교).
+  const blogRowTexts = collected.rows.filter(r => r.purpose === "blog").map(r => r.text);
+  assert(blogRowTexts.some(t => t.includes("패션·뷰티")) && blogRowTexts.some(t => t.includes("리빙·가전")) && blogRowTexts.some(t => t.includes("꿀템 비교")), "blog rows must use blog-centric categories: " + JSON.stringify(blogRowTexts));
+  const foreign = collected.rows.find(r => r.topic === "Puffer Jacket Sale");
+  assert(foreign && foreign.text.includes("경량패딩 할인") && foreign.text.includes("Puffer Jacket Sale"), "foreign trend must show Korean title with original: " + JSON.stringify(foreign));
+  const videoFeed = collected.rows.filter(r => r.purpose === "video");
+  const blogFeed = collected.rows.filter(r => r.purpose === "blog");
+  assert(videoFeed.length === 5 && blogFeed.length === 3, "collected feed channel split wrong: " + JSON.stringify({ video: videoFeed.length, blog: blogFeed.length }));
+  // Toggle collapses and re-opens the list without losing data.
+  await page.locator("[data-collected-toggle]").click();
+  let feedState = await page.evaluate(() => ({ hidden: document.querySelector("[data-collected-body]").hidden, expanded: document.querySelector("[data-collected-toggle]").getAttribute("aria-expanded") }));
+  assert(feedState.hidden === true && feedState.expanded === "false", "collected feed toggle did not collapse: " + JSON.stringify(feedState));
+  await page.screenshot({ path: `${OUT_DIR}/pan-shorts-collected-feed-collapsed.png` });
+  await page.locator("[data-collected-toggle]").click();
+  feedState = await page.evaluate(() => ({ hidden: document.querySelector("[data-collected-body]").hidden, expanded: document.querySelector("[data-collected-toggle]").getAttribute("aria-expanded"), rows: document.querySelectorAll("[data-collected-row]").length }));
+  assert(feedState.hidden === false && feedState.expanded === "true" && feedState.rows === 11, "collected feed toggle did not reopen: " + JSON.stringify(feedState));
+  await page.locator("[data-collected-feed]").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT_DIR}/pan-shorts-collected-feed.png` });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
   await page.screenshot({ path: `${OUT_DIR}/pan-shorts-desktop-overview.png` });
 
   /* --- select KR: spread list needs video rows beside blog rows ---------- */
@@ -264,12 +336,22 @@ try {
     trending: [...document.querySelectorAll(".ngi-trending-item")].map(n => n.dataset.channelPurpose),
     chips: [...document.querySelectorAll(".ngi-topic-chip")].map(n => n.dataset.channelPurpose || ""),
     mapText: document.querySelector("#global-intelligence-root .ngi-market-map")?.innerText || "",
-    selected: [...document.querySelectorAll("#global-intelligence-root .ngi-map-point.is-selected")].map(n => n.dataset.mapCountry)
+    selected: [...document.querySelectorAll("#global-intelligence-root .ngi-map-point.is-selected")].map(n => n.dataset.mapCountry),
+    collectedPurposes: [...document.querySelectorAll("[data-collected-row]")].map(n => n.dataset.channelPurpose),
+    collectedTotal: document.querySelector("[data-collected-total]")?.textContent.trim() || "",
+    categoryScope: document.querySelector("[data-revenue-filter]")?.dataset.categoryScope || "",
+    revenueChips: [...document.querySelectorAll("[data-revenue-category]")].map(n => n.textContent.replace(/\s+/g, " ").trim())
   }));
   assert(videoOnly.purpose === "video", "channel purpose filter did not apply");
   assert(videoOnly.spread.length > 0 && videoOnly.spread.every(p => p === "video"), "video filter still shows blog rows: " + JSON.stringify(videoOnly.spread));
   assert(videoOnly.trending.length > 0 && videoOnly.trending.every(p => p === "video"), "video filter Trending still mixes blog: " + JSON.stringify(videoOnly.trending));
   assert(!videoOnly.mapText.includes("경량패딩 추천"), "video filter left blog keyword on the map");
+  assert(videoOnly.collectedPurposes.length === 5 && videoOnly.collectedPurposes.every(p => p === "video"), "collected feed did not follow the video filter: " + JSON.stringify(videoOnly.collectedPurposes));
+  assert(videoOnly.collectedTotal === "5", "collected feed total should reflect the active filter: " + videoOnly.collectedTotal);
+  assert(videoOnly.categoryScope === "shorts" && videoOnly.revenueChips.length === 6, "video filter must offer the five shorts category chips + 전체: " + JSON.stringify(videoOnly.revenueChips));
+  for (const label of ["AI·테크", "코미디·밈", "리빙·꿀템", "패션·뷰티", "펫·키즈"]) {
+    assert(videoOnly.revenueChips.some(t => t.includes(label)), "video category chip missing " + label + ": " + JSON.stringify(videoOnly.revenueChips));
+  }
 
   await page.locator('.ngi-channel-chip[data-channel-purpose="blog"]').click();
   await page.waitForFunction(() => document.querySelector("#global-intelligence-root").dataset.ngiChannelPurpose === "blog");
@@ -277,9 +359,21 @@ try {
   const blogOnly = await page.evaluate(() => ({
     spread: [...document.querySelectorAll("[data-country-spread-list] [data-country-spread-row]")].map(r => r.dataset.channelPurpose || ""),
     trending: [...document.querySelectorAll(".ngi-trending-item")].map(n => n.dataset.channelPurpose),
-    mapText: document.querySelector("#global-intelligence-root .ngi-market-map")?.innerText || ""
+    mapText: document.querySelector("#global-intelligence-root .ngi-market-map")?.innerText || "",
+    categoryScope: document.querySelector("[data-revenue-filter]")?.dataset.categoryScope || "",
+    revenueChips: [...document.querySelectorAll("[data-revenue-category]")].map(n => n.textContent.replace(/\s+/g, " ").trim())
   }));
   assert(blogOnly.spread.length > 0 && blogOnly.spread.every(p => p === "blog"), "blog filter still shows video rows: " + JSON.stringify(blogOnly.spread));
+  assert(blogOnly.categoryScope === "blog" && blogOnly.revenueChips.length === 4, "blog filter must offer 리빙·가전 / 패션·뷰티 / 꿀템 비교 + 전체: " + JSON.stringify(blogOnly.revenueChips));
+  for (const label of ["리빙·가전", "패션·뷰티", "꿀템 비교"]) {
+    assert(blogOnly.revenueChips.some(t => t.includes(label)), "blog category chip missing " + label + ": " + JSON.stringify(blogOnly.revenueChips));
+  }
+  assert(!blogOnly.revenueChips.some(t => t.includes("펫·키즈") || t.includes("리빙·꿀템")), "shorts category chips leaked into the blog category filter: " + JSON.stringify(blogOnly.revenueChips));
+  // Blog category chip filters within the blog rows without a refetch.
+  await page.locator('[data-revenue-category="fashion_beauty"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-country-spread-row]").length > 0 && [...document.querySelectorAll("[data-country-spread-row]")].every(r => r.innerText.includes("패션·뷰티")));
+  await page.locator('[data-revenue-category=""]').click();
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-country-spread-row]")].some(r => r.innerText.includes("리빙·가전")));
   assert(blogOnly.trending.length > 0 && blogOnly.trending.every(p => p === "blog"), "blog filter Trending still mixes video: " + JSON.stringify(blogOnly.trending));
   assert(blogOnly.mapText.includes("경량패딩 추천"), "blog filter did not show the blog keyword");
 
@@ -339,6 +433,22 @@ try {
   await page.waitForTimeout(1200);
   const fresh = await viewOf(page);
   assert(fresh.state.selectedRegion === "" && fresh.selected.length === 0, "fresh dashboard unexpectedly kept a selection");
+  // One-click studio hand-off straight from the collected feed (video row → shorts format).
+  await page.locator('[data-collected-row][data-channel-purpose="video"] [data-studio-draft]').first().dispatchEvent("click");
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"), null, { timeout: 6000 });
+  const feedVideoStudio = await page.evaluate(() => ({ format: document.querySelector("#view-studio")?.dataset.studioFormat || "", script: document.querySelector("#studio-script")?.value || "", topic: document.querySelector("#topic")?.value || "" }));
+  assert(feedVideoStudio.format === "video" && feedVideoStudio.script.includes("장면 1") && feedVideoStudio.script.includes("후킹"), "collected feed video row did not load the shorts studio format: " + JSON.stringify(feedVideoStudio));
+  // … and back to a fresh dashboard for the blog row hand-off.
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 20000 });
+  await page.waitForTimeout(900);
+  await page.locator('[data-collected-row][data-channel-purpose="blog"] [data-studio-draft]').first().dispatchEvent("click");
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"), null, { timeout: 6000 });
+  const feedBlogStudio = await page.evaluate(() => ({ format: document.querySelector("#view-studio")?.dataset.studioFormat || "", script: document.querySelector("#studio-script")?.value || "" }));
+  assert(feedBlogStudio.format === "blog" && feedBlogStudio.script.includes("검색·쇼핑 트렌드 글감"), "collected feed blog row did not load the blog studio outline: " + JSON.stringify(feedBlogStudio));
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 20000 });
+  await page.waitForTimeout(1000);
 
   /* --- desktop mouse: zoom, drag 1:1, hub-start drag, reset, wheel anchor */
   const zoomIn = page.locator('#global-intelligence-root [data-map-zoom="in"]');
@@ -527,7 +637,9 @@ try {
     result: "passed",
     checks: [
       "honest-no-estimated-routes", "honest-no-unverified-growth", "channel-filter", "shortform-blog-spread-mix",
-      "studio-video-format", "studio-blog-format", "mouse-drag-1to1", "hub-start-drag-pan", "wheel-cursor-anchor",
+      "studio-video-format", "studio-blog-format", "collected-source-chips", "collected-feed-full-list",
+      "collected-feed-honest-unconnected", "collected-feed-toggle", "collected-feed-studio-video-blog",
+      "mouse-drag-1to1", "hub-start-drag-pan", "wheel-cursor-anchor",
       "reset-immediate", "touch-action-none", "touch-pinch-zoom", "touch-drag-1to1-no-scroll"
     ],
     zoomAfterPinch: mview.state.zoom

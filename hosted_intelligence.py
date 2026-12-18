@@ -85,6 +85,71 @@ def _provider_timestamp(value: Any) -> str:
     return value
 
 
+def _source_inventory_bucket(item: dict[str, Any]) -> str:
+    """Classify one trend row into the collection panel's source buckets."""
+    if item.get("kr_search_shopping") is True or str(item.get("source_category") or "").strip() == "검색·쇼핑":
+        return "search_shopping"
+    text = " ".join(str(item.get(key) or "") for key in ("source", "source_name", "source_url")).lower()
+    if "youtube" in text or "youtu.be" in text:
+        return "youtube"
+    if "tiktok" in text:
+        return "tiktok"
+    if "instagram" in text or "reels" in text:
+        return "instagram"
+    if "x.com" in text or "twitter" in text:
+        return "x"
+    return "search_news"
+
+
+def build_source_inventory(
+    trends: Iterable[dict[str, Any]],
+    kr_snapshot: dict[str, Any] | None = None,
+    youtube_connected: bool = False,
+) -> list[dict[str, Any]]:
+    """Honest per-source collection counts for the dashboard "수집 현황" panel.
+
+    Every source is listed even with zero rows so the user can see at a glance what
+    was actually collected and what is missing (no API key / no connected source).
+    """
+    counts: dict[str, int] = {}
+    for item in trends or []:
+        if isinstance(item, dict):
+            bucket = _source_inventory_bucket(item)
+            counts[bucket] = counts.get(bucket, 0) + 1
+    kr = kr_snapshot if isinstance(kr_snapshot, dict) else {}
+    kr_connected = bool(kr) and bool(kr.get("enabled", bool(kr)))
+
+    def entry(source_id: str, label: str, purpose: str, connected: bool,
+              collected_note: str, empty_note: str, off_note: str) -> dict[str, Any]:
+        count = counts.get(source_id, 0)
+        if count > 0:
+            status, note = "collected", collected_note
+        elif connected:
+            status, note = "empty", empty_note
+        else:
+            status, note = "not_connected", off_note
+        return {"id": source_id, "label": label, "purpose": purpose, "count": count,
+                "connected": bool(connected), "status": status, "note": note}
+
+    inventory = [
+        entry("youtube", "YouTube", "video", bool(youtube_connected),
+              "YouTube Data API · 공개 영상 지표", "YouTube Data API 연결됨 · 이번 응답에 항목 없음",
+              "YouTube Data API 키 미설정 · 수집 0건"),
+        entry("tiktok", "TikTok", "video", False,
+              "TikTok 공개 신호", "", "수집 소스 미연결 · 0건"),
+        entry("instagram", "Instagram", "video", False,
+              "Instagram 공개 신호", "", "수집 소스 미연결 · 0건"),
+        entry("search_shopping", "검색·쇼핑", "blog", kr_connected,
+              "KR Google Trends RSS · NEXUS 큐레이션", "KR 검색·쇼핑 소스 연결됨 · 이번 응답에 항목 없음",
+              "KR 검색·쇼핑 소스 미연결 · 0건"),
+        entry("search_news", "검색·뉴스", "search", True,
+              "Google Trends RSS · 공개 뉴스 피드", "공개 피드 연결됨 · 이번 응답에 항목 없음", ""),
+    ]
+    if counts.get("x", 0) > 0:
+        inventory.append(entry("x", "X", "video", True, "X 공개 신호", "", ""))
+    return inventory
+
+
 def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     """Normalize a provider row while retaining only safe, displayable fields."""
     if not isinstance(row, dict):

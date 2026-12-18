@@ -16,14 +16,16 @@ from revenue_taxonomy import (
 
 
 class RevenueTaxonomyTests(unittest.TestCase):
-    def test_six_revenue_categories_are_declared(self):
+    def test_five_confirmed_shorts_categories_are_declared(self):
         self.assertEqual(REVENUE_CATEGORY_KEYS, (
             "fashion_beauty", "living_appliance", "ai_tech",
-            "comedy_meme", "kids_pet", "food_life",
+            "comedy_meme", "kids_pet",
         ))
         labels = [item["label"] for item in REVENUE_CATEGORIES]
-        for expected in ("패션·뷰티", "리빙·가전", "AI·테크", "코믹·엔터", "유아·키즈", "푸드·라이프"):
+        for expected in ("AI·테크", "코미디·밈", "리빙·꿀템", "패션·뷰티", "펫·키즈"):
             self.assertIn(expected, labels)
+        self.assertNotIn("푸드·라이프", labels)
+        self.assertNotIn("리빙·가전", labels)
         for item in REVENUE_CATEGORIES:
             self.assertTrue(item["emoji"])
             self.assertTrue(item["description"])
@@ -40,8 +42,9 @@ class RevenueTaxonomyTests(unittest.TestCase):
             "연말 예능": "comedy_meme",
             "키즈 크리스마스 선물": "kids_pet",
             "강아지 옷": "kids_pet",
-            "홈카페 디저트": "food_life",
-            "크리스마스 케이크": "food_life",
+            "홈카페 디저트": "living_appliance",
+            "크리스마스 케이크": "living_appliance",
+            "고양이 장난감 추천": "kids_pet",
             "가나다라마바사": "other",
         }
         for topic, expected in cases.items():
@@ -110,7 +113,7 @@ class IntelligenceSnapshotRevenueTests(unittest.TestCase):
         self.assertEqual(snapshot["excluded_news_count"], 1)
         self.assertFalse(snapshot["include_news"])
         self.assertIsNone(snapshot["selected_revenue_category"])
-        self.assertEqual(len(snapshot["revenue_categories"]), 6)
+        self.assertEqual(len(snapshot["revenue_categories"]), 5)
         summary = {row["category"]: row for row in snapshot["revenue_summary"]}
         self.assertEqual(summary["fashion_beauty"]["signal_count"], 1)
         self.assertEqual(summary["ai_tech"]["signal_count"], 1)

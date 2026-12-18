@@ -1,9 +1,14 @@
 """Monetizable content-vertical taxonomy for NEXUS trend discovery.
 
 The dashboard is built for creators who turn trends into video and blog
-content.  Six revenue-oriented verticals drive the filter chips:
+content.  Five short-form (YouTube · TikTok · Instagram) verticals drive the
+filter chips (2026-12-18 confirmed):
 
-    fashion_beauty, living_appliance, ai_tech, comedy_meme, kids_pet, food_life
+    AI·테크, 코미디·밈, 리빙·꿀템, 패션·뷰티, 펫·키즈
+
+Food/lifestyle topics are folded into 리빙·꿀템 (생활·자취·가전 30초 리뷰), and the
+legacy ``food_life`` key is no longer emitted. Blog/search-shopping rows are mapped
+in the UI to 리빙·가전 / 패션·뷰티 / 꿀템 비교.
 
 Politics, crime, disasters and breaking-news topics are labelled as
 non-revenue news and excluded from the default intelligence response.  The
@@ -24,44 +29,39 @@ REVENUE_CATEGORIES: tuple[dict[str, str], ...] = (
         "label": "패션·뷰티",
         "english_label": "Fashion & Beauty",
         "emoji": "👗",
-        "description": "의류·잡화·코스메틱·헤어·네일 등 스타일링 아이템",
+        "description": "시즌템, 코디, 하울",
     },
     {
         "key": "living_appliance",
-        "label": "리빙·가전",
-        "english_label": "Living & Appliances",
+        "label": "리빙·꿀템",
+        "english_label": "Living Finds",
         "emoji": "🏠",
-        "description": "생활가전·인테리어·수납·주방용품 등 홈 리빙 아이템",
+        "description": "생활·자취·가전 30초 리뷰",
     },
     {
         "key": "ai_tech",
         "label": "AI·테크",
         "english_label": "AI & Tech",
         "emoji": "🤖",
-        "description": "AI 서비스·스마트기기·PC·모바일·가젯 등 테크 아이템",
+        "description": "신기한 가젯, AI 툴·영상",
     },
     {
         "key": "comedy_meme",
-        "label": "코믹·엔터",
-        "english_label": "Comedy & Entertainment",
+        "label": "코미디·밈",
+        "english_label": "Comedy & Memes",
         "emoji": "😂",
-        "description": "밈·예능·챌린지·애니·영화·드라마·게임 등 엔터테인먼트",
+        "description": "유행 챌린지, 일상 공감",
     },
     {
         "key": "kids_pet",
-        "label": "유아·키즈",
-        "english_label": "Kids & Pets",
+        "label": "펫·키즈",
+        "english_label": "Pets & Kids",
         "emoji": "🧸",
-        "description": "육아·유아용품·장난감·반려동물 용품과 콘텐츠",
-    },
-    {
-        "key": "food_life",
-        "label": "푸드·라이프",
-        "english_label": "Food & Life",
-        "emoji": "🍽️",
-        "description": "푸드·레시피·카페·여행·건강·생활 꿀팁",
+        "description": "반려동물·육아·가족 공감",
     },
 )
+# food/lifestyle keywords are folded into 리빙·꿀템 so the five short-form
+# categories stay exhaustive; the legacy food_life key is never emitted.
 REVENUE_CATEGORY_KEYS: tuple[str, ...] = tuple(item["key"] for item in REVENUE_CATEGORIES)
 REVENUE_CATEGORY_LABELS: dict[str, str] = {item["key"]: item["label"] for item in REVENUE_CATEGORIES}
 REVENUE_CATEGORY_BY_LABEL: dict[str, str] = {
@@ -203,6 +203,8 @@ _CATEGORY_TERMS: dict[str, tuple[str, ...]] = {
     ),
 }
 
+_CATEGORY_TERMS["living_appliance"] = _CATEGORY_TERMS["living_appliance"] + _CATEGORY_TERMS.pop("food_life")
+
 # Strong public-interest markers.  A trend matching any of these is treated as
 # non-revenue news regardless of which commercial keyword it also contains.
 _NEWS_TERMS: tuple[str, ...] = (
@@ -266,7 +268,7 @@ def _contains_news_term(text: str) -> str | None:
 
 
 def classify_revenue_topic(topic: Any) -> dict[str, Any]:
-    """Classify one trend title into the six revenue verticals or news/other."""
+    """Classify one trend title into the five short-form verticals or news/other."""
     text = str(topic or "").strip().casefold()
     news_term = _contains_news_term(text) if text else None
     if news_term:
