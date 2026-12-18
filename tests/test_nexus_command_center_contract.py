@@ -44,7 +44,7 @@ class CommandCentreContract(unittest.TestCase):
         self.assertIn('<details class="ngi-intel-drawer" data-intel-drawer>', self.js)
         self.assertIn('<summary class="ngi-intel-summary" data-intel-toggle>', self.js)
         self.assertIn("인텔리전스 상세 분석 펼치기", self.js)
-        for group in ("keywords", "markets", "signals"):
+        for group in ("keywords", "markets", "signals", "trend-monitoring"):
             self.assertIn(f'data-intel-group="{group}"', self.js)
         # a native <details> starts collapsed, so the first screen keeps the map
         self.assertNotIn('<details class="ngi-intel-drawer" data-intel-drawer open', self.js)
@@ -67,24 +67,30 @@ class CommandCentreContract(unittest.TestCase):
                          "categorySection", "trendListSection"):
             self.assertEqual(self.js.count(f"${{{variable}}}"), 1, variable)
 
-    def test_first_screen_keeps_map_rail_chart_pipeline_and_quick_actions(self):
+    def test_first_screen_keeps_kpi_tiles_map_pipeline_and_quick_actions(self):
         shell_start = self.js.index('<section class="ngi-shell"')
         drawer_start = self.js.index('<details class="ngi-intel-drawer" data-intel-drawer>')
         first_screen = self.js[shell_start:drawer_start]
+        drawer = self.js[drawer_start:]
         for marker in (
             '${designHeaderMarkup}',
             '<div class="ngi-map-intelligence">${mapMarkup}</div>',
-            'class="ngi-section ngi-timeline"',
-            "${keywordTrendMarkup}",
             '<div class="ngi-kpis">',
             "${pipelineMarkup}",
             "${quickActionMarkup}",
         ):
             self.assertIn(marker, first_screen)
-        # map before KPIs before the pipeline, exactly as the brief orders them
-        self.assertLess(first_screen.index("${mapMarkup}"), first_screen.index('<div class="ngi-kpis">'))
-        self.assertLess(first_screen.index('<div class="ngi-kpis">'), first_screen.index("${pipelineMarkup}"))
+        # The 2026-12-18 pass: KPI tiles first, map right below them, then the pipeline.
+        self.assertLess(first_screen.index("${designHeaderMarkup}"), first_screen.index('<div class="ngi-kpis">'))
+        self.assertLess(first_screen.index('<div class="ngi-kpis">'), first_screen.index("${mapMarkup}"))
+        self.assertLess(first_screen.index("${mapMarkup}"), first_screen.index("${pipelineMarkup}"))
         self.assertIn('<div class="ngi-ops-row">', first_screen)
+        # The heavy observation timeline and keyword trend chart moved into the drawer
+        # so they cannot push the map + market panel off the first screen.
+        self.assertNotIn('class="ngi-section ngi-timeline"', first_screen)
+        self.assertIn('data-intel-group="trend-monitoring"', drawer)
+        self.assertIn('class="ngi-section ngi-timeline"', drawer)
+        self.assertIn("${keywordTrendMarkup}", drawer)
 
     def test_quick_actions_route_into_the_workspace_views(self):
         self.assertIn('<section class="ngi-section ngi-quick" aria-label="${esc(tr("빠른 실행"))}">', self.js)

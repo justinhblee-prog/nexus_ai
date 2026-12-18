@@ -71,7 +71,7 @@ class NexusCompleteContract(unittest.TestCase):
 
     def test_canvas_mounts_with_the_observed_arc_network_and_selection(self):
         self.assertIn('window.NEXUS_COMMAND_MAP?.mountCanvas', self.js)
-        self.assertIn('commandMap.buildArcs({ points: mapPoints, crossMarket, trends, selectedRegion: selectedRegion || "", extraPoints: centers })', self.js)
+        self.assertIn('commandMap.buildArcs({ points: mapPoints, crossMarket, trends, selectedRegion: selectedRegion || "", extraPoints: centers, platformByTopic: dominantPlatformByTopic(trends) })', self.js)
         self.assertIn('commandMap.countryCenters(NEXUS_WORLD_COUNTRIES)', self.js)
         # both selection paths (configured market load + non-configured country branch) update the focus arcs
         self.assertIn('root.querySelector("[data-dot-map]")?.__nexusMapHandle?.select?.(normalizedRegion);', self.js)
@@ -101,7 +101,7 @@ class NexusCompleteContract(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.js)
         # the KPI strip keeps its literal container for the command-centre order contract
-        self.assertIn('<div class="ngi-kpis"><div class="ngi-kpi-card">', self.js)
+        self.assertIn('<div class="ngi-kpis"><div class="ngi-kpi-card tone-cyan">', self.js)
 
     def test_dot_map_and_sparkline_styles_exist(self):
         for marker in (

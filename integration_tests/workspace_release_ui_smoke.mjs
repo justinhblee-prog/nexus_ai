@@ -429,11 +429,11 @@ try {
       quick,
       noticePosition: notice ? getComputedStyle(notice).position : null,
       noticeInHeaderRow: notice ? Math.round(notice.getBoundingClientRect().height) : 0,
-      mapAboveKpis: Boolean(document.querySelector(".ngi-market-map")?.compareDocumentPosition(document.querySelector(".ngi-kpis")) & Node.DOCUMENT_POSITION_FOLLOWING)
+      kpisAboveMap: Boolean(document.querySelector(".ngi-kpis")?.compareDocumentPosition(document.querySelector(".ngi-market-map")) & Node.DOCUMENT_POSITION_FOLLOWING)
     };
   });
   if (!drawerState.exists || drawerState.open) fail("The intelligence detail drawer must exist and start collapsed: " + JSON.stringify(drawerState));
-  if (JSON.stringify(drawerState.groups) !== JSON.stringify(["keywords", "markets", "signals"])) fail("The detail drawer lost a group: " + JSON.stringify(drawerState.groups));
+  if (JSON.stringify(drawerState.groups) !== JSON.stringify(["keywords", "markets", "signals", "trend-monitoring"])) fail("The detail drawer lost a group: " + JSON.stringify(drawerState.groups));
   const drawerText = await page.evaluate(() => document.querySelector("[data-intel-drawer]").textContent);
   for (const label of ["수집 소스 상태", "카테고리별 신호 분포", "국가 간 공통 관측 트렌드", "다국어 동일 주제 분석", "지역별 주요 관측", "실제 관측 키워드 분석", "수집된 트렌드 신호", "공개 피드 수집 상태"]) {
     if (!drawerText.includes(label)) fail("A legacy detail panel is no longer inside the drawer: " + label);
@@ -442,7 +442,7 @@ try {
     fail("The drawer sections lost their aria labels: " + JSON.stringify(drawerState.panels));
   }
   if (!drawerState.hasPipeline || drawerState.quick < 4) fail("The first screen lost the pipeline or the quick actions: " + JSON.stringify(drawerState));
-  if (!drawerState.mapAboveKpis) fail("The map must stay above the KPI strip");
+  if (!drawerState.kpisAboveMap) fail("The KPI strip must stay above the map on the command centre");
   if (drawerState.noticePosition !== "fixed") fail("The sync status line is not a transient toast anymore: " + JSON.stringify(drawerState));
   const collapsedHeight = await page.evaluate(() => Math.round(document.querySelector("[data-intel-drawer]").getBoundingClientRect().height));
   if (collapsedHeight > 90) fail("The collapsed drawer is taller than one row: " + collapsedHeight);
