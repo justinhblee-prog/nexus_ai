@@ -2675,16 +2675,16 @@ body.ngi-map-expanded{overflow:hidden}
    ========================================================================== */
 #global-intelligence-root{
   /* ocean + atmosphere */
-  --ngi-map-ocean-1:#0b2a44;--ngi-map-ocean-2:#06182a;--ngi-map-ocean-3:#030d18;
+  --ngi-map-ocean-1:#0a2033;--ngi-map-ocean-2:#05101e;--ngi-map-ocean-3:#03080f;
   --ngi-map-nebula-a:#2678c8;--ngi-map-nebula-b:#6e50dc;--ngi-map-star-alpha:.55;
   /* continent silhouettes */
-  --ngi-map-land-1:#8dffdc;--ngi-map-land-2:#3fd0b4;--ngi-map-land-3:#17a0a4;
-  --ngi-map-land-alpha:.66;--ngi-map-land-glow:#4dffd6;--ngi-map-coast:#c8fff0;
+  --ngi-map-land-1:#f2fffb;--ngi-map-land-2:#a8fbe4;--ngi-map-land-3:#58d8c8;
+  --ngi-map-land-alpha:.9;--ngi-map-land-glow:#6affdd;--ngi-map-coast:#e8fffa;
   --ngi-map-shape-fill:rgba(72,126,176,.10);--ngi-map-shape-line:rgba(122,190,226,.62);
   /* particle tint anchors (kept multi-hue like the reference artwork) */
   --ngi-map-tint-mint:#7cffcd;--ngi-map-tint-cool:#4ef0e8;--ngi-map-tint-cyan:#56bef0;
   --ngi-map-tint-violet:#b496ff;--ngi-map-tint-warm:#dcf59b;
-  --ngi-map-dot:#e6fff8;--ngi-map-dot-alpha:.3;
+  --ngi-map-dot:#f0fffb;--ngi-map-dot-alpha:.22;
   /* hubs + arcs */
   --ngi-map-hub:#5ff2d0;--ngi-map-hub-core:#ffe9cc;
   --ngi-map-arc-a:#6ee0ff;--ngi-map-arc-b:#a8bcff;--ngi-map-arc-network:#8fa8ff;
