@@ -243,6 +243,13 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertIn("from hosted_trend_worker import run_once", workflow)
         self.assertIn("No Supabase writes were made", workflow)
 
+    def test_free_collector_workflow_runs_current_main_with_youtube_discovery(self):
+        workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        self.assertIn("ref: main", workflow)
+        self.assertNotIn("7c163046ff00d874b681ac923f2f78d5dae6184f", workflow)
+        self.assertIn('NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "true"', workflow)
+        self.assertIn("secrets.NEXUS_YOUTUBE_DATA_API_KEY", workflow)
+
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
         migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]

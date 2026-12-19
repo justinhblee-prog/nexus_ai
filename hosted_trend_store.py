@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import math
 
-from hosted_intelligence import normalize_source_url
+from hosted_intelligence import normalize_source_url, select_intelligence_rows
 from revenue_taxonomy import classify_revenue_topic
 from supabase_rest import SupabaseRestError
 from trend_identity import normalize_topic_identity
@@ -478,7 +478,11 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             "select": signal_select,
             "period_type": f"eq.{period_type}",
             "order": "rank_no.asc,created_at.desc",
-            "limit": str(max(1, min(500, safe_limit * 20))),
+            # Rank-1 rows of every market/source fill a 100-row slice on their own;
+            # read deep enough (PostgREST caps at 1000) that YouTube most-popular
+            # rows at rank 5..18 of the collected markets are part of the candidate
+            # set for the video minimum share below.
+            "limit": str(max(1, min(1000, safe_limit * 20))),
         },
         _LEGACY_SIGNAL_SELECT_COLUMNS,
     )
@@ -998,7 +1002,11 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     for item in all_items:
         item.update(classify_revenue_topic(item.get("topic")))
     return {
-        "items": all_items[:safe_limit],
+        # Keep the response budget but reserve the configured minimum share for
+        # collected video rows (YouTube most-popular etc.) exactly as
+        # build_intelligence_snapshot does; otherwise rank-1 search/news rows of
+        # 46 markets take every seat and the video channel tab stays at 0.
+        "items": select_intelligence_rows(all_items, safe_limit),
         "scan": scan,
         "market_summary": market_summary,
         "global_summary": global_summary,
