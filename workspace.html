@@ -2460,13 +2460,13 @@ body{ text-rendering:optimizeLegibility; }
   /* Wide screens (1920px+ / collapsed sidebar): keep the 2:1 map canvas but cap
      its width by the remaining viewport height so the whole map card fits the
      first screen and the SVG never overflows its frame. */
-  #global-intelligence-root .ngi-market-map .ngi-map-frame{width:min(100%,calc((100vh - 480px) * 2))!important;max-width:100%!important;margin-inline:auto;max-height:none!important;height:auto!important;aspect-ratio:2/1!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{width:min(100%,var(--ngi-map-fit-width,calc((100vh - 480px) * 2)))!important;max-width:100%!important;margin-inline:auto;max-height:none!important;height:auto!important;aspect-ratio:2/1!important}
   #global-intelligence-root .ngi-market-map .ngi-world-map{width:100%!important;height:auto!important;aspect-ratio:2/1!important;max-height:none!important}
   /* Pipeline Overview stretches to the map card and Top Markets fills its rail. */
   #global-intelligence-root .ngi-map-side{align-self:stretch!important;display:flex!important;flex-direction:column;gap:10px;max-height:none!important;overflow-y:auto;min-height:0}
   #global-intelligence-root .ngi-top-markets{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
   #global-intelligence-root .ngi-top-markets>.ngi-rail-words{margin-top:auto}
-  #global-intelligence-root .ngi-pipeline-overview{align-self:stretch!important;min-height:0}
+  #global-intelligence-root .ngi-pipeline-overview{align-self:stretch!important;min-height:0;max-height:var(--ngi-rail-max-height,none)!important;overflow-y:auto}
 }
 /* Very wide monitors: give the Pipeline Overview rail a little more room. */
 @media(min-width:1700px){

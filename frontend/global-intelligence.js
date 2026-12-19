@@ -901,7 +901,49 @@
      the only reliable placement is to measure both after paint: place the pills
      around their hubs, then move each card to a free offset. Nothing is hidden —
      a label that cannot find a free spot stays at its least-colliding offset. */
+  /* Wide desktop (>=1181px): keep the map card + Pipeline Overview row inside the
+     first screen. Platform font metrics differ (wider fallback glyphs wrap the
+     filter rows and the rail copy), so a fixed viewport offset is not enough:
+     measure the real row and
+       1) cap the Pipeline Overview rail to the remaining viewport height (its
+          recent-jobs block scrolls inside), then
+       2) shrink the 2:1 map frame width — each pixel of height costs two of width —
+          until the map card ends inside the viewport.
+     Both are removed again when the row already fits (tall screens, maximized map). */
+  const fitMapCardToViewport = (root) => {
+    if (typeof window === "undefined") return;
+    const card = root?.querySelector?.(".ngi-market-map");
+    const frame = root?.querySelector?.(".ngi-map-frame");
+    const rail = root?.querySelector?.(".ngi-pipeline-overview");
+    if (!card || !frame) return;
+    if (window.innerWidth < 1181 || card.classList.contains("is-map-expanded")) {
+      frame.style.removeProperty("--ngi-map-fit-width");
+      rail?.style?.removeProperty("--ngi-rail-max-height");
+      return;
+    }
+    frame.style.removeProperty("--ngi-map-fit-width");
+    if (rail) {
+      rail.style.removeProperty("--ngi-rail-max-height");
+      const railOverflow = rail.getBoundingClientRect().bottom - window.innerHeight;
+      if (railOverflow > 1) {
+        const capped = Math.max(280, Math.floor(rail.getBoundingClientRect().height - railOverflow - 2));
+        rail.style.setProperty("--ngi-rail-max-height", `${capped}px`);
+      }
+    }
+    let lastWidth = 0;
+    for (let pass = 0; pass < 3; pass += 1) {
+      const overflow = card.getBoundingClientRect().bottom - window.innerHeight;
+      if (overflow <= 1) break;
+      const current = frame.getBoundingClientRect().width;
+      if (!current) break;
+      const target = Math.max(300, Math.floor(current - overflow * 2 - 4));
+      if (lastWidth && target >= lastWidth - 1) break;
+      lastWidth = target;
+      frame.style.setProperty("--ngi-map-fit-width", `${target}px`);
+    }
+  };
   const layoutMapOverlays = (root) => {
+    fitMapCardToViewport(root);
     const stage = root?.querySelector?.(".ngi-map-stage");
     if (!stage) return;
     const stageRect = stage.getBoundingClientRect();
