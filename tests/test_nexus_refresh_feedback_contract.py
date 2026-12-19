@@ -48,7 +48,7 @@ def test_global_intelligence_refresh_shows_non_blocking_loading_feedback():
 
 def test_global_intelligence_fetch_has_longer_deadline_and_single_retry():
     source = _read("frontend/global-intelligence.js")
-    assert "const INTELLIGENCE_TIMEOUT_MS = 20000;" in source
+    assert "const INTELLIGENCE_TIMEOUT_MS = 30000;" in source
     assert 'response = await fetchWithDeadline(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });' in source
     assert "for (let attempt = 0; attempt < 2; attempt += 1) {" in source
     assert 'if (attempt === 0 && transient) { await new Promise((resolve) => window.setTimeout(resolve, 400)); continue; }' in source
@@ -74,7 +74,7 @@ def test_refresh_feedback_copy_is_translated_in_all_locales():
 
 def test_workspace_requests_allow_cold_start_with_single_retry_and_background_recovery():
     html = _read("workspace.html")
-    assert "const REQUEST_TIMEOUT_MS=20000;" in html
+    assert "const REQUEST_TIMEOUT_MS=30000;" in html
     assert "const {timeoutMs=REQUEST_TIMEOUT_MS,retries,...requestOptions}=opts||{};" in html
     assert "const maxRetries=Number.isInteger(retries)?retries:(method==='GET'?1:0);" in html
     assert "const transient=timedOut||error instanceof TypeError;" in html

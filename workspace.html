@@ -2258,7 +2258,7 @@ body{ text-rendering:optimizeLegibility; }
      bubbles, which are laid out on the same 2:1 area, land on the map. */
   /* The frame matches the 2:1 world map so the SVG fills it edge to edge and the
      floating keyword bubbles (laid out on the same 2:1 area) land on the map. */
-  #global-intelligence-root .ngi-market-map .ngi-map-frame{height:auto!important;min-height:0!important;aspect-ratio:2/1!important;max-height:520px;border-radius:12px}
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{height:auto!important;min-height:0!important;aspect-ratio:2/1!important;max-height:none!important;border-radius:12px}
   #global-intelligence-root .ngi-market-map .ngi-map-detail{height:auto!important;max-height:min(460px,48vh)!important;overflow:auto!important;border-radius:12px}
   /* Every map control selects its market in the right-hand panel: the country
      shape, the hub dot and the floating callout card all carry the same code. */
@@ -2451,13 +2451,26 @@ body{ text-rendering:optimizeLegibility; }
 #global-intelligence-root .ngi-shell>.ngi-header{display:none!important}
 #global-intelligence-root .ngi-shell{gap:10px!important}
 @media(min-width:1181px){
-  #global-intelligence-root .ngi-command{display:grid!important;grid-template-columns:minmax(0,1fr) 286px!important;gap:12px!important;align-items:start!important}
+  #global-intelligence-root .ngi-command{display:grid!important;grid-template-columns:minmax(0,1fr) 286px!important;gap:12px!important;align-items:stretch!important}
   #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) minmax(196px,208px)!important;gap:10px!important;align-items:start!important}
   #global-intelligence-root .ngi-market-map .ngi-map-detail{max-height:min(420px,44vh)!important}
   #global-intelligence-root .ngi-ops-row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;align-items:start!important}
   #global-intelligence-root .ngi-ops-row>.ngi-pipeline{grid-column:auto!important}
   #global-intelligence-root .ngi-ops-row>.ngi-quick{grid-column:1/-1}
-  #global-intelligence-root .ngi-map-frame{width:100%!important;max-width:100%!important}
+  /* Wide screens (1920px+ / collapsed sidebar): keep the 2:1 map canvas but cap
+     its width by the remaining viewport height so the whole map card fits the
+     first screen and the SVG never overflows its frame. */
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{width:min(100%,calc((100vh - 480px) * 2))!important;max-width:100%!important;margin-inline:auto;max-height:none!important;height:auto!important;aspect-ratio:2/1!important}
+  #global-intelligence-root .ngi-market-map .ngi-world-map{width:100%!important;height:auto!important;aspect-ratio:2/1!important;max-height:none!important}
+  /* Pipeline Overview stretches to the map card and Top Markets fills its rail. */
+  #global-intelligence-root .ngi-map-side{align-self:stretch!important;display:flex!important;flex-direction:column;gap:10px;max-height:none!important;overflow-y:auto;min-height:0}
+  #global-intelligence-root .ngi-top-markets{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  #global-intelligence-root .ngi-top-markets>.ngi-rail-words{margin-top:auto}
+  #global-intelligence-root .ngi-pipeline-overview{align-self:stretch!important;min-height:0}
+}
+/* Very wide monitors: give the Pipeline Overview rail a little more room. */
+@media(min-width:1700px){
+  #global-intelligence-root .ngi-command{grid-template-columns:minmax(0,1fr) 304px!important}
 }
 #global-intelligence-root .ngi-ops-row>.ngi-quick{padding:6px 10px}
 #global-intelligence-root .ngi-ops-row>.ngi-quick .ngi-quick-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -2491,6 +2504,32 @@ body{ text-rendering:optimizeLegibility; }
 /* Guard: the workspace never scrolls sideways; a couple of pixels of layout rounding
    (platform font metrics) must not create a horizontal scrollbar. */
 html,body{overflow-x:clip}
+
+/* ============================================================================
+   2026-12-19 — readability pass for the workspace chrome (sidebar / top bar)
+   ========================================================================== */
+:root[data-layout] .sidebar .nav button{font-size:13.5px!important;line-height:1.25!important}
+:root[data-layout] .sidebar .nav-sub .nav-sub-item{font-size:12.5px!important}
+:root[data-layout] .nav-sub-label{font-size:10px!important}
+:root[data-layout] .brand-copy strong{font-size:13px!important}
+:root[data-layout] .brand-copy small{font-size:9.5px!important}
+:root[data-layout] .sidefoot .nexus-version-copy strong{font-size:12.5px!important}
+:root[data-layout] .sidefoot .nexus-version-copy small{font-size:10.5px!important}
+:root[data-layout] .nexus-version-note{font-size:10px!important;line-height:1.5!important}
+:root[data-layout] #layout-label{font-size:10px!important}
+:root[data-layout] .top-title .eyebrow{font-size:10px!important}
+:root[data-layout] .top-title .subline{font-size:12px!important}
+:root[data-layout] .top-workspace{font-size:12.5px!important;height:30px!important;max-width:210px!important}
+:root[data-layout] .top-action{font-size:12px!important;height:30px!important}
+:root[data-layout] #header-layout,:root[data-layout] #header-locale{font-size:12px!important;height:30px!important}
+:root[data-layout] #header-layout{max-width:168px!important}
+:root[data-layout] #header-locale{max-width:96px!important}
+:root[data-layout] .top-sync{font-size:11px!important}
+:root[data-layout] .top-sync .top-sync-label{font-size:10.5px!important}
+@media(max-width:1440px){
+  :root[data-layout] #header-layout{max-width:132px!important}
+  :root[data-layout] #header-locale{max-width:84px!important}
+}
 
 /* ============================================================================
    2026-12-18 — left sidebar collapse / expand (icon rail, 68px) with localStorage
@@ -2682,7 +2721,7 @@ window.__nexusSoftBoot=true;
 window.setTimeout(()=>{window.__nexusSoftBoot=false},2500);
 let networkOverlayAllowed=true;
 const allowNetworkOverlay=value=>{networkOverlayAllowed=Boolean(value);window.__nexusSoftBoot=true;if(networkLoading){window.clearTimeout(networkLoadingTimer);networkLoading.hidden=true;networkLoading.setAttribute('aria-hidden','true');networkLoading.style.display='none'}};
-const REQUEST_TIMEOUT_MS=20000;
+const REQUEST_TIMEOUT_MS=30000;
 const fetchWithTimeout=(input,init={},timeoutMs=REQUEST_TIMEOUT_MS)=>{
  const controller=new AbortController();
  const timer=window.setTimeout(()=>controller.abort(new DOMException('timeout','TimeoutError')),Math.max(500,Number(timeoutMs)||REQUEST_TIMEOUT_MS));
