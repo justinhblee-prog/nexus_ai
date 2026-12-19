@@ -99,7 +99,9 @@ class VideoBudgetAllocationTests(unittest.TestCase):
         self.assertGreaterEqual(len(videos), 20)
         self.assertEqual({item["region"] for item in videos}, {"KR", "US", "JP", "GB"})
         # Video rows were NOT the lowest-ranked rows; they are included by reservation.
-        self.assertTrue(all(int(item["rank_no"]) <= 5 for item in videos))
+        # 2026-12-19: the video share rose from 20% to 38%, so the global top-up
+        # fills US Shorts up to its 17 collected videos instead of stopping at 5.
+        self.assertTrue(all(int(item["rank_no"]) <= 17 for item in videos))
         # Every market still keeps its best-ranked search/news rows (no market dropped).
         self.assertEqual({item["region"] for item in selected}, {"KR", "US", "JP", "GB"})
         for region in ("KR", "US", "JP", "GB"):

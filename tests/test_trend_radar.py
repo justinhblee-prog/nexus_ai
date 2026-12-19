@@ -19,6 +19,20 @@ class TrendRadarSmokeTests(unittest.TestCase):
         )
         kr_patch.start()
         self.addCleanup(kr_patch.stop)
+        # 2026-12-19: keep legacy RSS/HN source-count tests offline from the new
+        # public SNS/community and YouTube Shorts search adapters.
+        social_patch = patch.object(
+            trend_radar, "fetch_social_viral_snapshot",
+            return_value={"items": [], "sources": {}},
+        )
+        social_patch.start()
+        self.addCleanup(social_patch.stop)
+        viral_patch = patch.object(
+            trend_radar, "fetch_market_viral_search",
+            return_value=([], None),
+        )
+        viral_patch.start()
+        self.addCleanup(viral_patch.stop)
 
     def test_on_demand_snapshot_uses_free_sources_and_caches_without_database_writes(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()

@@ -2933,10 +2933,13 @@ body.ap-modal-open{overflow:hidden}
 }
 /* --- 2. map is the hero: larger 2:1 frame, one-line collapsed pipeline ---- */
 @media(min-width:1181px){
-  #global-intelligence-root .ngi-market-map .ngi-map-frame{width:min(100%,var(--ngi-map-fit-width,calc((100vh - 392px) * 2)))!important}
+  #global-intelligence-root .ngi-market-map .ngi-map-frame{width:min(100%,var(--ngi-map-fit-width,calc((100vh - 290px) * 2)))!important}
   #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr) clamp(360px,36%,580px)!important}
   #global-intelligence-root .ngi-map-side{max-height:var(--ngi-side-max-height,calc(100vh - 186px))!important}
 }
+/* Expanded (크게 보기) overlay: fill the fullscreen height instead of inheriting the
+   normal-mode viewport offset, which shrank the map to roughly half width. */
+#global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-frame{width:min(100%,calc((100vh - 140px) * 2))!important}
 #global-intelligence-root .ngi-pipeline-overview.is-open .ngi-pipeline-body[hidden]{display:none!important}
 #global-intelligence-root .ngi-pipeline-overview:not(.is-open) .ngi-pipeline-body{display:none!important}
 /* The expanded map overlay is map + market panel only: no gauge/accordion overlap. */

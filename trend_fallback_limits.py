@@ -9,7 +9,8 @@ provider rank order.
 """
 
 VIDEO_SOURCE_HINTS = ("youtube", "youtu.be", "tiktok", "instagram", "reels")
-DEFAULT_VIDEO_MIN_SHARE = 0.2
+# 2026-12-19 collector upgrade: video/Shorts share raised from 20% to 38%.
+DEFAULT_VIDEO_MIN_SHARE = 0.38
 
 
 def _clamp_share(value, default=DEFAULT_VIDEO_MIN_SHARE):
