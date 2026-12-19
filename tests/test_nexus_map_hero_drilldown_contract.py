@@ -78,6 +78,9 @@ def test_selected_market_brief_and_drilldown_accordion_exist():
         assert marker in js, marker
     assert "#global-intelligence-root .ngi-drill-panel{grid-column:1/-1;" in html
     assert "#global-intelligence-root .ngi-drill-panel[hidden]{display:none!important}" in html
+    # 1440 laptops have a ~400px market panel: the 4 drill blocks stack into one readable column.
+    assert "On 1440 laptops the market panel is ~400px wide" in html
+    assert "#global-intelligence-root .ngi-drill-grid{grid-template-columns:minmax(0,1fr)}" in html
     assert "const stateRoot = mapRoot || root;" in js  # accordion state survives region repaint
 
 
