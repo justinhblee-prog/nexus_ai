@@ -195,12 +195,14 @@ const measure = (page) => page.evaluate(() => {
 const CAPTURE = (name) => `${OUT_DIR}/nexus-wide-${name}.png`;
 
 async function assertWide(m, label, { collapsed = false } = {}) {
-  assert(m.kpiDisplay === "grid", `${label}: KPI row is not a grid (${m.kpiDisplay})`);
-  assert(m.kpis.length === 4, `${label}: expected 4 KPI tiles, got ${m.kpis.length}`);
-  const widths = m.kpis.map((k) => k.w);
-  assert(Math.max(...widths) - Math.min(...widths) <= 2, `${label}: KPI tiles are not equal width: ${widths}`);
-  assert(Math.abs(m.kpis[3].right - m.kpiWrap.right) <= 2, `${label}: last KPI tile does not reach the row's right edge`);
-  assert(m.kpis[0].w >= (m.kpiWrap.w - 42) / 4 - 2, `${label}: KPI tiles do not fill the row`);
+  /* 2026-12-19 map-first pass: the 4 KPI tiles are one compact chip row, so the map
+     and market panel own the first screen. */
+  assert(m.kpiDisplay === "flex", `${label}: KPI row is not the compact flex chip bar (${m.kpiDisplay})`);
+  assert(m.kpis.length === 4, `${label}: expected 4 KPI chips, got ${m.kpis.length}`);
+  assert(m.kpiWrap.h <= 44, `${label}: KPI chip bar is too tall (${m.kpiWrap.h}px)`);
+  assert(m.kpis.every((k) => k.h <= 38), `${label}: KPI chip is too tall: ${JSON.stringify(m.kpis)}`);
+  assert(Math.abs(m.kpis[0].y - m.kpis[3].y) <= 2, `${label}: KPI chips wrapped onto more than one line: ${JSON.stringify(m.kpis)}`);
+  assert(m.kpis[3].right <= m.kpiWrap.right + 2, `${label}: KPI chips overflow the row`);
 
   // Unified map card + wide right panel; no separate empty pipeline column.
   assert(m.side && Math.abs(m.side.right - m.map.right) <= 26, `${label}: right panel is not inside the map card: ${JSON.stringify({ side: m.side, map: m.map })}`);

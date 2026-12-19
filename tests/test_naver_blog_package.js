@@ -197,6 +197,26 @@ const noTable = lib.build({ ...magazineSource, include_table: false });
 equal(noTable.comparison_table, null, "comparison table removed when toggled off");
 assert(!noTable.sections.some(section => section.table), "no table section when excluded");
 equal(lib.extractLinkVariables("A {{LINK_1}} B {{LINK_2}} C {{LINK_1}}"), ["LINK_1", "LINK_2"], "extract unique link variables in order");
+
+/* 2026-12-19 empty-link sentence guard: no "자세한 링크는 와 에서 확인하세요." text hole. */
+const emptyLinkSource = {
+  topic: "가습기 추천", title: "가습기 추천",
+  script: "가습기 고를 때 용량과 소음을 먼저 보세요.\n\n자세한 링크는 {{LINK_1}} 와 {{LINK_2}} 에서 확인하세요.",
+  affiliate: { platform: "coupang", links: { LINK_1: { url: "" }, LINK_2: { url: "" } } }
+};
+const emptyLinkPkg = lib.build(emptyLinkSource);
+const emptyLinkMd = lib.toMarkdown(emptyLinkPkg);
+const emptyLinkHtml = lib.toHtml(emptyLinkPkg);
+for (const [label, text] of [["markdown", emptyLinkMd], ["html", emptyLinkHtml], ["key summary", (emptyLinkPkg.key_summary || []).join(" ")]]) {
+  assert(!/자세한\s*링크는\s*(?:와|과)?\s*에서/.test(text), `${label} kept the empty-link sentence hole`);
+  assert(!/\{\{\s*LINK_/.test(text), `${label} leaked an unresolved link token`);
+}
+assert(emptyLinkMd.includes("상세 가격과 구성은 아래 비교표와 공식 판매 페이지에서 확인하세요."), "all-empty link sentence was not replaced by the natural guide");
+assert(!/\{\{\s*LINK_/.test(emptyLinkPkg.meta_description || ""), "meta description leaked a link token");
+const mixedLinkPkg = lib.build({ ...emptyLinkSource, affiliate: { platform: "coupang", links: { LINK_1: { url: "https://link.coupang.com/a/abc" }, LINK_2: { url: "" } } } });
+const mixedLinkMd = lib.toMarkdown(mixedLinkPkg);
+assert(mixedLinkMd.includes("[👉 상품 1 · LINK_1 최저가 확인](https://link.coupang.com/a/abc)에서 확인하세요."), "only the entered link stays in the sentence");
+assert(!/와\s+에서/.test(mixedLinkMd), "inactive link left a dangling connector");
 equal(lib.nextLinkVariable(["LINK_1", "LINK_3"]), "LINK_4", "next link variable increments max");
 const musinsaLinkPkg = lib.build({ ...magazineSource, affiliate: { platform: "none", links: { LINK_1: { url: "https://curator.musinsa.com/x", platform: "musinsa" } } } });
 assert(musinsaLinkPkg.affiliate.disclosure.includes("무신사 큐레이터 활동"), "per-product platform selects musinsa disclosure");

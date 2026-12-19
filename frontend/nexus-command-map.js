@@ -942,6 +942,11 @@
     const onStagePointerDownPan = (event) => {
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (event.target instanceof Element && event.target.closest(".ngi-map-zoom")) return;
+      /* Map controls and HTML/SVG labels layered on the stage keep their own click
+         target: a tap on a market pill or callout card must select that market instead
+         of hitting a different hub underneath (2026-12-19 KR mobile fix). They still
+         take part in pan/pinch gestures, so only the hub hit-test is skipped. */
+      const overlayControl = event.target instanceof Element && event.target.closest(".ngi-topic-label, .ngi-map-callout, .ngi-map-bubble, .ngi-map-word");
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY, type: event.pointerType || "mouse" });
       if (activePointers.size >= 2) { beginPinch(); return; }
       if (pinchState) return;
@@ -953,7 +958,7 @@
         startX: event.clientX, startY: event.clientY,
         baseTx: view.tx, baseTy: view.ty, baseK: view.k,
         moved: false,
-        hit: hitTest(event.clientX, event.clientY)
+        hit: overlayControl ? null : hitTest(event.clientX, event.clientY)
       };
     };
     const onStagePointerMovePan = (event) => {

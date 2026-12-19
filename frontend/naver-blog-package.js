@@ -509,7 +509,9 @@
     var fromBody = [];
     sections.forEach(function (section) {
       (section.paragraphs || []).forEach(function (paragraph) {
-        if (fromBody.length < 3) fromBody.push(truncate(clean(paragraph).replace(LINK_VARIABLE_PATTERN, ''), 90));
+        if (fromBody.length >= 3) return;
+        var cleaned = stripLinkTokens(paragraph);
+        if (cleaned) fromBody.push(truncate(cleaned, 90));
       });
     });
     var fallback = hooking
@@ -545,11 +547,49 @@
     return cta.active ? '👉 ' + cta.label + ': ' + cta.url : COMPARE_ONLY_LABEL + ' · ' + cta.product;
   }
 
+  /* Link tokens in running text. A sentence with no active (URL-filled) link used to
+     collapse to "자세한 링크는 와 에서 확인하세요."; now inactive tokens are removed
+     with their connectors and an all-empty sentence is replaced by a natural guide,
+     so only links the user actually entered appear in the sentence. */
+  var EMPTY_LINK_GUIDE = '상세 가격과 구성은 아래 비교표와 공식 판매 페이지에서 확인하세요.';
+  var LINK_TOKEN_PATTERN = /\{\{\s*LINK_([A-Za-z0-9_]+)\s*\}\}/g;
+  var LINK_SHELL_PATTERN = /^\s*(?:자세한\s*)?(?:링크|상품\s*정보|가격\s*정보|구매\s*정보)\s*[:：]?\s*$/;
+  var LINK_DANGLING_PATTERN = /^\s*(?:자세한\s*)?(?:링크|상품\s*정보|가격\s*정보|구매\s*정보)\s*(?:는|은|가|이)?\s*에서\s*확인하세요[.!]?\s*$/;
+  function tidyLinkText(text) {
+    var value = String(text == null ? '' : text);
+    value = value.replace(LINK_TOKEN_PATTERN, ' ');
+    value = value.replace(/\s*(?:와|과|및|,|·)\s*(?=(?:와|과|및|,|·)?\s*(?:에서|에|을|를|의|은|는|으로|로|부터|까지|와|과|,|\.|!|\?|$))/g, ' ');
+    value = value.replace(/(^|[\s>])(?:와|과|및|,|·)\s*/g, '$1');
+    value = value.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+    if (LINK_SHELL_PATTERN.test(value) || LINK_DANGLING_PATTERN.test(value)) return '';
+    return value;
+  }
+  function stripLinkTokens(text) {
+    return tidyLinkText(text);
+  }
   function replaceLinkTokens(text, ctasByVar, mode) {
-    return String(text == null ? '' : text).replace(LINK_VARIABLE_PATTERN, function (_match, number) {
-      var markup = linkTokenMarkup('LINK_' + number, ctasByVar, mode);
-      return markup || '';
-    });
+    var source = String(text == null ? '' : text);
+    if (!/\{\{\s*LINK_[A-Za-z0-9_]+\s*\}\}/.test(source)) return source;
+    return source.split(/(?<=[.!?。！？])\s+/).map(function (segment) {
+      if (!/\{\{\s*LINK_[A-Za-z0-9_]+\s*\}\}/.test(segment)) return segment;
+      var activeCount = 0;
+      var replaced = segment.replace(LINK_TOKEN_PATTERN, function (_match, number) {
+        var variable = 'LINK_' + number;
+        var cta = ctasByVar && ctasByVar[variable];
+        if (!cta || !cta.active) return '';
+        activeCount += 1;
+        return linkTokenMarkup(variable, ctasByVar, mode);
+      });
+      if (!activeCount) return EMPTY_LINK_GUIDE;
+      replaced = replaced
+        .replace(/\s*(?:와|과|및|,|·)\s*(?=(?:와|과|및|,|·)?\s*(?:에서|에|을|를|의|은|는|으로|로|부터|까지|와|과|,|\.|!|\?|<|$))/g, ' ')
+        .replace(/(<\/a>|\)|\]|<\/span>)\s+(에서|에|으로|로)/g, '$1$2')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/\s+([.,!?])/g, '$1')
+        .trim();
+      if (!replaced || LINK_SHELL_PATTERN.test(replaced) || LINK_DANGLING_PATTERN.test(replaced)) return EMPTY_LINK_GUIDE;
+      return replaced;
+    }).join(' ');
   }
 
   function build(sourceInput) {
@@ -596,7 +636,7 @@
     sections.forEach(function (section) {
       if (section.paragraphs) section.paragraphs = section.paragraphs.map(function (paragraph) { return clean(paragraph); });
     });
-    var descriptionSource = sections[0].paragraphs.join(' ') || topic;
+    var descriptionSource = sections[0].paragraphs.map(stripLinkTokens).filter(Boolean).join(' ') || topic;
     var imagePlanSections = sections.filter(function (section) { return !section.table; });
     var seoNotes = [
       '제목은 ' + MAX_TITLE_LENGTH + '자 이내로 유지하고 핵심 키워드를 앞쪽에 둡니다.',
