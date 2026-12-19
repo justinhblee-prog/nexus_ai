@@ -733,7 +733,7 @@ try {
   const cdp = await mobileContext.newCDPSession(mobile);
   // The mobile dashboard stacks the map below the KPI tiles: bring the map stage
   // into the viewport so the touch coordinates land on it.
-  await mobile.locator("#global-intelligence-root .ngi-map-stage").scrollIntoViewIfNeeded();
+  await mobile.locator("#global-intelligence-root .ngi-map-stage").evaluate(node => node.scrollIntoView({ block: "center" }));
   await mobile.waitForTimeout(300);
   const mrect = await mobile.evaluate(() => {
     const r = document.querySelector("#global-intelligence-root .ngi-map-stage").getBoundingClientRect();
