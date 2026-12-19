@@ -74,7 +74,7 @@ class CommandCentreContract(unittest.TestCase):
         drawer = self.js[drawer_start:]
         for marker in (
             '${designHeaderMarkup}',
-            '<div class="ngi-map-intelligence">${mapMarkup}</div>',
+            '<div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>',
             '<div class="ngi-kpis">',
             "${pipelineMarkup}",
             "${quickActionMarkup}",
@@ -82,8 +82,8 @@ class CommandCentreContract(unittest.TestCase):
             self.assertIn(marker, first_screen)
         # The 2026-12-18 pass: KPI tiles first, map right below them, then the pipeline.
         self.assertLess(first_screen.index("${designHeaderMarkup}"), first_screen.index('<div class="ngi-kpis">'))
-        self.assertLess(first_screen.index('<div class="ngi-kpis">'), first_screen.index("${mapMarkup}"))
-        self.assertLess(first_screen.index("${mapMarkup}"), first_screen.index("${pipelineMarkup}"))
+        self.assertLess(first_screen.index('<div class="ngi-kpis">'), first_screen.index("${mapMarkupWithPipeline}"))
+        self.assertLess(first_screen.index("${mapMarkupWithPipeline}"), first_screen.index("${pipelineMarkup}"))
         self.assertIn('<div class="ngi-ops-row">', first_screen)
         # The heavy observation timeline and keyword trend chart moved into the drawer
         # so they cannot push the map + market panel off the first screen.

@@ -4,8 +4,9 @@
  *
  * - KPI tiles fill the full row width as a 4-column grid (they used to sit at
  *   content width on the left ~55% because an older display:flex rule won).
- * - The Pipeline Overview rail stretches to the map card height (summary stats,
- *   next actions, recent jobs) and the Top Markets rail fills its column.
+ * - Empty Pipeline Overview collapses to a compact accordion bar (no empty wide column).
+ * - The wide right panel holds Top Markets (10-row accordion) or the selected
+ *   market detail; clicking a country renders it from the snapshot with 0 API calls.
  * - The 2:1 map canvas never overflows its frame and the map card fits inside
  *   the first viewport at 1920×1080 (expanded + collapsed sidebar) and 1440×900.
  * - Floating pills and callout cards never cover a market pin (dot + code label)
@@ -47,6 +48,7 @@ const topics = [
 ];
 const trends = [];
 let trendId = 0;
+topics.push(["뉴질랜드 여행 콘텐츠", ["NZ"]]);
 topics.forEach(([topic, regions], ti) => {
   regions.forEach((cc, ri) => {
     trends.push({
@@ -74,11 +76,7 @@ const payload = {
   scan: { status: "success", item_count: trends.length, completed_at: "2026-12-19T00:05:00Z" }, fallback_scan: null, fallback_scanned_regions: [], fallback_regions: [],
   source_inventory: [{ id: "youtube", label: "YouTube", purpose: "video", count: 20, connected: true, status: "collected", note: "YouTube Data API · 공개 영상 지표" }]
 };
-const jobs = [
-  { job_id: "j1", title: "AI 에이전트 확산 숏폼", stage: "review_pending", approval_status: "pending", topic: "AI 에이전트 확산" },
-  { job_id: "j2", title: "가습기 추천 블로그", stage: "generating", approval_status: "none", topic: "가습기 추천" },
-  { job_id: "j3", title: "michael olise 스토리", stage: "published", approval_status: "approved", topic: "michael olise" }
-];
+const jobs = [];
 
 async function routeApp(page) {
   await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route => route.fulfill({
@@ -91,10 +89,10 @@ async function routeApp(page) {
     if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
     if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
     if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS Wide QA", member_role: "owner" }] });
-    if (path.endsWith("/overview")) return json({ job_count: jobs.length, queued_count: 0, review_pending_count: 1, published_count: 1, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false } });
+    if (path.endsWith("/overview")) return json({ job_count: jobs.length, queued_count: 0, review_pending_count: 0, published_count: 0, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false } });
     if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "JTRENDS", is_active: true }] });
     if (path.endsWith("/jobs")) return json({ items: jobs });
-    if (path.endsWith("/trend-approvals")) return json({ items: [{ approval_id: "a1", topic: "AI 에이전트 확산", status: "pending" }] });
+    if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/topic-queue") || path.endsWith("/schedules")) return json({ items: [] });
     if (path.endsWith("/intelligence")) return json(payload);
     if (path.endsWith("/translate")) return json({ target: "ko", items: [] });
@@ -112,11 +110,16 @@ async function routeApp(page) {
 const measure = (page) => page.evaluate(() => {
   const root = document.querySelector("#global-intelligence-root");
   const q = (sel) => root.querySelector(sel);
-  const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
+  const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) }; };
   const kpiWrap = box(q(".ngi-kpis"));
   const kpis = [...root.querySelectorAll(".ngi-kpis > div")].map(box);
   const map = box(q(".ngi-market-map"));
   const pipeline = box(q(".ngi-pipeline-overview"));
+  const pipelineBody = q(".ngi-pipeline-body");
+  const side = box(q(".ngi-map-side"));
+  const sideTop = box(q(".ngi-side-top"));
+  const topMarkets = box(q(".ngi-top-markets"));
+  const detail = box(q(".ngi-map-detail:not(.is-idle)"));
   const frame = box(q(".ngi-map-frame"));
   const world = box(q(".ngi-world-map"));
   const stage = q(".ngi-map-stage");
@@ -164,19 +167,28 @@ const measure = (page) => page.evaluate(() => {
     pill: parseFloat(getComputedStyle(root.querySelector(".ngi-topic-label") || document.body).fontSize)
   };
   const clipped = [];
-  root.querySelectorAll(".ngi-channel-chip, .ngi-revenue-chip, .ngi-topic-chip, .ngi-rail-head strong, .ngi-rail-next-item strong, .ngi-rail-stats small, .ngi-rail-foot-link, .ngi-map-expand, .ngi-rail-link").forEach((node) => {
+  root.querySelectorAll(".ngi-channel-chip, .ngi-revenue-chip, .ngi-topic-chip, .ngi-rail-head strong, .ngi-rail-next-item strong, .ngi-rail-stats small, .ngi-rail-foot-link, .ngi-map-expand, .ngi-rail-link, .ngi-top-markets-toggle, .ngi-detail-back, .ngi-pipeline-summary").forEach((node) => {
     if (node.scrollWidth > node.clientWidth + 1) clipped.push({ cls: node.className, text: node.textContent.trim().slice(0, 30), sw: node.scrollWidth, cw: node.clientWidth });
   });
+  const visibleTopRows = [...root.querySelectorAll(".ngi-top-market-list > li")].filter((li) => !li.hidden).length;
   return {
     viewport: { w: innerWidth, h: innerHeight }, scrollWidth: document.documentElement.scrollWidth,
     sidebar: document.documentElement.dataset.sidebar,
     kpiDisplay: getComputedStyle(q(".ngi-kpis")).display,
-    kpiWrap, kpis, map, pipeline, frame, world,
+    kpiWrap, kpis, map, pipeline, frame, world, side, sideTop, topMarkets, detail,
+    pipelineBodyHidden: pipelineBody ? pipelineBody.hidden : null,
+    pipelineSummary: q(".ngi-pipeline-summary")?.textContent.trim() || "",
+    pipelineToggleExpanded: q("[data-pipeline-toggle]")?.getAttribute("aria-expanded") || "",
     frameBottomInsideCard: frame.bottom <= map.bottom + 1,
     worldInsideFrame: world.h <= frame.h + 2 && world.w <= frame.w + 2,
-    mapSide: box(q(".ngi-map-side")), topMarkets: box(q(".ngi-top-markets")),
-    clashes, pills, cards, fonts, clipped,
-    railPercent: (() => { const p = q(".ngi-pipeline-overview .ngi-gauge b"); return p ? p.textContent.trim() : null; })()
+    topRowCount: root.querySelectorAll(".ngi-top-market-list > li").length,
+    visibleTopRows,
+    topToggleText: q("[data-top-markets-toggle]")?.innerText.replace(/\s+/g, " ").trim() || "",
+    topToggleExpanded: q("[data-top-markets-toggle]")?.getAttribute("aria-expanded") || "",
+    detailHidden: !detail,
+    detailHeading: q(".ngi-map-detail-head strong")?.textContent.trim() || "",
+    backVisible: Boolean(q("[data-market-back]") && q("[data-market-back]").offsetParent),
+    clashes, pills, cards, fonts, clipped
   };
 });
 
@@ -187,19 +199,30 @@ async function assertWide(m, label, { collapsed = false } = {}) {
   assert(m.kpis.length === 4, `${label}: expected 4 KPI tiles, got ${m.kpis.length}`);
   const widths = m.kpis.map((k) => k.w);
   assert(Math.max(...widths) - Math.min(...widths) <= 2, `${label}: KPI tiles are not equal width: ${widths}`);
-  assert(Math.abs(m.kpis[3].right - m.kpiWrap.right) <= 2, `${label}: last KPI tile does not reach the row's right edge: ${JSON.stringify({ last: m.kpis[3].right, row: m.kpiWrap.right })}`);
-  assert(m.kpis[0].w >= (m.kpiWrap.w - 42) / 4 - 2, `${label}: KPI tiles do not fill the row: ${JSON.stringify({ tile: m.kpis[0].w, row: m.kpiWrap.w })}`);
+  assert(Math.abs(m.kpis[3].right - m.kpiWrap.right) <= 2, `${label}: last KPI tile does not reach the row's right edge`);
+  assert(m.kpis[0].w >= (m.kpiWrap.w - 42) / 4 - 2, `${label}: KPI tiles do not fill the row`);
 
-  assert(m.pipeline.x > m.map.right - 2, `${label}: Pipeline Overview does not sit beside the map card`);
-  assert(Math.abs(m.pipeline.bottom - m.map.bottom) <= 6, `${label}: Pipeline Overview does not stretch to the map card bottom: ${JSON.stringify({ pipelineBottom: m.pipeline.bottom, mapBottom: m.map.bottom })}`);
-  assert(m.pipeline.h >= m.map.h - 6, `${label}: Pipeline Overview is shorter than the map card`);
-  assert(m.mapSide.h >= m.frame.h - 2, `${label}: Top Markets rail does not fill the map height: ${JSON.stringify({ side: m.mapSide.h, frame: m.frame.h })}`);
-  assert(m.topMarkets.h >= m.mapSide.h - 24, `${label}: Top Markets panel does not stretch: ${JSON.stringify({ panel: m.topMarkets.h, side: m.mapSide.h })}`);
-  assert(m.mapSide.bottom <= m.map.bottom + 1 && m.map.bottom - m.mapSide.bottom <= 64, `${label}: Top Markets rail does not fill its column: ${JSON.stringify({ side: m.mapSide.bottom, card: m.map.bottom })}`);
+  // Unified map card + wide right panel; no separate empty pipeline column.
+  assert(m.side && Math.abs(m.side.right - m.map.right) <= 26, `${label}: right panel is not inside the map card: ${JSON.stringify({ side: m.side, map: m.map })}`);
+  assert(m.side.w >= 340 && m.side.w <= 580, `${label}: wide right panel width out of range: ${m.side.w}`);
+  assert(m.side.w > m.frame.w * 0.30, `${label}: right panel is not the wide main area: ${JSON.stringify({ side: m.side.w, frame: m.frame.w })}`);
+  assert(m.pipeline.x >= m.side.x - 1 && m.pipeline.right <= m.side.right + 1, `${label}: Pipeline bar is not inside the right panel`);
+  // Pipeline 0 jobs → compact accordion bar only.
+  assert(m.pipeline.h <= 70, `${label}: empty Pipeline Overview is not compact (${m.pipeline.h}px)`);
+  assert(m.pipelineBodyHidden === true, `${label}: empty Pipeline Overview body should start folded`);
+  assert(m.pipelineToggleExpanded === "false", `${label}: empty Pipeline Overview toggle aria-expanded should be false`);
+  assert(m.pipelineSummary.includes("진행 중 작업 없음"), `${label}: empty pipeline summary missing: ${m.pipelineSummary}`);
 
-  assert(m.worldInsideFrame, `${label}: map canvas overflows its frame: ${JSON.stringify({ frame: m.frame, world: m.world })}`);
-  assert(m.frameBottomInsideCard, `${label}: map frame overflows the map card: ${JSON.stringify({ frame: m.frame.bottom, card: m.map.bottom })}`);
-  assert(m.map.bottom <= m.viewport.h + 1, `${label}: map + pipeline row extends below the first viewport: ${Math.round(m.map.bottom)} > ${m.viewport.h}`);
+  // Default view: Top Markets accordion (5 of 10 visible) inside the right panel.
+  assert(m.topRowCount === 10, `${label}: Top Markets should render Top 10 rows, got ${m.topRowCount}`);
+  assert(m.visibleTopRows === 5, `${label}: Top Markets should show 5 rows by default, got ${m.visibleTopRows}`);
+  assert(m.topToggleText.includes("Top 10 전체 펼치기"), `${label}: Top 10 expand toggle missing: ${m.topToggleText}`);
+  assert(m.topMarkets && m.topMarkets.x >= m.side.x - 1 && m.topMarkets.right <= m.side.right + 1, `${label}: Top Markets panel is not inside the wide right panel`);
+  assert(m.sideTop && m.sideTop.h > 200, `${label}: Top Markets view is collapsed`);
+
+  assert(m.worldInsideFrame, `${label}: map canvas overflows its frame`);
+  assert(m.frameBottomInsideCard, `${label}: map frame overflows the map card`);
+  assert(m.map.bottom <= m.viewport.h + 1, `${label}: map + right panel row extends below the first viewport: ${m.map.bottom} > ${m.viewport.h}`);
   assert(m.scrollWidth <= m.viewport.w + 1, `${label}: horizontal overflow ${m.scrollWidth} > ${m.viewport.w}`);
   assert(m.clashes.length === 0, `${label}: map pills/cards overlap pins or each other: ${JSON.stringify(m.clashes)}`);
   assert(m.pills.length > 0, `${label}: no map pills were drawn`);
@@ -214,10 +237,8 @@ async function assertWide(m, label, { collapsed = false } = {}) {
     assert(f.sidebarIcon >= 18, `${label}: collapsed rail icon too small: ${f.sidebarIcon}`);
   }
   assert(f.kpiLabel >= 11, `${label}: KPI label font too small: ${f.kpiLabel}`);
-  assert(f.channelChip >= 12 && f.revenueChip >= 12 && f.topicChip >= 11, `${label}: filter chip font too small: ${JSON.stringify(f)}`);
-  assert(f.topName >= 12.5 && f.topTopic >= 10 && f.topValues >= 12, `${label}: Top Markets font too small: ${JSON.stringify(f)}`);
-  assert(f.railNote >= 10 && f.gaugeStage >= 11 && f.gaugePct >= 11, `${label}: Pipeline Overview font too small: ${JSON.stringify(f)}`);
-  assert(f.statLabel >= 9.5 && f.nextItem >= 11, `${label}: rail summary font too small: ${JSON.stringify(f)}`);
+  assert(f.channelChip >= 12 && f.revenueChip >= 12 && f.topicChip >= 11, `${label}: filter chip font too small`);
+  assert(f.topName >= 12.5 && f.topTopic >= 10 && f.topValues >= 12, `${label}: Top Markets font too small`);
   assert(f.mapPointText >= 10.5, `${label}: map pin label font too small: ${f.mapPointText}`);
   assert(f.mapHonesty >= 10.5, `${label}: map disclaimer font too small: ${f.mapHonesty}`);
   assert(f.calloutName >= 11.5, `${label}: map callout font too small: ${f.calloutName}`);
@@ -233,6 +254,8 @@ try {
   for (const [name, viewport, collapse] of [["1920-expanded", { width: 1920, height: 1080 }, false], ["1920-collapsed", { width: 1920, height: 1080 }, true], ["1440-expanded", { width: 1440, height: 900 }, false]]) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
+    const intelRequests = [];
+    page.on("request", (r) => { if (new URL(r.url()).pathname.endsWith("/intelligence")) intelRequests.push(r.url()); });
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
     page.on("pageerror", (e) => errors.push(`${name}: PAGE ${e.message}`));
     await routeApp(page);
@@ -247,11 +270,88 @@ try {
     await page.screenshot({ path: CAPTURE(name) });
     const m = await measure(page);
     await assertWide(m, name, { collapsed: collapse });
-    summary[name] = { kpiTileWidth: Math.round(m.kpis[0].w), mapBottom: Math.round(m.map.bottom), pipelineBottom: Math.round(m.pipeline.bottom), frame: [Math.round(m.frame.w), Math.round(m.frame.h)], pills: m.pills.length, cards: m.cards.length, fonts: m.fonts };
+
+    // 1) Top 10 accordion expands to 10 rows and folds back.
+    await page.locator("[data-top-markets-toggle]").click();
+    const expanded = await page.evaluate(() => ({
+      visible: [...document.querySelectorAll("#global-intelligence-root .ngi-top-market-list > li")].filter((li) => !li.hidden).length,
+      text: document.querySelector("#global-intelligence-root [data-top-markets-toggle]").innerText.replace(/\s+/g, " ").trim(),
+      aria: document.querySelector("#global-intelligence-root [data-top-markets-toggle]").getAttribute("aria-expanded")
+    }));
+    assert(expanded.visible === 10 && expanded.aria === "true" && expanded.text.includes("Top 5만 보기"), `${name}: Top 10 accordion did not expand: ${JSON.stringify(expanded)}`);
+    await page.screenshot({ path: CAPTURE(`${name}-top10`) });
+
+    // 2) Empty pipeline bar opens on click (accordion) and folds back to compact.
+    await page.locator("[data-pipeline-toggle]").click();
+    const pipeOpen = await page.evaluate(() => {
+      const root = document.querySelector("#global-intelligence-root");
+      const body = root.querySelector(".ngi-pipeline-body");
+      return { hidden: body.hidden, aria: root.querySelector("[data-pipeline-toggle]").getAttribute("aria-expanded"), h: Math.round(root.querySelector(".ngi-pipeline-overview").getBoundingClientRect().height) };
+    });
+    assert(pipeOpen.hidden === false && pipeOpen.aria === "true" && pipeOpen.h > 150, `${name}: Pipeline accordion did not open: ${JSON.stringify(pipeOpen)}`);
+    await page.locator("[data-pipeline-toggle]").click();
+    const pipeClosed = await page.evaluate(() => {
+      const root = document.querySelector("#global-intelligence-root");
+      return { hidden: root.querySelector(".ngi-pipeline-body").hidden, h: Math.round(root.querySelector(".ngi-pipeline-overview").getBoundingClientRect().height) };
+    });
+    assert(pipeClosed.hidden === true && pipeClosed.h <= 70, `${name}: Pipeline accordion did not fold back: ${JSON.stringify(pipeClosed)}`);
+
+    // 3) Country click (NZ): the detail renders immediately from the snapshot,
+    //    with no API request and no loading box; the map stays mounted.
+    await page.evaluate(() => { window.__ngiMapBeforeCountry = document.querySelector("#global-intelligence-root .ngi-market-map"); });
+    const beforeClicks = intelRequests.length;
+    await page.locator('#global-intelligence-root .ngi-country-shape[data-map-country="NZ"]').dispatchEvent("click");
+    const immediate = await page.evaluate(() => {
+      const root = document.querySelector("#global-intelligence-root");
+      const detail = root.querySelector("[data-map-detail]");
+      return {
+        heading: root.querySelector(".ngi-map-detail-head strong")?.textContent.trim() || "",
+        busy: detail?.getAttribute("aria-busy"),
+        loading: Boolean(root.querySelector(".ngi-detail-loading")),
+        sideTopHidden: Boolean(root.querySelector("[data-side-top]")?.hidden),
+        detailVisible: Boolean(detail && !detail.classList.contains("is-idle")),
+        back: root.querySelector("[data-market-back]")?.innerText.replace(/\s+/g, " ").trim() || "",
+        tabs: [...root.querySelectorAll("[data-detail-tab]")].map((b) => b.innerText.trim()),
+        rows: root.querySelectorAll(".ngi-market-trend-row").length,
+        detailW: Math.round(detail?.getBoundingClientRect().width || 0),
+        sideW: Math.round(root.querySelector(".ngi-map-side")?.getBoundingClientRect().width || 0),
+        mapKept: root.querySelector(".ngi-market-map") === window.__ngiMapBeforeCountry,
+        selected: document.querySelectorAll('.ngi-country-shape.is-selected[data-map-country="NZ"]').length
+      };
+    });
+    assert(immediate.heading.includes("뉴질랜드"), `${name}: NZ detail heading missing: ${JSON.stringify(immediate)}`);
+    assert(immediate.busy === null && immediate.loading === false, `${name}: country click showed a loading state: ${JSON.stringify(immediate)}`);
+    assert(immediate.sideTopHidden === true && immediate.detailVisible === true, `${name}: Top Markets was not swapped for the wide detail: ${JSON.stringify(immediate)}`);
+    assert(immediate.back.includes("Top Markets로 돌아가기"), `${name}: back-to-Top-Markets control missing`);
+    assert(immediate.tabs.join("|") === "국가 분석|트렌드 상세|시장 인사이트", `${name}: detail tabs missing: ${JSON.stringify(immediate.tabs)}`);
+    assert(immediate.rows >= 1, `${name}: NZ signal rows did not render: ${JSON.stringify(immediate)}`);
+    assert(immediate.detailW >= immediate.sideW - 4, `${name}: detail does not fill the wide right panel: ${JSON.stringify(immediate)}`);
+    assert(immediate.mapKept && immediate.selected === 1, `${name}: map was replaced or NZ not selected: ${JSON.stringify(immediate)}`);
+    await page.waitForTimeout(350);
+    const afterClicks = intelRequests.length;
+    assert(afterClicks === beforeClicks, `${name}: country click made ${afterClicks - beforeClicks} /intelligence request(s)`);
+    await page.screenshot({ path: CAPTURE(`${name}-nz-detail`) });
+    const detailOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    assert(detailOverflow, `${name}: horizontal overflow after opening NZ detail`);
+
+    // 4) "← Top Markets로 돌아가기" restores Top Markets locally (no request).
+    await page.locator("[data-market-back]").click();
+    const backState = await page.evaluate(() => {
+      const root = document.querySelector("#global-intelligence-root");
+      return { sideTopHidden: Boolean(root.querySelector("[data-side-top]")?.hidden), idle: root.querySelector("[data-map-detail]")?.classList.contains("is-idle"), selected: document.querySelectorAll(".ngi-country-shape.is-selected").length };
+    });
+    assert(backState.sideTopHidden === false && backState.idle === true && backState.selected === 0, `${name}: back to Top Markets did not restore the list: ${JSON.stringify(backState)}`);
+    assert(intelRequests.length === afterClicks, `${name}: returning to Top Markets made an API request`);
+
+    summary[name] = {
+      sideWidth: m.side.w, mapBottom: m.map.bottom, pipelineHeight: m.pipeline.h, frame: [m.frame.w, m.frame.h],
+      pills: m.pills.length, cards: m.cards.length, topRows: [m.visibleTopRows, expanded.visible],
+      detailRows: immediate.rows, intelRequests: intelRequests.length
+    };
     await context.close();
   }
   assert(errors.length === 0, "console/page errors: " + errors.join(" | "));
-  process.stdout.write(JSON.stringify({ result: "passed", screenshots: [CAPTURE("1920-expanded"), CAPTURE("1920-collapsed"), CAPTURE("1440-expanded")], summary }));
+  process.stdout.write(JSON.stringify({ result: "passed", screenshots: [CAPTURE("1920-expanded"), CAPTURE("1920-expanded-top10"), CAPTURE("1920-expanded-nz-detail"), CAPTURE("1920-collapsed"), CAPTURE("1440-expanded"), CAPTURE("1440-expanded-nz-detail")], summary }));
 } finally {
   await browser.close();
 }

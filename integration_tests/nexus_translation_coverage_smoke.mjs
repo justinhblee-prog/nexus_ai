@@ -93,7 +93,11 @@ const GLOBAL_TOPICS = [
     source: "Google News VN"
   })),
   { code: "VN", topic: "cá", source: "Google Trends VN" },
-  { code: "VN", topic: "Dự báo thời tiết hôm nay", source: "Google Trends VN" }
+  { code: "VN", topic: "Dự báo thời tiết hôm nay", source: "Google Trends VN" },
+  /* The workspace-wide snapshot carries the full VN list (12 rows): selecting VN
+     renders it locally with zero region-API requests. */
+  { code: "VN", topic: "Tin nóng trong nước số 1 chiều nay", source: "Google News VN" },
+  { code: "VN", topic: "Tin nóng trong nước số 2 chiều nay", source: "Google News VN" }
 ];
 
 const VN_REGION_TOPICS = [

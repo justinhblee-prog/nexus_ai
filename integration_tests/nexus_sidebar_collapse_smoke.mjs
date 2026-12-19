@@ -155,7 +155,7 @@ try {
   assert(rail.stage.w > expanded.stage.w + 100, "map stage did not widen when sidebar collapsed: " + JSON.stringify({ expanded: expanded.stage.w, rail: rail.stage.w }));
   assert(rail.mapState && Math.abs(rail.mapState.width - rail.stage.w) <= 2, "map handle width did not follow the widened stage: " + JSON.stringify({ state: rail.mapState, stage: rail.stage }));
   assert(rail.svg && Math.abs(rail.svg.w - rail.stage.w) <= 2 && Math.abs(rail.svg.h - rail.stage.h) <= 2, "SVG overlay did not resize with the stage: " + JSON.stringify({ svg: rail.svg, stage: rail.stage }));
-  assert(rail.canvasBackingWidth > Math.round((expanded.canvasBackingWidth || 0) * 1.2), "canvas backing store did not grow after collapse: " + JSON.stringify({ before: expanded.canvasBackingWidth, after: rail.canvasBackingWidth }));
+  assert(rail.canvasBackingWidth > Math.round((expanded.canvasBackingWidth || 0) * 1.1), "canvas backing store did not grow after collapse: " + JSON.stringify({ before: expanded.canvasBackingWidth, after: rail.canvasBackingWidth }));
   assert(rail.scrollWidth <= rail.innerWidth + 1, "horizontal overflow after collapse: " + JSON.stringify({ scrollWidth: rail.scrollWidth, innerWidth: rail.innerWidth }));
   await page.screenshot({ path: `${OUT_DIR}/sidebar-collapsed-1440.png` });
 

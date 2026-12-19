@@ -26,14 +26,14 @@ def test_global_map_draws_only_explicit_evidence_backed_relationships():
 def test_country_selection_keeps_world_map_mounted_and_updates_only_detail_panel():
     js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     # The map is only replaced on the first load; later market selections keep the
-    # mounted world map and refresh the live detail panel in place.
-    assert 'const initialLoad = Boolean(options.initial) || !existingDetail;' in js
-    assert 'existingDetail.setAttribute("aria-busy", "true")' in js
-    # A local DEMO payload paints as-is; otherwise the cached snapshot or the empty
-    # complete layout is painted first. Both keep the map mounted on later selections.
-    assert 'paint(samplePayload || (cachedSnapshot ? cachedSnapshot.payload : emptyIntelligenceSnapshot(pipeline)), normalizedRegion);' in js
-    assert 'const cachedSnapshot = options.skipCache || normalizedRegion || samplePayload ? null : readIntelligenceCache(workspaceId);' in js
-    assert 'detail.removeAttribute("aria-busy")' in js
+    # mounted world map and swap only the wide right panel from the session snapshot.
+    assert 'const applyRegionView = (data, normalizedRegion) => {' in js
+    assert 'if (nextSide && liveSide) liveSide.replaceWith(nextSide);' in js
+    assert 'if (nextWordCloud && liveWordCloud) liveWordCloud.replaceWith(nextWordCloud);' in js
+    assert 'if (nextPropagationPanel && livePropagationPanel) livePropagationPanel.replaceWith(nextPropagationPanel);' in js
+    assert 'const snapshot = samplePayload || localSnapshotFor(normalizedRegion);' in js
+    assert 'applyRegionView(payload, normalizedRegion);' in js
+    assert 'fetchIntelligence(normalizedRegion)' not in js
     assert 'nextDetail.removeAttribute("aria-busy")' in js
     assert 'liveDetail.replaceWith(nextDetail)' in js
 
@@ -43,7 +43,8 @@ def test_country_selection_filters_discovery_cards_without_replacing_map():
     # trend country does not match, so map selection never re-renders the map.
     assert 'const item = trends[Number(card.dataset.index)];' in js
     assert 'country && item.country_code !== country' in js
-    assert 'countryFilter.value = [...countryFilter.options].some((option) => option.value === normalizedRegion)' in js
+    assert '[...countryFilter.options].some((option) => option.value === normalizedRegion)' in js
+    assert '? normalizedRegion : "";' in js
     assert 'root.__nexusApplyTrendFilters?.();' in js
 
 def test_global_map_accessible_region_label_is_localized_for_english_and_japanese():
