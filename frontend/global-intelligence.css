@@ -3349,3 +3349,86 @@ body.ngi-map-expanded{overflow:hidden}
 
 /* The recent-jobs block grows to fill the rail's remaining height as an inset panel. */
 #global-intelligence-root .ngi-rail-recent{border:1px solid var(--line,#16304b);border-radius:10px;padding:7px 9px;background:color-mix(in srgb,var(--text,#eaf2ff) 3%,transparent)}
+
+/* ============================================================================
+   2026-12-19 수익형 기회 카드 — 💰 제휴 적합 / 🎬 쇼츠 적합 badges, format,
+   one-line opportunity reason and the "수익형만" filter toggle.
+   ========================================================================== */
+#global-intelligence-root .ngi-opportunity-toggle{padding:5px 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--green,#39d6a0) 38%,var(--line,#14293f));background:transparent;color:var(--muted,#8fa6c0);font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+#global-intelligence-root .ngi-opportunity-toggle b{font-size:10px;font-weight:800;color:inherit;opacity:.85}
+#global-intelligence-root .ngi-opportunity-toggle:hover{border-color:color-mix(in srgb,var(--green,#39d6a0) 65%,var(--line,#14293f));color:var(--text,#eaf2ff)}
+#global-intelligence-root .ngi-opportunity-toggle.is-active{background:color-mix(in srgb,var(--green,#39d6a0) 20%,transparent);border-color:color-mix(in srgb,var(--green,#39d6a0) 70%,var(--line,#14293f));color:var(--text,#eaf2ff);box-shadow:0 0 0 1px color-mix(in srgb,var(--green,#39d6a0) 35%,transparent) inset}
+#global-intelligence-root .ngi-opportunity-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+#global-intelligence-root .ngi-opportunity-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.01em;white-space:nowrap;border:1px solid transparent}
+#global-intelligence-root .ngi-opportunity-badge.is-affiliate{color:#ffe2b8;border-color:rgba(255,166,77,.5);background:rgba(255,146,60,.16)}
+#global-intelligence-root .ngi-opportunity-badge.is-shorts{color:#c8f6ff;border-color:rgba(94,218,255,.5);background:rgba(64,196,255,.14)}
+#global-intelligence-root .ngi-opportunity-inline .ngi-opportunity-badge{font-size:9.5px;padding:1px 6px}
+#global-intelligence-root .ngi-opportunity-format{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:6px;border:1px dashed color-mix(in srgb,var(--line,#14293f) 80%,transparent);font-size:9.5px;font-weight:700;color:var(--muted,#8fa6c0);white-space:nowrap}
+#global-intelligence-root .ngi-opportunity-reason{display:inline;font-size:10px;line-height:1.5;color:color-mix(in srgb,var(--text,#eaf2ff) 72%,var(--muted,#8fa6c0));overflow-wrap:anywhere}
+#global-intelligence-root .ngi-opportunity-reason-inline{display:block;flex:1 1 100%;margin-top:2px;font-size:9.5px;line-height:1.45}
+#global-intelligence-root .ngi-trend .ngi-opportunity{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 9px;border-radius:9px;border:1px solid color-mix(in srgb,var(--green,#39d6a0) 24%,var(--line,#14293f));background:linear-gradient(135deg,color-mix(in srgb,var(--green,#39d6a0) 10%,transparent),transparent)}
+#global-intelligence-root .ngi-trend .ngi-opportunity .ngi-opportunity-reason{flex:1 1 100%;margin:0}
+#global-intelligence-root .ngi-trend.is-monetizable{border-color:color-mix(in srgb,var(--green,#39d6a0) 32%,var(--line,#263c5d))}
+#global-intelligence-root .ngi-collected-opportunity{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:3px 0 2px}
+#global-intelligence-root .ngi-trending-opportunity{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:3px 0 0;font-size:10px;color:var(--muted,#8fa6c0)}
+#global-intelligence-root .ngi-market-trend-main .ngi-opportunity-badges{display:inline-flex}
+@media(max-width:760px){
+  #global-intelligence-root .ngi-opportunity-toggle{font-size:10.5px;padding:4px 9px}
+  #global-intelligence-root .ngi-opportunity-reason{font-size:9.5px}
+}
+
+/* ============================================================================
+   2026-12-19 mobile map zoom fix — "모바일에서 지도 확대하면 작아진다"
+   At <=1250px the expanded ("크게 보기") layout used the desktop flex chain
+   (height:100% + flex:1 inside a grid column) which collapsed .ngi-map-frame
+   to a 0–2px strip on phones. On narrow viewports the overlay now becomes a
+   column flex container: the map keeps a generous aspect ratio (≈1.4:1, at
+   least 250px tall) and the market side panel takes the remaining height and
+   scrolls inside the overlay, so +/− and pinch zoom enlarge the map itself.
+   ========================================================================== */
+@media(max-width:1250px){
+  #global-intelligence-root .ngi-market-map.is-map-expanded{
+    inset:1.5vh 2vw!important;width:96vw!important;height:97vh!important;max-height:97vh!important;
+    padding:10px 10px 12px!important;border-radius:16px!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded>.ngi-map-layout{
+    display:flex!important;flex-direction:column!important;flex:1 1 auto!important;
+    min-height:0!important;height:auto!important;overflow:hidden!important;gap:8px!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-column{
+    display:flex!important;flex-direction:column!important;flex:0 0 auto!important;
+    height:auto!important;min-height:0!important;gap:6px!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-frame{
+    flex:0 0 auto!important;height:auto!important;width:100%!important;
+    aspect-ratio:1.4 / 1!important;min-height:250px!important;max-height:46vh!important;
+    padding:0!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-stage{
+    height:100%!important;min-height:0!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-world-map{
+    height:100%!important;width:100%!important;aspect-ratio:auto!important;min-height:0!important;max-height:none!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-side{
+    flex:1 1 auto!important;height:auto!important;min-height:120px!important;max-height:none!important;
+    overflow:auto!important;-webkit-overflow-scrolling:touch;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-detail{
+    height:auto!important;max-height:none!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-channel-filter,
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-revenue-filter,
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-topic-focus{
+    display:none!important;
+  }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-zoom{ z-index:6 }
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-section-head{margin-bottom:0!important}
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-section-head h3{font-size:14px!important;margin:0!important}
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-section-head .ngi-disclaimer{display:none!important}
+}
+@media(max-width:420px){
+  #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-frame{
+    aspect-ratio:1.28 / 1!important;min-height:260px!important;
+  }
+}

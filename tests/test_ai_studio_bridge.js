@@ -155,6 +155,25 @@ equal(health.connected, false, "invalid base url is not connected");
 const samples = bridge.sampleAssets();
 assert(samples.length === 3 && samples.every(asset => asset.sample === true), "sample assets are marked as samples");
 
+
+/* ---------- 2026-12-19 AI Studio try-on / lookbook slot ---------- */
+const fashionSlot = bridge.buildLookbookSlot({ topic: "경량패딩 추천", revenue_category: "fashion_beauty" });
+equal(fashionSlot.slot, "tryon", "fashion topic gets try-on slot");
+equal(fashionSlot.content_type, "fashion", "fashion content type");
+equal(fashionSlot.category, "outerwear", "fashion category preset");
+assert(fashionSlot.prompt.includes("경량패딩 추천") && fashionSlot.prompt.includes("시착"), "fashion slot prompt suggests try-on");
+equal(fashionSlot.requires_model, true, "try-on slot requires model image");
+const livingSlot = bridge.buildLookbookSlot({ topic: "가습기 추천", revenue_category: "living_appliance" });
+equal(livingSlot.slot, "lookbook", "living topic gets lookbook slot");
+equal(livingSlot.content_type, "living", "living content type");
+assert(livingSlot.prompt.includes("가습기 추천") && livingSlot.prompt.includes("화보"), "living slot prompt suggests lookbook");
+const genericSlot = bridge.buildLookbookSlot({ topic: "AI 크리에이터 트렌드" });
+equal(genericSlot.slot, "lookbook", "generic topic falls back to lookbook slot");
+equal(genericSlot.content_type, "general", "generic content type");
+equal(genericSlot.category, "auto", "generic category auto");
+assert(Object.keys(bridge.LOOKBOOK_SLOTS).join(",") === "tryon,lookbook", "slot presets exported");
+assert(bridge.slotOfAsset({ slot: "tryon" }).label === "시착 이미지" && bridge.slotOfAsset({ slot: "unknown" }) === null, "slotOfAsset resolves known slots");
+
 console.log(JSON.stringify({
   result: "passed",
   checks: 39,

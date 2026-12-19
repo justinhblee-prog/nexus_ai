@@ -162,4 +162,58 @@ const submittedBridge = lib.flowBridgeHtml({ stage: "submitted", view: "studio",
 assert.match(submittedBridge, /data-flow-step="review" data-flow-goto="review" aria-current="step"/);
 assert.match(submittedBridge, /data-flow-action="review" data-flow-goto="review">승인 화면에서 미리보기 →</);
 
+
+/* ---- 2026-12-19 제휴 링크 변수 · 빈 링크 비교 참고용 · 플랫폼별 고지 · 예약 발행 ---- */
+const varMarkdown = [
+  "# 가습기 비교", "",
+  "| 제품 | 가격 |", "| --- | --- |", "| A | 4만원 |", "", 
+  "A 구매처: {{LINK_1}}", "B 구매처: {{LINK_2}}", "", "#가습기"
+].join("\n");
+const varPreview = lib.renderBlogPreview({
+  channel: "naver_blog", title: "가습기 비교", markdown: varMarkdown,
+  products: [{ name: "가습기 A", link_var: "LINK_1" }, { name: "가습기 B", link_var: "LINK_2" }],
+  affiliate: { platform: "musinsa", links: { LINK_1: { url: "https://curator.musinsa.com/link/a" }, LINK_2: { url: "" } } },
+  scheduled_at: "2026-12-20T09:00:00+09:00"
+});
+assert.match(varPreview, /class="ap-cta-button[^"]*" data-ap-cta-variable="LINK_1" href="https:\/\/curator\.musinsa\.com\/link\/a"/);
+assert.match(varPreview, /data-ap-cta-variable="LINK_2" data-ap-cta-state="compare-only">비교 참고용/);
+if ((varPreview.match(/class="ap-cta-button/g) || []).length !== 2) throw new Error("each active variable renders one body token + one CTA row");
+if ((varPreview.match(/data-ap-cta-state="compare-only"/g) || []).length !== 2) throw new Error("empty link renders compare-only in body and CTA row");
+if (/href=""/.test(varPreview)) throw new Error("empty link must not render a broken anchor");
+if (!varPreview.includes("무신사 큐레이터 활동의 일환으로")) throw new Error("musinsa disclosure auto-selected");
+if (varPreview.includes("쿠팡 파트너스 활동")) throw new Error("coupang disclosure must not appear for musinsa platform");
+if (!varPreview.includes("data-ap-schedule")) throw new Error("scheduled time pill missing");
+const varBody = varPreview.slice(varPreview.indexOf('data-ap-blog-body'), varPreview.indexOf('data-ap-blog-images'));
+if (varBody.includes("{{LINK_")) throw new Error("body tokens must be resolved");
+/* invalid javascript: URL falls back to compare-only */
+const unsafePreview = lib.renderBlogPreview({
+  channel: "naver_blog", title: "가습기", markdown: "A: {{LINK_1}}",
+  affiliate: { platform: "coupang", links: { LINK_1: { url: "javascript:alert(1)" } } }
+});
+if (!unsafePreview.includes('data-ap-cta-state="compare-only"')) throw new Error("unsafe affiliate URL becomes compare-only");
+if (/javascript:/i.test(unsafePreview)) throw new Error("unsafe URL is never emitted");
+/* explicit 제휴 없음 turns off disclosure and CTA anchors */
+const nonePreview = lib.renderBlogPreview({
+  channel: "naver_blog", title: "가습기", markdown: "A: {{LINK_1}}",
+  affiliate: { platform: "none", links: { LINK_1: { url: "https://link.coupang.com/a/x" } } }
+});
+if (nonePreview.includes("data-ap-affiliate-disclosure")) throw new Error("none platform hides disclosure");
+if (nonePreview.includes('class="ap-cta-button')) throw new Error("none platform disables CTA anchors");
+/* Editor: per-variable inputs, platform select, schedule input, disclosure preview */
+const editorHtml = lib.renderAffiliateEditor({
+  post_id: "p1", title: "가습기 비교", markdown: varMarkdown,
+  products: [{ name: "가습기 A", link_var: "LINK_1" }, { name: "가습기 B", link_var: "LINK_2" }],
+  affiliate: { platform: "coupang", links: { LINK_2: "https://link.coupang.com/a/2" } },
+  scheduled_at: "2026-12-20T09:00:00+09:00"
+});
+if ((editorHtml.match(/data-ap-affiliate-var="LINK_\d"/g) || []).length !== 2) throw new Error("editor should show one row per link variable");
+if (!editorHtml.includes('data-ap-var-url') || !editorHtml.includes('data-ap-var-platform') || !editorHtml.includes('data-ap-var-label')) throw new Error("editor variable inputs missing");
+if (!editorHtml.includes('<option value="coupang" selected>')) throw new Error("global platform select missing/selected");
+if (!editorHtml.includes('data-ap-editor-schedule') || !editorHtml.includes('datetime-local')) throw new Error("schedule input missing");
+if (!editorHtml.includes("쿠팡 파트너스 활동의 일환으로")) throw new Error("editor disclosure preview missing");
+if (!editorHtml.includes("제품별") && !editorHtml.includes("상품명")) throw new Error("editor labels missing");
+if (!editorHtml.includes('value="가습기 B"')) throw new Error("product name from products must survive empty link override in editor");
+if (lib.extractLinkVariables("{{LINK_2}} x {{LINK_1}} {{LINK_2}}").join(",") !== "LINK_2,LINK_1") throw new Error("extract variables in appearance order failed");
+if (lib.AFFILIATE_PLATFORM_ORDER.join(",") !== "none,coupang,musinsa,custom") throw new Error("platform order kept failed");
+
 console.log("NEXUS_APPROVAL_PREVIEW: all checks passed");

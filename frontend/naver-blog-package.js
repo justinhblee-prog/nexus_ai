@@ -53,6 +53,11 @@
   var AFFILIATE_PLATFORM_ORDER = ['none', 'coupang', 'musinsa', 'custom'];
   var DEFAULT_CUSTOM_DISCLOSURE = '이 포스팅은 제휴 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
   var MAX_DISCLOSURE_LENGTH = 200;
+  var LINK_VARIABLE_PATTERN = /\{\{\s*LINK_([A-Za-z0-9_]+)\s*\}\}/g;
+  var COMPARE_ONLY_LABEL = '비교 참고용';
+  var TONE_LABELS = { review: '담백한 리뷰', hooking: '후킹 강조' };
+  var COMPARISON_COLUMNS = ['구분', '핵심 스펙', '가격', '한 줄평', '바로가기'];
+  var CTA_STYLE = 'display:inline-block;padding:12px 20px;border-radius:999px;background:#ff6b57;color:#fff;font-weight:800;text-decoration:none;box-shadow:0 8px 20px rgba(255,107,87,.28)';
 
   function clean(value) {
     return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
@@ -69,7 +74,7 @@
     return String(script || '')
       .split(/\n+/)
       .map(function (line) { return clean(line); })
-      .filter(function (line) { return line && !SCRIPT_LABELS.test(line); });
+      .filter(function (line) { return line && !SCRIPT_LABELS.test(line) && line.indexOf('|') < 0; });
   }
 
   function sentences(text) {
@@ -104,6 +109,164 @@
       out.push(value);
     });
     return out;
+  }
+
+  /* ------------------------------------------------------- 제휴 링크 변수 & 상품
+     Product-level affiliate link variables ({{LINK_1}}, {{LINK_2}}, ...). A
+     valid URL turns its CTA on; an empty link stays as a "비교 참고용" note
+     instead of a broken anchor. Per-product platform overrides the global one
+     so the Fair Trade Commission disclosure follows the selected platform. */
+  function normalizeLinkVariable(value) {
+    var text = clean(value).replace(/[{}]/g, '').toUpperCase();
+    if (!text) return '';
+    var match = /^(?:LINK_)?([A-Z0-9_]+)$/.exec(text);
+    return match ? 'LINK_' + match[1] : '';
+  }
+
+  function extractLinkVariables(text) {
+    var names = [];
+    var source = String(text == null ? '' : text);
+    var match;
+    LINK_VARIABLE_PATTERN.lastIndex = 0;
+    while ((match = LINK_VARIABLE_PATTERN.exec(source)) !== null) {
+      var name = 'LINK_' + match[1];
+      if (names.indexOf(name) < 0) names.push(name);
+    }
+    return names;
+  }
+
+  function nextLinkVariable(names) {
+    var max = 0;
+    (Array.isArray(names) ? names : []).forEach(function (name) {
+      var match = /^LINK_(\d+)$/.exec(normalizeLinkVariable(name));
+      if (match) max = Math.max(max, Number(match[1]) || 0);
+    });
+    return 'LINK_' + (max + 1);
+  }
+
+  function normalizeLinks(input) {
+    var out = {};
+    if (Array.isArray(input)) {
+      input.forEach(function (item) {
+        if (!item || typeof item !== 'object') return;
+        var key = normalizeLinkVariable(item.variable || item.name || item.key);
+        if (!key) return;
+        out[key] = normalizeLinkEntry(item, key);
+      });
+      return out;
+    }
+    if (input && typeof input === 'object') {
+      Object.keys(input).forEach(function (rawKey) {
+        var key = normalizeLinkVariable(rawKey);
+        if (!key) return;
+        out[key] = normalizeLinkEntry(input[rawKey], key);
+      });
+    }
+    return out;
+  }
+
+  function normalizeLinkEntry(value, key) {
+    var source = value && typeof value === 'object' ? value : { url: value };
+    var platform = clean(source.platform).toLowerCase();
+    if (!AFFILIATE_PLATFORMS[platform]) platform = '';
+    return {
+      variable: key,
+      url: safeAffiliateUrl(source.url),
+      platform: platform,
+      label: truncate(clean(source.label || source.product || source.name), 60)
+    };
+  }
+
+  function normalizeProducts(source, links) {
+    var products = [];
+    var seen = {};
+    var numericCounter = 1;
+    function allocateVariable() {
+      while (numericCounter < 1000) {
+        var candidate = 'LINK_' + numericCounter;
+        numericCounter += 1;
+        if (!products.some(function (item) { return item.variable === candidate; })) return candidate;
+      }
+      return 'LINK_' + (products.length + 1);
+    }
+    function push(name, spec, price, note, variable) {
+      var label = clean(name);
+      if (!label) return;
+      var key = normalizeLinkVariable(variable) || allocateVariable();
+      var signature = label.toLowerCase() + '|' + key;
+      if (seen[signature]) return;
+      seen[signature] = true;
+      products.push({
+        name: truncate(label, 60),
+        spec: truncate(clean(spec) || '확인 필요', 60),
+        price: truncate(clean(price) || '확인 필요', 30),
+        note: truncate(clean(note) || '한 줄평 입력', 60),
+        variable: key
+      });
+    }
+    (Array.isArray(source.products) ? source.products : []).forEach(function (item) {
+      if (!item || typeof item !== 'object') return;
+      push(item.name || item.product || item.title, item.spec || item.specs || item.option, item.price, item.note || item.comment || item.summary, item.link_var || item.variable);
+    });
+    var script = String(source.script || '');
+    var sceneText = String(source.scenes || '');
+    script.split(/\n+/).concat(sceneText.split(/\n+/)).forEach(function (rawLine) {
+      var line = clean(rawLine);
+      if (!line || line.indexOf('|') < 0) return;
+      if (/^\|?\s*:?-{2,}/.test(line)) return;
+      var cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(clean);
+      if (cells.length < 2) return;
+      if (/^(구분|제품|상품|항목|이름|모델)$/.test(cells[0])) return;
+      push(cells[0], cells[1], cells[2], cells[3], '');
+    });
+    extractLinkVariables(script + '\n' + sceneText + '\n' + String(source.title || '')).forEach(function (variable) {
+      if (products.some(function (item) { return item.variable === variable; })) return;
+      push('상품 ' + variable.replace(/^LINK_/, '') + ' · ' + variable, '', '', '', variable);
+    });
+    if (!products.length && source.include_table !== false) {
+      push('제품 1 · 가성비', '스펙 확인 필요', '가격 확인 필요', '가격 대비 만족도 중심', 'LINK_1');
+      push('제품 2 · 추천', '스펙 확인 필요', '가격 확인 필요', '무난한 균형형', 'LINK_2');
+      push('제품 3 · 프리미엄', '스펙 확인 필요', '가격 확인 필요', '상위 옵션 비교', 'LINK_3');
+    }
+    return products.map(function (item, index) {
+      var link = links[item.variable] || {};
+      var platform = clean(link.platform || '').toLowerCase();
+      if (!AFFILIATE_PLATFORMS[platform]) platform = '';
+      var url = platform === 'none' ? '' : safeAffiliateUrl(link.url);
+      return {
+        index: index,
+        name: link.label || item.name,
+        spec: truncate(clean(item.spec) || '확인 필요', 60),
+        price: truncate(clean(item.price) || '확인 필요', 30),
+        note: truncate(clean(item.note) || '한 줄평 입력', 60),
+        variable: item.variable,
+        platform: platform,
+        url: url,
+        active: Boolean(url) && platform !== 'none'
+      };
+    });
+  }
+
+  function buildCtas(products, links, globalPlatform, globalAffiliate) {
+    return (Array.isArray(products) ? products : []).map(function (product) {
+      var link = links[product.variable] || {};
+      var platform = clean(link.platform || product.platform || '').toLowerCase();
+      if (!AFFILIATE_PLATFORMS[platform]) platform = AFFILIATE_PLATFORMS[globalPlatform] ? globalPlatform : 'none';
+      var url = platform === 'none' ? '' : safeAffiliateUrl(link.url || product.url || '');
+      var active = Boolean(url) && platform !== 'none';
+      var disclosure = disclosureFor(platform);
+      return {
+        variable: product.variable,
+        product: product.name,
+        label: active ? (product.name + ' 최저가 확인') : (COMPARE_ONLY_LABEL + ' · ' + product.name),
+        platform: platform,
+        url: url,
+        active: active,
+        state: active ? 'active' : 'compare_only',
+        cta_label: active ? product.name + ' 최저가 확인' : COMPARE_ONLY_LABEL,
+        disclosure: disclosure
+      };
+    });
   }
 
   function words(value) {
@@ -192,18 +355,32 @@
   }
 
   /* Titles stay inside Naver's practical 32-character window and lead with the
-   * topic so the keyword is not cut off in mobile search results. */
-  function buildTitles(source, keywords) {
+   * topic so the keyword is not cut off in mobile search results. Seed 0 keeps
+   * the original three; every "제목 3안 다시 뽑기" (title_seed + 1) rotates
+   * through long-tail purchase-intent patterns (후기·비교·추천·가격). */
+  function buildTitles(source, keywords, seed) {
     var topic = clean(source.topic) || clean(source.title) || '콘텐츠 아이디어';
     var label = categoryLabel((source.trend || {}).category || source.category);
     var region = regionLabel((source.trend || {}).region || source.region);
     var labelSuffix = topic.indexOf(label) >= 0 ? '핵심 정리' : label + ' 핵심 정리';
-    var candidates = [
+    var base = [
       topic + ' ' + labelSuffix,
       region + '에서 주목받는 ' + topic,
       topic + ' — 지금 읽어야 할 ' + label + ' 포인트',
       topic + ' 총정리 · 키워드와 활용법'
     ];
+    var longTail = [
+      topic + ' 솔직 후기 · 가성비 비교 추천',
+      topic + ' 고르는 기준 3가지 · 가격 비교',
+      topic + ' 후기 비교 — 구매 전 체크리스트',
+      topic + ' 추천 · 스펙·가격 한눈에 정리',
+      topic + ' 실제 사용 후기 · 장단점 비교',
+      topic + ' 비교표 · 가성비 최저가 정리'
+    ];
+    var rotation = Math.abs(Math.floor(Number(seed) || 0));
+    var candidates = rotation
+      ? [0, 1, 2].map(function (offset) { return longTail[(rotation - 1 + offset) % longTail.length]; })
+      : base;
     var seen = {};
     var titles = [];
     candidates.forEach(function (candidate) {
@@ -216,7 +393,8 @@
     return titles.slice(0, 3);
   }
 
-  function buildBody(source) {
+  function buildBody(source, tone) {
+    var hooking = tone === 'hooking';
     var topic = clean(source.topic) || clean(source.title) || '콘텐츠 아이디어';
     var trend = source.trend || {};
     var label = categoryLabel(trend.category || source.category);
@@ -226,7 +404,7 @@
     var sceneLines = String(source.scenes || '')
       .split(/\n+/)
       .map(function (line) { return clean(line); })
-      .filter(Boolean);
+      .filter(function (line) { return line && line.indexOf('|') < 0; });
     var sections = [];
 
     var intro = body.slice(0, 2);
@@ -234,7 +412,7 @@
       intro = [topic + '은(는) ' + region + ' ' + label + ' 영역에서 최근 관측된 주제입니다.'];
     }
     sections.push({
-      heading: '들어가며',
+      heading: hooking ? '3초 만에 핵심부터' : '들어가며',
       paragraphs: intro,
       purpose: '검색 유입 첫 문단 · 주제와 독자 이득을 한 번에 제시'
     });
@@ -260,11 +438,13 @@
     }
 
     sections.push({
-      heading: '마무리',
-      paragraphs: [
-        topic + ' 정리는 여기까지입니다. 다음 업데이트가 관측되면 이 글에 이어서 정리합니다.',
-        '궁금한 점이나 다뤘으면 하는 관점은 댓글로 남겨 주세요.'
-      ],
+      heading: hooking ? '마무리 — 저장해두고 최저가 확인' : '마무리',
+      paragraphs: hooking
+        ? [topic + ' 비교는 여기까지입니다. 구매 전 아래 가격표와 최저가 링크를 꼭 확인하세요.', '저장해두고 다음 업데이트도 이어서 확인하세요.']
+        : [
+          topic + ' 정리는 여기까지입니다. 다음 업데이트가 관측되면 이 글에 이어서 정리합니다.',
+          '궁금한 점이나 다뤘으면 하는 관점은 댓글로 남겨 주세요.'
+        ],
       purpose: '행동 유도(댓글·구독) 문단'
     });
     return sections;
@@ -304,7 +484,7 @@
       plan.push({
         after: section.heading,
         src: image ? (image.url || image.asset_id) : null,
-        source: image ? (image.sample ? 'AI Studio 샘플 프리뷰' : 'AI Studio 자산') : '직접 업로드',
+        source: image ? (image.sample ? 'AI Studio 샘플 프리뷰' : image.slot === 'tryon' ? 'AI Studio 시착 이미지' : image.slot === 'lookbook' ? 'AI Studio 화보 이미지' : 'AI Studio 자산') : '직접 업로드',
         alt: truncate(clean(source.topic) + ' ' + section.heading + ' 설명 이미지', 60),
         caption: truncate(section.heading + ' · ' + clean(source.topic), 60),
         note: image ? '본문 소제목 아래에 배치하고 대체 텍스트를 유지하세요.' : 'AI Studio에서 생성한 이미지를 올린 뒤 대체 텍스트를 채우세요.'
@@ -323,25 +503,120 @@
     return plan;
   }
 
+  function buildKeySummary(source, sections, tone) {
+    var topic = clean(source.topic) || clean(source.title) || '콘텐츠 아이디어';
+    var hooking = tone === 'hooking';
+    var fromBody = [];
+    sections.forEach(function (section) {
+      (section.paragraphs || []).forEach(function (paragraph) {
+        if (fromBody.length < 3) fromBody.push(truncate(clean(paragraph).replace(LINK_VARIABLE_PATTERN, ''), 90));
+      });
+    });
+    var fallback = hooking
+      ? [topic + ', 지금 확인 안 하면 나중에 후회합니다.', '가격·스펙 비교는 아래 표에서 한눈에 끝냅니다.', '마지막 최저가 링크를 꼭 확인하세요.']
+      : [topic + ' 핵심만 빠르게 정리했습니다.', '가격·스펙은 아래 비교표에서 확인할 수 있습니다.', '구매 전 체크포인트를 함께 정리했습니다.'];
+    var summary = [];
+    for (var index = 0; index < 3; index += 1) {
+      summary.push(clean(fromBody[index]) || fallback[index]);
+    }
+    return summary;
+  }
+
+  function buildComparisonTable(topic, products, includeTable) {
+    if (includeTable === false) return null;
+    var rows = (Array.isArray(products) ? products : []).filter(function (product) { return product && product.name; }).map(function (product) {
+      return { name: product.name, spec: product.spec, price: product.price, note: product.note, variable: product.variable };
+    });
+    if (!rows.length) return null;
+    return { caption: truncate(topic + ' 스펙·가격 비교표', 60), columns: COMPARISON_COLUMNS.slice(), rows: rows.slice(0, 8) };
+  }
+
+  function linkTokenMarkup(variable, ctasByVar, mode) {
+    var cta = ctasByVar[variable];
+    if (!cta) return '';
+    if (mode === 'html') {
+      if (cta.active) return '<a class="naver-cta-button" data-cta-variable="' + escapeHtml(variable) + '" href="' + escapeHtml(cta.url) + '" target="_blank" rel="sponsored nofollow noopener" style="' + CTA_STYLE + '">👉 ' + escapeHtml(cta.label) + '</a>';
+      return '<span class="naver-cta-compare" data-cta-variable="' + escapeHtml(variable) + '" data-cta-state="compare_only">' + escapeHtml(COMPARE_ONLY_LABEL) + ' · ' + escapeHtml(cta.product) + '</span>';
+    }
+    if (mode === 'markdown') {
+      if (cta.active) return '[👉 ' + cta.label + '](' + cta.url + ')';
+      return '**' + COMPARE_ONLY_LABEL + '** · ' + cta.product;
+    }
+    return cta.active ? '👉 ' + cta.label + ': ' + cta.url : COMPARE_ONLY_LABEL + ' · ' + cta.product;
+  }
+
+  function replaceLinkTokens(text, ctasByVar, mode) {
+    return String(text == null ? '' : text).replace(LINK_VARIABLE_PATTERN, function (_match, number) {
+      var markup = linkTokenMarkup('LINK_' + number, ctasByVar, mode);
+      return markup || '';
+    });
+  }
+
   function build(sourceInput) {
     var source = sourceInput || {};
-    var topic = clean(source.topic) || clean(source.title);
+    var topic = clean(source.topic) || clean(source.title) || '콘텐츠 아이디어';
     var keywords = collectKeywords(source);
-    var sections = buildBody(source);
-    var titles = buildTitles(source, keywords);
-    var descriptionSource = sections[0].paragraphs.join(' ') || topic;
+    var tone = clean(source.tone).toLowerCase() === 'hooking' ? 'hooking' : 'review';
+    var includeTable = source.include_table !== false;
+    var titleSeed = Math.max(0, Math.floor(Number(source.title_seed) || 0));
+    var sections = buildBody(source, tone);
+    var titles = buildTitles(source, keywords, titleSeed);
+    var selectedIndex = Math.max(0, Math.min(titles.length - 1, Math.floor(Number(source.selected_title) || 0)));
+    var headline = titles[selectedIndex] ? titles[selectedIndex].text : truncate(topic, MAX_TITLE_LENGTH);
     var affiliate = normalizeAffiliate(source.affiliate);
+    var rawLinks = source.links || (source.affiliate && source.affiliate.links) || {};
+    var links = normalizeLinks(rawLinks);
+    var products = normalizeProducts(source, links);
+    var ctas = buildCtas(products, links, affiliate.platform, affiliate);
+    var ctasByVar = {};
+    ctas.forEach(function (cta) { ctasByVar[cta.variable] = cta; });
+    var disclosureLines = unique([affiliate.disclosure].concat(ctas.filter(function (cta) { return cta.active; }).map(function (cta) { return cta.disclosure; })).filter(Boolean));
+    if (!affiliate.active && ctas.some(function (cta) { return cta.active; })) affiliate.active = true;
+    affiliate.links = {};
+    Object.keys(links).forEach(function (key) {
+      var link = links[key];
+      var platform = link.platform || affiliate.platform;
+      affiliate.links[key] = { url: link.url, platform: platform, label: link.label };
+    });
+    affiliate.disclosures = disclosureLines;
+    affiliate.disclosure = disclosureLines[0] || '';
+    affiliate.placements = disclosureLines.length ? ['top', 'bottom'] : [];
+    var comparisonTable = buildComparisonTable(topic, products, includeTable);
+    if (comparisonTable) {
+      var closing = sections.pop();
+      sections.push({
+        heading: '한눈에 비교표 · 스펙·가격',
+        paragraphs: [],
+        table: comparisonTable,
+        purpose: '구글·네이버 검색 스니펫과 체류 시간을 살리는 HTML 비교표'
+      });
+      sections.push(closing);
+    }
+    var keySummary = buildKeySummary(source, sections, tone);
+    sections.forEach(function (section) {
+      if (section.paragraphs) section.paragraphs = section.paragraphs.map(function (paragraph) { return clean(paragraph); });
+    });
+    var descriptionSource = sections[0].paragraphs.join(' ') || topic;
+    var imagePlanSections = sections.filter(function (section) { return !section.table; });
     var seoNotes = [
       '제목은 ' + MAX_TITLE_LENGTH + '자 이내로 유지하고 핵심 키워드를 앞쪽에 둡니다.',
       '소제목마다 이미지 1장과 대체 텍스트를 넣으면 네이버 이미지 검색 유입에 유리합니다.',
       '같은 문단에 키워드를 반복하기보다 소제목·첫 문단·해시태그에 나눠 배치합니다.'
     ];
-    if (affiliate.disclosure) {
+    if (disclosureLines.length) {
       seoNotes.push('제휴 대가성 고지 문구를 글 상단과 하단에 모두 넣어 공정위 표시광고 기준을 지킵니다.');
+    }
+    if (ctas.length) {
+      seoNotes.push('제휴 링크가 비어 있는 비교 상품은 깨진 링크 대신 "비교 참고용"으로 표시됩니다.');
+    }
+    if (comparisonTable) {
+      seoNotes.push('스펙·가격 비교표는 HTML 표로 내보내져 검색 스니펫과 체류 시간을 높입니다.');
     }
     return {
       generator: 'NEXUS Naver Blog SEO package',
       topic: topic,
+      tone: tone,
+      tone_label: TONE_LABELS[tone],
       source: {
         region: regionLabel((source.trend || {}).region || source.region),
         category: categoryLabel((source.trend || {}).category || source.category),
@@ -349,36 +624,90 @@
         source_url: clean((source.trend || {}).source_url)
       },
       titles: titles,
+      selected_title_index: selectedIndex,
+      headline: headline,
+      title_seed: titleSeed,
+      key_summary: keySummary,
+      comparison_table: comparisonTable,
+      products: products,
+      ctas: ctas,
       meta_description: truncate(descriptionSource, 80),
       keywords: keywords,
       sections: sections,
       hashtags: buildHashtags(source, keywords),
-      image_plan: buildImagePlan(sections, source),
+      image_plan: buildImagePlan(imagePlanSections, source),
       affiliate: affiliate,
+      schedule_at: clean(source.schedule_at || source.scheduled_at),
       seo_notes: seoNotes
     };
+  }
+
+  function pkgDisclosures(pkg, affiliate) {
+    if (AffiliateDisclosures(affiliate)) return AffiliateDisclosures(affiliate);
+    return affiliate.disclosure ? [affiliate.disclosure] : [];
+  }
+  function AffiliateDisclosures(affiliate) {
+    return Array.isArray(affiliate && affiliate.disclosures) ? affiliate.disclosures.filter(Boolean) : [];
+  }
+
+  function pkgHeadline(pkg) {
+    if (pkg && pkg.headline) return pkg.headline;
+    return pkg && pkg.titles && pkg.titles[0] ? pkg.titles[0].text : (pkg && pkg.topic) || '';
+  }
+
+  function pkgCtas(pkg) {
+    var ctas = Array.isArray(pkg && pkg.ctas) ? pkg.ctas : [];
+    var map = {};
+    ctas.forEach(function (cta) { if (cta && cta.variable) map[cta.variable] = cta; });
+    return { list: ctas, map: map };
   }
 
   function toMarkdown(pkg) {
     var lines = [];
     var affiliate = pkg.affiliate || normalizeAffiliate(null);
-    lines.push('# ' + (pkg.titles[0] ? pkg.titles[0].text : pkg.topic));
+    var disclosures = pkgDisclosures(pkg, affiliate);
+    var ctas = pkgCtas(pkg);
+    lines.push('# ' + pkgHeadline(pkg));
     lines.push('');
-    if (affiliate.disclosure) {
-      lines.push(affiliate.disclosure);
+    disclosures.forEach(function (disclosure) {
+      lines.push(disclosure);
       lines.push('');
-    }
+    });
     if (pkg.meta_description) {
       lines.push('> ' + pkg.meta_description);
       lines.push('');
     }
-    (pkg.sections || []).forEach(function (section) {
+    if (Array.isArray(pkg.key_summary) && pkg.key_summary.length) {
+      lines.push('### ' + (pkg.tone === 'hooking' ? '3줄 핵심 요약 · 후킹 강조' : '3줄 핵심 요약'));
+      lines.push('');
+      pkg.key_summary.forEach(function (item, index) {
+        lines.push((index + 1) + '. ' + replaceLinkTokens(item, ctas.map, 'markdown'));
+      });
+      lines.push('');
+    }
+    (pkg.sections || []).forEach(function (section, sectionIndex) {
+      if (sectionIndex > 0) {
+        lines.push('---');
+        lines.push('');
+      }
       lines.push('## ' + section.heading);
       lines.push('');
       (section.paragraphs || []).forEach(function (paragraph) {
-        lines.push(paragraph);
+        lines.push(replaceLinkTokens(paragraph, ctas.map, 'markdown'));
         lines.push('');
       });
+      if (section.table && Array.isArray(section.table.rows)) {
+        lines.push('| ' + section.table.columns.join(' | ') + ' |');
+        lines.push('| ' + section.table.columns.map(function () { return '---'; }).join(' | ') + ' |');
+        section.table.rows.forEach(function (row) {
+          var cta = ctas.map[row.variable];
+          var ctaCell = cta ? replaceLinkTokens('{{' + row.variable + '}}', ctas.map, 'markdown') : '';
+          lines.push('| ' + [row.name, row.spec, row.price, row.note, ctaCell].map(function (cell) {
+            return String(cell == null ? '' : cell).replace(/\|/g, '\\|');
+          }).join(' | ') + ' |');
+        });
+        lines.push('');
+      }
       var image = (pkg.image_plan || []).find(function (item) { return item.after === section.heading; });
       if (image) {
         lines.push(image.src ? '![' + image.alt + '](' + image.src + ')' : '![' + image.alt + '](이미지 경로를 입력하세요)');
@@ -389,14 +718,69 @@
     });
     lines.push('---');
     lines.push('');
+    if (ctas.list.length) {
+      lines.push('### 제품별 최저가 · 비교 링크');
+      lines.push('');
+      ctas.list.forEach(function (cta) {
+        if (cta.active) lines.push('- 👉 [' + cta.label + '](' + cta.url + ')');
+        else lines.push('- ' + cta.product + ' · ' + COMPARE_ONLY_LABEL + ' (제휴 링크 미입력)');
+      });
+      lines.push('');
+    }
     if (affiliate.url) {
       lines.push('제휴 링크: ' + affiliate.url);
       lines.push('');
     }
-    if (affiliate.disclosure) {
-      lines.push(affiliate.disclosure);
+    disclosures.forEach(function (disclosure) {
+      lines.push(disclosure);
+      lines.push('');
+    });
+    lines.push((pkg.hashtags || []).join(' '));
+    return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  }
+
+  /* Token-preserving Markdown for the approval preview editor. The body keeps
+     {{LINK_n}} placeholders so changing a link/platform in the preview can
+     re-resolve the CTA inline without regenerating the whole draft. */
+  function toTemplateMarkdown(pkg) {
+    var lines = [];
+    lines.push('# ' + pkgHeadline(pkg));
+    lines.push('');
+    if (pkg.meta_description) {
+      lines.push('> ' + pkg.meta_description);
       lines.push('');
     }
+    if (Array.isArray(pkg.key_summary) && pkg.key_summary.length) {
+      lines.push('### 3줄 핵심 요약');
+      lines.push('');
+      pkg.key_summary.forEach(function (item, index) { lines.push((index + 1) + '. ' + item); });
+      lines.push('');
+    }
+    (pkg.sections || []).forEach(function (section, sectionIndex) {
+      if (sectionIndex > 0) { lines.push('---'); lines.push(''); }
+      lines.push('## ' + section.heading);
+      lines.push('');
+      (section.paragraphs || []).forEach(function (paragraph) { lines.push(paragraph); lines.push(''); });
+      if (section.table && Array.isArray(section.table.rows)) {
+        lines.push('| ' + section.table.columns.join(' | ') + ' |');
+        lines.push('| ' + section.table.columns.map(function () { return '---'; }).join(' | ') + ' |');
+        section.table.rows.forEach(function (row) {
+          lines.push('| ' + [row.name, row.spec, row.price, row.note, '{{' + row.variable + '}}'].map(function (cell) {
+            return String(cell == null ? '' : cell).replace(/\|/g, '\\|');
+          }).join(' | ') + ' |');
+        });
+        lines.push('');
+      }
+      var image = (pkg.image_plan || []).find(function (item) { return item.after === section.heading; });
+      if (image) {
+        lines.push(image.src ? '![' + image.alt + '](' + image.src + ')' : '![' + image.alt + '](이미지 경로를 입력하세요)');
+        lines.push('');
+        lines.push('*' + image.caption + '*');
+        lines.push('');
+      }
+    });
+    lines.push('---');
+    lines.push('');
     lines.push((pkg.hashtags || []).join(' '));
     return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
@@ -407,19 +791,46 @@
     });
   }
 
+  function ctaMarkup(cta, variant) {
+    if (cta.active) {
+      return '<a class="naver-cta-button' + (variant ? ' ' + variant : '') + '" data-cta-variable="' + escapeHtml(cta.variable) + '" href="' + escapeHtml(cta.url) + '" target="_blank" rel="sponsored nofollow noopener" style="' + CTA_STYLE + '">👉 ' + escapeHtml(cta.label) + '</a>';
+    }
+    return '<span class="naver-cta-compare' + (variant ? ' ' + variant : '') + '" data-cta-variable="' + escapeHtml(cta.variable) + '" data-cta-state="compare_only">' + escapeHtml(COMPARE_ONLY_LABEL) + ' · ' + escapeHtml(cta.product) + '</span>';
+  }
+
   function toHtml(pkg) {
     var html = [];
     var affiliate = pkg.affiliate || normalizeAffiliate(null);
+    var disclosures = pkgDisclosures(pkg, affiliate);
+    var ctas = pkgCtas(pkg);
     html.push('<article class="naver-blog-post">');
-    html.push('  <h1>' + escapeHtml(pkg.titles[0] ? pkg.titles[0].text : pkg.topic) + '</h1>');
-    if (affiliate.disclosure) html.push('  <p class="affiliate-disclosure" data-placement="top">' + escapeHtml(affiliate.disclosure) + '</p>');
+    html.push('  <h1>' + escapeHtml(pkgHeadline(pkg)) + '</h1>');
+    disclosures.forEach(function (disclosure) {
+      html.push('  <p class="affiliate-disclosure" data-placement="top">' + escapeHtml(disclosure) + '</p>');
+    });
     if (pkg.meta_description) html.push('  <p class="summary">' + escapeHtml(pkg.meta_description) + '</p>');
-    (pkg.sections || []).forEach(function (section) {
+    if (Array.isArray(pkg.key_summary) && pkg.key_summary.length) {
+      html.push('  <div class="naver-key-summary" data-key-summary><b>3줄 핵심 요약</b><ol>' +
+        pkg.key_summary.map(function (item) { return '<li>' + replaceLinkTokens(escapeHtml(item), ctas.map, 'html') + '</li>'; }).join('') + '</ol></div>');
+    }
+    (pkg.sections || []).forEach(function (section, sectionIndex) {
+      if (sectionIndex > 0) html.push('  <hr class="naver-divider">');
       html.push('  <section>');
       html.push('    <h2>' + escapeHtml(section.heading) + '</h2>');
       (section.paragraphs || []).forEach(function (paragraph) {
-        html.push('    <p>' + escapeHtml(paragraph) + '</p>');
+        html.push('    <p>' + replaceLinkTokens(escapeHtml(paragraph), ctas.map, 'html') + '</p>');
       });
+      if (section.table && Array.isArray(section.table.rows)) {
+        html.push('    <div class="naver-table-wrap" data-comparison-table><table class="naver-compare-table">');
+        html.push('      <caption>' + escapeHtml(section.table.caption || '') + '</caption>');
+        html.push('      <thead><tr>' + section.table.columns.map(function (column) { return '<th>' + escapeHtml(column) + '</th>'; }).join('') + '</tr></thead>');
+        html.push('      <tbody>' + section.table.rows.map(function (row) {
+          var cta = ctas.map[row.variable];
+          var ctaCell = cta ? '<td>' + ctaMarkup(cta, 'is-compact') + '</td>' : '';
+          return '<tr><td>' + escapeHtml(row.name) + '</td><td>' + escapeHtml(row.spec) + '</td><td>' + escapeHtml(row.price) + '</td><td>' + escapeHtml(row.note) + '</td>' + ctaCell + '</tr>';
+        }).join('') + '</tbody>');
+        html.push('    </table></div>');
+      }
       var image = (pkg.image_plan || []).find(function (item) { return item.after === section.heading; });
       if (image) {
         html.push('    <figure>');
@@ -429,10 +840,18 @@
       }
       html.push('  </section>');
     });
+    if (ctas.list.length) {
+      html.push('  <section class="naver-cta-section" data-cta-section>');
+      html.push('    <h2>제품별 최저가 · 비교 링크</h2>');
+      ctas.list.forEach(function (cta) { html.push('    ' + ctaMarkup(cta)); });
+      html.push('  </section>');
+    }
     if (affiliate.url) {
       html.push('  <p class="affiliate-link">제휴 링크: <a href="' + escapeHtml(affiliate.url) + '" rel="sponsored nofollow noopener" target="_blank">' + escapeHtml(affiliate.label) + ' 제휴 링크</a></p>');
     }
-    if (affiliate.disclosure) html.push('  <p class="affiliate-disclosure" data-placement="bottom">' + escapeHtml(affiliate.disclosure) + '</p>');
+    disclosures.forEach(function (disclosure) {
+      html.push('  <p class="affiliate-disclosure" data-placement="bottom">' + escapeHtml(disclosure) + '</p>');
+    });
     html.push('  <p class="hashtags">' + (pkg.hashtags || []).map(escapeHtml).join(' ') + '</p>');
     html.push('</article>');
     return html.join('\n') + '\n';
@@ -441,15 +860,34 @@
   function toPlainText(pkg) {
     var blocks = [];
     var affiliate = pkg.affiliate || normalizeAffiliate(null);
-    blocks.push(pkg.titles[0] ? pkg.titles[0].text : pkg.topic);
-    if (affiliate.disclosure) blocks.push(affiliate.disclosure);
+    var disclosures = pkgDisclosures(pkg, affiliate);
+    var ctas = pkgCtas(pkg);
+    blocks.push(pkgHeadline(pkg));
+    disclosures.forEach(function (disclosure) { blocks.push(disclosure); });
     if (pkg.meta_description) blocks.push(pkg.meta_description);
+    if (Array.isArray(pkg.key_summary) && pkg.key_summary.length) {
+      blocks.push('3줄 핵심 요약');
+      pkg.key_summary.forEach(function (item, index) { blocks.push((index + 1) + '. ' + replaceLinkTokens(item, ctas.map, 'text')); });
+    }
     (pkg.sections || []).forEach(function (section) {
       blocks.push(section.heading);
-      (section.paragraphs || []).forEach(function (paragraph) { blocks.push(paragraph); });
+      (section.paragraphs || []).forEach(function (paragraph) { blocks.push(replaceLinkTokens(paragraph, ctas.map, 'text')); });
+      if (section.table && Array.isArray(section.table.rows)) {
+        blocks.push(section.table.columns.join(' | '));
+        section.table.rows.forEach(function (row) {
+          var cta = ctas.map[row.variable];
+          blocks.push([row.name, row.spec, row.price, row.note].join(' | ') + (cta ? ' | ' + (cta.active ? '👉 ' + cta.label + ': ' + cta.url : COMPARE_ONLY_LABEL) : ''));
+        });
+      }
     });
+    if (ctas.list.length) {
+      blocks.push('제품별 최저가 · 비교 링크');
+      ctas.list.forEach(function (cta) {
+        blocks.push(cta.active ? '👉 ' + cta.label + ': ' + cta.url : cta.product + ' · ' + COMPARE_ONLY_LABEL);
+      });
+    }
     if (affiliate.url) blocks.push('제휴 링크: ' + affiliate.url);
-    if (affiliate.disclosure) blocks.push(affiliate.disclosure);
+    disclosures.forEach(function (disclosure) { blocks.push(disclosure); });
     blocks.push((pkg.hashtags || []).join(' '));
     return blocks.filter(Boolean).join('\n\n') + '\n';
   }
@@ -461,11 +899,17 @@
     AFFILIATE_PLATFORMS: AFFILIATE_PLATFORMS,
     AFFILIATE_PLATFORM_ORDER: AFFILIATE_PLATFORM_ORDER.slice(),
     DEFAULT_CUSTOM_DISCLOSURE: DEFAULT_CUSTOM_DISCLOSURE,
+    COMPARE_ONLY_LABEL: COMPARE_ONLY_LABEL,
+    TONE_LABELS: TONE_LABELS,
+    extractLinkVariables: extractLinkVariables,
+    nextLinkVariable: nextLinkVariable,
+    normalizeLinks: normalizeLinks,
     validateAffiliateUrl: validateAffiliateUrl,
     normalizeAffiliate: normalizeAffiliate,
     disclosureFor: disclosureFor,
     build: build,
     toMarkdown: toMarkdown,
+    toTemplateMarkdown: toTemplateMarkdown,
     toHtml: toHtml,
     toPlainText: toPlainText
   };

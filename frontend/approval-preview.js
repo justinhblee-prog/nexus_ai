@@ -64,6 +64,21 @@
     approved_local: '승인 (로컬 보관)'
   };
 
+  /* Affiliate link variables ({{LINK_1}}, {{LINK_2}}, ...) and platform-based
+     Fair Trade Commission disclosure. These mirror frontend/naver-blog-package.js
+     so the approval preview can resolve the same variables after a draft was
+     stored as markdown. */
+  var AFFILIATE_PLATFORMS = {
+    none: { label: '제휴 없음', disclosure: '' },
+    coupang: { label: '쿠팡 파트너스', disclosure: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.' },
+    musinsa: { label: '무신사 큐레이터', disclosure: '이 포스팅은 무신사 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.' },
+    custom: { label: '직접 입력', disclosure: '' }
+  };
+  var AFFILIATE_PLATFORM_ORDER = ['none', 'coupang', 'musinsa', 'custom'];
+  var DEFAULT_CUSTOM_DISCLOSURE = '이 포스팅은 제휴 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+  var COMPARE_ONLY_LABEL = '비교 참고용';
+  var LINK_VARIABLE_PATTERN = /\{\{\s*LINK_([A-Za-z0-9_]+)\s*\}\}/g;
+
   function clean(value) {
     return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
   }
@@ -348,6 +363,98 @@
     return safeUrl(raw);
   }
 
+  function normalizeVariableName(value) {
+    var text = clean(value).replace(/[{}]/g, '').toUpperCase();
+    if (!text) return '';
+    var match = /^(?:LINK_)?([A-Z0-9_]+)$/.exec(text);
+    return match ? 'LINK_' + match[1] : '';
+  }
+
+  function extractLinkVariablesOf(text) {
+    var names = [];
+    var source = String(text == null ? '' : text);
+    var match;
+    LINK_VARIABLE_PATTERN.lastIndex = 0;
+    while ((match = LINK_VARIABLE_PATTERN.exec(source)) !== null) {
+      var name = 'LINK_' + match[1];
+      if (names.indexOf(name) < 0) names.push(name);
+    }
+    return names;
+  }
+
+  function platformDisclosure(platform, customDisclosure) {
+    var key = clean(platform).toLowerCase();
+    if (global.NEXUS_NAVER_BLOG && typeof global.NEXUS_NAVER_BLOG.disclosureFor === 'function') {
+      return global.NEXUS_NAVER_BLOG.disclosureFor(key, clean(customDisclosure));
+    }
+    if (key === 'custom') return clean(customDisclosure) || DEFAULT_CUSTOM_DISCLOSURE;
+    var preset = AFFILIATE_PLATFORMS[key] || AFFILIATE_PLATFORMS.none;
+    return preset.disclosure || '';
+  }
+
+  function platformLabelOf(platform) {
+    var key = clean(platform).toLowerCase();
+    return (AFFILIATE_PLATFORMS[key] || { label: '제휴 없음' }).label;
+  }
+
+  function scheduleValueLocal(value) {
+    var raw = clean(value);
+    if (!raw) return '';
+    var date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return '';
+    var local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+  }
+
+  function formatScheduleLabel(value) {
+    var raw = clean(value);
+    if (!raw) return '';
+    var date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return raw;
+    try {
+      return date.toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    } catch (_) {
+      return raw;
+    }
+  }
+
+  function normalizeLinkEntries(input) {
+    var source = input || {};
+    var entries = {};
+    function add(rawKey, rawValue) {
+      var name = normalizeVariableName(rawKey);
+      if (!name) return;
+      var value = rawValue && typeof rawValue === 'object' ? rawValue : { url: rawValue };
+      var url = safeUrl(value.url);
+      var platform = clean(value.platform).toLowerCase();
+      if (!AFFILIATE_PLATFORMS[platform]) platform = '';
+      var previous = entries[name] || {};
+      entries[name] = {
+        variable: name,
+        url: url || previous.url || '',
+        platform: platform || previous.platform || '',
+        label: clean(value.label || value.product || value.name) || previous.label || ''
+      };
+    }
+    (Array.isArray(source.products) ? source.products : []).forEach(function (product, index) {
+      if (!product || typeof product !== 'object') return;
+      add(product.link_var || product.variable || ('LINK_' + (index + 1)), {
+        url: product.url, platform: product.platform, label: product.name || product.product || product.title
+      });
+    });
+    (Array.isArray(source.variables) ? source.variables : []).forEach(function (item, index) {
+      if (!item || typeof item !== 'object') return;
+      add(item.variable || item.name || item.link_var || ('LINK_' + (index + 1)), item);
+    });
+    var links = source.links;
+    if (Array.isArray(links)) {
+      links.forEach(function (item) { if (item && typeof item === 'object') add(item.variable || item.name, item); });
+    } else if (links && typeof links === 'object') {
+      Object.keys(links).forEach(function (key) { add(key, links[key]); });
+    }
+    return entries;
+  }
+
   function normalizeAffiliate(input, markdown, bodyLines) {
     var source = input || {};
     var url = safeUrl(source.url);
@@ -371,7 +478,134 @@
     }
     if (url && !label) label = /coupang/i.test(url) ? '쿠팡 파트너스' : '제휴 링크';
     if (disclosure) active = true;
-    return { active: active, label: label || '제휴', url: url || '', disclosure: disclosure || '' };
+    var platform = clean(source.platform).toLowerCase();
+    if (!AFFILIATE_PLATFORMS[platform]) platform = '';
+    if (platform && !disclosure) {
+      disclosure = platform === 'none' ? '' : platformDisclosure(platform, source.custom_disclosure);
+    }
+    if (platform === 'none') {
+      disclosure = '';
+      active = Boolean(url);
+    }
+    return { active: active, label: label || '제휴', url: url || '', disclosure: disclosure || '', platform: platform };
+  }
+
+  /* Resolve every {{LINK_n}} variable from links/products/variables plus the
+     tokens present in the body. A valid http(s) URL activates the CTA; an
+     empty/invalid link renders as a non-clickable "비교 참고용" note instead
+     of a broken anchor. */
+  function resolveBlogCtas(data, markdown, bodyLines) {
+    var source = data || {};
+    var affiliateInput = source.affiliate || {};
+    var combined = [];
+    function merge(into, from) { Object.keys(from || {}).forEach(function (key) { if (!into[key]) into[key] = from[key]; else { into[key] = { variable: key, url: into[key].url || from[key].url, platform: into[key].platform || from[key].platform, label: into[key].label || from[key].label }; } }); }
+    merge(combined, normalizeLinkEntries({ products: source.products, variables: source.variables, links: source.links }));
+    merge(combined, normalizeLinkEntries({ products: source.products, variables: source.variables, links: affiliateInput.links }));
+    var text = [String(markdown || '')].concat(Array.isArray(bodyLines) ? bodyLines : []).join('\n');
+    var order = extractLinkVariablesOf(text);
+    Object.keys(combined).forEach(function (key) { if (order.indexOf(key) < 0) order.push(key); });
+    var globalPlatform = clean(affiliateInput.platform).toLowerCase();
+    if (!AFFILIATE_PLATFORMS[globalPlatform]) globalPlatform = '';
+    if (!order.length && (source.affiliate && source.affiliate.url || affiliateInput.links)) {
+      // No explicit tokens: keep the classic single affiliate link out of this list.
+    }
+    return order.map(function (variable) {
+      var entry = combined[variable] || { variable: variable, url: '', platform: '', label: '' };
+      var url = entry.url;
+      var platform = entry.platform || globalPlatform || (url ? (/coupang/i.test(url) ? 'coupang' : 'custom') : 'none');
+      if (platform === 'none') url = '';
+      var active = Boolean(url) && platform !== 'none';
+      var licenseLabel = platform === 'custom' ? (affiliateInput.custom_label || AFFILIATE_PLATFORMS.custom.label) : (AFFILIATE_PLATFORMS[platform] ? AFFILIATE_PLATFORMS[platform].label : AFFILIATE_PLATFORMS.none.label);
+      var productName = entry.label || clean(source.topic) || variable.replace(/^LINK_/, '제품 ');
+      return {
+        variable: variable,
+        product: productName,
+        platform: platform,
+        platform_label: licenseLabel,
+        url: active ? url : '',
+        active: active,
+        label: active ? productName + ' 최저가 확인' : COMPARE_ONLY_LABEL + ' · ' + productName,
+        disclosure: platformDisclosure(platform, affiliateInput.custom_disclosure)
+      };
+    });
+  }
+
+  function ctaEntryMarkup(cta, compact) {
+    if (cta.active) {
+      return '<a class="ap-cta-button' + (compact ? ' is-compact' : '') + '" data-ap-cta-variable="' + esc(cta.variable) + '" href="' + esc(cta.url) + '" target="_blank" rel="sponsored nofollow noopener noreferrer">👉 ' + esc(cta.label) + '</a>';
+    }
+    return '<span class="ap-cta-compare' + (compact ? ' is-compact' : '') + '" data-ap-cta-variable="' + esc(cta.variable) + '" data-ap-cta-state="compare-only">' + esc(COMPARE_ONLY_LABEL) + ' · ' + esc(cta.product) + '</span>';
+  }
+
+  function resolveCtaTokens(html, ctas) {
+    var map = {};
+    (ctas || []).forEach(function (cta) { map[cta.variable] = cta; });
+    return String(html || '').replace(/\{\{\s*LINK_([A-Za-z0-9_]+)\s*\}\}/g, function (_match, number) {
+      var variable = 'LINK_' + number;
+      var cta = map[variable] || { variable: variable, product: variable.replace(/^LINK_/, '제품 '), active: false, url: '' };
+      return ctaEntryMarkup(cta, true);
+    });
+  }
+
+  function renderAffiliateEditor(input) {
+    var source = input || {};
+    var affiliateInput = source.affiliate || {};
+    var markdown = String(source.markdown || '');
+    var bodyLines = Array.isArray(source.body_lines) ? source.body_lines.join('\n') : '';
+    var skipTokens = Boolean(source.skip_text_scan);
+    var ctas = resolveBlogCtas(source, markdown, bodyLines);
+    var existing = {};
+    ctas.forEach(function (cta) { existing[cta.variable] = cta; });
+    if (!skipTokens) {
+      extractLinkVariablesOf([markdown, bodyLines, String(source.script || '')].join('\n')).forEach(function (variable) {
+        if (!existing[variable]) existing[variable] = { variable: variable, product: variable.replace(/^LINK_/, '제품 '), platform: '', url: '', active: false };
+      });
+    }
+    var variables = Object.keys(existing).sort(function (a, b) {
+      return Number(a.replace(/^LINK_/i, '')) - Number(b.replace(/^LINK_/i, '')) || a.localeCompare(b);
+    });
+    var platform = clean(affiliateInput.platform || source.platform).toLowerCase();
+    if (!AFFILIATE_PLATFORMS[platform]) platform = 'none';
+    var schedule = clean(source.scheduled_at || source.schedule_at);
+    var disclosure = platform === 'none'
+      ? (ctas.find(function (cta) { return cta.active && cta.disclosure; }) || {}).disclosure || ''
+      : platformDisclosure(platform, affiliateInput.custom_disclosure);
+    var options = AFFILIATE_PLATFORM_ORDER.map(function (key) {
+      return '<option value="' + esc(key) + '"' + (key === platform ? ' selected' : '') + '>' + esc(AFFILIATE_PLATFORMS[key].label) + '</option>';
+    }).join('');
+    var rowsHtml = variables.length ? variables.map(function (variable) {
+      var cta = existing[variable];
+      var varPlatform = cta.platform || '';
+      var varOptions = ['<option value=""' + (!varPlatform ? ' selected' : '') + '>전역 설정 따르기</option>'].concat(AFFILIATE_PLATFORM_ORDER.map(function (key) {
+        return '<option value="' + esc(key) + '"' + (key === varPlatform ? ' selected' : '') + '>' + esc(AFFILIATE_PLATFORMS[key].label) + '</option>';
+      })).join('');
+      return '<div class="ap-editor-var" data-ap-affiliate-var="' + esc(variable) + '">' +
+        '<b data-ap-var-token>{{' + esc(variable) + '}}</b>' +
+        '<label>상품명<input type="text" data-ap-var-label maxlength="80" value="' + esc(cta.label && cta.active ? cta.product : cta.product) + '" placeholder="상품명"></label>' +
+        '<label>제휴 링크 URL<input type="url" data-ap-var-url maxlength="2048" value="' + esc(cta.url || (aggregateUrl(source, variable))) + '" placeholder="https://... (비우면 비교 참고용)"></label>' +
+        '<label>플랫폼<select data-ap-var-platform>' + varOptions + '</select></label>' +
+        '<span class="ap-var-state" data-ap-var-state data-cta-state="' + (cta.active ? 'active' : 'compare_only') + '">' + (cta.active ? 'CTA 활성' : esc(COMPARE_ONLY_LABEL)) + '</span>' +
+        '</div>';
+    }).join('') : '<p class="ap-note" data-ap-editor-empty>본문에 {{LINK_1}}처럼 제휴 링크 변수를 쓰면 상품별 입력칸이 만들어집니다. 비어 있는 링크는 자동으로 “비교 참고용”으로 표시됩니다.</p>';
+    var customField = '<label class="ap-editor-custom"' + (platform === 'custom' ? '' : ' hidden') + '>직접 입력 고지 문구<input type="text" data-ap-editor-custom maxlength="200" value="' + esc(clean(affiliateInput.custom_disclosure) || DEFAULT_CUSTOM_DISCLOSURE) + '"></label>';
+    return '<section class="ap-affiliate-editor" data-ap-affiliate-editor data-ap-editor-post="' + esc(source.post_id || '') + '">' +
+      '<div class="ap-editor-head"><b>제휴 링크 변수 · 플랫폼 · 예약 발행</b><span class="ap-note">URL이 입력된 상품만 CTA 버튼이 활성화되고, 빈 링크는 “비교 참고용”으로 처리됩니다.</span></div>' +
+      '<div class="ap-editor-grid">' +
+        '<label>제휴 플랫폼<select data-ap-editor-platform>' + options + '</select></label>' +
+        customField +
+        '<label>예약 발행 시간<input type="datetime-local" data-ap-editor-schedule value="' + esc(scheduleValueLocal(schedule)) + '"></label>' +
+      '</div>' +
+      '<div class="ap-editor-vars" data-ap-editor-vars>' + rowsHtml + '</div>' +
+      '<div class="ap-editor-disclosure" data-ap-editor-disclosure><b>공정위 대가성 고지</b><span>' + esc(disclosure || '제휴 플랫폼을 선택하면 고지 문구가 자동으로 바뀝니다.') + '</span></div>' +
+    '</section>';
+  }
+
+  function aggregateUrl(source, variable) {
+    var affiliateInput = source.affiliate || {};
+    var links = affiliateInput.links || source.links || {};
+    var entry = Array.isArray(links) ? links.find(function (item) { return normalizeVariableName(item && (item.variable || item.name)) === variable; }) : links[variable];
+    if (!entry) return '';
+    return safeUrl(entry && typeof entry === 'object' ? entry.url : entry);
   }
 
   function normalizeImages(images) {
@@ -396,6 +630,14 @@
     var images = normalizeImages(data.images);
     var tags = (Array.isArray(data.tags) ? data.tags : []).map(normalizeTag).filter(Boolean);
     var affiliate = normalizeAffiliate(data.affiliate, markdown, bodyLines);
+    var ctas = resolveBlogCtas(data, markdown, bodyLines);
+    if (!affiliate.disclosure && (!affiliate.platform || affiliate.platform !== 'none')) {
+      var activeDisclosure = ctas.find(function (cta) { return cta.active && cta.disclosure; });
+      if (activeDisclosure) affiliate.disclosure = activeDisclosure.disclosure;
+    }
+    bodyHtml = resolveCtaTokens(bodyHtml, ctas);
+    var scheduledAt = clean(data.scheduled_at || data.schedule_at);
+    var scheduleLabel = formatScheduleLabel(scheduledAt);
     var meta = [data.post_id ? 'ID ' + clean(data.post_id) : '', formatDate(data.updated_at || data.created_at)].filter(Boolean).join(' · ');
 
     var html = [];
@@ -403,6 +645,7 @@
     html.push('  <div class="ap-preview-toolbar">');
     html.push('    <span class="ap-channel-badge">' + esc(channel) + '</span>');
     html.push('    <span class="ap-pill amber" data-ap-blog-status>' + esc(status) + '</span>');
+    if (scheduleLabel) html.push('    <span class="ap-pill" data-ap-schedule>예약 발행 · ' + esc(scheduleLabel) + '</span>');
     html.push('    <span class="ap-preview-note">외부 발행 전 최종 작성물 · 사람이 승인해야 발행 대기로 넘어갑니다.</span>');
     html.push('  </div>');
     html.push('  <article class="ap-blog-sheet">');
@@ -422,8 +665,8 @@
     } else {
       html.push('    <p class="ap-note" data-ap-blog-images-empty>첨부 이미지 없음</p>');
     }
-    html.push('    <div class="ap-affiliate" data-ap-affiliate data-ap-affiliate-active="' + (affiliate.active ? 'true' : 'false') + '">');
-    html.push('      <b>제휴 · 쿠팡 링크</b>');
+    html.push('    <div class="ap-affiliate" data-ap-affiliate data-ap-affiliate-active="' + (affiliate.active ? 'true' : 'false') + '" data-ap-affiliate-platform="' + esc(affiliate.platform || '') + '">');
+    html.push('      <b>제휴 · ' + esc(affiliate.platform && affiliate.platform !== 'none' ? platformLabelOf(affiliate.platform) : '쿠팡 링크') + '</b>');
     if (affiliate.url) {
       html.push('      <a class="ap-affiliate-link" href="' + esc(affiliate.url) + '" target="_blank" rel="sponsored nofollow noopener noreferrer">' + esc(affiliate.label) + ' · ' + esc(affiliate.url) + '</a>');
     } else if (affiliate.active) {
@@ -432,6 +675,14 @@
       html.push('      <span class="ap-note" data-ap-affiliate-empty>제휴·쿠팡 링크 없음</span>');
     }
     html.push('    </div>');
+    if (ctas.length) {
+      html.push('    <div class="ap-cta-list" data-ap-cta-list>');
+      html.push('      <b>제품별 제휴 CTA</b>');
+      ctas.forEach(function (cta) {
+        html.push('      <div class="ap-cta-row" data-ap-cta-row data-ap-cta-variable="' + esc(cta.variable) + '" data-cta-state="' + (cta.active ? 'active' : 'compare_only') + '"><span class="ap-cta-token">{{' + esc(cta.variable) + '}}</span>' + ctaEntryMarkup(cta) + '</div>');
+      });
+      html.push('    </div>');
+    }
     if (affiliate.disclosure) {
       html.push('    <p class="ap-affiliate-disclosure" data-ap-affiliate-disclosure data-placement="bottom">' + esc(affiliate.disclosure) + '</p>');
     }
@@ -648,6 +899,12 @@
     isAwaitingApprovalBlogStatus: isAwaitingApprovalBlogStatus,
     safeUrl: safeUrl,
     looksLikeUrl: looksLikeUrl,
+    AFFILIATE_PLATFORMS: AFFILIATE_PLATFORMS,
+    AFFILIATE_PLATFORM_ORDER: AFFILIATE_PLATFORM_ORDER.slice(),
+    COMPARE_ONLY_LABEL: COMPARE_ONLY_LABEL,
+    extractLinkVariables: extractLinkVariablesOf,
+    platformDisclosure: platformDisclosure,
+    renderAffiliateEditor: renderAffiliateEditor,
     renderInline: renderInline,
     renderMarkdown: renderMarkdown,
     renderBlogPreview: renderBlogPreview,

@@ -267,6 +267,132 @@ def _contains_news_term(text: str) -> str | None:
     return None
 
 
+# Monetisation-opportunity signals layered on top of the vertical taxonomy.
+# "수익형(블로그 제휴 / 쇼츠 바이럴)" separates purchase-intent and short-form
+# viral topics from plain news/sports headlines so the dashboard can surface
+# opportunity cards and hand them straight to production.
+OPPORTUNITY_BADGES: tuple[dict[str, str], ...] = (
+    {"key": "affiliate", "emoji": "💰", "label": "제휴 적합", "format": "blog_affiliate", "format_label": "블로그 제휴"},
+    {"key": "shorts", "emoji": "🎬", "label": "쇼츠 적합", "format": "shorts_viral", "format_label": "쇼츠 바이럴"},
+)
+OPPORTUNITY_FORMAT_LABELS: dict[str, str] = {
+    "both": "블로그 제휴 + 쇼츠 바이럴",
+    "blog_affiliate": "블로그 제휴",
+    "shorts_viral": "쇼츠 바이럴",
+    "none": "",
+}
+_AFFILIATE_INTENT_TERMS: tuple[str, ...] = (
+    # Korean — purchase intent and product categories
+    "추천", "비교", "후기", "가성비", "최저가", "할인", "특가", "순위", "베스트", "리뷰", "언박싱", "쇼핑",
+    "가격", "스펙", "구매", "신상", "코디", "스타일링", "하울", "착용", "실사용", "장단점", "꿀템", "필수템",
+    "패션", "뷰티", "화장품", "스킨케어", "메이크업", "향수", "립스틱", "쿠션팩트", "패딩", "경량패딩", "코트",
+    "니트", "가디건", "비니", "스니커즈", "운동화", "가방", "부츠", "목도리", "장갑", "가전", "가습기",
+    "공기청정기", "제습기", "청소기", "로봇청소기", "에어프라이어", "커피머신", "무드등", "조명", "인테리어",
+    "가구", "침구", "이불", "매트리스", "노트북", "스마트폰", "스마트워치", "이어폰", "헤드폰", "모니터",
+    "키보드", "마우스", "아이폰", "갤럭시", "안경", "스마트글래스", "드론", "스피커", "태블릿",
+    # English
+    "review", "best", "deal", "deals", "sale", "price", "comparison", "vs", "unboxing", "outfit", "ootd",
+    "skincare", "fashion", "beauty", "gadget", "gadgets", "shopping", "buying guide", "haul", "styling",
+    "recommendation", "recommended", "top picks", "coupon", "discount", "worth it",
+    # Japanese / Chinese
+    "おすすめ", "比較", "レビュー", "口コミ", "コーデ", "ファッション", "美容", "家電", "推荐", "测评", "对比",
+    "穿搭", "好物",
+)
+_SHORTS_VIRAL_TERMS: tuple[str, ...] = (
+    # Korean — immediate short-form hooks / satisfying / viral formats
+    "챌린지", "밈", "반전", "핫플", "꿀팁", "레시피", "먹방", "브이로그", "루틴", "리액션", "asmr", "몰카",
+    "코미디", "웃긴", "예능", "아이돌", "댄스", "커버곡", "영화", "드라마", "애니", "게임", "게임플레이",
+    "동물", "강아지", "고양이", "반려동물", "육아", "아기", "키즈", "여행", "캠핑", "집꾸미기", "정리정돈",
+    "요리", "디저트", "홈카페", "메이크업", "헤어스타일", "네일", "운동", "홈트", "요가", "필라테스",
+    "가드닝", "쇼츠", "숏폼", "바이럴", "신기한", "놀라운", "꿀조합", "초간단", "3초", "30초", "만족", "힐링",
+    # English
+    "viral", "challenge", "meme", "memes", "funny", "prank", "dance", "recipe", "asmr", "satisfying",
+    "routine", "vlog", "tips", "hack", "hacks", "haul", "makeup", "hairstyle", "outfit", "workout",
+    "fitness", "travel", "camping", "pets", "cute", "baby", "kids", "movie", "drama", "anime", "music",
+    "song", "game", "gameplay", "unboxing", "gadget", "gadgets", "satisfying video",
+    # Japanese / Chinese
+    "チャレンジ", "レシピ", "かわいい", "挑戦", "舞蹈", "美食", "萌宠", "おすすめ",
+)
+_AFFILIATE_CATEGORY_KEYS = frozenset({"fashion_beauty", "living_appliance"})
+_SHORTS_CATEGORY_KEYS = frozenset({"fashion_beauty", "living_appliance", "ai_tech", "comedy_meme", "kids_pet"})
+
+
+def _matched_terms(text: str, terms: tuple[str, ...], limit: int = 2) -> list[str]:
+    matches: list[str] = []
+    for term in terms:
+        if _contains_term(text, term):
+            matches.append(term)
+            if len(matches) >= limit:
+                break
+    return matches
+
+
+def classify_revenue_opportunity(topic: Any, category: str = "") -> dict[str, Any]:
+    """Return monetisation-opportunity flags, badges and a one-line reason.
+
+    Plain politics/crime/disaster news is explicitly excluded (no badge).
+    Generic sports headlines carry neither purchase intent nor short-form viral
+    signals, so they stay badge-less too.  Everything else is labelled only from
+    deterministic keyword/category evidence.
+    """
+    text = str(topic or "").strip().casefold()
+    category = str(category or "").strip()
+    if not text:
+        text = category.casefold()
+    news_term = _contains_news_term(text) if text else None
+    if news_term:
+        return {
+            "affiliate_fit": False,
+            "shorts_fit": False,
+            "recommended_format": "none",
+            "recommended_format_label": "",
+            "opportunity_badges": [],
+            "opportunity_reason": "비수익 시사 뉴스 — 수익형 후보에서 제외",
+        }
+    if not category:
+        for key in REVENUE_CATEGORY_KEYS:
+            if any(_contains_term(text, term) for term in _CATEGORY_TERMS[key]):
+                category = key
+                break
+    affiliate_matches = _matched_terms(text, _AFFILIATE_INTENT_TERMS)
+    shorts_matches = _matched_terms(text, _SHORTS_VIRAL_TERMS)
+    affiliate_fit = bool(affiliate_matches) or category in _AFFILIATE_CATEGORY_KEYS
+    shorts_fit = bool(shorts_matches) or category in _SHORTS_CATEGORY_KEYS
+    category_label = REVENUE_CATEGORY_LABELS.get(category, OTHER_CATEGORY_LABEL if category == OTHER_CATEGORY_KEY else "")
+    reasons: list[str] = []
+    if affiliate_fit:
+        detail = "·".join(affiliate_matches) if affiliate_matches else category_label
+        reasons.append("구매 의도(" + detail + ") → 블로그 제휴 비교·추천에 적합")
+    if shorts_fit:
+        detail = "·".join(shorts_matches) if shorts_matches else category_label
+        reasons.append("숏폼 신호(" + detail + ") → 첫 2초 후킹 쇼츠에 적합")
+    badges = []
+    if affiliate_fit:
+        badges.append(dict(OPPORTUNITY_BADGES[0]))
+    if shorts_fit:
+        badges.append(dict(OPPORTUNITY_BADGES[1]))
+    if affiliate_fit and shorts_fit:
+        recommended = "both"
+        reason = "블로그 제휴 + 쇼츠 바이럴 모두 적합 · " + " / ".join(reasons)
+    elif affiliate_fit:
+        recommended = "blog_affiliate"
+        reason = reasons[0]
+    elif shorts_fit:
+        recommended = "shorts_viral"
+        reason = reasons[0]
+    else:
+        recommended = "none"
+        reason = "수익형 신호 약함 — 구매 의도·바이럴 요소 미감지"
+    return {
+        "affiliate_fit": affiliate_fit,
+        "shorts_fit": shorts_fit,
+        "recommended_format": recommended,
+        "recommended_format_label": OPPORTUNITY_FORMAT_LABELS.get(recommended, ""),
+        "opportunity_badges": badges,
+        "opportunity_reason": reason[:160],
+    }
+
+
 def classify_revenue_topic(topic: Any) -> dict[str, Any]:
     """Classify one trend title into the five short-form verticals or news/other."""
     text = str(topic or "").strip().casefold()
@@ -279,6 +405,7 @@ def classify_revenue_topic(topic: Any) -> dict[str, Any]:
             "revenue_excluded": True,
             "revenue_exclusion_reason": f"정치·사건·재난 등 비수익 시사 뉴스 (감지: {news_term})",
             "revenue_exclusion_term": news_term,
+            **classify_revenue_opportunity(topic, NEWS_CATEGORY_KEY),
         }
     for key in REVENUE_CATEGORY_KEYS:
         if any(_contains_term(text, term) for term in _CATEGORY_TERMS[key]):
@@ -290,6 +417,7 @@ def classify_revenue_topic(topic: Any) -> dict[str, Any]:
                 "revenue_excluded": False,
                 "revenue_exclusion_reason": None,
                 "revenue_exclusion_term": None,
+                **classify_revenue_opportunity(topic, key),
             }
     return {
         "revenue_category": OTHER_CATEGORY_KEY,
@@ -298,6 +426,7 @@ def classify_revenue_topic(topic: Any) -> dict[str, Any]:
         "revenue_excluded": False,
         "revenue_exclusion_reason": None,
         "revenue_exclusion_term": None,
+        **classify_revenue_opportunity(topic, OTHER_CATEGORY_KEY),
     }
 
 
@@ -315,8 +444,14 @@ def filter_trend_items(
     *,
     include_news: bool = False,
     revenue_category: str = "",
+    opportunity_only: bool = False,
 ) -> list[dict[str, Any]]:
-    """Annotate, then drop non-revenue news unless explicitly allowed."""
+    """Annotate, then drop non-revenue news unless explicitly allowed.
+
+    ``opportunity_only`` keeps only trends carrying a monetisation badge
+    (💰 제휴 적합 or 🎬 쇼츠 적합).  News rows never carry a badge, so the
+    opportunity filter and the default news exclusion stay consistent.
+    """
     result = []
     category = str(revenue_category or "").strip()
     for item in items or []:
@@ -326,6 +461,8 @@ def filter_trend_items(
         if not include_news and annotated.get("revenue_excluded"):
             continue
         if category and annotated.get("revenue_category") != category:
+            continue
+        if opportunity_only and not (annotated.get("affiliate_fit") or annotated.get("shorts_fit")):
             continue
         result.append(annotated)
     return result

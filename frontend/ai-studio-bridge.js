@@ -120,6 +120,58 @@
     return body;
   }
 
+  /* Studio lookbook / try-on image slot. Fashion content gets a try-on slot
+   * (model + garment image) while living/appliance content gets a product
+   * lookbook slot; the returned preset fills the AI Studio generation form so
+   * the image can be generated and attached to the blog package in one click. */
+  var LOOKBOOK_SLOTS = {
+    tryon: { key: 'tryon', label: '시착 이미지', emoji: '👗' },
+    lookbook: { key: 'lookbook', label: '화보 이미지', emoji: '📸' }
+  };
+  function buildLookbookSlot(input) {
+    var source = input || {};
+    var text = [source.topic, source.title, source.category, source.revenue_category].filter(Boolean).join(' ').toLowerCase();
+    var isFashion = source.revenue_category === 'fashion_beauty' || /(패션|뷰티|화장품|스킨케어|메이크업|코디|스타일링|하울|착용|패딩|코트|니트|가디건|원피스|스커트|청바지|팬츠|스니커즈|운동화|부츠|가방|향수|립스틱|무신사|ootd|fashion|beauty|outfit)/.test(text);
+    var isLiving = source.revenue_category === 'living_appliance' || /(가습기|공기청정기|제습기|청소기|에어프라이어|커피머신|무드등|조명|인테리어|가구|침구|이불|매트리스|주방|생활|꿀템|가전|living|appliance|interior|home gadget)/.test(text);
+    var explicitSlot = String(source.slot || '').trim().toLowerCase();
+    var slot = explicitSlot === 'tryon' || explicitSlot === 'lookbook' ? explicitSlot : (isFashion ? 'tryon' : 'lookbook');
+    var contentType = slot === 'tryon' ? 'fashion' : isLiving ? 'living' : (isFashion ? 'fashion' : 'general');
+    var category = 'auto';
+    if (slot === 'tryon') {
+      if (/원피스/.test(text)) category = 'one-pieces';
+      else if (/(패딩|코트|재킷|자켓|니트|가디건|상의|맨투맨|후드|아우터|outerwear)/.test(text)) category = 'outerwear';
+      else if (/(바지|팬츠|청바지|스커트|레깅스|하의)/.test(text)) category = 'bottoms';
+      else if (/(모자|비니|캡)/.test(text)) category = 'hat';
+      else if (/(가방|크로스백)/.test(text)) category = 'bag';
+      else if (/(셔츠|블라우스|티셔츠|tops)/.test(text)) category = 'tops';
+    }
+    var topic = String(source.topic || source.title || '콘텐츠').trim();
+    var prompt = slot === 'tryon'
+      ? topic + ' 아이템을 착용한 모델의 스튜디오 시착 화보, 자연광, 깔끔한 배경, 의류 디테일 강조'
+      : isLiving
+        ? topic + ' 제품이 잘 보이는 미니멀 생활 공간 화보, 따뜻한 자연광, 실제 사용 장면'
+        : topic + ' 주제를 설명하는 깔끔한 화보 이미지';
+    return {
+      slot: slot,
+      slot_label: LOOKBOOK_SLOTS[slot].label,
+      emoji: LOOKBOOK_SLOTS[slot].emoji,
+      content_type: contentType,
+      category: category,
+      prompt: prompt.slice(0, 500),
+      requires_model: slot === 'tryon',
+      requires_garment: slot === 'tryon',
+      reason: slot === 'tryon'
+        ? 'AI Studio 시착 이미지를 블로그 본문·썸네일에 연결'
+        : isLiving
+          ? '리빙·가전 콘텐츠 → AI Studio 화보 이미지를 비교표·본문에 연결'
+          : '일반 콘텐츠 → AI Studio 화보 이미지를 대표 이미지로 연결'
+    };
+  }
+  function slotOfAsset(asset) {
+    var slot = String(asset && asset.slot || '').trim().toLowerCase();
+    return LOOKBOOK_SLOTS[slot] ? LOOKBOOK_SLOTS[slot] : null;
+  }
+
   function describeFailure(status, detail) {
     var text = String(detail == null ? '' : detail).slice(0, 300);
     if (status === 401 || status === 403) {
@@ -245,6 +297,7 @@
     LOCAL_BASE_URL: LOCAL_BASE_URL,
     DEFAULT_BASE_URL: DEFAULT_BASE_URL,
     RECOMMENDED_BASE_URLS: RECOMMENDED_BASE_URLS.slice(),
+    LOOKBOOK_SLOTS: LOOKBOOK_SLOTS,
     HEALTH_PATHS: HEALTH_PATHS.slice(),
     CATEGORIES: CATEGORIES.slice(),
     MODES: MODES.slice(),
@@ -257,6 +310,8 @@
     workspaceListUrl: workspaceListUrl,
     isHttpUrl: isHttpUrl,
     buildGenerationJob: buildGenerationJob,
+    buildLookbookSlot: buildLookbookSlot,
+    slotOfAsset: slotOfAsset,
     describeFailure: describeFailure,
     readConfig: readConfig,
     writeConfig: writeConfig,

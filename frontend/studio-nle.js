@@ -89,6 +89,128 @@
     }).filter((scene) => scene.label || scene.note);
   }
 
+  /* ------------------------------------------------------ shorts kit ------
+     실전 숏폼 제작 보조: 첫 2초 후킹 문장 + 장면별 대본·자막 세트.
+     후킹만 교체(hookIndex 순환)하거나 톤을 바꾸면 같은 소재에서 새 세트를
+     결정론적으로 만든다. AI 초안(타임라인)의 기본 동작은 건드리지 않는다. */
+  const SHORTS_TONES = {
+    hooking: "후킹 강조",
+    review: "담백 리뷰",
+    friendly: "친근한 말투",
+    info: "정보형 정리"
+  };
+  function normalizeShortsTone(tone) {
+    const key = String(tone || "").trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(SHORTS_TONES, key) ? key : "hooking";
+  }
+  function shortsTopicOf(input = {}) {
+    const trendTopic = input.trend && (input.trend.topic || input.trend.title);
+    return String(input.topic || (trendTopic || "") || input.title || "이 주제").trim().slice(0, 40) || "이 주제";
+  }
+  function shortsHookVariants(input = {}) {
+    const topic = shortsTopicOf(input);
+    const tone = normalizeShortsTone(input.tone);
+    const firstSentence = splitSentences(input.script)[0] || "";
+    const templates = {
+      hooking: [
+        `${topic}, 아직도 모르면 손해입니다!`,
+        `${topic} 3초 만에 끝내는 방법`,
+        `지금 ${topic}, 안 보면 후회합니다`,
+        `${topic} 이거 하나만 확인하세요`
+      ],
+      review: [
+        `${topic}, 솔직하게 정리해 봤습니다`,
+        `${topic} 써보고 느낀 3가지`,
+        `${topic} 고르기 전 꼭 보세요`,
+        `${topic} 실제 사용 후기입니다`
+      ],
+      friendly: [
+        `${topic}, 같이 한번 볼까요?`,
+        `${topic} 이게 진짜 핵심이에요`,
+        `${topic}, 오늘 딱 하나만 기억하세요`,
+        `${topic} 해보고 깜짝 놀랐어요`
+      ],
+      info: [
+        `${topic}, 30초 핵심 정리`,
+        `${topic} 꼭 알아야 할 3가지`,
+        `${topic} 한눈에 비교 정리`,
+        `${topic} 핵심만 빠르게`
+      ]
+    };
+    const candidates = (templates[tone] || templates.hooking).slice();
+    if (tone === "hooking" && firstSentence && [...firstSentence].length <= 34) candidates.unshift(firstSentence);
+    return [...new Set(candidates.map((line) => String(line).trim()).filter(Boolean))].slice(0, 5);
+  }
+  function shortsCaptionOf(text) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) return "";
+    const chars = [...clean];
+    if (chars.length <= 22) return clean;
+    return chars.slice(0, 21).join("").trim() + "…";
+  }
+  function buildShortsKit(input = {}) {
+    const topic = shortsTopicOf(input);
+    const tone = normalizeShortsTone(input.tone);
+    const hookIndex = Math.max(0, Math.floor(Number(input.hookIndex) || 0));
+    const hooks = shortsHookVariants(input);
+    const hook = hooks[hookIndex % Math.max(1, hooks.length)] || `${topic}, 3초 핵심 정리`;
+    const durationMs = clamp(Math.round((Number(input.durationMs) || 30000) / 100) * 100, 5000, 60000);
+    /* A short first sentence is the user's own hook source: it is kept out of
+       the body scenes for every hook variant so "후킹만 교체" leaves the
+       scene scripts/captions untouched. */
+    const rawSentences = splitSentences(input.script);
+    const firstSentenceIsHook = tone === "hooking" && Boolean(rawSentences.length && [...rawSentences[0]].length <= 34);
+    const sentences = (firstSentenceIsHook ? rawSentences.slice(1) : rawSentences).filter((line) => line !== hook);
+    const sceneDefs = splitScenes(input.scenes);
+    const fallbackLabels = ["핵심", "근거", "사례", "마무리"];
+    let labels = sceneDefs.map((scene) => scene.label).filter(Boolean);
+    if (!labels.length) {
+      const chain = sentences.length ? sentences : ["핵심 내용을 정리합니다.", "근거를 확인합니다.", "마무리합니다."];
+      const sceneCount = clamp(Math.ceil(chain.length / 2), 3, 4);
+      labels = Array.from({ length: sceneCount }, (_, index) => fallbackLabels[index] || `장면 ${index + 1}`);
+    }
+    labels = labels.slice(0, 6);
+    const bodySentences = sentences.length ? sentences : [input.script || "", "핵심 내용을 정리합니다.", "마무리합니다."].filter(Boolean);
+    const perScene = Math.max(1, Math.ceil(bodySentences.length / labels.length));
+    const hookDuration = Math.min(2000, Math.round(durationMs * 0.15 / 100) * 100);
+    const restDuration = Math.max(1000, durationMs - hookDuration);
+    const eachScene = Math.max(600, Math.floor(restDuration / labels.length / 100) * 100);
+    const scenes = [{
+      index: 0, is_hook: true, label: "후킹 · 0~2초", script: hook, caption: shortsCaptionOf(hook),
+      start_ms: 0, duration_ms: hookDuration
+    }];
+    let cursor = hookDuration;
+    labels.forEach((label, index) => {
+      const chunk = bodySentences.slice(index * perScene, (index + 1) * perScene);
+      const scriptText = chunk.join(" ") || (sceneDefs[index]?.note || label);
+      const last = index === labels.length - 1;
+      const sceneDuration = last ? Math.max(600, durationMs - cursor) : Math.min(eachScene, Math.max(600, durationMs - cursor));
+      scenes.push({
+        index: index + 1, is_hook: false, label,
+        script: scriptText,
+        caption: shortsCaptionOf(chunk[0] || scriptText),
+        start_ms: cursor, duration_ms: sceneDuration
+      });
+      cursor += sceneDuration;
+    });
+    const kit = {
+      tone, tone_label: SHORTS_TONES[tone], hook, hooks, hook_index: hookIndex % Math.max(1, hooks.length),
+      topic, duration_ms: durationMs, scenes
+    };
+    kit.script_text = shortsKitToScript(kit);
+    kit.scenes_text = shortsKitToScenes(kit);
+    return kit;
+  }
+  function shortsKitToScript(kit) {
+    if (!kit) return "";
+    const body = (kit.scenes || []).filter((scene) => !scene.is_hook).map((scene) => scene.script).filter(Boolean).join("\n");
+    return `Hook\n${kit.hook}\n\nBody\n${body}\n\nPayoff\n저장해두고 다음 편도 확인하세요.`.trim();
+  }
+  function shortsKitToScenes(kit) {
+    if (!kit) return "";
+    return (kit.scenes || []).map((scene, index) => `장면 ${index + 1} · ${scene.label} / ${scene.caption || scene.script}`).join("\n");
+  }
+
   function waveformPeaks(seed, count = 28) {
     let state = (typeof seed === "number" ? seed : hashString(seed)) >>> 0 || 1;
     const peaks = [];
@@ -740,7 +862,8 @@
       assets: [],
       raf: 0,
       lastTick: 0,
-      rendering: false
+      rendering: false,
+      shortsKit: null
     };
 
     const notify = (text) => {
@@ -966,6 +1089,49 @@
       const node = $("nle-meta-script");
       if (!node) return;
       node.oninput = () => { try { options.onScriptChange?.(node.value); } catch (_) {} };
+    }
+
+    function shortsSourceForKit() {
+      const source = options.getSource?.() || {};
+      return {
+        title: String(source.title || "").trim(),
+        topic: String((source.trend && source.trend.topic) || source.title || "").trim(),
+        trend: source.trend || null,
+        script: String(source.script || ""),
+        scenes: String(source.scenes || ""),
+        durationMs: Number($("nle-duration")?.value) || 30000,
+        tone: $("nle-shorts-tone")?.value || "hooking",
+        style: source.style || "nexus",
+        voiceProfile: source.voiceProfile
+      };
+    }
+    function renderShortsKit() {
+      const kit = state.shortsKit;
+      const hookNode = $("nle-shorts-hook");
+      const meta = $("nle-shorts-hook-meta");
+      const list = $("nle-shorts-scenes");
+      const status = $("nle-shorts-kit-state");
+      const applyBtn = $("nle-shorts-apply");
+      if (status) status.textContent = kit ? `세트 · ${kit.scenes.length}장면` : "세트 없음";
+      if (applyBtn) applyBtn.disabled = !kit;
+      if (hookNode) hookNode.textContent = kit ? kit.hook : "“장면별 대본·자막 만들기”를 누르면 첫 2초 후킹 문장을 제안합니다.";
+      if (meta) meta.textContent = kit ? `${kit.tone_label} · 후킹 ${kit.hook_index + 1}/${Math.max(1, kit.hooks.length)} · 0~2초` : "";
+      if (list) {
+        list.innerHTML = kit
+          ? kit.scenes.map((scene) => `<li data-nle-shorts-scene="${scene.index}"${scene.is_hook ? ' class="is-hook"' : ""}><b>${scene.is_hook ? "🎯 " : String(scene.index).padStart(2, "0") + " "}${esc(scene.label)}</b><span class="nle-shorts-caption">자막 · ${esc(scene.caption)}</span><small>${esc(scene.script)}</small></li>`).join("")
+          : '<li class="nle-empty">대본과 장면 메모를 채운 뒤 세트를 만들면 장면별 대본·자막이 여기에 표시됩니다.</li>';
+      }
+    }
+    function buildShortsSet(hookIndex) {
+      const source = shortsSourceForKit();
+      if (!String(source.title || source.script || source.scenes).trim()) {
+        notify("대본이나 장면 메모를 먼저 입력하면 쇼츠 후킹·장면 세트를 만듭니다.");
+        return null;
+      }
+      const kit = buildShortsKit({ ...source, hookIndex });
+      state.shortsKit = kit;
+      renderShortsKit();
+      return kit;
     }
 
     function renderAssets() {
@@ -1403,6 +1569,39 @@
     $("nle-naver-package") && ($("nle-naver-package").onclick = () => { try { options.onRequestNaver?.(); } catch (_) {} });
     $("nle-open-publishing") && ($("nle-open-publishing").onclick = () => { try { options.onOpenPublishing?.(); } catch (_) {} });
 
+    $("nle-shorts-build") && ($("nle-shorts-build").onclick = () => {
+      const kit = buildShortsSet(0);
+      if (kit) notify(`쇼츠 세트 생성 · ${kit.tone_label} · 후킹 “${kit.hook}”`);
+    });
+    $("nle-shorts-reroll") && ($("nle-shorts-reroll").onclick = () => {
+      const current = state.shortsKit;
+      const kit = buildShortsSet(current ? (current.hook_index + 1) : 0);
+      if (kit) notify(`후킹만 교체했습니다 (${kit.hook_index + 1}/${Math.max(1, kit.hooks.length)}) · 장면 대본·자막은 그대로입니다.`);
+    });
+    $("nle-shorts-tone") && ($("nle-shorts-tone").onchange = () => {
+      if (!state.shortsKit) return;
+      const kit = buildShortsSet(0);
+      if (kit) notify(`숏폼 톤을 ${kit.tone_label}(으)로 바꿨습니다.`);
+    });
+    $("nle-shorts-apply") && ($("nle-shorts-apply").onclick = () => {
+      const kit = state.shortsKit || buildShortsSet(0);
+      if (!kit) return;
+      try { options.onApplyShortsKit?.(kit); } catch (_) {}
+      const source = options.getSource?.() || {};
+      const assets = (state.assets || []).filter((asset) => asset && asset.asset_id && !asset.sample);
+      const next = buildAiDraftTimeline({
+        title: source.title || kit.topic, script: kit.script_text, scenes: kit.scenes_text,
+        trend: source.trend || null, assets, durationMs: kit.duration_ms, ratio: "9:16",
+        style: source.style || "nexus", voiceProfile: source.voiceProfile
+      });
+      state.ratio = "9:16";
+      applyTimeline(next, { label: "쇼츠 세트" });
+      state.playMs = 0;
+      state.selectedClipId = next.tracks[0].clips[0]?.id || null;
+      renderAll();
+      notify(`쇼츠 세트를 스튜디오·타임라인에 적용했습니다 · ${kit.scenes.length}장면 · ${formatTimecode(next.duration_ms)}`);
+    });
+
     const handle = {
       getState: () => state,
       getTimeline: () => state.timeline,
@@ -1441,6 +1640,7 @@
     // Initial paint.
     syncRatioButtons();
     renderAll();
+    renderShortsKit();
     handle.syncSource();
     return handle;
   }
@@ -1448,6 +1648,7 @@
   const api = {
     FPS, MIN_CLIP_MS, MAX_TIMELINE_MS,
     formatTimecode, formatRuler, srtTime, splitSentences, splitScenes, waveformPeaks,
+    SHORTS_TONES, shortsHookVariants, buildShortsKit, shortsKitToScript, shortsKitToScenes,
     emptyTimeline, timelineStats, timelineEnd, allClips, findClip, trackOf, clipEnd,
     buildAiDraftTimeline, distributeCaptions,
     snapTimes, snapValue, moveClip, trimClip, splitClip, deleteClip, updateClip, addClip, setTimelineMeta,
