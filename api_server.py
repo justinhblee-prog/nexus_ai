@@ -43,7 +43,10 @@ from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import read_shared_trends
-from trend_fallback_limits import trend_fallback_region_limits as _trend_fallback_region_limits
+from trend_fallback_limits import (
+    allocate_trend_fallback_items as _allocate_trend_fallback_items,
+    trend_fallback_region_limits as _trend_fallback_region_limits,
+)
 from shorts_trend_taxonomy import classify_shorts_topic
 from social_platforms import (
     MANUAL_CARRIER_PROVIDERS,
@@ -2483,18 +2486,14 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
                 continue
             fallback_by_region.setdefault(region, []).append(item)
         # Reserve a bounded share for each missing market. The complete
-        # fallback payload must stay within the 100-row API response budget.
-        fallback_items = []
-        fallback_limits = _trend_fallback_region_limits(fallback_by_region)
-        for region in sorted(fallback_by_region):
-            ranked = sorted(
-                fallback_by_region[region],
-                key=lambda item: (int(item.get("rank_no") or 10**9), str(item.get("topic") or "").casefold()),
-            )
-            fallback_items.extend(
-                {**item, "scope": "on_demand_public_feeds"}
-                for item in ranked[:fallback_limits.get(region, 0)]
-            )
+        # fallback payload must stay within the 100-row API response budget, and
+        # a minimum share of that budget is reserved for collected video rows
+        # (YouTube most-popular etc.) so rank-1 search/news rows cannot push
+        # every YouTube signal out of the 100-row slice.
+        fallback_items = [
+            {**item, "scope": "on_demand_public_feeds"}
+            for item in _allocate_trend_fallback_items(fallback_by_region)
+        ]
         if not fallback_items:
             return result
 

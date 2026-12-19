@@ -112,6 +112,7 @@ jobs:
           node integration_tests/nexus_approval_preview_smoke.mjs
           node integration_tests/nexus_map_pan_shorts_smoke.mjs
           node integration_tests/nexus_sidebar_collapse_smoke.mjs
+          node integration_tests/nexus_wide_layout_smoke.mjs
       - name: Upload workspace desktop and mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4

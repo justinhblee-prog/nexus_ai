@@ -1,0 +1,257 @@
+/*
+ * Playwright smoke (2026-12-19): wide-screen (1920×1080) and laptop (1440×900)
+ * Global Intelligence layout, readability and map-bubble clearance.
+ *
+ * - KPI tiles fill the full row width as a 4-column grid (they used to sit at
+ *   content width on the left ~55% because an older display:flex rule won).
+ * - The Pipeline Overview rail stretches to the map card height (summary stats,
+ *   next actions, recent jobs) and the Top Markets rail fills its column.
+ * - The 2:1 map canvas never overflows its frame and the map card fits inside
+ *   the first viewport at 1920×1080 (expanded + collapsed sidebar) and 1440×900.
+ * - Floating pills and callout cards never cover a market pin (dot + code label)
+ *   or each other, including their own market.
+ * - Readability pass: UI text is raised to a 12–14px class (micro labels ≥ 10px).
+ */
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+
+const OUT_DIR = process.env.NEXUS_SCREENSHOT_DIR || "screenshots";
+mkdirSync(OUT_DIR, { recursive: true });
+const PORT = process.env.NEXUS_PORT || "4173";
+const BASE = `http://127.0.0.1:${PORT}/workspace.html`;
+const workspaceId = "wsp_77777777-7777-4777-8777-777777777777";
+const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+const markets = [
+  ["US", "미국", 2], ["GB", "영국", 2], ["DE", "독일", 2], ["FR", "프랑스", 2], ["IT", "이탈리아", 2], ["ES", "스페인", 1],
+  ["NL", "네덜란드", 1], ["PL", "폴란드", 1], ["SE", "스웨덴", 1], ["NO", "노르웨이", 1], ["DK", "덴마크", 1], ["CH", "스위스", 1],
+  ["AT", "오스트리아", 1], ["BE", "벨기에", 1], ["PT", "포르투갈", 1], ["IE", "아일랜드", 1], ["CZ", "체코", 1], ["KR", "대한민국", 2],
+  ["JP", "일본", 2], ["CN", "중국", 1], ["TW", "대만", 1], ["HK", "홍콩", 1], ["SG", "싱가포르", 1], ["MY", "말레이시아", 1],
+  ["ID", "인도네시아", 1], ["TH", "태국", 1], ["VN", "베트남", 1], ["PH", "필리핀", 1], ["IN", "인도", 1], ["PK", "파키스탄", 1],
+  ["BD", "방글라데시", 1], ["AU", "호주", 1], ["NZ", "뉴질랜드", 1], ["CA", "캐나다", 1], ["MX", "멕시코", 1], ["BR", "브라질", 1],
+  ["AR", "아르헨티나", 1], ["CO", "콜롬비아", 1], ["CL", "칠레", 1], ["PE", "페루", 1], ["ZA", "남아프리카공화국", 1], ["NG", "나이지리아", 1],
+  ["KE", "케냐", 1], ["EG", "이집트", 1], ["SA", "사우디아라비아", 1], ["AE", "아랍에미리트", 1], ["TR", "튀르키예", 1], ["IL", "이스라엘", 1]
+];
+const country_coverage = markets.map(([region, name, n], i) => ({
+  region, name, coverage_status: "observed", signal_count: n + (i % 3), fresh_signal_count: n, successful_source_count: n,
+  configured_source_count: n, observation_count: 4 + i, latest_observed_at: "2026-12-19T00:00:00Z"
+}));
+const topics = [
+  ["AI 에이전트 확산", ["US", "KR", "JP", "DE"]],
+  ["숏폼 댄스 챌린지", ["GB", "AU", "CA"]],
+  ["가습기 추천", ["DK", "CH", "DE"]],
+  ["michael olise", ["FR", "GB", "DE"]],
+  ["bayern munich", ["DE", "AT", "CH"]],
+  ["bremen", ["DE", "NL"]],
+  ["연말 결산", ["US", "GB", "FR"]]
+];
+const trends = [];
+let trendId = 0;
+topics.forEach(([topic, regions], ti) => {
+  regions.forEach((cc, ri) => {
+    trends.push({
+      trend_id: `t-${trendId++}`, topic, country_code: cc, category: "technology",
+      source: ti % 2 ? "TikTok" : "Google Trends", source_name: `${ti % 2 ? "TikTok" : "Google Trends"} ${cc}`,
+      source_url: `https://example.test/${cc}/${trendId}`, source_score: 88 - ri * 3, source_score_label: "score",
+      source_rank: ri + 1, source_status: "success", stale: false, velocity_pct: ti === 0 ? 32.5 : null,
+      observed_at: "2026-12-19T00:05:00Z", revenue_category: ti % 2 ? "comedy_meme" : "ai_tech",
+      revenue_category_label: ti % 2 ? "코믹·엔터" : "AI·테크", revenue_category_emoji: ti % 2 ? "😂" : "🤖",
+      revenue_excluded: false, content_category: "dance", platform: ti % 2 ? "숏폼" : "검색·쇼핑"
+    });
+  });
+});
+const cross_market_topics = topics.map(([topic, regions]) => ({
+  topic, regions, market_count: regions.length, source_count: regions.length,
+  market_evidence: regions.map((r) => ({ evidence_id: `e-${r}`, region: r, recorded_at: "2026-12-19T00:00:00Z", timestamp_basis: "source_observed_at", source_name: `Google Trends ${r}`, source_url: "https://example.test" })),
+  relationships: regions.slice(1).map((r) => ({ from_market: regions[0], to_market: r, kind: "source_link", status: "observed_relationship", evidence_ids: ["e"], evidence_url: "https://example.test" }))
+}));
+const payload = {
+  as_of: "2026-12-19T00:05:00Z", total: trends.length, include_news: false, excluded_news_count: 0,
+  trends, country_coverage, cross_market_topics, relationships: [], category_summary: [], global_timeseries: [], market_timeseries: [],
+  revenue_categories: [{ key: "ai_tech", label: "AI·테크", emoji: "🤖" }, { key: "comedy_meme", label: "코믹·엔터", emoji: "😂" }],
+  revenue_summary: { ai_tech: 10, comedy_meme: 10 },
+  global_summary: { configured_market_count: 46, observed_market_count: 46, observed_signal_count: trends.length, observed_source_count: 94, coverage_pct: 100 },
+  scan: { status: "success", item_count: trends.length, completed_at: "2026-12-19T00:05:00Z" }, fallback_scan: null, fallback_scanned_regions: [], fallback_regions: [],
+  source_inventory: [{ id: "youtube", label: "YouTube", purpose: "video", count: 20, connected: true, status: "collected", note: "YouTube Data API · 공개 영상 지표" }]
+};
+const jobs = [
+  { job_id: "j1", title: "AI 에이전트 확산 숏폼", stage: "review_pending", approval_status: "pending", topic: "AI 에이전트 확산" },
+  { job_id: "j2", title: "가습기 추천 블로그", stage: "generating", approval_status: "none", topic: "가습기 추천" },
+  { job_id: "j3", title: "michael olise 스토리", stage: "published", approval_status: "approved", topic: "michael olise" }
+];
+
+async function routeApp(page) {
+  await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route => route.fulfill({
+    status: 200, contentType: "application/javascript",
+    body: `window.supabase = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: "mock-token", user: { id: "11111111-1111-4111-8111-111111111111", email: "owner@nexus.test" } } }, error: null }), signOut: async () => ({ error: null }) } }) };`
+  }));
+  await page.route("**/api/**", async route => {
+    const request = route.request(); const url = new URL(request.url()); const path = url.pathname;
+    const json = value => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(value) });
+    if (path === "/api/hosted/auth-config") return json({ supabase_url: "https://example.supabase.co", publishable_key: "sb_publishable_mock" });
+    if (path === "/api/hosted/session") return json({ authenticated: true, user: { user_id: "11111111-1111-4111-8111-111111111111" } });
+    if (path === "/api/hosted/workspaces") return json({ items: [{ workspace_id: workspaceId, workspace_name: "NEXUS Wide QA", member_role: "owner" }] });
+    if (path.endsWith("/overview")) return json({ job_count: jobs.length, queued_count: 0, review_pending_count: 1, published_count: 1, active_channel_count: 1, worker_activation: { render: false, upload: false, trends: false, account_deletion: false } });
+    if (path.endsWith("/channels")) return json({ items: [{ channel_id: "33333333-3333-4333-8333-333333333333", platform: "youtube", display_name: "JTRENDS", is_active: true }] });
+    if (path.endsWith("/jobs")) return json({ items: jobs });
+    if (path.endsWith("/trend-approvals")) return json({ items: [{ approval_id: "a1", topic: "AI 에이전트 확산", status: "pending" }] });
+    if (path.endsWith("/topic-queue") || path.endsWith("/schedules")) return json({ items: [] });
+    if (path.endsWith("/intelligence")) return json(payload);
+    if (path.endsWith("/translate")) return json({ target: "ko", items: [] });
+    if (path.endsWith("/trends")) return json({ items: [], country_coverage: [], cross_market_topics: [], category_summary: [], global_timeseries: [], scan: { status: "success", item_count: 0 } });
+    if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { locale: "ko", layout: "intelligence", theme: "nexus", accent: "#4d8dff", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" }, locale_persisted: true });
+    if (path.endsWith("/preferences") && request.method() === "PUT") return json({ ok: true });
+    if (path.endsWith("/analytics")) return json({ status: "not_connected", channels: [] });
+    if (path.includes("/social/")) return json({ items: [] });
+    if (path.endsWith("/publish/report")) return json({ items: [], count: 0, history_count: 0, summary: {}, by_channel: {} });
+    if (path.endsWith("/naver-blog/manifest")) return json({ items: [], count: 0, pending_statuses: [] });
+    return json({});
+  });
+}
+
+const measure = (page) => page.evaluate(() => {
+  const root = document.querySelector("#global-intelligence-root");
+  const q = (sel) => root.querySelector(sel);
+  const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
+  const kpiWrap = box(q(".ngi-kpis"));
+  const kpis = [...root.querySelectorAll(".ngi-kpis > div")].map(box);
+  const map = box(q(".ngi-market-map"));
+  const pipeline = box(q(".ngi-pipeline-overview"));
+  const frame = box(q(".ngi-map-frame"));
+  const world = box(q(".ngi-world-map"));
+  const stage = q(".ngi-map-stage");
+  const stageRect = stage.getBoundingClientRect();
+  const rel = (node) => { const b = node.getBoundingClientRect(); return { x: b.left - stageRect.left, y: b.top - stageRect.top, w: b.width, h: b.height }; };
+  // Measure the dot + code text only; the decorative pulse circle animates its radius.
+  const points = [...root.querySelectorAll(".ngi-map-point")].map((node) => {
+    const parts = [node.querySelector(".ngi-map-dot"), node.querySelector("text")].filter(Boolean).map(rel);
+    if (!parts.length) return { code: node.dataset.mapCountry || "", ...rel(node) };
+    const x = Math.min(...parts.map((part) => part.x)), y = Math.min(...parts.map((part) => part.y));
+    const right = Math.max(...parts.map((part) => part.x + part.w)), bottom = Math.max(...parts.map((part) => part.y + part.h));
+    return { code: node.dataset.mapCountry || "", x, y, w: right - x, h: bottom - y };
+  });
+  const pills = [...root.querySelectorAll(".ngi-topic-label")].map((node) => ({ code: node.dataset.topicMarket || "", compact: node.classList.contains("is-compact"), text: node.innerText.replace(/\s+/g, " ").trim(), ...rel(node) }));
+  const cards = [...root.querySelectorAll(".ngi-map-callout")]
+    .filter((node) => node.style.display !== "none")
+    .map((node) => ({ code: node.dataset.mapCountry || "", ...rel(node.querySelector("rect") || node) }));
+  const hit = (a, b) => a.x + 1 < b.x + b.w && a.x + a.w - 1 > b.x && a.y + 1 < b.y + b.h && a.y + a.h - 1 > b.y;
+  const clashes = [];
+  const surfaces = [...pills.map((p) => ({ kind: "pill:" + p.code, ...p })), ...cards.map((c) => ({ kind: "card:" + c.code, ...c }))];
+  surfaces.forEach((surface, index) => {
+    surfaces.slice(index + 1).forEach((other) => { if (hit(surface, other)) clashes.push(surface.kind + " x " + other.kind); });
+    points.forEach((pin) => { if (hit(surface, pin)) clashes.push(surface.kind + `(${Math.round(surface.x)},${Math.round(surface.y)},${Math.round(surface.w)}x${Math.round(surface.h)}) covers pin:${pin.code}(${Math.round(pin.x)},${Math.round(pin.y)},${Math.round(pin.w)}x${Math.round(pin.h)})`); });
+  });
+  const fontSize = (sel, scope = root) => { const el = scope.querySelector(sel) || document.querySelector(sel); return el ? parseFloat(getComputedStyle(el).fontSize) : null; };
+  const fonts = {
+    sidebarNav: fontSize(".sidebar .nav button", document),
+    sidebarSub: fontSize(".sidebar .nav-sub .nav-sub-item", document),
+    sidebarIcon: fontSize(".sidebar .nav .nav-icon", document),
+    kpiLabel: fontSize(".ngi-kpi-card small"),
+    channelChip: fontSize(".ngi-channel-chip"),
+    revenueChip: fontSize(".ngi-revenue-chip"),
+    topicChip: fontSize(".ngi-topic-chip"),
+    topName: fontSize(".ngi-top-name"),
+    topTopic: fontSize(".ngi-top-topic"),
+    topValues: fontSize(".ngi-top-values b"),
+    railNote: fontSize(".ngi-rail-note"),
+    gaugeStage: fontSize(".ngi-gauge-stages li"),
+    gaugePct: fontSize(".ngi-gauge-stages b"),
+    statLabel: fontSize(".ngi-rail-stats small"),
+    nextItem: fontSize(".ngi-rail-next-item strong"),
+    mapPointText: parseFloat(getComputedStyle(root.querySelector(".ngi-map-point text") || document.body).fontSize),
+    mapHonesty: fontSize(".ngi-map-honesty"),
+    calloutName: parseFloat(getComputedStyle(root.querySelector(".ngi-map-callout .ngi-callout-name") || document.body).fontSize),
+    pill: parseFloat(getComputedStyle(root.querySelector(".ngi-topic-label") || document.body).fontSize)
+  };
+  const clipped = [];
+  root.querySelectorAll(".ngi-channel-chip, .ngi-revenue-chip, .ngi-topic-chip, .ngi-rail-head strong, .ngi-rail-next-item strong, .ngi-rail-stats small, .ngi-rail-foot-link, .ngi-map-expand, .ngi-rail-link").forEach((node) => {
+    if (node.scrollWidth > node.clientWidth + 1) clipped.push({ cls: node.className, text: node.textContent.trim().slice(0, 30), sw: node.scrollWidth, cw: node.clientWidth });
+  });
+  return {
+    viewport: { w: innerWidth, h: innerHeight }, scrollWidth: document.documentElement.scrollWidth,
+    sidebar: document.documentElement.dataset.sidebar,
+    kpiDisplay: getComputedStyle(q(".ngi-kpis")).display,
+    kpiWrap, kpis, map, pipeline, frame, world,
+    frameBottomInsideCard: frame.bottom <= map.bottom + 1,
+    worldInsideFrame: world.h <= frame.h + 2 && world.w <= frame.w + 2,
+    mapSide: box(q(".ngi-map-side")), topMarkets: box(q(".ngi-top-markets")),
+    clashes, pills, cards, fonts, clipped,
+    railPercent: (() => { const p = q(".ngi-pipeline-overview .ngi-gauge b"); return p ? p.textContent.trim() : null; })()
+  };
+});
+
+const CAPTURE = (name) => `${OUT_DIR}/nexus-wide-${name}.png`;
+
+async function assertWide(m, label, { collapsed = false } = {}) {
+  assert(m.kpiDisplay === "grid", `${label}: KPI row is not a grid (${m.kpiDisplay})`);
+  assert(m.kpis.length === 4, `${label}: expected 4 KPI tiles, got ${m.kpis.length}`);
+  const widths = m.kpis.map((k) => k.w);
+  assert(Math.max(...widths) - Math.min(...widths) <= 2, `${label}: KPI tiles are not equal width: ${widths}`);
+  assert(Math.abs(m.kpis[3].right - m.kpiWrap.right) <= 2, `${label}: last KPI tile does not reach the row's right edge: ${JSON.stringify({ last: m.kpis[3].right, row: m.kpiWrap.right })}`);
+  assert(m.kpis[0].w >= (m.kpiWrap.w - 42) / 4 - 2, `${label}: KPI tiles do not fill the row: ${JSON.stringify({ tile: m.kpis[0].w, row: m.kpiWrap.w })}`);
+
+  assert(m.pipeline.x > m.map.right - 2, `${label}: Pipeline Overview does not sit beside the map card`);
+  assert(Math.abs(m.pipeline.bottom - m.map.bottom) <= 6, `${label}: Pipeline Overview does not stretch to the map card bottom: ${JSON.stringify({ pipelineBottom: m.pipeline.bottom, mapBottom: m.map.bottom })}`);
+  assert(m.pipeline.h >= m.map.h - 6, `${label}: Pipeline Overview is shorter than the map card`);
+  assert(m.mapSide.h >= m.frame.h - 2, `${label}: Top Markets rail does not fill the map height: ${JSON.stringify({ side: m.mapSide.h, frame: m.frame.h })}`);
+  assert(m.topMarkets.h >= m.mapSide.h - 24, `${label}: Top Markets panel does not stretch: ${JSON.stringify({ panel: m.topMarkets.h, side: m.mapSide.h })}`);
+  assert(m.mapSide.bottom <= m.map.bottom + 1 && m.map.bottom - m.mapSide.bottom <= 64, `${label}: Top Markets rail does not fill its column: ${JSON.stringify({ side: m.mapSide.bottom, card: m.map.bottom })}`);
+
+  assert(m.worldInsideFrame, `${label}: map canvas overflows its frame: ${JSON.stringify({ frame: m.frame, world: m.world })}`);
+  assert(m.frameBottomInsideCard, `${label}: map frame overflows the map card: ${JSON.stringify({ frame: m.frame.bottom, card: m.map.bottom })}`);
+  assert(m.map.bottom <= m.viewport.h + 1, `${label}: map + pipeline row extends below the first viewport: ${Math.round(m.map.bottom)} > ${m.viewport.h}`);
+  assert(m.scrollWidth <= m.viewport.w + 1, `${label}: horizontal overflow ${m.scrollWidth} > ${m.viewport.w}`);
+  assert(m.clashes.length === 0, `${label}: map pills/cards overlap pins or each other: ${JSON.stringify(m.clashes)}`);
+  assert(m.pills.length > 0, `${label}: no map pills were drawn`);
+  assert(m.cards.length > 0, `${label}: no callout cards were drawn`);
+  assert(m.clipped.length === 0, `${label}: text clipped in chips/labels: ${JSON.stringify(m.clipped)}`);
+
+  const f = m.fonts;
+  if (!collapsed) {
+    assert(f.sidebarNav >= 13, `${label}: sidebar nav font too small: ${f.sidebarNav}`);
+    assert(f.sidebarSub >= 12, `${label}: sidebar sub-nav font too small: ${f.sidebarSub}`);
+  } else {
+    assert(f.sidebarIcon >= 18, `${label}: collapsed rail icon too small: ${f.sidebarIcon}`);
+  }
+  assert(f.kpiLabel >= 11, `${label}: KPI label font too small: ${f.kpiLabel}`);
+  assert(f.channelChip >= 12 && f.revenueChip >= 12 && f.topicChip >= 11, `${label}: filter chip font too small: ${JSON.stringify(f)}`);
+  assert(f.topName >= 12.5 && f.topTopic >= 10 && f.topValues >= 12, `${label}: Top Markets font too small: ${JSON.stringify(f)}`);
+  assert(f.railNote >= 10 && f.gaugeStage >= 11 && f.gaugePct >= 11, `${label}: Pipeline Overview font too small: ${JSON.stringify(f)}`);
+  assert(f.statLabel >= 9.5 && f.nextItem >= 11, `${label}: rail summary font too small: ${JSON.stringify(f)}`);
+  assert(f.mapPointText >= 10.5, `${label}: map pin label font too small: ${f.mapPointText}`);
+  assert(f.mapHonesty >= 10.5, `${label}: map disclaimer font too small: ${f.mapHonesty}`);
+  assert(f.calloutName >= 11.5, `${label}: map callout font too small: ${f.calloutName}`);
+  assert(f.pill >= 10.5, `${label}: map pill font too small: ${f.pill}`);
+  if (collapsed) assert(m.sidebar === "collapsed", `${label}: sidebar did not collapse`);
+}
+
+const browser = await chromium.launch({ headless: true });
+try {
+  const errors = [];
+  const summary = {};
+
+  for (const [name, viewport, collapse] of [["1920-expanded", { width: 1920, height: 1080 }, false], ["1920-collapsed", { width: 1920, height: 1080 }, true], ["1440-expanded", { width: 1440, height: 900 }, false]]) {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`${name}: ${m.text()}`); });
+    page.on("pageerror", (e) => errors.push(`${name}: PAGE ${e.message}`));
+    await routeApp(page);
+    await page.goto(BASE, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 20000 });
+    await page.waitForTimeout(1100);
+    if (collapse) {
+      await page.locator("[data-sidebar-toggle]").click();
+      await page.waitForFunction(() => document.documentElement.dataset.sidebar === "collapsed");
+      await page.waitForTimeout(900);
+    }
+    await page.screenshot({ path: CAPTURE(name) });
+    const m = await measure(page);
+    await assertWide(m, name, { collapsed: collapse });
+    summary[name] = { kpiTileWidth: Math.round(m.kpis[0].w), mapBottom: Math.round(m.map.bottom), pipelineBottom: Math.round(m.pipeline.bottom), frame: [Math.round(m.frame.w), Math.round(m.frame.h)], pills: m.pills.length, cards: m.cards.length, fonts: m.fonts };
+    await context.close();
+  }
+  assert(errors.length === 0, "console/page errors: " + errors.join(" | "));
+  process.stdout.write(JSON.stringify({ result: "passed", screenshots: [CAPTURE("1920-expanded"), CAPTURE("1920-collapsed"), CAPTURE("1440-expanded")], summary }));
+} finally {
+  await browser.close();
+}

@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import datetime, timezone
 from math import isfinite
+import os
 from typing import Any, Iterable
 
 from shorts_trend_taxonomy import classify_shorts_topic
@@ -239,6 +240,51 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     return normalized
 
 
+def _video_min_share() -> float:
+    """Minimum share of the response budget kept for collected video rows."""
+    raw = os.getenv("NEXUS_INTELLIGENCE_VIDEO_MIN_SHARE", "0.2")
+    try:
+        share = float(raw)
+    except (TypeError, ValueError):
+        return 0.2
+    if share < 0:
+        return 0.0
+    return min(share, 1.0)
+
+
+def _is_video_trend_item(item: dict[str, Any]) -> bool:
+    from trend_fallback_limits import trend_fallback_is_video_item
+    return trend_fallback_is_video_item(item)
+
+
+def select_intelligence_rows(eligible: list[dict[str, Any]], safe_limit: int) -> list[dict[str, Any]]:
+    """Pick the response slice while keeping a minimum share of video rows.
+
+    Search/news rank-1 rows used to take every seat of the 100-row budget, so
+    YouTube most-popular videos collected in the same scan were dropped from the
+    response entirely.  When more eligible rows exist than seats, the trailing
+    non-video rows are swapped for the best-ranked unused video rows until the
+    configured minimum share (default 20%) is met.  The original provider order
+    is preserved for everything that stays.
+    """
+    if safe_limit >= len(eligible):
+        return eligible
+    base_indices = list(range(safe_limit))
+    video_indices = [index for index, item in enumerate(eligible) if _is_video_trend_item(item)]
+    share = _video_min_share()
+    if not video_indices or share <= 0:
+        return [eligible[index] for index in base_indices]
+    wanted = min(len(video_indices), max(1, round(safe_limit * share)))
+    video_set = set(video_indices)
+    present = [index for index in base_indices if index in video_set]
+    if len(present) >= wanted:
+        return [eligible[index] for index in base_indices]
+    extras = [index for index in video_indices if index not in present][:wanted - len(present)]
+    drop = [index for index in reversed(base_indices) if index not in video_set][:len(extras)]
+    selected = sorted((set(base_indices) - set(drop)) | set(extras))
+    return [eligible[index] for index in selected[:safe_limit]]
+
+
 def build_intelligence_snapshot(
     rows: Iterable[dict[str, Any]],
     *,
@@ -262,7 +308,7 @@ def build_intelligence_snapshot(
     ]
     if selected_category:
         eligible = [item for item in eligible if item.get("revenue_category") == selected_category]
-    trends = eligible[:safe_limit]
+    trends = select_intelligence_rows(eligible, safe_limit)
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
     region_counts = [
         {"country_code": country, "trend_count": count}

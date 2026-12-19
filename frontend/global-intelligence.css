@@ -3173,3 +3173,179 @@ body.ngi-map-expanded{overflow:hidden}
 #global-intelligence-root .ngi-signal-timeline li strong{overflow-wrap:anywhere}
 #global-intelligence-root .ngi-signal-timeline li .ngi-title-ko{display:block;margin-top:2px;font-style:normal;font-size:10px;line-height:1.35;color:var(--muted,#8fa6c0);white-space:normal;overflow-wrap:anywhere}
 #global-intelligence-root .ngi-market-trend-row[hidden]{display:none!important}
+
+/* ============================================================================
+   2026-12-19 — wide-screen & collapsed-sidebar balance pass
+   - KPI tiles are a real 4-column grid again: an older `display:flex` rule kept
+     them at content width (left ~55% of the row) on 1920px+ screens.
+   - The Pipeline Overview rail stretches to the map card and carries summary
+     stats, next actions and recent jobs so no empty column is left below it.
+   - The Top Markets rail stretches to the map height as well (its keyword
+     chips sit at the bottom).
+   ========================================================================== */
+#global-intelligence-root .ngi-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+@media(max-width:760px){
+  #global-intelligence-root .ngi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+  #global-intelligence-root .ngi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Pipeline Overview: flex column so the recent-jobs block can grow into the rail. */
+#global-intelligence-root .ngi-pipeline-overview{display:flex;flex-direction:column;gap:7px;position:static;min-height:0}
+#global-intelligence-root .ngi-rail-subhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#global-intelligence-root .ngi-rail-subhead strong{font-size:10.5px;color:var(--text,#eaf2ff);letter-spacing:.01em}
+#global-intelligence-root .ngi-rail-subhead span{font-size:8.5px;color:var(--muted,#8fa6c0);white-space:nowrap}
+#global-intelligence-root .ngi-rail-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding-top:8px;border-top:1px solid var(--line,#16304b)}
+#global-intelligence-root .ngi-rail-stats>div{display:grid;gap:2px;padding:6px 7px;border:1px solid var(--line,#16304b);border-radius:9px;background:color-mix(in srgb,var(--text,#eaf2ff) 4%,transparent);min-width:0}
+#global-intelligence-root .ngi-rail-stats small{font-size:7.5px;letter-spacing:.03em;color:var(--muted,#7e9ab3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#global-intelligence-root .ngi-rail-stats b{font-size:13px;color:#eaf6ff;font-variant-numeric:tabular-nums}
+#global-intelligence-root .ngi-rail-next{display:grid;gap:2px;padding-top:7px;border-top:1px solid var(--line,#16304b)}
+#global-intelligence-root .ngi-rail-next-list{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:5px}
+#global-intelligence-root .ngi-rail-next-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 9px;border-radius:9px;
+  border:1px solid color-mix(in srgb,var(--amber,#f6c26b) 32%,var(--line,#16304b));
+  background:color-mix(in srgb,var(--amber,#f6c26b) 7%,transparent);color:var(--text,#eaf2ff);font:inherit;text-align:left;cursor:pointer}
+#global-intelligence-root .ngi-rail-next-item:hover,#global-intelligence-root .ngi-rail-next-item:focus-visible{border-color:color-mix(in srgb,var(--amber,#f6c26b) 62%,var(--line,#16304b));background:color-mix(in srgb,var(--amber,#f6c26b) 14%,transparent);outline:none}
+#global-intelligence-root .ngi-rail-next-item strong{font-size:10px;font-weight:700;overflow-wrap:anywhere;min-width:0}
+#global-intelligence-root .ngi-rail-next-item span{font-size:8.5px;color:#8fc6ea;white-space:nowrap}
+#global-intelligence-root .ngi-rail-recent{display:flex;flex-direction:column;gap:4px;min-height:0;flex:1 1 auto;padding-top:7px;border-top:1px solid var(--line,#16304b)}
+#global-intelligence-root .ngi-rail-recent .ngi-pipeline-recent{border-top:0;padding-top:2px;overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#25405c transparent}
+#global-intelligence-root .ngi-rail-recent .ngi-pipeline-job{padding:4px 0}
+#global-intelligence-root .ngi-rail-empty{flex:none}
+@media(max-width:760px){
+  #global-intelligence-root .ngi-rail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* ============================================================================
+   2026-12-19 — readability pass (+1.5~2px across the command centre)
+   The 10–12px text on the wide command centre read too small; body/card copy is
+   raised to a 12–14px class while micro labels stay >= 10px, and the pill /
+   callout widths grow with it (placed by the measured overlay layout).
+   ========================================================================== */
+#global-intelligence-root .ngi-kicker{font-size:10.5px}
+#global-intelligence-root .ngi-section-head h3{font-size:16px}
+#global-intelligence-root .ngi-disclaimer{font-size:11px;line-height:1.5}
+#global-intelligence-root .ngi-kpi-card>small{font-size:11.5px;letter-spacing:.04em}
+#global-intelligence-root .ngi-kpi-card>strong{font-size:clamp(22px,1.9vw,28px)}
+#global-intelligence-root .ngi-kpi-card .ngi-kpi-delta{font-size:11px;padding:2px 8px}
+#global-intelligence-root .ngi-kpi-card .ngi-kpi-detail{font-size:11px}
+#global-intelligence-root .ngi-market-map>.ngi-section-head .ngi-kicker{font-size:11px}
+#global-intelligence-root .ngi-market-map>.ngi-section-head>span{font-size:12px}
+#global-intelligence-root .ngi-map-expand,#global-intelligence-root .ngi-map-collapse{font-size:12px;padding:6px 12px}
+
+/* filter rows inside the map card */
+#global-intelligence-root .ngi-channel-filter-label{font-size:11px}
+#global-intelligence-root .ngi-channel-chip{font-size:12px;padding:5px 12px}
+#global-intelligence-root .ngi-channel-chip b{font-size:11px}
+#global-intelligence-root .ngi-revenue-chip{font-size:12px;padding:5px 11px}
+#global-intelligence-root .ngi-revenue-chip b{font-size:11px}
+#global-intelligence-root .ngi-news-toggle{font-size:11.5px;padding:5px 11px}
+#global-intelligence-root .ngi-revenue-count{font-size:11.5px}
+#global-intelligence-root .ngi-topic-chip{font-size:11.5px;padding:3px 10px}
+#global-intelligence-root .ngi-topic-chip b{font-size:11px}
+#global-intelligence-root .ngi-topic-chip .ngi-topic-original{font-size:10.5px;max-width:150px}
+#global-intelligence-root .ngi-revenue-badge{font-size:10.5px}
+#global-intelligence-root .ngi-blog-badge,#global-intelligence-root .ngi-fallback-badge{font-size:10.5px}
+
+/* map labels, pills and callouts */
+#global-intelligence-root .ngi-market-map .ngi-world-map .ngi-map-point text{font-size:11px}
+#global-intelligence-root .ngi-market-map .ngi-map-label{font-size:13px}
+#global-intelligence-root .ngi-market-map .ngi-map-honesty{font-size:11px;line-height:1.5}
+#global-intelligence-root .ngi-map-frame .ngi-map-legend,#global-intelligence-root .ngi-route-legend{font-size:11px}
+#global-intelligence-root .ngi-topic-label{font-size:11px;padding:3px 9px;max-width:180px;gap:5px}
+#global-intelligence-root .ngi-topic-label strong{font-size:11.5px}
+#global-intelligence-root .ngi-topic-label b{font-size:10.5px}
+#global-intelligence-root .ngi-topic-label-topic{font-size:9.5px;max-width:96px}
+#global-intelligence-root .ngi-topic-label-role{font-size:10px}
+#global-intelligence-root .ngi-topic-label.is-compact{max-width:116px}
+#global-intelligence-root .ngi-market-map.is-map-expanded .ngi-topic-label{max-width:240px}
+#global-intelligence-root .ngi-map-callout .ngi-callout-flag{font-size:13px}
+#global-intelligence-root .ngi-map-callout .ngi-callout-name{font-size:12px}
+#global-intelligence-root .ngi-map-callout .ngi-callout-meta{font-size:10px}
+
+/* Top Markets rail + keywords */
+#global-intelligence-root .ngi-rail-head .ngi-kicker{font-size:10px}
+#global-intelligence-root .ngi-rail-head strong{font-size:15px}
+#global-intelligence-root .ngi-rail-head>span{font-size:10.5px}
+#global-intelligence-root .ngi-top-rank{font-size:11px}
+#global-intelligence-root .ngi-top-name{font-size:13px}
+#global-intelligence-root .ngi-top-name i{font-size:12px}
+#global-intelligence-root .ngi-top-topic{font-size:10.5px}
+#global-intelligence-root .ngi-top-values b{font-size:12.5px}
+#global-intelligence-root .ngi-top-values em{font-size:10px}
+#global-intelligence-root .ngi-rail-note{font-size:10.5px;line-height:1.55}
+#global-intelligence-root .ngi-rail-empty{font-size:12px}
+#global-intelligence-root .ngi-rail-link{font-size:10.5px;padding:4px 9px}
+#global-intelligence-root .ngi-rail-words-head strong{font-size:12px}
+#global-intelligence-root .ngi-rail-words-head span{font-size:10px}
+#global-intelligence-root .ngi-rail-words .ngi-market-word{font-size:10.5px;padding:4px 9px}
+#global-intelligence-root .ngi-rail-words .ngi-word-insight{font-size:10px;line-height:1.55}
+
+/* Pipeline Overview gauge, stages and the new summary blocks */
+#global-intelligence-root .ngi-pipeline-overview .ngi-gauge b{font-size:23px}
+#global-intelligence-root .ngi-pipeline-overview .ngi-gauge small{font-size:9px}
+#global-intelligence-root .ngi-pipeline-overview .ngi-gauge-stages{gap:5px}
+#global-intelligence-root .ngi-pipeline-overview .ngi-gauge-stages li{font-size:11.5px}
+#global-intelligence-root .ngi-pipeline-overview .ngi-gauge-stages b{font-size:11.5px}
+#global-intelligence-root .ngi-pipeline-overview .ngi-gauge-stages small{font-size:10px}
+#global-intelligence-root .ngi-pipeline-overview .ngi-rail-subhead strong{font-size:12.5px}
+#global-intelligence-root .ngi-pipeline-overview .ngi-rail-subhead span{font-size:10px}
+#global-intelligence-root .ngi-rail-stats small{font-size:9.5px}
+#global-intelligence-root .ngi-rail-stats b{font-size:15px}
+#global-intelligence-root .ngi-rail-next-item strong{font-size:11.5px}
+#global-intelligence-root .ngi-rail-next-item span{font-size:10px}
+#global-intelligence-root .ngi-rail-recent .ngi-pipeline-job strong{font-size:12.5px}
+#global-intelligence-root .ngi-rail-recent .ngi-pipeline-job small{font-size:11px}
+
+/* Selected-market detail drawer + collected feed below the map */
+#global-intelligence-root .ngi-map-detail-head strong{font-size:18px}
+#global-intelligence-root .ngi-detail-tabs button{font-size:11px;padding:6px 10px}
+#global-intelligence-root .ngi-map-detail-metrics small{font-size:10px}
+#global-intelligence-root .ngi-map-detail-metrics strong{font-size:20px}
+#global-intelligence-root .ngi-map-detail-summary{font-size:12px}
+#global-intelligence-root .ngi-collected-heading h3{font-size:16px}
+#global-intelligence-root .ngi-collected-toggle{font-size:12.5px}
+#global-intelligence-root .ngi-source-chip{font-size:11.5px;padding:5px 11px}
+#global-intelligence-root .ngi-shorts-cat-chip{font-size:10.5px;padding:4px 9px}
+#global-intelligence-root .ngi-collected-categories-label{font-size:10px}
+#global-intelligence-root .ngi-collected-title{font-size:13px}
+#global-intelligence-root .ngi-collected-meta{font-size:11px}
+#global-intelligence-root .ngi-collected-studio{font-size:11.5px}
+#global-intelligence-root .ngi-ops-row .ngi-section-head h3{font-size:15px}
+#global-intelligence-root .ngi-trending-title strong{font-size:13px}
+#global-intelligence-root .ngi-trending-why{font-size:11px}
+#global-intelligence-root .ngi-trending-market{font-size:11px}
+#global-intelligence-root .ngi-trending-rank{font-size:11.5px}
+#global-intelligence-root .ngi-trending-foot em{font-size:11px}
+#global-intelligence-root .ngi-trending-studio{font-size:11px}
+
+/* 2026-12-19 — right rail foot link + narrow-rail stat grid */
+#global-intelligence-root .ngi-rail-foot-link{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:auto;width:100%;padding:8px 10px;border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--accent,#4d8dff) 40%,var(--line,#16304b));
+  background:color-mix(in srgb,var(--accent,#4d8dff) 10%,transparent);color:#cfe8ff;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+#global-intelligence-root .ngi-rail-foot-link:hover,#global-intelligence-root .ngi-rail-foot-link:focus-visible{border-color:color-mix(in srgb,var(--accent,#4d8dff) 70%,var(--line,#16304b));background:color-mix(in srgb,var(--accent,#4d8dff) 18%,transparent);outline:none}
+@media(min-width:1181px) and (max-height:980px){
+  #global-intelligence-root .ngi-market-map{padding:8px 12px 6px}
+  #global-intelligence-root .ngi-market-map>.ngi-section-head{margin-bottom:4px}
+  #global-intelligence-root .ngi-channel-filter{margin-bottom:3px;gap:5px}
+  #global-intelligence-root .ngi-revenue-filter{margin-bottom:5px;padding:4px 6px}
+  #global-intelligence-root .ngi-revenue-chips{gap:4px}
+  #global-intelligence-root .ngi-topic-focus{margin-bottom:3px}
+  #global-intelligence-root .ngi-topic-chip{padding:2px 8px}
+  #global-intelligence-root .ngi-rail-stats>div{padding:4px 6px}
+  #global-intelligence-root .ngi-pipeline-overview{padding:9px 10px;gap:5px}
+  #global-intelligence-root .ngi-gauge-wave .ngi-mini-spark{height:34px}
+}
+
+/* Short laptop screens: tighter Pipeline Overview rows so the rail ends with the map. */
+@media(min-width:1181px) and (max-height:980px){
+  #global-intelligence-root .ngi-pipeline-overview .ngi-gauge-stages{gap:3px}
+  #global-intelligence-root .ngi-rail-next-item{padding:5px 8px}
+  #global-intelligence-root .ngi-rail-next-list{gap:4px}
+  #global-intelligence-root .ngi-rail-recent .ngi-pipeline-recent{gap:4px}
+  #global-intelligence-root .ngi-rail-recent .ngi-pipeline-job{padding:2px 0}
+  #global-intelligence-root .ngi-map-side{padding:9px 10px}
+}
+
+/* The recent-jobs block grows to fill the rail's remaining height as an inset panel. */
+#global-intelligence-root .ngi-rail-recent{border:1px solid var(--line,#16304b);border-radius:10px;padding:7px 9px;background:color-mix(in srgb,var(--text,#eaf2ff) 3%,transparent)}

@@ -642,7 +642,10 @@
     const layer = root.querySelector("[data-topic-labels]");
     if (layer) {
       layer.innerHTML = topicLabelsMarkup(lastTopicFocus, activeTopicKey, lastPinBoxes);
-      if (typeof window !== "undefined") window.requestAnimationFrame(() => layoutMapOverlays(root));
+      if (typeof window !== "undefined") {
+        window.requestAnimationFrame(() => layoutMapOverlays(root));
+        window.setTimeout(() => layoutMapOverlays(root), 140);
+      }
     }
     root.querySelector("[data-dot-map]")?.__nexusMapHandle?.setTopic?.(activeTopicKey);
   };
@@ -833,8 +836,8 @@
     markets.forEach(({ market, role, code }) => {
       const point = coordinateOf(code);
       if (!point) return;
-      const width = Math.min(168, 52 + topicText.length * 6);
-      const height = 20;
+      const width = Math.min(200, 60 + topicText.length * 6.5);
+      const height = 22;
       // Try above, below, right and left of the hub; the first candidate that does
       // not cover a pin, a country code label or another pill wins. Origin and
       // destination pills therefore never print on top of a market.
@@ -898,7 +901,49 @@
      the only reliable placement is to measure both after paint: place the pills
      around their hubs, then move each card to a free offset. Nothing is hidden —
      a label that cannot find a free spot stays at its least-colliding offset. */
+  /* Wide desktop (>=1181px): keep the map card + Pipeline Overview row inside the
+     first screen. Platform font metrics differ (wider fallback glyphs wrap the
+     filter rows and the rail copy), so a fixed viewport offset is not enough:
+     measure the real row and
+       1) cap the Pipeline Overview rail to the remaining viewport height (its
+          recent-jobs block scrolls inside), then
+       2) shrink the 2:1 map frame width — each pixel of height costs two of width —
+          until the map card ends inside the viewport.
+     Both are removed again when the row already fits (tall screens, maximized map). */
+  const fitMapCardToViewport = (root) => {
+    if (typeof window === "undefined") return;
+    const card = root?.querySelector?.(".ngi-market-map");
+    const frame = root?.querySelector?.(".ngi-map-frame");
+    const rail = root?.querySelector?.(".ngi-pipeline-overview");
+    if (!card || !frame) return;
+    if (window.innerWidth < 1181 || card.classList.contains("is-map-expanded")) {
+      frame.style.removeProperty("--ngi-map-fit-width");
+      rail?.style?.removeProperty("--ngi-rail-max-height");
+      return;
+    }
+    frame.style.removeProperty("--ngi-map-fit-width");
+    if (rail) {
+      rail.style.removeProperty("--ngi-rail-max-height");
+      const railOverflow = rail.getBoundingClientRect().bottom - window.innerHeight;
+      if (railOverflow > 1) {
+        const capped = Math.max(280, Math.floor(rail.getBoundingClientRect().height - railOverflow - 2));
+        rail.style.setProperty("--ngi-rail-max-height", `${capped}px`);
+      }
+    }
+    let lastWidth = 0;
+    for (let pass = 0; pass < 3; pass += 1) {
+      const overflow = card.getBoundingClientRect().bottom - window.innerHeight;
+      if (overflow <= 1) break;
+      const current = frame.getBoundingClientRect().width;
+      if (!current) break;
+      const target = Math.max(300, Math.floor(current - overflow * 2 - 4));
+      if (lastWidth && target >= lastWidth - 1) break;
+      lastWidth = target;
+      frame.style.setProperty("--ngi-map-fit-width", `${target}px`);
+    }
+  };
   const layoutMapOverlays = (root) => {
+    fitMapCardToViewport(root);
     const stage = root?.querySelector?.(".ngi-map-stage");
     if (!stage) return;
     const stageRect = stage.getBoundingClientRect();
@@ -911,56 +956,93 @@
     };
     const overlaps = (a, b, pad = 3) => a.x + pad < b.x + b.w && a.x + a.w - pad > b.x && a.y + pad < b.y + b.h && a.y + a.h - pad > b.y;
     // The pin box includes its code label, so a pill or card never covers "FI" either.
+    // Measure only the dot and the code text: the decorative pulse circle animates
+    // its radius continuously, so a group bbox would make collision tests wobble.
     const dots = [...root.querySelectorAll(".ngi-map-point")].map((node) => {
       const dot = node.querySelector(".ngi-map-dot") || node;
-      return { code: node.dataset.mapCountry || "", box: rectOf(node), dotBox: rectOf(dot) };
+      const text = node.querySelector("text");
+      const parts = [dot, text].filter(Boolean).map(rectOf);
+      let box = rectOf(node);
+      if (parts.length) {
+        const x = Math.min(...parts.map((part) => part.x));
+        const y = Math.min(...parts.map((part) => part.y));
+        const right = Math.max(...parts.map((part) => part.x + part.w));
+        const bottom = Math.max(...parts.map((part) => part.y + part.h));
+        box = { x, y, w: right - x, h: bottom - y };
+      }
+      return { code: node.dataset.mapCountry || "", box, dotBox: rectOf(dot) };
     });
     const pillBoxes = [];
     root.querySelectorAll(".ngi-topic-label").forEach((pill) => {
       const code = pill.dataset.topicMarket || "";
       const owner = dots.find((dot) => dot.code === code);
       if (!owner) return;
-      const cx = owner.dotBox.x + owner.dotBox.w / 2, cy = owner.dotBox.y + owner.dotBox.h / 2;
-      const gap = 8;
+      /* Avoid the complete pin box (hub dot + code label) of EVERY market —
+         including this pill's own market — so a pill never lands on "US"/"DK".
+         Rings move further out until a free seat is found (the Europe cluster
+         needs the 2nd–4th ring); the compass order follows the pill role. */
+      const gap = 6;
+      const isOrigin = pill.classList.contains("is-origin");
+      const ownerBox = owner.box && owner.box.w ? owner.box : owner.dotBox;
+      const ow = ownerBox.w, oh = ownerBox.h;
+      const oLeft = ownerBox.x, oRight = ownerBox.x + ow;
+      const oTop = ownerBox.y, oBottom = ownerBox.y + oh;
+      const oCx = oLeft + ow / 2, oCy = oTop + oh / 2;
       const place = (w, h) => {
-        const halfW = owner.dotBox.w / 2, halfH = owner.dotBox.h / 2;
-        const candidates = [
-          [cx - w / 2, cy - halfH - gap - h],
-          [cx - w / 2, cy + halfH + gap],
-          [cx + halfW + gap, cy - h / 2],
-          [cx - halfW - gap - w, cy - h / 2],
-          [cx + halfW + gap, cy - h - gap],
-          [cx - halfW - gap - w, cy + gap],
-          // Second ring: one pill-height further out, for the dense Europe cluster.
-          [cx - w / 2, cy - halfH - gap * 2 - h * 2],
-          [cx - w / 2, cy + halfH + gap * 2 + h],
-          [cx + halfW + gap * 2 + 12, cy - h / 2],
-          [cx - halfW - gap * 2 - w - 12, cy - h / 2]
-        ];
+        const stepX = Math.round(w * 0.5) + gap;
+        const stepY = h + gap;
+        const compass = {
+          N: (ring) => [oCx - w / 2, oTop - gap - h - stepY * ring],
+          S: (ring) => [oCx - w / 2, oBottom + gap + stepY * ring],
+          E: (ring) => [oRight + gap + stepX * ring, oCy - h / 2],
+          W: (ring) => [oLeft - gap - w - stepX * ring, oCy - h / 2],
+          NE: (ring) => [oRight + gap + stepX * ring, oTop - gap - h - stepY * ring],
+          NW: (ring) => [oLeft - gap - w - stepX * ring, oTop - gap - h - stepY * ring],
+          SE: (ring) => [oRight + gap + stepX * ring, oBottom + gap + stepY * ring],
+          SW: (ring) => [oLeft - gap - w - stepX * ring, oBottom + gap + stepY * ring]
+        };
+        const order = isOrigin
+          ? ["N", "NE", "NW", "E", "W", "S", "SE", "SW"]
+          : ["S", "SE", "SW", "E", "W", "N", "NE", "NW"];
+        const candidates = [];
+        for (let ring = 0; ring < 6; ring += 1) order.forEach((dir) => candidates.push(compass[dir](ring)));
+        const overlapsAnyPin = (box) => dots.some((dot) => overlaps(box, dot.box, 0));
         for (let index = 0; index < candidates.length; index += 1) {
           const box = { x: candidates[index][0], y: candidates[index][1], w, h };
           if (box.x < 2 || box.y < 2 || box.x + box.w > stageRect.width - 2 || box.y + box.h > stageRect.height - 2) continue;
-          if (pillBoxes.some((other) => overlaps(box, other))) continue;
-          // The pill belongs to this market: it may sit beside its own code label,
-          // but no other market's pin may be covered.
-          if (dots.some((dot) => dot.code !== code && overlaps(box, dot.box))) continue;
+          if (pillBoxes.some((other) => overlaps(box, other, 2))) continue;
+          if (overlapsAnyPin(box)) continue;
           return box;
         }
-        return null;
+        // No completely free seat: pick the in-bounds candidate with the fewest
+        // collisions instead of snapping back onto the hub.
+        let best = null;
+        candidates.forEach((candidate) => {
+          const box = { x: candidate[0], y: candidate[1], w, h };
+          if (box.x < 2 || box.y < 2 || box.x + box.w > stageRect.width - 2 || box.y + box.h > stageRect.height - 2) return;
+          const collisions = (overlapsAnyPin(box) ? 1 : 0)
+            + pillBoxes.filter((other) => overlaps(box, other, 2)).length;
+          if (!best || collisions < best.collisions) best = { box, collisions };
+        });
+        return best ? best.box : { x: oCx - w / 2, y: oTop - gap - h, w, h };
       };
       // Nearest position first; the compact variant only frees width, never moves the
-      // pill away from its hub.
-      let chosen = place(pill.offsetWidth || 140, pill.offsetHeight || 20);
-      if (!chosen) {
+      // pill away from its hub. On narrower maps (laptop widths) the compact pill is
+      // used from the start: a 160px pill would cover half a dense continent cluster.
+      if (stageRect.width < 860) pill.classList.add("is-compact");
+      const pillSize = () => {
+        const r = pill.getBoundingClientRect();
+        // +2px safety margin: offsetWidth rounds down and font metrics can shift a
+        // sub-pixel after the webfont settles.
+        return { w: Math.ceil((r.width || pill.offsetWidth || 140)) + 2, h: Math.ceil((r.height || pill.offsetHeight || 20)) + 2 };
+      };
+      let size = pillSize();
+      let chosen = place(size.w, size.h);
+      if (!chosen || overlaps(chosen, ownerBox, 1) || dots.some((dot) => overlaps(chosen, dot.box, 0))) {
         // Dense cluster: drop the topic word and try the narrower pill.
         pill.classList.add("is-compact");
-        chosen = place(pill.offsetWidth || 84, pill.offsetHeight || 20);
-      }
-      if (!chosen) {
-        // Still cramped: keep the pill right above its hub rather than moving it to
-        // an unrelated part of the map (the hub and arc still point at the market).
-        const w = pill.offsetWidth || 84, h = pill.offsetHeight || 20;
-        chosen = { x: cx - w / 2, y: cy - owner.dotBox.h / 2 - gap - h, w, h };
+        size = pillSize();
+        chosen = place(size.w, size.h) || chosen;
       }
       pill.style.left = `${chosen.x.toFixed(1)}px`;
       pill.style.top = `${chosen.y.toFixed(1)}px`;
@@ -981,16 +1063,28 @@
       const width = Number(rect.getAttribute("width")) || 120;
       const height = Number(rect.getAttribute("height")) || 28;
       const code = card.dataset.mapCountry || "";
-      const choices = [
-        [22, -44], [-(width + 22), -44], [22, 16], [-(width + 22), 16],
-        [22, -84], [-(width + 22), -84], [22, 54], [-(width + 22), 54]
-      ];
+      /* Card offsets sit outside the full pin box (dot + code label) of every
+         market, its own included, so "미국"/"영국" never covers "US"/"GB"/"IE". */
+      const gapX = 30, gapY = 18;
+      const choices = [];
+      [0, 1, 2].forEach((ring) => {
+        const dyUp = -(height + gapY + (height + gapY) * ring);
+        const dyDown = 14 + gapY + (height + gapY) * ring;
+        choices.push(
+          [gapX + ring * 26, dyUp], [-(width + gapX + ring * 26), dyUp],
+          [gapX + ring * 26, dyDown], [-(width + gapX + ring * 26), dyDown],
+          [gapX + (width + gapX) * ring, -(height + gapY) * 0.5 - height / 2],
+          [-(width + gapX) * (ring + 1), -(height + gapY) * 0.5 - height / 2]
+        );
+      });
       const clear = (offset) => {
         const box = { x: anchor[0] + offset[0], y: anchor[1] + offset[1], w: width, h: height };
         if (box.x < 2 || box.y < 2 || box.x + box.w > 998 || box.y + box.h > 498) return null;
-        if (pillViewBoxes.some((other) => overlaps(box, other))) return null;
-        if (cardBoxes.some((other) => overlaps(box, other))) return null;
-        if (pinViewBoxes.some((pin) => pin.code !== code && overlaps(box, pin))) return null;
+        // Strict clearance (pad 0 = no shared pixels) against pills, other cards and
+        // every market pin, including this card's own market.
+        if (pillViewBoxes.some((other) => overlaps(box, other, 0))) return null;
+        if (cardBoxes.some((other) => overlaps(box, other, 0))) return null;
+        if (pinViewBoxes.some((pin) => overlaps(box, pin, 0))) return null;
         return box;
       };
       let offset = null;
@@ -1002,6 +1096,12 @@
         return;
       }
       inner.setAttribute("transform", `translate(${offset[0].toFixed(1)} ${offset[1].toFixed(1)})`);
+      const leader = card.querySelector(".ngi-callout-leader");
+      if (leader) {
+        const elbowX = offset[0] > 0 ? offset[0] - 8 : offset[0] + width + 8;
+        const elbowY = offset[1] > 0 ? offset[1] : offset[1] + height;
+        leader.setAttribute("d", `M0 0L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}`);
+      }
       card.dataset.labelOffset = `${offset[0]},${offset[1]}`;
       cardBoxes.push({ x: anchor[0] + offset[0], y: anchor[1] + offset[1], w: width, h: height });
     });
@@ -1370,24 +1470,31 @@
       const statusText = point.status === "observed" ? tr("발견") : tr("확산");
       // Compact map callouts: small pill cards so the neon dot matrix and the
       // spread arcs stay visible instead of being covered by labels.
-      const width = Math.max(96, Math.min(150, 44 + [...point.name].length * 8));
+      const metaText = `${statusText} · ${timeLabel}`;
+      /* Card width follows the longer of the market name and the status/meta line
+         at the larger (12px-class) readability font, so text never spills out. */
+      const nameWidth = [...point.name].length * 13;
+      const metaWidth = [...metaText].length * 6.1;
+      const width = Math.max(124, Math.min(196, 34 + Math.max(nameWidth, metaWidth)));
+      const cardHeight = 34;
       // Candidate offsets around the market, closest first; the first one that does
-      // not cover a pill, a country code or another card wins.
+      // not cover a pill, a country code or another card wins. Gaps leave the full
+      // pin (hub dot + code label) clear, including this card's own market.
       const candidates = [
-        { offsetX: 22, offsetY: -44 }, { offsetX: -(width + 22), offsetY: -44 },
-        { offsetX: 22, offsetY: 18 }, { offsetX: -(width + 22), offsetY: 18 },
-        { offsetX: 22, offsetY: -78 }, { offsetX: -(width + 22), offsetY: -78 },
-        { offsetX: 22, offsetY: 52 }, { offsetX: -(width + 22), offsetY: 52 }
+        { offsetX: 30, offsetY: -(cardHeight + 14) }, { offsetX: -(width + 30), offsetY: -(cardHeight + 14) },
+        { offsetX: 30, offsetY: 18 }, { offsetX: -(width + 30), offsetY: 18 },
+        { offsetX: 30, offsetY: -(cardHeight * 2 + 22) }, { offsetX: -(width + 30), offsetY: -(cardHeight * 2 + 22) },
+        { offsetX: 30, offsetY: cardHeight + 20 }, { offsetX: -(width + 30), offsetY: cardHeight + 20 }
       ];
-      const chosen = candidates.find((candidate) => fitsOnMap({ x: point.x + candidate.offsetX, y: point.y + candidate.offsetY, w: width, h: 30 })) || null;
+      const chosen = candidates.find((candidate) => fitsOnMap({ x: point.x + candidate.offsetX, y: point.y + candidate.offsetY, w: width, h: cardHeight })) || null;
       if (!chosen) return "";
-      reserveBox({ x: point.x + chosen.offsetX, y: point.y + chosen.offsetY, w: width, h: 30 });
+      reserveBox({ x: point.x + chosen.offsetX, y: point.y + chosen.offsetY, w: width, h: cardHeight });
       const { offsetX, offsetY } = chosen;
       const elbowX = offsetX > 0 ? offsetX - 8 : offsetX + width + 8;
-      const elbowY = offsetY > 0 ? offsetY : offsetY + 28;
+      const elbowY = offsetY > 0 ? offsetY : offsetY + cardHeight;
       // The callout card is also a map control: pressing it selects its market in
       // the right-hand analysis panel instead of swallowing the click.
-      return `<g class="ngi-map-callout" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} · ${esc(tr("시장 분석 보기"))}"><path class="ngi-callout-leader" d="M0 0L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}"/><g transform="translate(${offsetX.toFixed(1)} ${offsetY})"><rect width="${width}" height="28" rx="9"></rect><text class="ngi-callout-flag" x="8" y="19">${flagEmoji(point.code)}</text><text class="ngi-callout-name" x="27" y="13">${esc(point.name)}</text><text class="ngi-callout-meta" x="27" y="23">${esc(statusText)} · ${esc(timeLabel)}</text></g></g>`;
+      return `<g class="ngi-map-callout" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-label="${esc(point.name)} · ${esc(tr("시장 분석 보기"))}"><path class="ngi-callout-leader" d="M0 0L${elbowX.toFixed(1)} ${elbowY.toFixed(1)}"/><g transform="translate(${offsetX.toFixed(1)} ${offsetY})"><rect width="${width}" height="${cardHeight}" rx="9"></rect><text class="ngi-callout-flag" x="8" y="22">${flagEmoji(point.code)}</text><text class="ngi-callout-name" x="29" y="15">${esc(point.name)}</text><text class="ngi-callout-meta" x="29" y="28">${esc(metaText)}</text></g></g>`;
     }).join("");
     const estimatedRoutePairs = [];
     crossMarket.slice(0, 4).forEach((item) => {
@@ -1825,6 +1932,16 @@
        measured from the API response only: no stage count or growth rate is invented. */
 
     // ---- Pipeline Overview gauge (도넛 + 6단계 + 네온 웨이브) -----------------
+    /* Next actions fill the right rail below the gauge so the wide-screen
+       Pipeline Overview column matches the map card instead of leaving a blank
+       column: each row jumps to the screen that resolves it. */
+    const nextActionRows = [];
+    if (pendingDiscovery > 0) nextActionRows.push({ label: `${tr("트렌드 승인 대기")} ${number(pendingDiscovery)}${tr("건")}`, hint: `${tr("승인 화면에서 확인")} →` });
+    if (pendingReview > 0) nextActionRows.push({ label: `${tr("최종 검토 대기")} ${number(pendingReview)}${tr("건")}`, hint: `${tr("미리보기 후 승인")} →` });
+    if (failedJobs > 0) nextActionRows.push({ label: `${tr("수집·제작 실패")} ${number(failedJobs)}${tr("건")}`, hint: `${tr("실패 항목 확인")} →` });
+    const nextActionsMarkup = nextActionRows.length
+      ? `<ul class="ngi-rail-next-list">${nextActionRows.map((row) => `<li><button type="button" class="ngi-rail-next-item" data-rail-operations><strong>${esc(row.label)}</strong><span>${esc(row.hint)}</span></button></li>`).join("")}</ul>`
+      : `<p class="ngi-rail-empty">${esc(tr("지금 처리할 작업이 없습니다."))}</p>`;
     const donutRadius = 34, donutCircumference = 2 * Math.PI * donutRadius;
     const pipelineOverviewMarkup = `<aside class="ngi-pipeline-overview" aria-label="${esc(tr("파이프라인 개요"))}">
         <div class="ngi-rail-head"><div><span class="ngi-kicker">${esc(tr("파이프라인"))}</span><strong>${esc(tr("Pipeline Overview"))}</strong></div><button type="button" class="ngi-rail-link" data-rail-operations>${esc(tr("전체 보기"))} ↗</button></div>
@@ -1837,6 +1954,21 @@
         </div>
         <div class="ngi-gauge-wave" aria-hidden="true">${miniSparkline(overviewWave, "mint", 240, 42)}</div>
         <p class="ngi-rail-note">${esc(tr("작업·승인 API 기준 단계별 도달 수입니다. 게시 완료 비율을 전체 진행률로 표시합니다."))}</p>
+        <div class="ngi-rail-stats" aria-label="${esc(tr("작업 요약"))}">
+          <div title="${esc(tr("전체 작업"))}"><small>${esc(tr("전체"))}</small><b>${number(totalJobs)}</b></div>
+          <div title="${esc(tr("승인 대기"))}"><small>${esc(tr("승인"))}</small><b>${number(approvals.length)}</b></div>
+          <div title="${esc(tr("검토 대기"))}"><small>${esc(tr("검토"))}</small><b>${number(pendingReview)}</b></div>
+          <div title="${esc(tr("게시 완료"))}"><small>${esc(tr("게시"))}</small><b>${number(publishedTotal)}</b></div>
+        </div>
+        <div class="ngi-rail-next" data-rail-next>
+          <div class="ngi-rail-subhead"><strong>${esc(tr("다음 작업"))}</strong></div>
+          ${nextActionsMarkup}
+        </div>
+        <div class="ngi-rail-recent" data-rail-recent>
+          <div class="ngi-rail-subhead"><strong>${esc(tr("최근 작업"))}</strong><span>${countLabel(jobs.length, "건")}</span></div>
+          ${recentJobs ? `<div class="ngi-pipeline-recent">${recentJobs}</div>` : `<p class="ngi-rail-empty">${esc(tr("연결된 제작 작업이 없습니다."))}</p>`}
+        </div>
+        <button type="button" class="ngi-rail-foot-link" data-rail-operations>${esc(tr("작업 보드 전체 보기"))} →</button>
       </aside>`;
 
     // ---- Trending Opportunities (전체 제목 + 플랫폼 + 실측 근거 + 제작 버튼) --
@@ -2388,15 +2520,35 @@
       : [];
     requestTitleTranslations(mapRoot || root, data, { priorityTitles: selectedMarketPriorityTitles, priority: Boolean(selectedRegion) });
     // Measured overlay layout: pills and cards never land on a pin or on each other.
+    /* The first frame can be measured before webfonts and the flex/grid rows settle
+       (the wide-screen rail and the map frame resize each other), so run again on
+       the next frames, when fonts are ready, and whenever the map stage resizes. */
     if (typeof window !== "undefined") {
-      window.requestAnimationFrame(() => layoutMapOverlays(root));
+      const runOverlayLayout = () => layoutMapOverlays(root);
+      window.requestAnimationFrame(runOverlayLayout);
+      window.setTimeout(runOverlayLayout, 120);
+      window.setTimeout(runOverlayLayout, 420);
+      try { document.fonts?.ready?.then(runOverlayLayout); } catch (_) {}
       if (!root.__nexusMapLayoutBound) {
         root.__nexusMapLayoutBound = true;
         window.addEventListener("resize", () => {
           window.clearTimeout(root.__nexusMapLayoutTimer);
-          root.__nexusMapLayoutTimer = window.setTimeout(() => layoutMapOverlays(root), 120);
+          root.__nexusMapLayoutTimer = window.setTimeout(runOverlayLayout, 120);
         });
       }
+      try {
+        if (typeof ResizeObserver !== "undefined") {
+          const stage = root.querySelector(".ngi-map-stage");
+          if (stage) {
+            if (root.__nexusMapResizeObserver) root.__nexusMapResizeObserver.disconnect();
+            root.__nexusMapResizeObserver = new ResizeObserver(() => {
+              window.clearTimeout(root.__nexusMapLayoutTimer);
+              root.__nexusMapLayoutTimer = window.setTimeout(runOverlayLayout, 80);
+            });
+            root.__nexusMapResizeObserver.observe(stage);
+          }
+        }
+      } catch (_) {}
     }
 
     root.querySelectorAll("[data-map-word]").forEach((button) => {
@@ -3050,7 +3202,7 @@
     fallback_scan: null, fallback_scanned_regions: [], fallback_regions: [],
     pipeline: pipelineData || {}
   });
-  const INTELLIGENCE_TIMEOUT_MS = 20000;
+  const INTELLIGENCE_TIMEOUT_MS = 30000;
   const fetchWithDeadline = async (url, init = {}, timeoutMs = INTELLIGENCE_TIMEOUT_MS) => {
     if (typeof AbortController === "undefined") return fetch(url, init);
     const controller = new AbortController();

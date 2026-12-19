@@ -112,7 +112,7 @@ class ReleaseThemeMenuContract(unittest.TestCase):
             "const bootPaint=await hydrateWorkspaceCache();",
             "async function refreshWorkspaceDataInBackground(){",
             "allowNetworkOverlay(false);",
-            "const REQUEST_TIMEOUT_MS=20000;",
+            "const REQUEST_TIMEOUT_MS=30000;",
             "scheduleLoadRecovery",
             "setTopRefreshBusy",
         ):
