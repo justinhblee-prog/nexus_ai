@@ -3002,6 +3002,11 @@ body.ap-modal-open{overflow:hidden}
 #global-intelligence-root .ngi-drill-cta.is-video{border-color:rgba(94,218,255,.55);background:rgba(64,196,255,.16);color:#c8f6ff}
 #global-intelligence-root .ngi-drill-cta:hover,#global-intelligence-root .ngi-drill-cta:focus-visible{filter:brightness(1.15);outline:none}
 #global-intelligence-root .ngi-drill-open{font-size:10px;font-weight:800;color:#7fe3ff;text-decoration:none;margin-left:auto;white-space:nowrap}
+@media(max-width:1500px){
+  /* On 1440 laptops the market panel is ~400px wide: stack the 4 drill blocks so
+     the Korean summary reads at full panel width instead of 4-character lines. */
+  #global-intelligence-root .ngi-drill-grid{grid-template-columns:minmax(0,1fr)}
+}
 @media(max-width:620px){
   #global-intelligence-root .ngi-market-brief{grid-template-columns:minmax(0,1fr)}
   #global-intelligence-root .ngi-drill-grid{grid-template-columns:minmax(0,1fr)}
