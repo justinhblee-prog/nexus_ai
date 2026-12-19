@@ -2015,3 +2015,17 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Tests**: local `pytest -q tests/` → 1869 passed, 1 skipped, 2,172 subtests passed(신규 9건 포함); `node --check frontend/global-intelligence.js frontend/i18n.js` OK; Playwright 로컬(127.0.0.1:4173) 신규 `nexus_wide_layout_smoke`(1920×1080 펼침/접힘, 1440×900) 3회 연속 통과 + `ui_smoke`·`hosted_oauth_return_smoke`·`nexus_manual_social_channels_smoke`·`nexus_map_theme_smoke`·`hosted_global_intelligence_smoke`·`nexus_map_pan_shorts_smoke`·`nexus_sidebar_collapse_smoke`·`nexus_translation_coverage_smoke`·`nexus_approval_preview_smoke` 통과, `workspace_market_studio_smoke`는 기존 AI Studio 오프라인 타이밍 1차 실패 후 재실행 통과.
 - **Exact GitHub Actions run ids**: pending — recorded in the PR body/comment after push.
 - **Blocker and next safe action**: 로컬 작업 시점에 GitHub 연결이 `GitHub is not connected`(GH_TOKEN 무효)·`vault GITHUB_PAT` 비어 있음·`git ls-remote` 403으로 push/PR 불가. 사용자 GitHub 재인증 또는 GITHUB_PAT 입력 후 이 브랜치를 push → PR CI → `main` 병합 → Vercel Production 반영 확인, 운영 사이트 `🎬 영상(유튜브·틱톡)` 탭의 실제 YouTube 건수 확인.
+
+## 2026-12-20 — SNS 공개 engagement counter 정합성 가드
+
+- **Work item**: SNS-COUNTER-001 — 공개 SNS 수치의 정확한 정수 파싱.
+- **Status**: IMPLEMENTED_UNVERIFIED (정확한 PR HEAD CI 진행 중).
+- **Track**: Backend / Quality & Security.
+- **Branch**: `integration/nexus-sns-counter-integrity-20261220`; base `main` at `eca90bfa6df7daaf162a40bd0f236b40ac73900e`.
+- **Code/test snapshot**: `6428dc06664a1f8e695122ce9011e561135c22e3`; this ledger append is a follow-up commit on the same branch (see PR #246 for the resulting exact tip).
+- **Changed paths**: `social_viral_sources.py`, `tests/test_social_viral_sources.py`, this ledger entry.
+- **Acceptance**: Reddit, Mastodon, and Lemmy counters accept only non-negative exact integers or bounded decimal digit strings within uint64; booleans, floats, negative, exponent/decimal strings, overflow, and oversized digit strings remain unknown/zero under each adapter's existing contract. Regression cases cover all boundaries.
+- **Verification**: source and tests re-read from the code/test snapshot; Graphify run `50552467007` and Shorts runtime run `50552466964` were queued/in progress at code/test snapshot. No green result claimed. The ledger-only follow-up changes the branch tip and requires exact-tip CI.
+- **Live/device/provider evidence**: none required for this parser-only change; no live provider calls or data writes performed.
+- **Blocker / next safe action**: wait for exact-tip NEXUS/Shorts runtime and Graphify checks; inspect results and fix only failures. Keep Draft/Open/Unmerged.
+- **Last checked**: 2026-12-20 UTC.
