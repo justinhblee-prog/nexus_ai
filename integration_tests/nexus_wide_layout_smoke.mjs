@@ -280,6 +280,15 @@ try {
     }));
     assert(expanded.visible === 10 && expanded.aria === "true" && expanded.text.includes("Top 5만 보기"), `${name}: Top 10 accordion did not expand: ${JSON.stringify(expanded)}`);
     await page.screenshot({ path: CAPTURE(`${name}-top10`) });
+    // Rows past 5 keep their accordion attribute while open, so folding back hides them.
+    await page.locator("[data-top-markets-toggle]").click();
+    const folded = await page.evaluate(() => ({
+      visible: [...document.querySelectorAll("#global-intelligence-root .ngi-top-market-list > li")].filter((li) => !li.hidden).length,
+      extras: document.querySelectorAll("#global-intelligence-root .ngi-top-market-list > li[data-top-market-extra]").length,
+      aria: document.querySelector("#global-intelligence-root [data-top-markets-toggle]").getAttribute("aria-expanded")
+    }));
+    assert(folded.visible === 5 && folded.extras === 5 && folded.aria === "false", `${name}: Top 10 accordion did not fold back: ${JSON.stringify(folded)}`);
+    await page.locator("[data-top-markets-toggle]").click();
 
     // 2) Empty pipeline bar opens on click (accordion) and folds back to compact.
     await page.locator("[data-pipeline-toggle]").click();
@@ -342,6 +351,14 @@ try {
     });
     assert(backState.sideTopHidden === false && backState.idle === true && backState.selected === 0, `${name}: back to Top Markets did not restore the list: ${JSON.stringify(backState)}`);
     assert(intelRequests.length === afterClicks, `${name}: returning to Top Markets made an API request`);
+    const reopened = await page.evaluate(() => [...document.querySelectorAll("#global-intelligence-root .ngi-top-market-list > li")].filter((li) => !li.hidden).length);
+    assert(reopened === 10, `${name}: expanded Top 10 state was not preserved after returning: ${reopened}`);
+    await page.locator("[data-top-markets-toggle]").click();
+    const foldedAfterBack = await page.evaluate(() => ({
+      visible: [...document.querySelectorAll("#global-intelligence-root .ngi-top-market-list > li")].filter((li) => !li.hidden).length,
+      extras: document.querySelectorAll("#global-intelligence-root .ngi-top-market-list > li[data-top-market-extra]").length
+    }));
+    assert(foldedAfterBack.visible === 5 && foldedAfterBack.extras === 5, `${name}: Top 10 accordion could not fold after the detail round-trip: ${JSON.stringify(foldedAfterBack)}`);
 
     summary[name] = {
       sideWidth: m.side.w, mapBottom: m.map.bottom, pipelineHeight: m.pipeline.h, frame: [m.frame.w, m.frame.h],

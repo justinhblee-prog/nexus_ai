@@ -1751,7 +1751,7 @@
     const railWords = collectTrendWords(freshTrends.length ? freshTrends : trends).slice(0, 5);
     const topMarketsMarkup = `<section class="ngi-top-markets" aria-label="${esc(tr("상위 시장"))}">
         <div class="ngi-rail-head"><div><span class="ngi-kicker">${esc(tr("시장 순위"))}</span><strong>${esc(tr("Top Markets"))}</strong></div><span>${esc(tr("관측 신호"))}</span></div>
-        ${topMarkets.length ? `<ol class="ngi-top-market-list" id="ngi-top-market-list">${topMarkets.map((market, index) => `<li${index >= 5 && !topMarketsExpanded ? " data-top-market-extra hidden" : ""}>
+        ${topMarkets.length ? `<ol class="ngi-top-market-list" id="ngi-top-market-list">${topMarkets.map((market, index) => `<li${index >= 5 ? (topMarketsExpanded ? " data-top-market-extra" : " data-top-market-extra hidden") : ""}>
           <button type="button" class="ngi-top-market${selectedRegion === market.code ? " is-selected" : ""}" data-map-country="${esc(market.code)}" aria-expanded="${selectedRegion === market.code ? "true" : "false"}" aria-label="${esc(market.name)} · ${esc(tr("시장 분석 보기"))}">
             <span class="ngi-top-rank" aria-hidden="true">${index + 1}</span>
             <span class="ngi-top-main"><span class="ngi-top-name"><i aria-hidden="true">${flagEmoji(market.code)}</i>${esc(shortTopic(market.name, 15))}</span>
