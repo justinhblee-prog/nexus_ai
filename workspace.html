@@ -2900,7 +2900,8 @@ body.ap-modal-open{overflow:hidden}
    areas (KR fix), selected-market brief + Top 10 drill-down, expanded-map cleanup
    ========================================================================== */
 /* --- 1. KPI cards become one compact status chip row ----------------------- */
-#global-intelligence-root .ngi-shell{gap:8px!important}
+#global-intelligence-root{max-width:100%;overflow-x:clip}
+#global-intelligence-root .ngi-shell{gap:8px!important;max-width:100%;min-width:0}
 #global-intelligence-root .ngi-kpis{display:flex!important;flex-wrap:wrap;align-items:center;gap:8px!important;margin:0!important}
 #global-intelligence-root .ngi-kpis>div.ngi-kpi-card{
   position:relative!important;display:inline-flex!important;align-items:center;gap:6px;
@@ -3010,6 +3011,22 @@ body.ap-modal-open{overflow:hidden}
 @media(max-width:1250px){
   #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-side{gap:8px}
   #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-spread-focus{display:block}
+}
+/* Narrow phones: every new block shrinks and wraps inside the 390px column so the
+   dashboard never produces its own horizontal scroll area. */
+@media(max-width:700px){
+  #global-intelligence-root .ngi-map-side,
+  #global-intelligence-root .ngi-market-map,
+  #global-intelligence-root .ngi-map-layout,
+  #global-intelligence-root .ngi-market-detail,
+  #global-intelligence-root .ngi-map-detail{max-width:100%;min-width:0}
+  #global-intelligence-root .ngi-section-actions{flex-wrap:wrap;min-width:0;max-width:100%;row-gap:6px}
+  #global-intelligence-root .ngi-market-map .ngi-map-expand,
+  #global-intelligence-root .ngi-market-map .ngi-map-collapse{white-space:normal}
+  #global-intelligence-root .ngi-market-brief{grid-template-columns:minmax(0,1fr)!important}
+  #global-intelligence-root .ngi-market-trend-meta > *{max-width:100%;min-width:0}
+  #global-intelligence-root .ngi-drill-toggle{margin-left:0}
+  #global-intelligence-root .ngi-drill-actions > *{max-width:100%}
 }
 /* --- 5. mobile chrome polish: nav labels never clip, stacked studio actions --- */
 @media(max-width:560px){

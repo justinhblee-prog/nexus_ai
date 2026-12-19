@@ -47,8 +47,10 @@ def test_kr_click_targets_are_clickable_and_not_blocked_by_overlays():
     assert "if (hit?.kind === \"hub\" && clueCode) {" in js
     assert "onRegionSelect?.(clueCode);" in js
     assert "if (trend) showSpreadFocus(trend, { from: clueCode, to: \"\" });" in js
-    # Overlay controls keep their own click target instead of triggering a hub underneath.
-    assert ".ngi-map-zoom, .ngi-topic-label, .ngi-map-callout, .ngi-map-bubble, .ngi-map-word" in cmap
+    # Overlay controls keep their own click target instead of triggering a hub underneath,
+    # while still taking part in pan/pinch gestures (only the hub hit-test is skipped).
+    assert "const overlayControl = event.target instanceof Element && event.target.closest(\".ngi-topic-label, .ngi-map-callout, .ngi-map-bubble, .ngi-map-word\");" in cmap
+    assert "hit: overlayControl ? null : hitTest(event.clientX, event.clientY)" in cmap
 
 
 def test_selected_market_brief_and_drilldown_accordion_exist():
