@@ -2071,4 +2071,19 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["Top 10 전체 펼치기"] = "Show all Top 10"; dictionaries.ja["Top 10 전체 펼치기"] = "Top 10をすべて表示";
   dictionaries.en["Top 5만 보기"] = "Show Top 5 only"; dictionaries.ja["Top 5만 보기"] = "Top 5のみ表示";
   dictionaries.en["Top Markets로 돌아가기"] = "Back to Top Markets"; dictionaries.ja["Top Markets로 돌아가기"] = "Top Marketsに戻る";
+
+  /* 2026-12-19 monetizable opportunity badges / filter */
+  dictionaries.en["수익형만"] = "Monetizable only"; dictionaries.ja["수익형만"] = "収益型のみ";
+  dictionaries.en["💰 제휴 적합 · 🎬 쇼츠 적합 등 수익화 가능 트렌드만 표시합니다"] = "Show only monetizable trends (💰 affiliate-ready · 🎬 shorts-ready)"; dictionaries.ja["💰 제휴 적합 · 🎬 쇼츠 적합 등 수익화 가능 트렌드만 표시합니다"] = "💰 提携向け・🎬 ショート向けなど収益化可能なトレンドのみ表示します";
+  dictionaries.en["블로그 제휴 비교·추천 글에 적합"] = "Suited to blog affiliate comparison/recommendation posts"; dictionaries.ja["블로그 제휴 비교·추천 글에 적합"] = "ブログ提携の比較・おすすめ記事に適しています";
+  dictionaries.en["첫 2초 후킹 쇼츠에 적합"] = "Suited to a first-2-second hook Short"; dictionaries.ja["첫 2초 후킹 쇼츠에 적합"] = "最初の2秒フックのショートに適しています";
+  dictionaries.en["추천 포맷"] = "Recommended format"; dictionaries.ja["추천 포맷"] = "おすすめフォーマット";
+  dictionaries.en["제휴 적합"] = "Affiliate-ready"; dictionaries.ja["제휴 적합"] = "提携向け";
+  dictionaries.en["쇼츠 적합"] = "Shorts-ready"; dictionaries.ja["쇼츠 적합"] = "ショート向け";
+  dictionaries.en["제품 카테고리"] = "Product category"; dictionaries.ja["제품 카테고리"] = "商品カテゴリ";
+  dictionaries.en["숏폼 카테고리"] = "Short-form category"; dictionaries.ja["숏폼 카테고리"] = "ショートカテゴリ";
+  dictionaries.en["비수익 시사 뉴스 — 수익형 후보에서 제외"] = "Non-revenue news — excluded from monetizable candidates"; dictionaries.ja["비수익 시사 뉴스 — 수익형 후보에서 제외"] = "非収益ニュース — 収益化候補から除外";
+  dictionaries.en["블로그 제휴 + 쇼츠 바이럴"] = "Blog affiliate + Shorts viral"; dictionaries.ja["블로그 제휴 + 쇼츠 바이럴"] = "ブログ提携 + ショートバイラル";
+  dictionaries.en["블로그 제휴"] = "Blog affiliate"; dictionaries.ja["블로그 제휴"] = "ブログ提携";
+  dictionaries.en["쇼츠 바이럴"] = "Shorts viral"; dictionaries.ja["쇼츠 바이럴"] = "ショートバイラル";
 })();

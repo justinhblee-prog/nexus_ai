@@ -140,7 +140,7 @@
     var source = pkg || {};
     var opts = options || {};
     var titles = Array.isArray(source.titles) ? source.titles : [];
-    var title = clean(opts.title) || clean(titles[0] && titles[0].text) || clean(source.topic) || "네이버 블로그 초안";
+    var title = clean(opts.title) || clean(source.headline) || clean(titles[0] && titles[0].text) || clean(source.topic) || "네이버 블로그 초안";
     var lines = [];
     var sections = Array.isArray(source.sections) ? source.sections : [];
     sections.forEach(function (section) {
@@ -188,7 +188,10 @@
       markdown: markdown,
       images: images,
       tags: tags,
-      status: clean(opts.status) || "pending"
+      status: clean(opts.status) || "pending",
+      scheduled_at: clean(opts.scheduled_at) || clean(source.schedule_at) || clean(source.scheduled_at),
+      affiliate: source.affiliate || null,
+      ctas: Array.isArray(source.ctas) ? source.ctas.map(function (cta) { return { variable: cta.variable, active: Boolean(cta.active), url: cta.url || "", platform: cta.platform || "", label: cta.label || "" }; }) : []
     };
   }
 

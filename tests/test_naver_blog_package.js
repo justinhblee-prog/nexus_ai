@@ -159,6 +159,54 @@ assert(!lib.build(sourceInput).affiliate.active, "package without affiliate inpu
 equal(lib.disclosureFor("coupang"), coupangDisclosure, "disclosureFor returns the preset copy");
 equal(lib.disclosureFor("none"), "", "disclosureFor is empty for none");
 
+
+/* ---------- 2026-12-19 magazine package, partial edits, {{LINK_n}} ---------- */
+const magazineSource = {
+  topic: "가습기 추천", title: "가습기 추천",
+  script: "가습기 고를 때 용량과 소음을 먼저 보세요. 가성비 모델은 비교표를 확인하세요.\n\n| 제품 | 용량 | 가격 | 한 줄평 |\n| --- | --- | --- | --- |\n| 무선 가습기 A | 1.2L | 4만원 | 저소음 |\n| 대용량 가습기 B | 3L | 6만원 | 밤새 사용 |\n\n자세한 링크는 {{LINK_1}} 와 {{LINK_2}} 에서 확인하세요.",
+  scenes: "장면 1 · 오프닝 / 안개 자욱한 방",
+  affiliate: { platform: "coupang", links: { LINK_1: { url: "https://link.coupang.com/a/abc" }, LINK_2: { url: "" } } }
+};
+const magazine = lib.build(magazineSource);
+assert(magazine.titles.length === 3 && magazine.titles.every(t => Array.from(t.text).length <= 32), "magazine titles 3 within 32 chars");
+equal(magazine.key_summary.length, 3, "3-line key summary");
+assert(magazine.comparison_table && magazine.comparison_table.rows.length === 2, "comparison table rows from pipe table");
+equal(magazine.comparison_table.rows.map(r => r.variable), ["LINK_1", "LINK_2"], "pipe table rows mapped to link variables");
+equal(magazine.ctas.map(c => [c.variable, c.active, c.state]), [["LINK_1", true, "active"], ["LINK_2", false, "compare_only"]], "only URLs with valid link activate CTA");
+equal(magazine.affiliate.disclosures, [coupangDisclosure], "coupang disclosure auto derived");
+const magazineHtml = lib.toHtml(magazine);
+assert(magazineHtml.includes("data-comparison-table") && magazineHtml.includes("<th>구분</th>") && magazineHtml.includes("<th>가격</th>"), "HTML comparison table generated");
+assert(magazineHtml.includes('class="naver-cta-button') && magazineHtml.includes('href="https://link.coupang.com/a/abc"'), "active CTA anchor rendered");
+assert(magazineHtml.includes('data-cta-state="compare_only"') && !/href=""[^>]*data-cta/.test(magazineHtml), "empty link rendered as compare-only, not a broken anchor");
+assert(magazineHtml.includes("naver-key-summary") && magazineHtml.includes("naver-divider"), "key summary and divider present");
+assert(magazineHtml.includes("ff6b57"), "coral CTA style present");
+assert(!magazineHtml.includes("{{LINK_1}}") && !magazineHtml.includes("{{LINK_2}}"), "tokens fully resolved in HTML");
+const magazineMd = lib.toMarkdown(magazine);
+assert(magazineMd.includes("| 구분 | 핵심 스펙 | 가격 | 한 줄평 | 바로가기 |") && magazineMd.includes("[👉 무선 가습기 A 최저가 확인](https://link.coupang.com/a/abc)"), "markdown table and active CTA link");
+assert(magazineMd.includes("비교 참고용") && !magazineMd.includes("[👉 대용량 가습기 B 최저가 확인]()"), "markdown compare-only for empty link");
+assert(!magazineMd.includes("{{LINK_"), "markdown tokens resolved");
+const rerolled = lib.build({ ...magazineSource, title_seed: 1 });
+assert(rerolled.titles[0].text !== magazine.titles[0].text && rerolled.titles[0].text.startsWith("가습기 추천"), "title reroll produces new long-tail titles starting with topic");
+equal(rerolled.titles.length, 3, "reroll keeps 3 titles");
+const hooking = lib.build({ ...magazineSource, tone: "hooking", selected_title: 1 });
+equal(hooking.tone, "hooking", "hooking tone stored");
+equal(hooking.tone_label, "후킹 강조", "hooking tone label");
+assert(hooking.headline === hooking.titles[1].text, "selected title becomes headline");
+assert(lib.toMarkdown(hooking).includes("후킹 강조") && hooking.sections[0].heading !== magazine.sections[0].heading, "tone switch changes intro heading and summary label");
+const noTable = lib.build({ ...magazineSource, include_table: false });
+equal(noTable.comparison_table, null, "comparison table removed when toggled off");
+assert(!noTable.sections.some(section => section.table), "no table section when excluded");
+equal(lib.extractLinkVariables("A {{LINK_1}} B {{LINK_2}} C {{LINK_1}}"), ["LINK_1", "LINK_2"], "extract unique link variables in order");
+equal(lib.nextLinkVariable(["LINK_1", "LINK_3"]), "LINK_4", "next link variable increments max");
+const musinsaLinkPkg = lib.build({ ...magazineSource, affiliate: { platform: "none", links: { LINK_1: { url: "https://curator.musinsa.com/x", platform: "musinsa" } } } });
+assert(musinsaLinkPkg.affiliate.disclosure.includes("무신사 큐레이터 활동"), "per-product platform selects musinsa disclosure");
+assert(lib.toHtml(musinsaLinkPkg).includes('data-cta-variable="LINK_1"') && lib.toHtml(musinsaLinkPkg).includes("curator.musinsa.com"), "musinsa CTA active");
+const noLinks = lib.build({ ...magazineSource, affiliate: { platform: "coupang" } });
+assert(!lib.toHtml(noLinks).includes('class="naver-cta-button'), "no CTA anchors when every link is empty");
+assert(lib.toHtml(noLinks).includes('data-cta-state="compare_only"'), "all-empty links become compare-only");
+const slotPkg = lib.build({ ...sourceInput, images: [{ asset_id: "a1", url: "https://cdn.example/a.png", label: "시착", slot: "tryon" }] });
+assert(slotPkg.image_plan.some(img => String(img.source).includes("시착 이미지")), "AI Studio try-on slot label in image plan");
+
 console.log(JSON.stringify({
   result: "passed",
   checks: 62,

@@ -6638,7 +6638,7 @@ def _hosted_kr_search_shopping_snapshot() -> dict:
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(
     workspace_id: str, request: Request, limit: int = 100, region: str = "",
-    include_news: bool = False, revenue_category: str = "",
+    include_news: bool = False, revenue_category: str = "", opportunity_only: bool = False,
 ):
     """Return source-attributed shared trend signals to authenticated workspace members."""
     _validate_workspace_id(workspace_id)
@@ -6793,9 +6793,15 @@ def hosted_workspace_global_intelligence(
             "created_at": kr_snapshot.get("updated_at"),
         } for item in (kr_snapshot.get("items") or []) if isinstance(item, dict) and item.get("topic")]
         rows = kr_rows + rows
+        if opportunity_only:
+            from revenue_taxonomy import filter_trend_items as _filter_opportunity_rows
+            rows = _filter_opportunity_rows(
+                rows, include_news=include_news, revenue_category=selected_revenue, opportunity_only=True,
+            )
         snapshot = build_intelligence_snapshot(
             rows, limit=limit, include_news=include_news, revenue_category=selected_revenue,
         )
+        snapshot["opportunity_only"] = bool(opportunity_only)
         # Live public feeds arrive in the market's own language. Fill Korean titles for
         # the top non-Korean trends inside a short budget; the dashboard fetches the
         # rest in the background so the first paint is never blocked.

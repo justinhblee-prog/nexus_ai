@@ -163,6 +163,104 @@
     const meta = revenueCategoryOf(trend);
     return `<span class="ngi-revenue-badge${extraClass ? " " + extraClass : ""}" data-revenue-badge="${esc(meta.key)}">${esc(meta.emoji)} ${esc(tr(meta.label))}</span>`;
   };
+
+  /* ------------------------------------------------------------------ 수익형 기회
+     "수익형(블로그 제휴 / 쇼츠 바이럴)" 관점. The API annotates every trend
+     with affiliate_fit / shorts_fit / opportunity_reason, but older snapshots
+     and test fixtures lack the fields, so the same deterministic term rules
+     run client-side as a fallback. News/politics rows and plain sports
+     headlines never receive a badge. */
+  const OPPORTUNITY_AFFILIATE_TERMS = [
+    "추천", "비교", "후기", "가성비", "최저가", "할인", "특가", "순위", "베스트", "리뷰", "언박싱", "쇼핑",
+    "가격", "스펙", "구매", "신상", "코디", "스타일링", "하울", "착용", "실사용", "장단점", "꿀템", "필수템",
+    "패션", "뷰티", "화장품", "스킨케어", "메이크업", "향수", "립스틱", "쿠션팩트", "패딩", "경량패딩", "코트",
+    "니트", "가디건", "비니", "스니커즈", "운동화", "가방", "부츠", "목도리", "장갑", "가전", "가습기",
+    "공기청정기", "제습기", "청소기", "로봇청소기", "에어프라이어", "커피머신", "무드등", "조명", "인테리어",
+    "가구", "침구", "이불", "매트리스", "노트북", "스마트폰", "스마트워치", "이어폰", "헤드폰", "모니터",
+    "키보드", "마우스", "아이폰", "갤럭시", "안경", "스마트글래스", "드론", "스피커", "태블릿",
+    "review", "best", "deal", "deals", "sale", "price", "comparison", "vs", "unboxing", "outfit", "ootd",
+    "skincare", "fashion", "beauty", "gadget", "gadgets", "shopping", "buying guide", "haul", "styling",
+    "recommendation", "recommended", "top picks", "coupon", "discount", "worth it",
+    "おすすめ", "比較", "レビュー", "口コミ", "コーデ", "ファッション", "美容", "家電", "推荐", "测评", "对比", "穿搭", "好物"
+  ];
+  const OPPORTUNITY_SHORTS_TERMS = [
+    "챌린지", "밈", "반전", "핫플", "꿀팁", "레시피", "먹방", "브이로그", "루틴", "리액션", "asmr", "몰카",
+    "코미디", "웃긴", "예능", "아이돌", "댄스", "커버곡", "영화", "드라마", "애니", "게임", "게임플레이",
+    "동물", "강아지", "고양이", "반려동물", "육아", "아기", "키즈", "여행", "캠핑", "집꾸미기", "정리정돈",
+    "요리", "디저트", "홈카페", "메이크업", "헤어스타일", "네일", "운동", "홈트", "요가", "필라테스",
+    "가드닝", "쇼츠", "숏폼", "바이럴", "신기한", "놀라운", "꿀조합", "초간단", "3초", "30초", "만족", "힐링",
+    "viral", "challenge", "meme", "memes", "funny", "prank", "dance", "recipe", "satisfying", "routine",
+    "vlog", "tips", "hack", "hacks", "haul", "makeup", "hairstyle", "workout", "fitness", "travel",
+    "camping", "pets", "cute", "baby", "kids", "movie", "drama", "anime", "music", "song", "game",
+    "gameplay", "gadget", "gadgets", "チャレンジ", "レシピ", "かわいい", "挑戦", "舞蹈", "美食", "萌宠"
+  ];
+  const OPPORTUNITY_AFFILIATE_CATEGORIES = new Set(["fashion_beauty", "living_appliance"]);
+  const OPPORTUNITY_SHORTS_CATEGORIES = new Set(["fashion_beauty", "living_appliance", "ai_tech", "comedy_meme", "kids_pet"]);
+  const OPPORTUNITY_NEWS_RE = /(대통령|탄핵|선거|총선|여론조사|경찰|수사|검찰|재판|화재|참사|지진|태풍|홍수|전쟁|테러|폭발|사고|속보|breaking|election|president|earthquake|tsunami|war|shooting|wildfire|選挙|速報|地震|事故|事件)/i;
+  const OPPORTUNITY_NEWS_GUARDS = [/(사고력|사고방식|사고 싶)/i, /정치적 올바름/i, /free trial/i, /ward/i, /policeman/i];
+  const OPPORTUNITY_FORMAT_LABELS = { both: "블로그 제휴 + 쇼츠 바이럴", blog_affiliate: "블로그 제휴", shorts_viral: "쇼츠 바이럴", none: "" };
+  const opportunityMatchTerms = (text, terms) => terms.filter((term) => text.includes(term)).slice(0, 2);
+  const opportunityOf = (trend) => {
+    const topic = String(trend?.topic || trend?.title || trend?.query || "").trim();
+    const text = topic.toLocaleLowerCase();
+    const category = String(trend?.revenue_category || "").trim();
+    if (trend && typeof trend.affiliate_fit === "boolean" && typeof trend.shorts_fit === "boolean") {
+      const format = String(trend.recommended_format || (trend.affiliate_fit && trend.shorts_fit ? "both" : trend.affiliate_fit ? "blog_affiliate" : trend.shorts_fit ? "shorts_viral" : "none"));
+      return {
+        affiliate_fit: trend.affiliate_fit,
+        shorts_fit: trend.shorts_fit,
+        recommended_format: format,
+        recommended_format_label: String(trend.recommended_format_label || OPPORTUNITY_FORMAT_LABELS[format] || ""),
+        opportunity_badges: Array.isArray(trend.opportunity_badges) ? trend.opportunity_badges : [],
+        opportunity_reason: String(trend.opportunity_reason || ""),
+        source: "api"
+      };
+    }
+    if (trend?.revenue_excluded === true || trend?.revenue_category === "news") {
+      return { affiliate_fit: false, shorts_fit: false, recommended_format: "none", recommended_format_label: "", opportunity_badges: [], opportunity_reason: "비수익 시사 뉴스 — 수익형 후보에서 제외", source: "fallback" };
+    }
+    const newsHit = OPPORTUNITY_NEWS_RE.test(text) && !OPPORTUNITY_NEWS_GUARDS.some((pattern) => pattern.test(text));
+    if (newsHit) {
+      return { affiliate_fit: false, shorts_fit: false, recommended_format: "none", recommended_format_label: "", opportunity_badges: [], opportunity_reason: "비수익 시사 뉴스 — 수익형 후보에서 제외", source: "fallback" };
+    }
+    const affiliateMatches = opportunityMatchTerms(text, OPPORTUNITY_AFFILIATE_TERMS);
+    const shortsMatches = opportunityMatchTerms(text, OPPORTUNITY_SHORTS_TERMS);
+    const categoryMeta = category ? (shortsCategoryOf(trend).label || "") : "";
+    const affiliateFit = affiliateMatches.length > 0 || OPPORTUNITY_AFFILIATE_CATEGORIES.has(category);
+    const shortsFit = shortsMatches.length > 0 || OPPORTUNITY_SHORTS_CATEGORIES.has(category);
+    const reasons = [];
+    if (affiliateFit) reasons.push(`구매 의도(${affiliateMatches.join("·") || categoryMeta || tr("제품 카테고리")}) → 블로그 제휴 비교·추천에 적합`);
+    if (shortsFit) reasons.push(`숏폼 신호(${shortsMatches.join("·") || categoryMeta || tr("숏폼 카테고리")}) → 첫 2초 후킹 쇼츠에 적합`);
+    const format = affiliateFit && shortsFit ? "both" : affiliateFit ? "blog_affiliate" : shortsFit ? "shorts_viral" : "none";
+    return {
+      affiliate_fit: affiliateFit,
+      shorts_fit: shortsFit,
+      recommended_format: format,
+      recommended_format_label: OPPORTUNITY_FORMAT_LABELS[format],
+      opportunity_badges: [],
+      opportunity_reason: format === "both" ? "블로그 제휴 + 쇼츠 바이럴 모두 적합 · " + reasons.join(" / ") : (reasons[0] || "수익형 신호 약함 — 구매 의도·바이럴 요소 미감지"),
+      source: "fallback"
+    };
+  };
+  const isMonetizableTrend = (trend) => { const opp = opportunityOf(trend); return Boolean(opp.affiliate_fit || opp.shorts_fit); };
+  const opportunityBadgeMarkup = (trend, options = {}) => {
+    const opp = opportunityOf(trend);
+    if (!opp.affiliate_fit && !opp.shorts_fit) return "";
+    const parts = [];
+    if (opp.affiliate_fit) parts.push(`<span class="ngi-opportunity-badge is-affiliate" data-opportunity-badge="affiliate" title="${esc(tr("블로그 제휴 비교·추천 글에 적합"))}">💰 ${esc(tr("제휴 적합"))}</span>`);
+    if (opp.shorts_fit) parts.push(`<span class="ngi-opportunity-badge is-shorts" data-opportunity-badge="shorts" title="${esc(tr("첫 2초 후킹 쇼츠에 적합"))}">🎬 ${esc(tr("쇼츠 적합"))}</span>`);
+    return `<span class="ngi-opportunity-badges${options.className ? " " + options.className : ""}" data-opportunity-badges data-opportunity-format="${esc(opp.recommended_format)}">${parts.join("")}</span>`;
+  };
+  const opportunityFormatMarkup = (trend) => {
+    const opp = opportunityOf(trend);
+    if (!opp.recommended_format || opp.recommended_format === "none") return "";
+    return `<span class="ngi-opportunity-format" data-opportunity-format-label>${esc(tr("추천 포맷"))} · ${esc(tr(opp.recommended_format_label || OPPORTUNITY_FORMAT_LABELS[opp.recommended_format] || ""))}</span>`;
+  };
+  const opportunityReasonMarkup = (trend, extraClass = "") => {
+    const opp = opportunityOf(trend);
+    if (!opp.affiliate_fit && !opp.shorts_fit) return "";
+    return `<span class="ngi-opportunity-reason${extraClass ? " " + extraClass : ""}" data-opportunity-reason>${esc(tr(opp.opportunity_reason))}</span>`;
+  };
   const publishChannelLabel = (channel) => {
     const key = String(channel || "").trim().toLowerCase();
     return ({ naver_blog: tr("네이버 블로그"), tistory: tr("티스토리") })[key] || key || tr("채널 미확인");
@@ -1151,11 +1249,13 @@
     const includeNews = Boolean(viewOptions.includeNews);
     const activeRevenueCategory = String(viewOptions.revenueCategory || "");
     const activeChannelPurpose = ["video", "blog"].includes(String(viewOptions.channelPurpose || "")) ? String(viewOptions.channelPurpose) : "";
+    const opportunityOnly = Boolean(viewOptions.opportunityOnly);
     const categoryKeyOf = (trend) => activeChannelPurpose === "blog" ? blogCategoryOf(trend).key : shortsCategoryOf(trend).key;
     const filterCategories = activeChannelPurpose === "blog" ? BLOG_CATEGORIES : REVENUE_CATEGORIES;
     root.dataset.ngiRevenueCategory = activeRevenueCategory;
     root.dataset.ngiIncludeNews = String(includeNews);
     root.dataset.ngiChannelPurpose = activeChannelPurpose;
+    root.dataset.ngiOpportunityOnly = String(opportunityOnly);
     // Politics/crime/disaster news is hidden by default; the include-news toggle
     // restores it. The revenue chip narrows every panel to one of six verticals.
     const newsFilteredTrends = includeNews ? allTrends : allTrends.filter((trend) => !trend.revenue_excluded);
@@ -1165,9 +1265,14 @@
     const revenueFilteredTrends = activeRevenueCategory
       ? newsFilteredTrends.filter((trend) => categoryKeyOf(trend) === activeRevenueCategory)
       : newsFilteredTrends;
-    const trends = activeChannelPurpose
-      ? revenueFilteredTrends.filter((trend) => channelPurposeOf(trend) === activeChannelPurpose)
+    /* 💰 제휴 적합 / 🎬 쇼츠 적합 — "수익형만" toggle narrows the snapshot to
+       trends that carry a monetisation badge (news never does). */
+    const opportunityFilteredTrends = opportunityOnly
+      ? revenueFilteredTrends.filter((trend) => isMonetizableTrend(trend))
       : revenueFilteredTrends;
+    const trends = activeChannelPurpose
+      ? opportunityFilteredTrends.filter((trend) => channelPurposeOf(trend) === activeChannelPurpose)
+      : opportunityFilteredTrends;
     // Keep historical signals visible in the evidence list, but never count them as
     // current market momentum or live map vocabulary.
     const freshTrends = trends.filter(isFreshSignal);
@@ -1282,9 +1387,12 @@
       const url = safeUrl(trend.source_url);
       const delta = Number(trend.velocity_pct);
       const direction = Number.isFinite(delta) ? (delta >= 0 ? "up" : "down") : "flat";
-      return `<article class="ngi-trend" data-index="${index}">
+      const opportunity = opportunityOf(trend);
+      const monetizable = Boolean(opportunity.affiliate_fit || opportunity.shorts_fit);
+      return `<article class="ngi-trend${monetizable ? " is-monetizable" : ""}" data-index="${index}" data-opportunity="${monetizable ? esc(opportunity.recommended_format) : "general"}">
         <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "전 세계")}</span>${platformBadge(classifyTrendPlatform(trend))}<span class="ngi-source">${esc(trend.source || "출처 미확인")}</span></div>
         <h3>${trendTitleMarkup({ ...trend, topic: trend.topic || "제목 미확인" })}</h3>
+        ${monetizable ? `<div class="ngi-opportunity" data-opportunity-card="${esc(opportunity.recommended_format)}">${opportunityBadgeMarkup(trend)} ${opportunityFormatMarkup(trend)}<p class="ngi-opportunity-reason" data-opportunity-reason>${esc(tr(opportunity.opportunity_reason))}</p></div>` : ""}
         <div class="ngi-interest-meta"><span class="ngi-interest-category">${esc(shortsInterestCategoryLabel(trend.content_category || "unclassified"))}</span><span class="ngi-interest-status">${esc(shortsEvidenceStatusLabel(trend.shorts_recommendation_status || "review_required"))}</span></div>
         <p class="ngi-interest-reason">${esc(trend.shorts_recommendation_reason || tr("관심 분야와 영상 성과 근거를 확인해야 합니다."))}</p>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
@@ -1675,7 +1783,7 @@
         return `<li class="ngi-market-trend-row" data-country-spread-row data-channel-purpose="${esc(purpose)}"${overflowAttr}>
         <span class="ngi-spread-rank" aria-hidden="true">${index + 1}</span>
         <label class="ngi-trend-check"><input type="checkbox" data-trend-select="market" data-trend-topic="${esc(row.topic || "")}" data-trend-platform="${esc(row.platform.label)}" data-trend-region="${esc(selectedRegion)}" data-trend-category="${esc(row.trend?.revenue_category || row.trend?.category || "")}" data-trend-source="${esc(row.trend?.source_name || row.trend?.source || "")}" data-trend-url="${esc(row.trend?.source_url || "")}" data-trend-format="${esc(studioFormatOf(row.trend))}" aria-label="${esc(tr("선택"))}: ${esc(row.topic || "")}"><span aria-hidden="true"></span></label>
-        <div class="ngi-market-trend-main"><span class="ngi-platform-badge" style="--platform-color:${row.platform.color}"><i aria-hidden="true"></i>${esc(row.platform.label)}</span><span class="ngi-revenue-badge" data-revenue-badge="${esc(meta.key)}">${esc(meta.emoji)} ${esc(tr(meta.label))}</span>${channelBadgeMarkup(row.trend)}${row.trend?.curated_fallback ? `<span class="ngi-fallback-badge" title="${esc(tr("외부 실시간 조회 실패 시에도 글감을 제공하는 NEXUS 큐레이션"))}">${esc(tr("폴백"))}</span>` : ""}${rowTitle}</div>
+        <div class="ngi-market-trend-main"><span class="ngi-platform-badge" style="--platform-color:${row.platform.color}"><i aria-hidden="true"></i>${esc(row.platform.label)}</span><span class="ngi-revenue-badge" data-revenue-badge="${esc(meta.key)}">${esc(meta.emoji)} ${esc(tr(meta.label))}</span>${channelBadgeMarkup(row.trend)}${opportunityBadgeMarkup(row.trend, { className: "ngi-opportunity-inline" })}${row.trend?.curated_fallback ? `<span class="ngi-fallback-badge" title="${esc(tr("외부 실시간 조회 실패 시에도 글감을 제공하는 NEXUS 큐레이션"))}">${esc(tr("폴백"))}</span>` : ""}${rowTitle}${opportunityReasonMarkup(row.trend, "ngi-opportunity-reason-inline")}</div>
         <div class="ngi-market-trend-meta"><span class="ngi-spread-meta"><small>${esc(tr("확산 국가"))}</small>${spreadMarkup}</span>${isMeaningfulGrowth(row.velocity) ? `<b title="${esc(tr("실측 시계열 변화율"))}" class="${row.velocity >= 0 ? "is-up" : "is-down"}">${row.velocity >= 0 ? "▲" : "▼"} ${Math.abs(row.velocity).toFixed(0)}%</b>` : `<span class="ngi-fact-tags">${factTagsMarkup(row.trend, crossMarket)}</span>`}<button type="button" class="ngi-trend-studio" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}"${studioFormatOf(row.trend) === "blog" ? ` data-studio-format="blog"` : ` data-studio-format="video"`}>${esc(tr("스튜디오 제작"))} →</button></div>
       </li>`;
       }).join("")}</ol>
@@ -1780,9 +1888,12 @@
        the include-news toggle refetches with include_news=true so excluded rows
        can be shown again without changing the default revenue-first view. */
     const revenueChipCounts = new Map();
+    let opportunityCount = 0;
     allTrends.forEach((trend) => {
       if (!includeNews && trend.revenue_excluded) return;
+      if (opportunityOnly && !isMonetizableTrend(trend)) return;
       if (activeChannelPurpose && channelPurposeOf(trend) !== activeChannelPurpose) return;
+      if (isMonetizableTrend(trend)) opportunityCount += 1;
       const key = categoryKeyOf(trend);
       revenueChipCounts.set(key, (revenueChipCounts.get(key) || 0) + 1);
     });
@@ -1797,8 +1908,9 @@
         </div>
         <div class="ngi-revenue-tools">
           <span class="ngi-revenue-count" aria-live="polite">${countLabel(trends.length, "개 신호")}</span>
+          <button type="button" class="ngi-opportunity-toggle${opportunityOnly ? " is-active" : ""}" data-revenue-opportunity-toggle aria-pressed="${opportunityOnly ? "true" : "false"}" title="${esc(tr("💰 제휴 적합 · 🎬 쇼츠 적합 등 수익화 가능 트렌드만 표시합니다"))}">💰 ${esc(tr("수익형만"))} <b>${number(opportunityCount)}</b></button>
           <button type="button" class="ngi-news-toggle${includeNews ? " is-active" : ""}" data-revenue-news-toggle aria-pressed="${includeNews ? "true" : "false"}" title="${esc(tr("정치·사건·재난 등 비수익 시사 뉴스를 포함해 표시합니다"))}">${esc(tr("시사·뉴스 포함"))}</button>
-          ${activeRevenueCategory ? `<button type="button" class="ngi-filter-reset" data-revenue-reset>${esc(tr("필터 초기화"))}</button>` : ""}
+          ${activeRevenueCategory || opportunityOnly ? `<button type="button" class="ngi-filter-reset" data-revenue-reset>${esc(tr("필터 초기화"))}</button>` : ""}
         </div>
       </div>`;
     /* Channel-purpose filter: short-form video (YouTube · TikTok · Instagram) and
@@ -1807,6 +1919,7 @@
     const channelPurposeCounts = { video: 0, blog: 0, search: 0 };
     allTrends.forEach((trend) => {
       if (!includeNews && trend.revenue_excluded) return;
+      if (opportunityOnly && !isMonetizableTrend(trend)) return;
       if (activeRevenueCategory && (trend.revenue_category || "other") !== activeRevenueCategory) return;
       channelPurposeCounts[channelPurposeOf(trend)] += 1;
     });
@@ -2048,8 +2161,9 @@
             <label class="ngi-trend-check"><input type="checkbox" data-trend-select="${index}" data-trend-topic="${esc(trend.topic || "")}" data-trend-platform="${esc(platform.label)}" data-trend-region="${esc(String(trend.country_code || "").toUpperCase())}" data-trend-category="${esc(trend.content_category || trend.category || "")}" data-trend-source="${esc(trend.source_name || trend.source || "")}" data-trend-url="${esc(trend.source_url || "")}" data-trend-format="${esc(studioFormatOf(trend))}" aria-label="${esc(tr("선택"))}: ${esc(trend.topic || "")}"><span aria-hidden="true"></span></label>
             <span class="ngi-trending-rank" aria-hidden="true">${index + 1}</span>
             <div class="ngi-trending-body">
-              <div class="ngi-trending-title">${trendTitleMarkup(trend)}<span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span>${channelBadgeMarkup(trend)}</div>
+              <div class="ngi-trending-title">${trendTitleMarkup(trend)}<span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span>${channelBadgeMarkup(trend)}${opportunityBadgeMarkup(trend, { className: "ngi-opportunity-inline" })}</div>
               <p class="ngi-trending-why">${esc(trendEvidenceLine(trend))}</p>
+              ${isMonetizableTrend(trend) ? `<p class="ngi-trending-opportunity">${opportunityFormatMarkup(trend)} ${opportunityReasonMarkup(trend)}</p>` : ""}
               <div class="ngi-trending-foot">
                 <span class="ngi-trending-market">${flagEmoji(trend.country_code)} ${esc(marketNameOf(trend.country_code))}</span>
                 ${isMeaningfulGrowth(velocity) ? `<em title="${esc(tr("실측 시계열 변화율"))}" class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</em>` : `<span class="ngi-fact-tags">${factTagsMarkup(trend, crossMarket)}</span>`}
@@ -2311,10 +2425,13 @@
       const purpose = channelPurposeOf(trend);
       const code = String(trend.country_code || trend.region || "").trim().toUpperCase();
       const evidence = trendEvidenceLine(trend);
-      return `<li class="ngi-collected-row" data-collected-row data-collected-source="${esc(bucket.id)}" data-channel-purpose="${esc(purpose)}" data-trend-topic="${esc(trend.topic || "")}" data-trend-region="${esc(code)}" data-trend-platform="${esc(platform.label)}" data-trend-source="${esc(trend.source_name || trend.source || "")}">
+      const opportunity = opportunityOf(trend);
+      const monetizable = Boolean(opportunity.affiliate_fit || opportunity.shorts_fit);
+      return `<li class="ngi-collected-row" data-collected-row data-collected-source="${esc(bucket.id)}" data-channel-purpose="${esc(purpose)}" data-opportunity="${monetizable ? esc(opportunity.recommended_format) : "general"}" data-trend-topic="${esc(trend.topic || "")}" data-trend-region="${esc(code)}" data-trend-platform="${esc(platform.label)}" data-trend-source="${esc(trend.source_name || trend.source || "")}">
         <span class="ngi-collected-rank" aria-hidden="true">${index + 1}</span>
         <div class="ngi-collected-main">
-          <div class="ngi-collected-title">${trendTitleMarkup(trend)}<span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span>${channelBadgeMarkup(trend)}${revenueBadgeMarkup(trend)}</div>
+          <div class="ngi-collected-title">${trendTitleMarkup(trend)}<span class="ngi-platform-badge" style="--platform-color:${platform.color}"><i aria-hidden="true"></i>${esc(platform.label)}</span>${channelBadgeMarkup(trend)}${revenueBadgeMarkup(trend)}${opportunityBadgeMarkup(trend, { className: "ngi-opportunity-inline" })}</div>
+          ${monetizable ? `<div class="ngi-collected-opportunity" data-opportunity-line>${opportunityFormatMarkup(trend)}${opportunityReasonMarkup(trend)}</div>` : ""}
           <div class="ngi-collected-meta"><span class="ngi-collected-country">${flagEmoji(code)} ${esc(code ? marketNameOf(code) || code : tr("글로벌"))}</span><span class="ngi-collected-source">${esc(trend.source_name || trend.source || tr("출처 미확인"))}</span><span class="ngi-collected-time">${esc(recordedTimeLabel(trend.observed_at || trend.created_at))}</span><span class="ngi-fact-tags">${factTagsMarkup(trend, crossMarket)}</span></div>
         </div>
         <button type="button" class="ngi-collected-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(code)}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(evidence)}">${esc(tr("스튜디오 제작"))} →</button>
@@ -2644,13 +2761,18 @@
           root.__nexusRevenueFilter?.({ category: String(revenueChip.dataset.revenueCategory || "") });
           return;
         }
+        if (event.target.closest("[data-revenue-opportunity-toggle]")) {
+          const next = root.dataset.ngiOpportunityOnly !== "true";
+          root.__nexusRevenueFilter?.({ opportunityOnly: next });
+          return;
+        }
         if (event.target.closest("[data-revenue-news-toggle]")) {
           const next = root.dataset.ngiIncludeNews !== "true";
           root.__nexusRevenueFilter?.({ includeNews: next });
           return;
         }
         if (event.target.closest("[data-revenue-reset]")) {
-          root.__nexusRevenueFilter?.({ category: "" });
+          root.__nexusRevenueFilter?.({ category: "", opportunityOnly: false });
           return;
         }
         const collectedToggle = event.target.closest("[data-collected-toggle]");
@@ -3323,6 +3445,7 @@
        category changes repaint from the loaded payload; the news toggle refetches
        with include_news=true so exduded news rows can be shown again. */
     const revenueFilterState = { revenueCategory: "", includeNews: false };
+    revenueFilterState.opportunityOnly = false;
     revenueFilterState.channelPurpose = "";
     const fetchIntelligence = async (region) => {
       const url = new URL(baseUrl, window.location.origin);
@@ -3417,6 +3540,7 @@
     root.__nexusViewOptions = {
       get revenueCategory() { return revenueFilterState.revenueCategory; },
       get includeNews() { return revenueFilterState.includeNews; },
+      get opportunityOnly() { return revenueFilterState.opportunityOnly; },
       get channelPurpose() { return revenueFilterState.channelPurpose; },
       onRevenueFilter: (next) => root.__nexusRevenueFilter?.(next)
     };
@@ -3436,6 +3560,7 @@
     };
     root.__nexusRevenueFilter = (patchState = {}) => {
       if (typeof patchState.category === "string") revenueFilterState.revenueCategory = patchState.category;
+      if (typeof patchState.opportunityOnly === "boolean") revenueFilterState.opportunityOnly = patchState.opportunityOnly;
       const includeNewsChanged = typeof patchState.includeNews === "boolean" && patchState.includeNews !== revenueFilterState.includeNews;
       if (typeof patchState.includeNews === "boolean") revenueFilterState.includeNews = patchState.includeNews;
       /* Read the open market from the live DOM (plus the last region payload kept
@@ -3879,4 +4004,5 @@
     if (translationContext) translationContext.accessToken = next;
   };
   window.NexusGlobalIntelligence = { mount, render, setAccessToken };
+  window.NEXUS_REVENUE_OPPORTUNITY = { classify: opportunityOf, isMonetizable: isMonetizableTrend, badgeMarkup: opportunityBadgeMarkup };
 })();

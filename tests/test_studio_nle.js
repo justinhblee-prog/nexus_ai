@@ -253,4 +253,35 @@ equal(nle.projectToTimeline(null), null, "missing project has no timeline");
 const stats = nle.timelineStats(draft);
 equal([stats.clips, stats.video, stats.audio, stats.caption, stats.end], [11, 3, 3, 5, 30000], "timeline stats");
 
+
+/* ---------- shorts production kit (2026-12-19) ---------- */
+const shortsInput = {
+  title: "가습기 추천", topic: "가습기 추천",
+  script: "가습기 고를 때 용량과 소음을 먼저 보세요. 가성비 모델은 비교표를 확인하세요. 밤새 사용하는 분들은 물통 크기도 보세요.",
+  scenes: "장면 1 · 오프닝 / 안개 자욱한 방\n장면 2 · 핵심 설명 / 비교표\n장면 3 · 마무리 / CTA"
+};
+const kit = nle.buildShortsKit({ ...shortsInput, tone: "hooking" });
+assert(kit.hook && kit.hooks.length >= 4, "shorts hook variants generated");
+equal(kit.scenes[0].is_hook, true, "first scene is the 2-second hook");
+assert(kit.scenes[0].label.includes("0~2초"), "hook scene label mentions first 2 seconds");
+equal(kit.scenes[0].duration_ms, 2000, "hook scene lasts 2 seconds");
+equal(kit.scenes[0].script, kit.hook, "hook scene script carries the hook line");
+assert(kit.scenes.slice(1).every(scene => scene.script && scene.caption), "every scene has script + caption");
+assert(kit.scenes.length === 4 && kit.scenes.length <= 6, "scene set built from script/scenes");
+equal(kit.tone_label, "후킹 강조", "hooking tone label");
+assert(nle.shortsKitToScript(kit).startsWith("Hook\n" + kit.hook), "kit script text starts with Hook line");
+assert(nle.shortsKitToScenes(kit).startsWith("장면 1 · 후킹 · 0~2초"), "kit scenes text starts with hook scene");
+const kitReroll = nle.buildShortsKit({ ...shortsInput, tone: "hooking", hookIndex: 1 });
+assert(kitReroll.hook !== kit.hook, "reroll changes the hook line only");
+equal(kitReroll.scenes.slice(1).map(scene => scene.script), kit.scenes.slice(1).map(scene => scene.script), "reroll keeps body scene scripts identical");
+equal(kitReroll.hook_index, 1, "reroll index stored");
+const kitReview = nle.buildShortsKit({ ...shortsInput, tone: "review" });
+assert(kitReview.hook !== kit.hook && kitReview.tone_label === "담백 리뷰", "tone switch changes hook and label");
+assert(nle.shortsHookVariants({ topic: "가습기", tone: "hooking" }).every(line => line.includes("가습기")), "all hook variants contain topic");
+assert(Object.keys(nle.SHORTS_TONES).join(",") === "hooking,review,friendly,info", "four shorts tones exported");
+/* default AI draft timeline is untouched by the kit (3,3,5 clip layout) */
+const untouched = nle.buildAiDraftTimeline({ title: "AI 크리에이터 트렌드 정리", script, scenes: scenesText, assets, durationMs: 30000, ratio: "9:16", style: "nexus", voiceProfile: "ko-KR-SunHiNeural", trend: { region: "KR", topic: "AI 크리에이터 트렌드" } });
+equal(untouched.tracks[0].clips.map(clip => clip.duration_ms), draft.tracks[0].clips.map(clip => clip.duration_ms), "default AI draft clip layout unchanged");
+equal(untouched.tracks.map(track => track.kind), ["video", "audio", "caption"], "default AI draft track kinds unchanged");
+
 console.log("NEXUS_STUDIO_NLE: all checks passed");
