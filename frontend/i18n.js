@@ -2066,4 +2066,9 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["소유자·관리자만 등록 가능"] = "Owners/admins only"; dictionaries.ja["소유자·관리자만 등록 가능"] = "所有者・管理者のみ登録可能";
   dictionaries.en["수동 등록 · 읽기 전용"] = "Manual · read only"; dictionaries.ja["수동 등록 · 읽기 전용"] = "手動登録・閲覧のみ";
   dictionaries.en["최신 신호 전체 보기"] = "View all latest signals"; dictionaries.ja["최신 신호 전체 보기"] = "最新シグナルをすべて表示";
+
+  dictionaries.en["진행 중 작업 없음"] = "No work in progress"; dictionaries.ja["진행 중 작업 없음"] = "進行中の作業なし";
+  dictionaries.en["Top 10 전체 펼치기"] = "Show all Top 10"; dictionaries.ja["Top 10 전체 펼치기"] = "Top 10をすべて表示";
+  dictionaries.en["Top 5만 보기"] = "Show Top 5 only"; dictionaries.ja["Top 5만 보기"] = "Top 5のみ表示";
+  dictionaries.en["Top Markets로 돌아가기"] = "Back to Top Markets"; dictionaries.ja["Top Markets로 돌아가기"] = "Top Marketsに戻る";
 })();

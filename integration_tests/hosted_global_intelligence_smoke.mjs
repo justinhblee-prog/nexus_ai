@@ -11,6 +11,7 @@ let intelligenceFetches = 0;
 let failDelayedUSIntelligence = false;
 let failNextKRIntelligence = false;
 let delayKRIntelligence = false;
+let failNextGlobalIntelligence = false;
 const intelligence = {
   as_of: "2026-12-03T00:00:00Z",
   total: 2,
@@ -159,6 +160,10 @@ try {
         return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "simulated selected-country failure" }) });
       }
       if (url.searchParams.get("region") === "KR" && delayKRIntelligence) await new Promise(resolve => setTimeout(resolve, 500));
+      if (!url.searchParams.get("region") && failNextGlobalIntelligence) {
+        failNextGlobalIntelligence = false;
+        return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "simulated refresh failure" }) });
+      }
       return json(intelligence);
     }
     if (path.endsWith("/trend-approvals") && request.method() === "POST") {
@@ -324,33 +329,26 @@ try {
   if (collapsedState.locked || !collapsedState.closeHidden) throw new Error("ESC did not restore the one-screen layout: " + JSON.stringify(collapsedState));
   if (collapsedState.selected !== "US") throw new Error("Leaving the expanded map lost the selected country: " + JSON.stringify(collapsedState));
 
-  const krMarketResponse = page.waitForResponse(response => {
-    const url = new URL(response.url());
-    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "KR";
-  }, { timeout: 10000 });
+  /* 2026-12-19: country selection renders from the already loaded global snapshot.
+     No /intelligence?region= request, no loading box; the map stays mounted. */
+  await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.preserveIdentity = "preserve-world-map"; });
+  const fetchesBeforeCountryClick = intelligenceFetches;
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
-  await krMarketResponse;
-  // Do not treat an old, already-idle detail panel as completion. The selected
-  // country's request must finish and its heading/word cloud must be rendered.
   await page.waitForFunction(() => {
     const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
-    return detail
-      && !detail.hasAttribute("aria-busy")
-      && !detail.querySelector(".ngi-detail-loading")
-      && detail.querySelector(".ngi-map-detail-head strong")?.textContent.includes("대한민국");
-  }, null, { timeout: 10000 });
-  if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
+    return detail && detail.querySelector(".ngi-map-detail-head strong")?.textContent.includes("대한민국");
+  }, null, { timeout: 5000 });
+  if (await radar.locator(".ngi-detail-loading").count()) throw new Error("Country selection rendered a loading box");
+  if (await radar.locator("[data-map-detail]").getAttribute("aria-busy")) throw new Error("Country selection marked the detail busy");
+  if (await radar.locator('.ngi-country-shape[data-map-country="KR"].is-selected').count() !== 1) throw new Error("Keyboard selection did not mark KR as selected");
+  if (await radar.locator(".ngi-world-map[data-preserve-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting a country replaced the primary world map");
   }
-  if (!(await radar.locator(".ngi-market-word").count())) {
-    const diagnostic = await radar.locator(".ngi-map-detail").evaluate(node => ({
-      text: node.innerText,
-      html: node.querySelector(".ngi-market-word-list")?.innerHTML,
-      selectedCountry: document.querySelector('.ngi-country-shape.is-selected')?.getAttribute("data-map-country"),
-      selectedMarkers: [...document.querySelectorAll(".ngi-map-point.is-selected")].map(point => point.getAttribute("data-map-country"))
-    }));
-    throw new Error("Selected-country word cloud did not refresh in the right-side detail: " + JSON.stringify(diagnostic));
+  if (!(await radar.locator(".ngi-market-word").count())) throw new Error("Selected-country word cloud did not refresh in the right-side detail");
+  await page.waitForTimeout(350);
+  if (intelligenceFetches !== fetchesBeforeCountryClick) {
+    throw new Error("Selecting a country requested /intelligence from the server: " + (intelligenceFetches - fetchesBeforeCountryClick));
   }
 
   // NAVER is an explicit user action only: selecting a market must not call it.
@@ -372,170 +370,111 @@ try {
   if (Math.round((naverEnd - naverStart) / 86400000) !== 29 || naverPayload.time_unit !== "date") {
     throw new Error("NAVER lookup did not request the trailing 30 local calendar days");
   }
-  if (await radar.locator(".ngi-world-map[data-smoke-identity='preserve-world-map']").count() !== 1) {
+  if (await radar.locator(".ngi-world-map[data-preserve-identity='preserve-world-map']").count() !== 1) {
     throw new Error("NAVER lookup replaced the persistent world map");
   }
   if (!(await radar.locator("[data-naver-results]").innerText()).includes("각 검색어 그룹의 최고 관심도를 100")) {
     throw new Error("NAVER result did not disclose its per-group relative-index normalization");
   }
 
-  // Selecting a country outside the configured collector markets must keep the map
-  // mounted, avoid a fabricated API request, and invalidate any older in-flight request.
-  await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.unconfiguredIdentity = "preserve-map"; });
-  const requestsBeforeUnconfiguredSelection = intelligenceFetches;
-  const staleUSFailure = page.waitForResponse(response => {
-    const url = new URL(response.url());
-    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "US" && response.status() === 503;
-  }, { timeout: 10000 });
-  failDelayedUSIntelligence = true;
+  // Selecting a country outside the configured collector markets keeps the map
+  // mounted and makes no request; the last configured selection does not override it.
+  const fetchesBeforeUnconfigured = intelligenceFetches;
   await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
   await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
   await radar.locator('.ngi-country-shape[data-map-country="RU"]').focus();
   await radar.locator('.ngi-country-shape[data-map-country="RU"]').press("Enter");
-  await staleUSFailure;
-  await page.waitForTimeout(350);
-  failDelayedUSIntelligence = false;
-  if (intelligenceFetches !== requestsBeforeUnconfiguredSelection + 1) {
-    throw new Error("An unconfigured market selection unexpectedly requested collector data");
+  await page.waitForFunction(() => {
+    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
+    return detail && detail.querySelector(".ngi-map-detail-head strong")?.textContent.includes(new Intl.DisplayNames(["ko"], { type: "region" }).of("RU"));
+  }, null, { timeout: 5000 });
+  await page.waitForTimeout(250);
+  if (intelligenceFetches !== fetchesBeforeUnconfigured) {
+    throw new Error("Country selection unexpectedly requested collector data");
   }
   if (await radar.locator('.ngi-country-shape[data-map-country="RU"].is-selected').count() !== 1) {
-    throw new Error("An older configured-market response overrode the unconfigured country selection");
+    throw new Error("An older configured selection overrode the unconfigured country selection");
   }
   if (await radar.locator('[data-filter="country"]').inputValue() !== "") {
     throw new Error("Selecting an unconfigured country left the previous configured trend-list country filter active");
   }
-  if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes(new Intl.DisplayNames(["ko"], { type: "region" }).of("RU"))) {
-    throw new Error("The unconfigured country name was not shown in the persistent right-side panel");
-  }
   if (!(await radar.locator("[data-map-summary]").innerText()).includes("현재 구성된 수집 대상 시장에 포함되지 않았습니다")) {
     throw new Error("The unconfigured country was not explicitly labelled as outside collector coverage");
   }
-  if (await radar.locator('.ngi-world-map[data-unconfigured-identity="preserve-map"]').count() !== 1) {
+  if (await radar.locator(".ngi-world-map[data-preserve-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Selecting an unconfigured country replaced the mounted world map");
   }
   if (await radar.locator(".ngi-detail-loading").count()) {
-    throw new Error("A stale request left the unconfigured country detail in a loading state");
+    throw new Error("An unconfigured country selection left the detail in a loading state");
   }
 
-  // Race two country requests: the older US response is deliberately slower.
-  // The newer KR selection must remain authoritative without replacing the map.
-  await radar.locator(".ngi-world-map").evaluate(node => { node.dataset.raceIdentity = "preserve-map"; });
+  // Rapid keyboard selection stays on the latest country without any network race.
   await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
   await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
-  await page.waitForFunction(() => {
-    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
-    return detail && !detail.hasAttribute("aria-busy");
-  }, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-map-detail-head strong")?.textContent.includes("대한민국"), null, { timeout: 5000 });
   if (await radar.locator('.ngi-country-shape[data-map-country="KR"].is-selected').count() !== 1) {
-    throw new Error("A stale country response overrode the latest selected market");
+    throw new Error("Rapid country selection did not keep the latest selected market");
   }
-  if (await radar.locator('.ngi-world-map[data-race-identity="preserve-map"]').count() !== 1) {
+  if (await radar.locator(".ngi-world-map[data-preserve-identity='preserve-world-map']").count() !== 1) {
     throw new Error("Rapid country selection replaced the mounted world map");
   }
-  if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("대한민국")) {
-    throw new Error("Rapid country selection did not preserve the latest country detail");
-  }
+  if (intelligenceFetches !== fetchesBeforeUnconfigured) throw new Error("Rapid country selection requested /intelligence");
 
-  // The map must remain mounted while the selected country's data is loading.
-  delayKRIntelligence = true;
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
-  await page.waitForFunction(() => {
-    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
-    return detail?.hasAttribute("aria-busy") && detail.querySelector(".ngi-detail-loading");
-  }, null, { timeout: 5000 });
-  if (await radar.locator('.ngi-world-map[data-race-identity="preserve-map"]').count() !== 1) {
-    throw new Error("The world map disappeared while country data was loading");
+  // Locale switches re-render the selected detail and translate the map labels.
+  await page.evaluate(() => window.NEXUS_I18N.setLocale("en"));
+  const englishState = await page.evaluate(() => ({
+    back: document.querySelector("#global-intelligence-root [data-market-back]")?.innerText.replace(/\s+/g, " ").trim() || "",
+    labels: [...document.querySelectorAll("#global-intelligence-root .ngi-map-label")].map(node => node.textContent.trim()).join(" | "),
+    loading: Boolean(document.querySelector("#global-intelligence-root .ngi-detail-loading"))
+  }));
+  if (!englishState.back.includes("Back to Top Markets") || englishState.loading) {
+    throw new Error("Selected-country panel did not switch to English: " + JSON.stringify(englishState));
   }
-  if (!(await radar.locator(".ngi-detail-loading").isVisible())) {
-    throw new Error("Country data loading state was not visible in the detail panel");
-  }
-
-  // A locale switch during an in-flight request must translate the live status.
-  const englishLoadingProbe = await page.evaluate(() => {
-    window.NEXUS_I18N.setLocale("en");
-    return { locale: window.NEXUS_I18N.getLocale(), translated: window.NEXUS_I18N.translate("선택 국가 데이터를 불러오는 중…") };
-  });
-  const englishLoadingText = await radar.locator(".ngi-detail-loading").innerText();
-  if (!englishLoadingText.includes("Loading data for the selected country…")) {
-    throw new Error("Country loading status did not switch to English: " + JSON.stringify({ englishLoadingProbe, englishLoadingText }));
-  }
-  const englishMapLabels = await radar.locator(".ngi-map-label").allTextContents();
-  if (englishMapLabels.join(" | ") !== "Americas | Europe · Africa | Asia Pacific") {
-    throw new Error("Global map region labels did not switch to English: " + JSON.stringify(englishMapLabels));
+  if (englishState.labels !== "Americas | Europe · Africa | Asia Pacific") {
+    throw new Error("Global map region labels did not switch to English: " + JSON.stringify(englishState.labels));
   }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ja"));
-  if (!(await radar.locator(".ngi-detail-loading").innerText()).includes("選択した国のデータを読み込み中…")) {
-    throw new Error("Country loading status did not switch to Japanese");
-  }
-  const japaneseMapLabels = await radar.locator(".ngi-map-label").allTextContents();
-  if (japaneseMapLabels.join(" | ") !== "南北アメリカ | ヨーロッパ・アフリカ | アジア太平洋") {
-    throw new Error("Global map region labels did not switch to Japanese: " + JSON.stringify(japaneseMapLabels));
+  const japaneseLabels = await radar.locator(".ngi-map-label").allTextContents();
+  if (japaneseLabels.join(" | ") !== "南北アメリカ | ヨーロッパ・アフリカ | アジア太平洋") {
+    throw new Error("Global map region labels did not switch to Japanese: " + JSON.stringify(japaneseLabels));
   }
   await page.evaluate(() => window.NEXUS_I18N.setLocale("ko"));
-  await page.waitForFunction(() => {
-    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
-    return detail && !detail.hasAttribute("aria-busy");
-  }, null, { timeout: 10000 });
-  delayKRIntelligence = false;
+  await page.waitForFunction(() => document.querySelector("#global-intelligence-root [data-market-back]")?.innerText.includes("Top Markets로 돌아가기"), null, { timeout: 5000 });
 
-  // A stale request failure must be ignored just like a stale success response.
-  failDelayedUSIntelligence = true;
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="US"]').press("Enter");
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
+  // Explicit refresh (⟳) fetches the workspace-wide snapshot once and keeps the
+  // selected market; a refresh failure keeps the painted detail and shows a notice.
+  const refreshResponse = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/intelligence") && !url.searchParams.get("region") && response.status() === 200;
+  }, { timeout: 10000 });
+  const fetchesBeforeRefresh = intelligenceFetches;
+  await radar.locator("[data-intelligence-refresh]").click();
+  await refreshResponse;
   await page.waitForFunction(() => {
     const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
-    return detail && !detail.hasAttribute("aria-busy");
+    return detail && detail.querySelector(".ngi-map-detail-head strong")?.textContent.includes("대한민국");
   }, null, { timeout: 10000 });
-  await page.waitForTimeout(350);
-  failDelayedUSIntelligence = false;
+  if (intelligenceFetches !== fetchesBeforeRefresh + 1) throw new Error("Explicit refresh did not fetch exactly one workspace snapshot");
+  if (await radar.locator('.ngi-country-shape.is-selected[data-map-country="KR"]').count() !== 1) {
+    throw new Error("Explicit refresh did not keep the selected market intact");
+  }
+  if (await radar.locator("[data-map-detail].is-idle").count() !== 0) {
+    throw new Error("Explicit refresh folded the selected market detail back to idle");
+  }
+  failNextGlobalIntelligence = true;
+  const failedRefresh = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/intelligence") && !url.searchParams.get("region") && response.status() === 503;
+  }, { timeout: 10000 });
+  await radar.locator("[data-intelligence-refresh]").click();
+  await failedRefresh;
+  await page.locator(".ngi-sync-notice").waitFor({ state: "visible", timeout: 10000 });
   if (!(await radar.locator(".ngi-map-detail-head strong").innerText()).includes("대한민국")) {
-    throw new Error("A stale failed country request replaced the latest country detail");
+    throw new Error("A failed explicit refresh erased the painted market detail");
   }
-  if ((await radar.locator("[data-map-summary]").innerText()).includes("simulated stale request failure")) {
-    throw new Error("A stale failed country request overwrote the latest successful detail");
-  }
-  if (await radar.locator(".ngi-detail-loading").count()) {
-    throw new Error("A stale failed country request left the detail panel in a loading state");
-  }
-
-  // A current-country failure must preserve the last rendered analysis and expose
-  // an actionable retry instead of replacing the panel summary with an error.
-  const summaryBeforeCountryFailure = await radar.locator("[data-map-summary]").innerText();
-  const failedKRResponse = page.waitForResponse(response => {
-    const url = new URL(response.url());
-    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "KR" && response.status() === 503;
-  }, { timeout: 10000 });
-  failNextKRIntelligence = true;
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').focus();
-  await radar.locator('.ngi-country-shape[data-map-country="KR"]').press("Enter");
-  await failedKRResponse;
-  await radar.locator(".ngi-detail-error").waitFor({ state: "visible", timeout: 10000 });
-  if (await radar.locator("[data-map-summary]").innerText() !== summaryBeforeCountryFailure) {
-    throw new Error("A selected-country failure erased the previously rendered market summary");
-  }
-  if (!(await radar.locator(".ngi-detail-error").innerText()).includes("Intelligence API returned 503")) {
-    throw new Error("The selected-country error was not shown with its safe HTTP status in an accessible alert");
-  }
-  const retryResponse = page.waitForResponse(response => {
-    const url = new URL(response.url());
-    return url.pathname.endsWith("/intelligence") && url.searchParams.get("region") === "KR" && response.status() === 200;
-  }, { timeout: 10000 });
-  await radar.locator(".ngi-detail-retry").click();
-  await retryResponse;
-  await page.waitForFunction(() => {
-    const detail = document.querySelector("#global-intelligence-root [data-map-detail]");
-    return detail && !detail.hasAttribute("aria-busy") && !detail.querySelector(".ngi-detail-error");
-  }, null, { timeout: 10000 });
-  if (await radar.locator(".ngi-world-map[data-race-identity='preserve-map']").count() !== 1) {
-    throw new Error("Retrying selected-country data replaced the mounted world map");
-  }
+  if (await radar.locator(".ngi-detail-loading").count()) throw new Error("Refresh failure left a country loading box");
 
   const radarText = await radar.evaluate(node => node.textContent);
   if (!radarText.includes("81") || !radarText.includes("Google Trends index")) {

@@ -16,9 +16,12 @@ def test_global_intelligence_loading_state_is_accessible():
     assert 'class="ngi-loading-skeleton" aria-hidden="true"' in source
     assert "window.NEXUS_I18N?.apply(root)" in source
     assert 'data-i18n="글로벌 트렌드 데이터를 불러오는 중…"' in source
-    assert 'loading.setAttribute("data-i18n", "선택 국가 데이터를 불러오는 중…")' in source
     assert 'root.querySelectorAll(".ngi-detail-loading[data-i18n], .ngi-loading-label[data-i18n], [data-gdelt-evidence][data-i18n]")' in source
-    assert 'window.NEXUS_I18N?.translate?.("선택 국가 데이터를 불러오는 중…")' in source
+    # Country selection is served from the loaded session snapshot: no per-country
+    # loading box or busy state is created when a country is clicked.
+    assert 'loading.setAttribute("data-i18n", "선택 국가 데이터를 불러오는 중…")' not in source
+    assert "const snapshot = samplePayload || localSnapshotFor(normalizedRegion);" in source
+    assert "applyRegionView(payload, normalizedRegion);" in source
 
 
 def test_workspace_network_loader_tracks_api_supabase_and_local_services():
@@ -247,7 +250,8 @@ def test_selected_trend_propagation_panel_is_mounted_in_dashboard_dom():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
 
     assert 'data-propagation-panel' in source
-    assert '<div class="ngi-map-intelligence">${mapMarkup}</div>' in source
+    assert '<div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>' in source
+    assert 'const mapMarkupWithPipeline = mapMarkup.replace("<!--NGI_PIPELINE_SLOT-->", pipelineOverviewMarkup);' in source
     # these panels keep their data but now render inside the collapsed detail drawer
     assert '<details class="ngi-intel-drawer" data-intel-drawer>' in source
     assert '${trendPropagationPanel}${intelligencePanels}${sourceHealthPanel}' in source
@@ -519,7 +523,9 @@ def test_dynamic_global_intelligence_counts_and_evidence_copy_have_locale_format
     assert "function translateText(core)" in source
     assert "translate:translateText" in source
     assert "Failed to load country data. " in source
-    assert "window.NEXUS_I18N?.translate?.(\"국가 데이터를 불러오지 못했습니다. \")" in (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    js = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert 'window.NEXUS_I18N?.translate?.("트렌드 데이터를 불러오지 못했습니다.")' in js
+    assert "국가 데이터를 불러오지 못했습니다." not in js
     assert "const translated=translateText(core);" in source
     assert "Measured change" in source
     assert "変化率の測定" in source
@@ -619,7 +625,7 @@ def test_global_word_cloud_is_the_primary_world_map_visual():
     # The 2026-12-18 one-screen pass puts the 4 KPI tiles directly under the header
     # and the map + market panel right below them.
     kpis_first = source.index('<div class="ngi-kpis">')
-    map_after_kpis = source.index('class="ngi-map-intelligence">${mapMarkup}</div>', kpis_first)
+    map_after_kpis = source.index('class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>', kpis_first)
     assert kpis_first < map_after_kpis
     assert ".ngi-map-word.is-global" in styles
     assert ".ngi-map-word.is-selected-market" in styles
@@ -628,23 +634,33 @@ def test_global_word_cloud_is_the_primary_world_map_visual():
     assert "#global-intelligence-root .ngi-shell{gap:12px}" in styles
 
 
-def test_country_selection_refreshes_only_the_detail_panel_and_keeps_map_mounted():
+def test_country_selection_refreshes_only_the_wide_right_panel_and_keeps_map_mounted():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
-    assert 'const existingDetail = root.querySelector("[data-map-detail]")' in source
+    load_start = source.index('const load = async (region = "", options = {})')
+    load_end = source.index('root.__nexusRefreshIntelligence = () => {', load_start)
+    load_block = source[load_start:load_end]
+    assert 'const applyRegionView = (data, normalizedRegion) => {' in source
     assert 'const detached = document.createElement("div")' in source
-    assert 'liveDetail.replaceWith(nextDetail)' in source
+    assert 'if (nextSide && liveSide) liveSide.replaceWith(nextSide);' in source
+    assert 'if (nextWordCloud && liveWordCloud) liveWordCloud.replaceWith(nextWordCloud);' in source
+    assert 'if (nextPropagationPanel && livePropagationPanel) livePropagationPanel.replaceWith(nextPropagationPanel);' in source
     assert 'return load("", { initial: true });' in source
-    assert 'existingDetail.appendChild(loading)' in source
-    assert 'existingDetail.querySelector(".ngi-detail-error")?.remove()' in source
-    assert 'if (requestId !== requestSequence) return data' in source
-    assert 'errorBox.className = "ngi-detail-error"' in source
+    local_start = load_block.index('if (!globalReload) {')
+    local_end = load_block.index('const requestId = ++requestSequence;', local_start)
+    local_block = load_block[local_start:local_end]
+    assert 'applyRegionView(payload, normalizedRegion);' in local_block
+    assert 'fetchIntelligence' not in local_block
+    assert 'ngi-detail-loading' not in local_block
+    assert 'aria-busy' not in local_block
+    assert 'if (requestId !== requestSequence) return data' in load_block
+    assert 'errorBox.className = "ngi-error"' in source
     assert 'errorBox.setAttribute("role", "alert")' in source
     assert 'heading.setAttribute("data-i18n", "트렌드 데이터를 불러오지 못했습니다.")' in source
     assert 'retry.setAttribute("data-i18n", "다시 시도")' in source
     assert 'errorBox.append(heading, message, retry)' in source
     assert 'root.replaceChildren(errorBox)' in source
     assert 'root.innerHTML = \'<div class="ngi-error"' not in source
-    assert 'retry.addEventListener("click", () => load(normalizedRegion))' in source
+    assert 'retry.addEventListener("click", () => load(normalizedRegion, { initial: true }))' in source
     assert 'summary.textContent = (window.NEXUS_I18N' not in source
 
 
@@ -717,7 +733,7 @@ def test_locale_change_relabels_map_tooltips_and_refreshes_selected_market_metri
     assert 'document.addEventListener("nexus:localechange"' in source
     assert 'node.querySelector("title")' in source
     assert 'localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code))' in source
-    assert 'render(detached, currentData, selectTrend, pipeline, currentRegion' in source
+    assert 'render(detached, liveData, selectTrend, pipeline, liveRegion' in source
     assert 'liveDetail.replaceWith(nextDetail)' in source
 
 class TestGlobalIntelligenceFunctionContracts(unittest.TestCase):
@@ -960,14 +976,17 @@ def test_market_selection_stops_active_map_day_replay():
     assert '      root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: normalizedRegion } }));' in source
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection"') < source.index("currentRegion = normalizedRegion;")
     # Every selection route (pointer, keyboard, delegated early handler) funnels an
-    # unconfigured country into the one branch that invalidates older market requests.
+    # unconfigured country into the one branch that handles outside coverage.
     assert source.count("selectUnconfiguredMarket(code);") == 3
     assert source.count("if (NEXUS_MARKET_COORDINATES[code]) load(code);") == 2
     assert source.count("else selectUnconfiguredMarket(code);") == 2
     assert 'root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))' in source
-    assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))') < source.index("currentRegion = code; currentData = null;")
-    assert source.index('requestSequence += 1; // this branch bypasses load()') < source.index("currentRegion = code; currentData = null;")
-
+    assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))') < source.index("currentRegion = code;")
+    assert source.index('requestSequence += 1; // this branch bypasses load()') < source.index("currentRegion = code;")
+    # Unconfigured selection keeps the loaded snapshot (no clearing) so "← Top Markets" works locally.
+    branch_start = source.index("const selectUnconfiguredMarket = (inputCode) =>")
+    branch_end = source.index("\n    };\n", branch_start)
+    assert "currentData = null" not in source[branch_start:branch_end]
 
 
 def test_evidence_backed_map_routes_and_relationship_copy_are_localized():
@@ -1130,24 +1149,25 @@ def test_map_country_selection_syncs_country_filter_and_clears_unconfigured_choi
     assert ' ? normalizedRegion : "";' in load_block
     assert load_block.index("countryFilter.value") < load_block.index("const requestId = ++requestSequence")
 
-def test_country_refresh_preserves_map_and_updates_only_adjacent_intelligence_panels():
+def test_country_selection_preserves_map_and_updates_only_right_panels_from_snapshot():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     load_start = source.index('const load = async (region = "", options = {})')
-    load_end = source.index('root.addEventListener("click", async (event) => {', load_start)
+    load_end = source.index('root.__nexusRefreshIntelligence = () => {', load_start)
     load_block = source[load_start:load_end]
-    refresh_start = load_block.index("} else {", load_block.index("const initialLoad"))
-    refresh_end = load_block.index("        return data;", refresh_start)
-    refresh = load_block[refresh_start:refresh_end]
-
-    assert 'existingDetail.setAttribute("aria-busy", "true")' in refresh
-    assert 'const detached = document.createElement("div")' in refresh
-    assert 'liveDetail.replaceWith(nextDetail)' in refresh
-    assert 'liveWordCloud.replaceWith(nextWordCloud)' in refresh
-    assert 'livePropagationPanel.replaceWith(nextPropagationPanel)' in refresh
-    assert 'root.replaceChildren(' not in refresh
-    assert 'root.innerHTML =' not in refresh
-    assert 'root.querySelectorAll("[data-map-country]")' in refresh
-
+    local_start = load_block.index('if (!globalReload) {')
+    local_end = load_block.index('const requestId = ++requestSequence;', local_start)
+    local = load_block[local_start:local_end]
+    assert 'applyRegionView(payload, normalizedRegion);' in local
+    assert 'liveSide.replaceWith(nextSide)' in source
+    assert 'liveWordCloud.replaceWith(nextWordCloud)' in source
+    assert 'livePropagationPanel.replaceWith(nextPropagationPanel)' in source
+    assert 'root.replaceChildren(' not in local
+    assert 'root.innerHTML =' not in local
+    assert 'root.querySelectorAll("[data-map-country]")' in source
+    # The wide right panel includes Top Markets (hidden while detail is open) and
+    # the "← Top Markets" return control so the list is one local click away.
+    assert 'class="ngi-side-top" data-side-top' in source
+    assert 'data-market-back' in source
 
 
 def test_global_map_evidence_and_timeline_copy_has_english_and_japanese_translations():
@@ -1281,7 +1301,7 @@ def test_locale_change_refreshes_dynamic_map_wordcloud_and_propagation_copy():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     locale_handler = source[source.index('document.addEventListener("nexus:localechange"'):]
 
-    assert 'render(detached, currentData, selectTrend, pipeline, currentRegion' in locale_handler
+    assert 'render(detached, liveData, selectTrend, pipeline, liveRegion' in locale_handler
     assert 'const nextWordCloud = detached.querySelector("[data-map-word-cloud]")' in locale_handler
     assert 'const nextPropagationPanel = detached.querySelector("[data-propagation-panel]")' in locale_handler
     assert 'if (nextWordCloud && liveWordCloud) liveWordCloud.replaceWith(nextWordCloud);' in locale_handler
@@ -1297,12 +1317,14 @@ def test_unconfigured_map_country_clears_stale_trend_country_filter():
 
     assert 'const countryFilter = root.querySelector(\'[data-filter="country"]\')' in branch
     assert 'countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : ""' in branch
-    # The unconfigured selection must invalidate any older in-flight market request
-    # before it paints, so a late configured-market response cannot win the race.
     assert 'requestSequence += 1;' in branch
-    assert branch.index("requestSequence += 1;") < branch.index("currentRegion = code; currentData = null;")
+    assert branch.index("requestSequence += 1;") < branch.index("currentRegion = code;")
     assert 'detail.querySelector(".ngi-detail-loading")?.remove();' in branch
     assert 'detail.removeAttribute("aria-busy")' in branch
+    # The unconfigured country detail replaces the Top Markets list in the wide panel.
+    assert 'root.querySelector("[data-side-top]")?.setAttribute("hidden", "");' in branch
+    assert 'side?.classList.add("has-detail"); side?.classList.remove("is-idle");' in branch
+
 
 def test_dashboard_keeps_global_intelligence_map_as_the_only_primary_surface():
     html = (ROOT / "workspace.html").read_text(encoding="utf-8")
@@ -1355,3 +1377,42 @@ try:
 except ImportError:
     from tests.unittest_compat import load_tests_for
 load_tests = load_tests_for(globals())
+
+
+def test_right_panel_restructure_top10_accordion_wide_detail_and_compact_pipeline():
+    source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+
+    # Top Markets lists up to 10 markets; rows 6-10 are accordion-hidden until expanded.
+    assert ".slice(0, 10);" in source
+    assert 'data-top-markets-toggle' in source
+    assert 'data-top-market-extra hidden' in source
+    assert "Top 10 전체 펼치기" in source
+    assert "Top 5만 보기" in source
+    assert source.count("${selectedRegion ? topMarketsMarkup : \"\"}") == 0
+    assert '<div class="ngi-side-top" data-side-top${selectedRegion ? " hidden" : ""}>${topMarketsMarkup}</div>' in source
+
+    # The selected market detail opens wide with a back-to-Top-Markets control.
+    assert 'data-market-back' in source
+    assert "Top Markets로 돌아가기" in source
+    assert 'class="ngi-detail-topbar-title"' in source
+    assert "onRegionSelect?.(\"\");" in source
+
+    # Empty pipeline collapses to a compact accordion bar with the 전체 보기 link.
+    assert "const pipelineIsEmpty =" in source
+    assert 'data-pipeline-overview' in source
+    assert 'data-pipeline-toggle' in source
+    assert 'class="ngi-pipeline-summary"' in source
+    assert 'class="ngi-pipeline-body"' in source
+    assert 'data-rail-operations>' in source
+    assert "진행 중 작업 없음" in source
+    # The wide command row no longer reserves a separate pipeline column.
+    assert '<div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>' in source
+    assert "grid-template-columns:minmax(0,1fr)!important" in html
+    assert "clamp(340px,34%,560px)" in html
+    assert ".ngi-pipeline-overview.is-empty .ngi-pipeline-dot" in html
+
+    # Country selection / tab switches read the session snapshot and never refetch.
+    assert "const data = await fetchIntelligence(\"\");" in source
+    assert "sessionGlobalSnapshots.set(workspaceId, data);" in source
+    assert "const regionCache = sessionRegionPayloads.get(workspaceId) || new Map();" in source

@@ -385,12 +385,15 @@ try {
   const dashboardBox = await radar.boundingBox();
   const mapBox = await radar.locator(".ngi-market-map").boundingBox();
   const crossMarketBox = await radar.locator('[aria-label="국가 간 공통 관측 트렌드"]').boundingBox();
-  /* 2026-12-18 artwork pass: the map card shares the first screen with the Pipeline
-     Overview gauge on its right (시안 1), so it keeps the dominant share, not all of it. */
+  /* 2026-12-19 right-panel pass: the map card + wide market panel use the full
+     command row; the Pipeline Overview lives inside the right panel as a compact bar. */
   const pipelineOverviewBox = await radar.locator(".ngi-pipeline-overview").boundingBox();
-  if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.6) throw new Error("PC world map must keep the dominant share of the Global Intelligence canvas width");
-  if (!pipelineOverviewBox) throw new Error("The Pipeline Overview gauge is missing beside the map");
-  if (pipelineOverviewBox.x < mapBox.x + mapBox.width - 4) throw new Error("The Pipeline Overview does not sit beside the map card");
+  if (!dashboardBox || !mapBox || mapBox.width < dashboardBox.width * 0.85) throw new Error("PC world map card must use the full Global Intelligence canvas width");
+  if (!pipelineOverviewBox) throw new Error("The Pipeline Overview bar is missing inside the right panel");
+  if (pipelineOverviewBox.x < mapBox.x + mapBox.width * 0.5 || pipelineOverviewBox.x + pipelineOverviewBox.width > mapBox.x + mapBox.width + 4) {
+    throw new Error("The Pipeline Overview bar must sit inside the wide right panel of the map card: " + JSON.stringify({ pipelineOverviewBox, mapBox }));
+  }
+  if (pipelineOverviewBox.height > 80) throw new Error("Empty Pipeline Overview must collapse to a compact bar: " + JSON.stringify(pipelineOverviewBox));
   if (!crossMarketBox || crossMarketBox.y < mapBox.y + mapBox.height - 8) throw new Error("Cross-market details must follow the full-width PC world map");
   if (!(await radar.locator('[aria-label="국가 간 공통 관측 트렌드"]').innerText()).includes("Shared AI Trend")) throw new Error("Cross-market overlap analysis did not render");
   if (!(await radar.locator('[aria-label="카테고리별 신호 분포"]').innerText()).includes("Future Leak")) throw new Error("Category intelligence did not render");
@@ -417,13 +420,9 @@ try {
      the root delegated [data-map-country] handler still drives the real selection flow. */
   await radar.locator(".ngi-market-map").scrollIntoViewIfNeeded();
   await radar.locator('.ngi-country-shape[data-map-country="KR"]').first().dispatchEvent("click");
-  await radar.locator(".ngi-detail-loading").waitFor({ state: "visible" });
-  const marketLoadingText = await radar.locator(".ngi-detail-loading").innerText();
-  if (!marketLoadingText.includes("선택 국가 데이터를 불러오는 중")) throw new Error("Selected-market loading feedback did not explain which data is being fetched");
-  const mapStayedMountedWhileLoading = await radar.locator(".ngi-market-map").evaluate(el => el === window.__nexusMapBeforeCountrySelect);
-  if (!mapStayedMountedWhileLoading) throw new Error("The world map must remain mounted while selected-market data is loading");
-  if (!(await radar.locator("[data-map-detail]").getAttribute("aria-busy"))) throw new Error("Selected-market detail must expose its busy state while loading");
   await page.waitForFunction(() => document.querySelector(".ngi-map-detail")?.textContent.includes("Korea AI Creator Trend"));
+  if (await radar.locator(".ngi-detail-loading").count() !== 0) throw new Error("Country selection must render from the loaded snapshot without a loading box");
+  if (await radar.locator("[data-map-detail]").getAttribute("aria-busy")) throw new Error("Country selection must not mark the detail busy while re-fetching");
   const mapStayedMounted = await radar.locator(".ngi-market-map").evaluate(el => el === window.__nexusMapBeforeCountrySelect);
   if (!mapStayedMounted) throw new Error("Selecting a country remounted or navigated away from the world map");
   const selectedCountryDetail = await radar.locator(".ngi-map-detail").innerText();

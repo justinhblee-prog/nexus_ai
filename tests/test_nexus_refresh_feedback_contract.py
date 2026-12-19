@@ -40,7 +40,7 @@ def test_global_intelligence_refresh_shows_non_blocking_loading_feedback():
     # Manual refresh no longer renders the whole dashboard blank before the answer.
     assert 'keepPainted: true' in source
     assert 'load(currentRegion, { initial: false })' not in source
-    assert 'load(currentRegion, { initial: true, skipCache: true, keepPainted: true, refresh: true })' in source
+    assert 'load(liveRegion, { initial: true, skipCache: true, keepPainted: true, refresh: true })' in source
     assert '/* A manual refresh keeps the painted dashboard and map on screen; only the' in source
     # Locale changes re-apply the current feedback copy.
     assert 'applyRefreshFeedback(refreshFeedback.state, { asOf: refreshFeedback.asOf });' in source

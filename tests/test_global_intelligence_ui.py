@@ -204,10 +204,10 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
 
     def test_country_filter_includes_unobserved_markets_and_retry_keeps_pipeline(self):
         self.assertIn('...coverage.map(country => country.region)', self.js)
-        self.assertIn('render(root, data, selectTrend, pipeline, normalizedRegion, (nextRegion) => load(nextRegion), fetchEvidence);', self.js)
+        self.assertIn('render(root, data, selectTrend, pipeline, selection, (nextRegion) => load(nextRegion), fetchEvidence);', self.js)
         self.assertIn('() => load(normalizedRegion, { initial: true })', self.js)
         self.assertIn('const detached = document.createElement("div")', self.js)
-        self.assertIn('liveDetail.replaceWith(nextDetail)', self.js)
+        self.assertIn('liveSide.replaceWith(nextSide)', self.js)
         self.assertIn('fetchEvidence', self.js)
         self.assertIn('const coverageByRegion = new Map', self.js)
         self.assertIn('const market = coverageByRegion.get(country.code)', self.js)
@@ -362,28 +362,35 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn('観測: ${observations} · 市場: ${markets}', locale)
         self.assertIn('${count}件の観測', locale)
 
-    def test_country_refresh_keeps_map_mounted_and_announces_inline_loading(self):
+    def test_country_selection_renders_from_session_snapshot_without_loading_box(self):
         load_start = self.js.find('const load = async (region = "", options = {})')
-        load_end = self.js.find('const fetchEvidence = async (trend)', load_start)
+        load_end = self.js.find('root.__nexusRefreshIntelligence = () => {', load_start)
         self.assertGreaterEqual(load_start, 0)
         self.assertGreater(load_end, load_start)
         load_block = self.js[load_start:load_end]
-        self.assertIn('existingDetail.setAttribute("aria-busy", "true")', load_block)
-        self.assertIn('loading.className = "ngi-detail-loading"', load_block)
-        self.assertIn('loading.setAttribute("role", "status")', load_block)
-        self.assertIn('loading.setAttribute("aria-live", "polite")', load_block)
-        self.assertIn('existingDetail.appendChild(loading)', load_block)
-        self.assertNotIn('root.innerHTML =', load_block[load_block.index('} else {'):])
+        local_start = load_block.index('if (!globalReload) {')
+        local_end = load_block.index('const requestId = ++requestSequence;', local_start)
+        local_block = load_block[local_start:local_end]
+        # Country click / back to Top Markets: local snapshot render only.
+        self.assertIn('const snapshot = samplePayload || localSnapshotFor(normalizedRegion);', local_block)
+        self.assertIn('applyRegionView(payload, normalizedRegion);', local_block)
+        self.assertNotIn('fetchIntelligence', local_block)
+        self.assertNotIn('ngi-detail-loading', local_block)
+        self.assertNotIn('aria-busy', local_block)
+        self.assertNotIn('root.innerHTML =', local_block)
         self.assertIn('root.querySelectorAll("[data-map-country]")', load_block)
+        # Explicit refresh keeps the painted screen and shows non-blocking feedback.
+        self.assertIn('keepPainted: true', self.js)
+        self.assertIn('applyRefreshFeedback("loading")', load_block)
 
     def test_map_country_controls_expose_and_update_pressed_state_accessibly(self):
         self.assertIn('role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}"', self.js)
         self.assertIn('point.setAttribute("aria-pressed", String(selected));', self.js)
         self.assertIn('marker.setAttribute("aria-pressed", String(selected));', self.js)
         self.assertIn('event.key === "Enter" || event.key === " "', self.js)
-        self.assertIn('loading.setAttribute("aria-live", "polite")', self.js)
+        self.assertNotIn('loading.className = "ngi-detail-loading"', self.js)
 
-    def test_world_map_is_primary_and_country_selection_calls_region_api(self):
+    def test_world_map_is_primary_and_country_selection_uses_loaded_snapshot_without_refetch(self):
         self.assertIn("ngi-map-intelligence", self.js)
         self.assertIn("글로벌 상승 신호", self.js)
         self.assertIn("data-cross-topic", self.js)
@@ -400,6 +407,9 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("#global-intelligence-root .ngi-map-intelligence", self.css)
         self.assertIn("#global-intelligence-root .ngi-map-frame{min-height:clamp(330px", self.css)
         self.assertIn('esc(tr("글로벌 인텔리전스 분석"))', self.js)
+        # The workspace-wide snapshot is fetched once; a country click never requests /intelligence?region=.
+        self.assertIn('const data = await fetchIntelligence("");', self.js)
+        self.assertNotIn('fetchIntelligence(normalizedRegion)', self.js)
 
     def test_cross_market_cards_expose_market_level_source_provenance(self):
         self.assertIn("item.market_evidence", self.js)
@@ -731,15 +741,22 @@ class GlobalIntelligenceUiTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion:reduce", self.workspace)
 
 
-    def test_intelligence_snapshot_is_reused_for_five_minutes_per_workspace(self):
+    def test_intelligence_snapshot_stays_in_session_memory_until_explicit_refresh(self):
         for marker in (
-            "const INTELLIGENCE_CACHE_TTL_MS = 5 * 60 * 1000",
-            "const intelligenceCacheKey = (workspaceId) => \"nexus-intelligence-snapshot:v1:\" + workspaceId",
-            "if (!region && !cacheBypassed) {",
+            "const sessionGlobalSnapshots = new Map();",
+            "const sessionRegionPayloads = new Map();",
+            "const sessionGlobalSnapshots = new Map();\n  const sessionRegionPayloads = new Map();",
+            "if (!parsed || !parsed.payload) return null;",
+            "if (memorySnapshot && !forceLiveFetch && !samplePayload) {",
+            "const forceLiveFetch = Boolean(options.skipCache) || Boolean(options.refreshGlobal) || cacheBypassed || Boolean(forceRefresh);",
+            "sessionGlobalSnapshots.set(workspaceId, data);",
             "if (!region) writeIntelligenceCache(workspaceId, payload);",
-            "cacheBypassed = true; try { window.sessionStorage.removeItem(intelligenceCacheKey(workspaceId)); }",
+            "cacheBypassed = true; const liveRegion = String(root.__nexusCurrentRegion ?? currentRegion ?? \"\").toUpperCase(); try { window.sessionStorage.removeItem(intelligenceCacheKey(workspaceId)); }",
+            "const snapshot = samplePayload || localSnapshotFor(normalizedRegion);",
         ):
             self.assertIn(marker, self.js)
+        self.assertNotIn("INTELLIGENCE_CACHE_TTL_MS", self.js)
+        self.assertNotIn("Date.now() - Number(parsed.savedAt", self.js)
 
     def test_map_calls_and_hub_dots_select_their_market_in_the_right_panel(self):
         self.assertIn('class=\"ngi-map-callout\" transform=\"translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})\" data-map-country=\"${esc(point.code)}\" role=\"button\" tabindex=\"0\" aria-label=\"${esc(point.name)} · ${esc(tr(\"시장 분석 보기\"))}\"', self.js)
