@@ -242,7 +242,51 @@ _NEWS_FALSE_POSITIVE_GUARDS: tuple[tuple[str, str], ...] = (
     ("trial", "free trial"),
     ("war", "ward"),
     ("police", "policeman"),
+    ("골", "골라"),
+    ("골", "골목"),
+    ("골", "골든"),
+    ("match", "matched"),
+    ("match", "matching"),
+    ("score", "scorecard"),
 )
+
+# Plain sports fixtures, scores and club/player headlines are non-revenue news
+# for a creator dashboard (2026-12-19 collector upgrade).  They used to slip
+# through because "vs" looked like purchase intent and no sports term existed.
+_SPORTS_TERMS: tuple[str, ...] = (
+    # Korean
+    "축구", "야구", "농구", "배구", "골프", "복싱", "테니스", "배드민턴", "탁구", "수영",
+    "육상", "마라톤", "크리켓", "epl", "kbo", "k리그", "kleague", "mlb", "nba", "nfl", "epl",
+    "프리미어리그", "챔피언스리그", "라리가", "분데스리가", "세리에", "월드컵", "올림픽", "아시안게임",
+    "경기 결과", "경기결과", "경기 스코어", "스코어카드", "선발 라인업", "선발라인업", "라인업",
+    "득점", "결승골", "동점골", "선제골", "홈런", "우승", "준우승", "결승 진출",
+    "토트넘", "맨유", "맨체스터", "첼시", "리버풀", "아스널", "뉴캐슬", "웨스트햄", "브렌트퍼드",
+    "브렌트포드", "레알마드리드", "바르셀로나", "바이에른", "PSG", "손흥민", "이강인", "김민재",
+    "류현진", "김하성", "오타니", "프랭크 램파드",
+    # English
+    "football", "soccer", "baseball", "basketball", "volleyball", "cricket", "tennis", "golf",
+    "premier league", "champions league", "la liga", "serie a", "world cup", "olympics", "olympic",
+    "match result", "match preview", "match report", "scorecard", "lineup", "line-up", "kickoff",
+    "touchdown", "home run", "grand slam", "playoffs", "playoff", "championship final",
+    "tottenham", "manchester united", "manchester city", "liverpool", "arsenal", "chelsea",
+    "newcastle", "west ham", "brentford", "birmingham vs", "real madrid", "barcelona", "bayern",
+    "lakers", "celtics", "yankees", "dodgers", "frank lampard", "son heung-min",
+    # Japanese / Chinese
+    "サッカー", "野球", "バスケ", "テニス", "ゴルフ", "卓球", "バレーボール", "選手権", "試合結果",
+    "足球", "篮球", "棒球", "网球", "高尔夫", "比赛结果",
+)
+_SPORTS_FALSE_POSITIVE_GUARDS: tuple[tuple[str, str], ...] = (
+    ("축구", "축구 게임"),
+    ("테니스", "테니스공"),
+    ("수영", "수영장"),
+    ("우승", "우승 기념"),
+    ("월드컵", "월드컵 굿즈"),
+    ("match", "lip match"),
+)
+
+# Source families used by the creator-first slot allocation below.
+SOCIAL_SOURCE_TERMS: tuple[str, ...] = ("reddit", "bluesky", "bsky", "mastodon", "lemmy")
+VIDEO_SOURCE_TERMS: tuple[str, ...] = ("youtube", "youtu.be", "tiktok", "instagram", "shorts")
 
 
 def _contains_term(text: str, term: str) -> bool:
@@ -265,6 +309,88 @@ def _contains_news_term(text: str) -> str | None:
             if not guarded:
                 return term
     return None
+
+
+def _contains_sports_term(text: str) -> str | None:
+    for term in _SPORTS_TERMS:
+        if _contains_term(text, term):
+            guarded = False
+            for guard_term, guard_phrase in _SPORTS_FALSE_POSITIVE_GUARDS:
+                if guard_term == term and guard_phrase in text:
+                    guarded = True
+                    break
+            if not guarded:
+                return term
+    return None
+
+
+def is_low_value_news_topic(topic: Any) -> bool:
+    """True for plain politics/crime/disaster/sports headlines (no creator value)."""
+    text = str(topic or "").strip().casefold()
+    if not text:
+        return False
+    return bool(_contains_news_term(text) or _contains_sports_term(text))
+
+
+def is_social_sns_item(item: Any) -> bool:
+    """True when a trend row came from a public SNS/community source."""
+    if not isinstance(item, dict):
+        return False
+    declared = str(item.get("platform") or "").strip().casefold()
+    if declared in {"reddit", "bluesky", "bsky", "mastodon", "lemmy"}:
+        return True
+    text = " ".join(str(item.get(key) or "") for key in ("source_name", "source", "source_url")).casefold()
+    return any(term in text for term in SOCIAL_SOURCE_TERMS)
+
+
+def is_video_source_item(item: Any) -> bool:
+    """True for short-form video source rows (YouTube/TikTok/Instagram)."""
+    if not isinstance(item, dict):
+        return False
+    text = " ".join(str(item.get(key) or "") for key in ("source_name", "source", "source_url")).casefold()
+    return any(term in text for term in VIDEO_SOURCE_TERMS)
+
+
+def creator_priority_score(item: Any) -> float:
+    """Deterministic creator-first ranking score used by slot allocation.
+
+    Only reorders/reserves collected rows; it never invents popularity.  SNS
+    viral, short-form video and monetisable shopping rows outrank plain
+    politics/sports/news headlines.
+    """
+    if not isinstance(item, dict):
+        return -1000.0
+    topic = str(item.get("topic") or item.get("title") or "").strip()
+    text = topic.casefold()
+    classification = classify_revenue_topic(topic)
+    score = 0.0
+    if classification.get("revenue_excluded"):
+        score -= 120.0
+    if is_video_source_item(item):
+        score += 46.0
+    if "shorts" in text or "shorts" in str(item.get("source_name") or "").casefold():
+        score += 8.0
+    if is_social_sns_item(item):
+        score += 42.0
+    if item.get("kr_search_shopping") is True or str(item.get("source_category") or "").strip() == "검색·쇼핑":
+        score += 14.0
+    if classification.get("affiliate_fit"):
+        score += 34.0
+    if classification.get("shorts_fit"):
+        score += 34.0
+    if classification.get("affiliate_fit") and classification.get("shorts_fit"):
+        score += 10.0
+    if any(_contains_term(text, term) for term in _SHORTS_VIRAL_TERMS):
+        score += 22.0
+    if any(_contains_term(text, term) for term in _AFFILIATE_INTENT_TERMS):
+        score += 12.0
+    try:
+        rank = int(item.get("source_rank") if item.get("source_rank") is not None else item.get("rank_no"))
+    except (TypeError, ValueError):
+        rank = 0
+    if rank > 0:
+        score += max(0.0, 12.0 - min(rank, 12))
+    return score
 
 
 # Monetisation-opportunity signals layered on top of the vertical taxonomy.
@@ -291,7 +417,7 @@ _AFFILIATE_INTENT_TERMS: tuple[str, ...] = (
     "가구", "침구", "이불", "매트리스", "노트북", "스마트폰", "스마트워치", "이어폰", "헤드폰", "모니터",
     "키보드", "마우스", "아이폰", "갤럭시", "안경", "스마트글래스", "드론", "스피커", "태블릿",
     # English
-    "review", "best", "deal", "deals", "sale", "price", "comparison", "vs", "unboxing", "outfit", "ootd",
+    "review", "best", "deal", "deals", "sale", "price", "comparison", "unboxing", "outfit", "ootd",
     "skincare", "fashion", "beauty", "gadget", "gadgets", "shopping", "buying guide", "haul", "styling",
     "recommendation", "recommended", "top picks", "coupon", "discount", "worth it",
     # Japanese / Chinese
@@ -340,14 +466,18 @@ def classify_revenue_opportunity(topic: Any, category: str = "") -> dict[str, An
     if not text:
         text = category.casefold()
     news_term = _contains_news_term(text) if text else None
-    if news_term:
+    sports_term = _contains_sports_term(text) if text and not news_term else None
+    if news_term or sports_term:
         return {
             "affiliate_fit": False,
             "shorts_fit": False,
             "recommended_format": "none",
             "recommended_format_label": "",
             "opportunity_badges": [],
-            "opportunity_reason": "비수익 시사 뉴스 — 수익형 후보에서 제외",
+            "opportunity_reason": (
+                "비수익 시사 뉴스 — 수익형 후보에서 제외" if news_term
+                else "비수익 스포츠·속보 뉴스 — 수익형 후보에서 제외"
+            ),
         }
     if not category:
         for key in REVENUE_CATEGORY_KEYS:
@@ -405,6 +535,18 @@ def classify_revenue_topic(topic: Any) -> dict[str, Any]:
             "revenue_excluded": True,
             "revenue_exclusion_reason": f"정치·사건·재난 등 비수익 시사 뉴스 (감지: {news_term})",
             "revenue_exclusion_term": news_term,
+            **classify_revenue_opportunity(topic, NEWS_CATEGORY_KEY),
+        }
+    sports_term = _contains_sports_term(text) if text else None
+    if sports_term:
+        return {
+            "revenue_category": NEWS_CATEGORY_KEY,
+            "revenue_category_label": NEWS_CATEGORY_LABEL,
+            "revenue_category_emoji": "📰",
+            "revenue_excluded": True,
+            "revenue_exclusion_reason": f"비수익 시사 뉴스 — 스포츠 경기·속보 (감지: {sports_term})",
+            "revenue_exclusion_term": sports_term,
+            "sports_excluded": True,
             **classify_revenue_opportunity(topic, NEWS_CATEGORY_KEY),
         }
     for key in REVENUE_CATEGORY_KEYS:

@@ -30,6 +30,12 @@ WORKSPACE_ID = "wsp_22222222-2222-4222-8222-222222222222"
 class KrSearchShoppingUnitTests(unittest.TestCase):
     def setUp(self):
         kr_search_shopping.reset_kr_search_shopping_cache()
+        # Keep the unit tests offline from the public Google News shopping feed.
+        self.news_patch = patch.object(
+            kr_search_shopping, "fetch_live_kr_shopping_news", return_value=([], "disabled"),
+        )
+        self.news_patch.start()
+        self.addCleanup(self.news_patch.stop)
 
     def tearDown(self):
         kr_search_shopping.reset_kr_search_shopping_cache()
@@ -95,6 +101,16 @@ class KrSearchShoppingTrendRadarIntegrationTests(unittest.TestCase):
     def setUp(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
         kr_search_shopping.reset_kr_search_shopping_cache()
+        social_patch = patch.object(
+            trend_radar, "fetch_social_viral_snapshot", return_value={"items": [], "sources": {}},
+        )
+        social_patch.start()
+        self.addCleanup(social_patch.stop)
+        viral_patch = patch.object(
+            trend_radar, "fetch_market_viral_search", return_value=([], None),
+        )
+        viral_patch.start()
+        self.addCleanup(viral_patch.stop)
 
     def tearDown(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()

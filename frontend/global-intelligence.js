@@ -563,7 +563,11 @@
     { id: "shorts", label: "Shorts", color: "#ff8a5c", short: "SH" },
     { id: "tiktok", label: "TikTok", color: "#4de1ff", short: "TT" },
     { id: "instagram", label: "Instagram", color: "#c77dff", short: "IG" },
-    { id: "x", label: "X", color: "#9fb8ff", short: "X" }
+    { id: "x", label: "X", color: "#9fb8ff", short: "X" },
+    { id: "reddit", label: "Reddit", color: "#ff6b3d", short: "RD" },
+    { id: "bluesky", label: "Bluesky", color: "#3b9bff", short: "BS" },
+    { id: "mastodon", label: "Mastodon", color: "#9b7bff", short: "MA" },
+    { id: "lemmy", label: "Lemmy", color: "#4fc58b", short: "LM" }
   ];
   const SEARCH_PLATFORM = { id: "search", label: tr("검색·뉴스"), color: "#7f9cbb", short: "WEB" };
   const SEARCH_SHOPPING_PLATFORM = { id: "search_shopping", label: tr("검색·쇼핑"), color: "#5fd0ff", short: "SHOP" };
@@ -583,6 +587,10 @@
     if (/tiktok/.test(haystack) || declaredMatch?.id === "tiktok") return platformById("tiktok");
     if (/instagram|insta\b|reels/.test(haystack) || declaredMatch?.id === "instagram") return platformById("instagram");
     if (/(^|[^a-z])x\.com|twitter|\bx trends\b|\bx\s*\/\s*trends\b/.test(haystack) || declaredMatch?.id === "x") return platformById("x");
+    if (/reddit/.test(haystack) || declaredMatch?.id === "reddit") return platformById("reddit");
+    if (/bluesky|bsky/.test(haystack) || declaredMatch?.id === "bluesky") return platformById("bluesky");
+    if (/mastodon/.test(haystack) || declaredMatch?.id === "mastodon") return platformById("mastodon");
+    if (/lemmy/.test(haystack) || declaredMatch?.id === "lemmy") return platformById("lemmy");
     if (declaredMatch) return declaredMatch;
     return SEARCH_PLATFORM;
   };
@@ -632,6 +640,10 @@
       const platform = classifyTrendPlatform(trend);
       return `<span class="ngi-channel-badge is-video" data-channel-badge="video" data-video-platform="${esc(platform.id)}">🎬 ${esc(videoFormatLabel(platform))}</span>`;
     }
+    const communityPlatform = classifyTrendPlatform(trend);
+    if (["reddit", "bluesky", "mastodon", "lemmy"].includes(communityPlatform.id)) {
+      return `<span class="ngi-channel-badge is-community" data-channel-badge="community" data-video-platform="${esc(communityPlatform.id)}">💬 ${esc(tr("커뮤니티 SNS"))}</span>`;
+    }
     return "";
   };
   /* Collection source buckets for the "수집 현황 / 취합된 트렌드" panel. A row is
@@ -642,6 +654,7 @@
     { id: "tiktok", label: "TikTok", purpose: "video", match: (trend) => classifyTrendPlatform(trend).id === "tiktok" },
     { id: "instagram", label: "Instagram", purpose: "video", match: (trend) => classifyTrendPlatform(trend).id === "instagram" },
     { id: "x", label: "X", purpose: "video", match: (trend) => classifyTrendPlatform(trend).id === "x" },
+    { id: "community", label: "커뮤니티 SNS", purpose: "search", match: (trend) => ["reddit", "bluesky", "mastodon", "lemmy"].includes(classifyTrendPlatform(trend).id) },
     { id: "search_shopping", label: "검색·쇼핑", purpose: "blog", match: (trend) => channelPurposeOf(trend) === "blog" },
     { id: "search_news", label: "검색·뉴스", purpose: "search", match: () => true }
   ];
@@ -651,7 +664,8 @@
     tiktok: "수집 소스 미연결",
     instagram: "수집 소스 미연결",
     x: "수집 소스 미연결",
-    search_shopping: "KR Google Trends RSS · NEXUS 큐레이션",
+    community: "Reddit · Bluesky · Mastodon · Lemmy 공개 피드",
+    search_shopping: "KR Google Trends RSS · 쇼핑 트렌드 뉴스 · NEXUS 큐레이션",
     search_news: "Google Trends RSS · 공개 뉴스 피드"
   };
   const crossMarketCountOf = (trend, crossMarketList) => {
@@ -664,7 +678,7 @@
      plain politics/sports/news headlines. Ranking only reorders observed rows; it never
      invents a score, a view count or a signal. */
   const TREND_VIRAL_RE = /(챌린지|밈|반전|핫플|꿀팁|레시피|먹방|브이로그|루틴|리액션|쇼츠|숏폼|바이럴|신기한|놀라운|초간단|challenge|meme|memes|viral|shorts|reel|trend|fyp|tiktok|asmr|haul|ootd|리뷰|추천|비교|가성비|최저가|할인|특가|후기|순위|베스트|언박싱|꿀템|신제품|신상)/i;
-  const TREND_NEWS_SPORTS_RE = /(대통령|탄핵|선거|총선|여론조사|경찰|수사|검찰|재판|화재|참사|지진|태풍|홍수|전쟁|테러|폭발|사고|속보|breaking|election|president|earthquake|tsunami|war|shooting|wildfire|축구|야구|농구|배구|골프|리그|토트넘|프리미어리그|월드컵|올림픽|경기\s*결과|득점|우승|sports|football|soccer|baseball|basketball|match result)/i;
+  const TREND_NEWS_SPORTS_RE = /(대통령|탄핵|선거|총선|여론조사|경찰|수사|검찰|재판|화재|참사|지진|태풍|홍수|전쟁|테러|폭발|사고|속보|breaking|election|president|earthquake|tsunami|war|shooting|wildfire|축구|야구|농구|배구|골프|테니스|배드민턴|크리켓|리그|토트넘|프리미어리그|챔피언스리그|월드컵|올림픽|경기\s*결과|스코어카드|득점|결승골|우승|뉴캐슬|브렌트퍼드|브렌트포드|웨스트햄|첼시|리버풀|아스널|맨유|맨체스터|sports|football|soccer|baseball|basketball|cricket|tennis|premier league|champions league|world cup|olympics|match result)/i;
   const trendIsLowValueNews = (trend) => {
     if (!trend || typeof trend !== "object") return true;
     const category = String(trend.category || "").trim().toLowerCase();
@@ -686,6 +700,7 @@
     if (trendIsLowValueNews(trend)) score -= 120;
     if (purpose === "video") score += 46;
     if (["youtube", "shorts", "tiktok", "instagram"].includes(platform.id)) score += 18;
+    if (["reddit", "bluesky", "mastodon", "lemmy"].includes(platform.id)) score += 40;
     if (purpose === "blog") score += 14;
     if (opp.affiliate_fit) score += 34;
     if (opp.shorts_fit) score += 34;
@@ -2533,7 +2548,10 @@
       const id = sourceBucketDef(trend).id;
       sourceCountMap.set(id, (sourceCountMap.get(id) || 0) + 1);
     });
-    const sourceInventory = SOURCE_BUCKET_DEFS.filter((def) => def.id !== "x" || (sourceCountMap.get("x") || 0) > 0 || apiInventory.has("x"))
+    const sourceInventory = SOURCE_BUCKET_DEFS.filter((def) =>
+      (def.id !== "x" || (sourceCountMap.get("x") || 0) > 0 || apiInventory.has("x"))
+      && (def.id !== "community" || (sourceCountMap.get("community") || 0) > 0 || apiInventory.has("community"))
+    )
       .map((def) => {
         const apiItem = apiInventory.get(def.id) || {};
         const count = sourceCountMap.get(def.id) || 0;

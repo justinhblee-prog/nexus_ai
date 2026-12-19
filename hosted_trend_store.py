@@ -464,7 +464,10 @@ def read_region_shared_trends(
     _assign_source_rank_percentiles(items)
     for item in items:
         item.update(classify_revenue_topic(item.get("topic")))
-    return items[:safe_limit]
+    # Same creator-first slot allocation as the global slice: plain news is
+    # capped and Shorts/SNS rows are reserved so a selected market's Top 10 is
+    # not filled by rank-1 Google Trends/News headlines.
+    return select_intelligence_rows(items, safe_limit)
 
 
 def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:

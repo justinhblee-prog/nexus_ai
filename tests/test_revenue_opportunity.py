@@ -86,8 +86,9 @@ class RevenueOpportunityTests(unittest.TestCase):
         for row in filtered:
             self.assertTrue(row["affiliate_fit"] or row["shorts_fit"])
             self.assertTrue(row["opportunity_badges"])
-        # Default (no opportunity filter) still keeps plain non-news rows.
-        self.assertEqual(len(filter_trend_items(items, include_news=False)), 5)
+        # Default (no opportunity filter) still keeps non-news rows; from 2026-12-19
+        # plain sports fixtures/results are also excluded as non-revenue news.
+        self.assertEqual(len(filter_trend_items(items, include_news=False)), 4)
         # News is still excluded by default even when opportunity_only is on.
         self.assertEqual(
             [row["topic"] for row in filter_trend_items(items, include_news=True, opportunity_only=True)],

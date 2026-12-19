@@ -13,7 +13,8 @@ from typing import Any, Iterable
 
 from shorts_trend_taxonomy import classify_shorts_topic
 from revenue_taxonomy import (
-    annotate_trend_item, classify_revenue_topic, revenue_category_catalog, revenue_summary,
+    annotate_trend_item, classify_revenue_topic, creator_priority_score,
+    is_social_sns_item, revenue_category_catalog, revenue_summary,
 )
 
 
@@ -90,7 +91,9 @@ def _source_inventory_bucket(item: dict[str, Any]) -> str:
     """Classify one trend row into the collection panel's source buckets."""
     if item.get("kr_search_shopping") is True or str(item.get("source_category") or "").strip() == "검색·쇼핑":
         return "search_shopping"
-    text = " ".join(str(item.get(key) or "") for key in ("source", "source_name", "source_url")).lower()
+    text = " ".join(str(item.get(key) or "") for key in ("source", "source_name", "source_url", "platform")).lower()
+    if any(term in text for term in ("reddit", "bluesky", "bsky", "mastodon", "lemmy")) or str(item.get("source_category") or "") == "SNS·커뮤니티":
+        return "community"
     if "youtube" in text or "youtu.be" in text:
         return "youtube"
     if "tiktok" in text:
@@ -134,14 +137,17 @@ def build_source_inventory(
 
     inventory = [
         entry("youtube", "YouTube", "video", bool(youtube_connected),
-              "YouTube Data API · 공개 영상 지표", "YouTube Data API 연결됨 · 이번 응답에 항목 없음",
+              "YouTube Data API · 공개 영상·쇼츠 지표", "YouTube Data API 연결됨 · 이번 응답에 항목 없음",
               "YouTube Data API 키 미설정 · 수집 0건"),
         entry("tiktok", "TikTok", "video", False,
               "TikTok 공개 신호", "", "수집 소스 미연결 · 0건"),
         entry("instagram", "Instagram", "video", False,
               "Instagram 공개 신호", "", "수집 소스 미연결 · 0건"),
+        entry("community", "커뮤니티 SNS", "search", True,
+              "Reddit · Bluesky · Mastodon · Lemmy 공개 피드", "공개 SNS 피드 연결됨 · 이번 응답에 항목 없음",
+              "공개 SNS 피드 미설정 · 0건"),
         entry("search_shopping", "검색·쇼핑", "blog", kr_connected,
-              "KR Google Trends RSS · NEXUS 큐레이션", "KR 검색·쇼핑 소스 연결됨 · 이번 응답에 항목 없음",
+              "KR Google Trends RSS · 쇼핑 트렌드 뉴스 · NEXUS 큐레이션", "KR 검색·쇼핑 소스 연결됨 · 이번 응답에 항목 없음",
               "KR 검색·쇼핑 소스 미연결 · 0건"),
         entry("search_news", "검색·뉴스", "search", True,
               "Google Trends RSS · 공개 뉴스 피드", "공개 피드 연결됨 · 이번 응답에 항목 없음", ""),
@@ -240,16 +246,30 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
     return normalized
 
 
-def _video_min_share() -> float:
-    """Minimum share of the response budget kept for collected video rows."""
-    raw = os.getenv("NEXUS_INTELLIGENCE_VIDEO_MIN_SHARE", "0.2")
+def _share_from_env(name: str, default: float) -> float:
+    raw = os.getenv(name, str(default))
     try:
         share = float(raw)
     except (TypeError, ValueError):
-        return 0.2
+        return default
     if share < 0:
         return 0.0
     return min(share, 1.0)
+
+
+def _video_min_share() -> float:
+    """Minimum share of the response budget kept for collected video rows (38%)."""
+    return _share_from_env("NEXUS_INTELLIGENCE_VIDEO_MIN_SHARE", 0.38)
+
+
+def _social_min_share() -> float:
+    """Minimum share kept for SNS/community rows (Reddit/Bluesky/Mastodon/Lemmy)."""
+    return _share_from_env("NEXUS_INTELLIGENCE_SOCIAL_MIN_SHARE", 0.12)
+
+
+def _news_max_share() -> float:
+    """Hard cap on plain politics/crime/disaster/sports rows in a response slice."""
+    return _share_from_env("NEXUS_INTELLIGENCE_NEWS_MAX_SHARE", 0.15)
 
 
 def _is_video_trend_item(item: dict[str, Any]) -> bool:
@@ -257,32 +277,103 @@ def _is_video_trend_item(item: dict[str, Any]) -> bool:
     return trend_fallback_is_video_item(item)
 
 
-def select_intelligence_rows(eligible: list[dict[str, Any]], safe_limit: int) -> list[dict[str, Any]]:
-    """Pick the response slice while keeping a minimum share of video rows.
+def _is_low_value_news_item(item: dict[str, Any]) -> bool:
+    return bool(classify_revenue_topic(item.get("topic") or item.get("title")).get("revenue_excluded"))
 
-    Search/news rank-1 rows used to take every seat of the 100-row budget, so
-    YouTube most-popular videos collected in the same scan were dropped from the
-    response entirely.  When more eligible rows exist than seats, the trailing
-    non-video rows are swapped for the best-ranked unused video rows until the
-    configured minimum share (default 20%) is met.  The original provider order
-    is preserved for everything that stays.
+
+def select_intelligence_rows(
+    eligible: list[dict[str, Any]], safe_limit: int, *, include_news: bool = False,
+) -> list[dict[str, Any]]:
+    """Pick the response slice with creator-first slot allocation.
+
+    2026-12-19 collector upgrade: Google Trends/News used to fill almost every
+    seat.  When more eligible rows exist than seats this now
+      1. caps plain politics/crime/disaster/sports news at ``news_max_share``,
+      2. reserves ``video_min_share`` (default 38%) for collected Shorts/video,
+      3. reserves ``social_min_share`` (default 12%) for SNS/community rows,
+      4. fills leftover seats from the highest creator-priority non-news rows.
+    The news cap is a hard cap: when non-news rows run out the slice is shorter
+    rather than letting general news refill it.  ``include_news=True`` (the
+    explicit dashboard toggle) disables that cap.  Original provider order is
+    preserved for everything that stays so source-rank provenance stays
+    deterministic.
     """
     if safe_limit >= len(eligible):
         return eligible
-    base_indices = list(range(safe_limit))
-    video_indices = [index for index, item in enumerate(eligible) if _is_video_trend_item(item)]
-    share = _video_min_share()
-    if not video_indices or share <= 0:
-        return [eligible[index] for index in base_indices]
-    wanted = min(len(video_indices), max(1, round(safe_limit * share)))
-    video_set = set(video_indices)
-    present = [index for index in base_indices if index in video_set]
-    if len(present) >= wanted:
-        return [eligible[index] for index in base_indices]
-    extras = [index for index in video_indices if index not in present][:wanted - len(present)]
-    drop = [index for index in reversed(base_indices) if index not in video_set][:len(extras)]
-    selected = sorted((set(base_indices) - set(drop)) | set(extras))
-    return [eligible[index] for index in selected[:safe_limit]]
+    slides = list(eligible)
+    total = len(slides)
+    video_flags = [_is_video_trend_item(item) for item in slides]
+    social_flags = [is_social_sns_item(item) for item in slides]
+    news_flags = [_is_low_value_news_item(item) for item in slides]
+    scores = [creator_priority_score(item) for item in slides]
+    base = set(range(safe_limit))
+
+    if not include_news:
+        news_share = _news_max_share()
+        max_news = round(safe_limit * news_share)
+        news_in_base = sorted(index for index in base if news_flags[index])
+        if len(news_in_base) > max_news:
+            base.difference_update(news_in_base[max_news:])
+
+    # Fill freed seats with the best creator-priority non-news candidates from
+    # beyond the original slice.
+    free = safe_limit - len(base)
+    if free > 0:
+        extra_candidates = sorted(
+            (index for index in range(safe_limit, total) if index not in base and not news_flags[index]),
+            key=lambda index: (-scores[index], index),
+        )
+        base.update(extra_candidates[:free])
+
+    def _reserve(flags: list[bool], share: float, protected: list[bool] | None = None) -> None:
+        if share <= 0:
+            return
+        available = [index for index, flag in enumerate(flags) if flag]
+        if not available:
+            return
+        wanted = min(len(available), max(1, round(safe_limit * share)))
+        present = [index for index in base if flags[index]]
+        if len(present) >= wanted:
+            return
+        need = wanted - len(present)
+        extras = sorted(
+            (index for index in available if index not in base),
+            key=lambda index: (-scores[index], index),
+        )[:need]
+        if not extras:
+            return
+        droppable = sorted(
+            (index for index in base
+             if not flags[index] and not (protected and protected[index])),
+            reverse=True,
+        )
+        if len(droppable) < len(extras):
+            fallback = sorted(
+                (index for index in base if not flags[index] and index not in droppable),
+                reverse=True,
+            )
+            droppable.extend(fallback[:len(extras) - len(droppable)])
+        drop = droppable[:len(extras)]
+        if not drop:
+            return
+        base.difference_update(drop)
+        base.update(extras[:len(drop)])
+
+    _reserve(video_flags, _video_min_share(), protected=social_flags)
+    _reserve(social_flags, _social_min_share(), protected=video_flags)
+
+    # Guarantee the slice stays full when seats remain (non-news only unless the
+    # caller explicitly asked to include news).
+    if len(base) < safe_limit:
+        leftovers = sorted(
+            (index for index in range(total) if index not in base
+             and (include_news or not news_flags[index])),
+            key=lambda index: (-scores[index], index),
+        )
+        base.update(leftovers[:safe_limit - len(base)])
+
+    selected = sorted(base)[:safe_limit]
+    return [slides[index] for index in selected]
 
 
 def build_intelligence_snapshot(
@@ -308,7 +399,7 @@ def build_intelligence_snapshot(
     ]
     if selected_category:
         eligible = [item for item in eligible if item.get("revenue_category") == selected_category]
-    trends = select_intelligence_rows(eligible, safe_limit)
+    trends = select_intelligence_rows(eligible, safe_limit, include_news=include_news)
     country_counts = Counter(item["country_code"] or "GLOBAL" for item in trends)
     region_counts = [
         {"country_code": country, "trend_count": count}

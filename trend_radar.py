@@ -10,9 +10,16 @@ from concurrent.futures import ThreadPoolExecutor
 from audit_log import _redact_string_value
 from hosted_intelligence import normalize_source_url
 from shorts_trend_taxonomy import classify_shorts_topic
-from revenue_taxonomy import annotate_trend_item as _annotate_revenue_item
+from revenue_taxonomy import annotate_trend_item as _annotate_revenue_item, classify_revenue_topic
 import kr_search_shopping as _kr_search_shopping
-from youtube_shorts_discovery import fetch_market_shorts, youtube_shorts_discovery_enabled
+import social_viral_sources as _social_viral
+from youtube_shorts_discovery import (
+    DEFAULT_VIRAL_SEARCH_MARKETS,
+    fetch_market_shorts,
+    fetch_market_viral_search,
+    youtube_shorts_discovery_enabled,
+    youtube_viral_search_enabled,
+)
 from trend_identity_candidates import (
     build_cross_language_candidates, list_identity_candidates,
     persist_identity_candidates, review_identity_candidate as _review_identity_candidate,
@@ -21,6 +28,12 @@ from trend_identity_candidates import (
 DB_PATH = "data/studio_data.db"
 HTTP_HEADERS = {"User-Agent": "NEXUS-STUDIO-PRO/1.0 (trend research)"}
 REQUEST_TIMEOUT = 8
+# 2026-12-19 collector upgrade: keep YouTube present in every major market and
+# cap plain Google News items per feed so general news stops dominating.
+DEFAULT_YOUTUBE_DISCOVERY_MARKETS = "KR,US,JP,GB,CA,AU,DE,FR,ES,IT,BR,MX,IN,ID,SG,MY,TH,PH,VN,TW,HK"
+DEFAULT_YOUTUBE_DISCOVERY_LIMIT = 14
+GOOGLE_NEWS_ITEMS_PER_FEED = 4
+YOUTUBE_SEARCH_MARKETS_PER_SCAN = 4
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_TOP_STORIES_URL = f"{HN_API_BASE}/topstories.json"
 MARKET_REGIONS = (
@@ -147,6 +160,115 @@ def _local_name(tag):
     return tag.rsplit("}", 1)[-1].lower()
 
 
+def fetch_social_viral_snapshot():
+    """Public key-free SNS/community snapshot (Reddit, Bluesky, Mastodon, Lemmy).
+
+    Exposed as a module-level seam so tests isolate network calls.  Any failure
+    degrades to no items without breaking the rest of the scan.
+    """
+    if not _social_viral.social_viral_enabled():
+        return {"items": [], "sources": {}}
+    try:
+        return _social_viral.fetch_social_viral_snapshot()
+    except Exception as exc:  # noqa: BLE001 - additive sources must never break the radar
+        print(f"Social viral sources unavailable: {type(exc).__name__}")
+        return {"items": [], "sources": {}}
+
+
+def _apply_social_viral(items, source_summary, now_iso):
+    """Attach SNS/community viral items and their source health rows."""
+    snapshot = fetch_social_viral_snapshot() or {}
+    social_items = snapshot.get("items") or []
+    social_sources = snapshot.get("sources") or {}
+    for name, details in social_sources.items():
+        if not isinstance(details, dict):
+            continue
+        source_summary[name] = {
+            "status": details.get("status") or "failed",
+            "region": details.get("region") or "GLOBAL",
+            "source_url": details.get("source_url"),
+            "item_count": int(details.get("item_count") or 0),
+            "error": details.get("error"),
+            "category": details.get("category") or _social_viral.SOCIAL_CATEGORY,
+        }
+    for item in social_items:
+        if not isinstance(item, dict) or not item.get("topic"):
+            continue
+        row = dict(item)
+        row.setdefault("created_at", now_iso)
+        row.setdefault("history", [])
+        row.setdefault("stale", False)
+        row.setdefault("source_category", _social_viral.SOCIAL_CATEGORY)
+        items.append(row)
+    return snapshot
+
+
+def _cap_low_value_news(items, max_per_region=None):
+    """Drop excess plain politics/crime/disaster/sports rows per market.
+
+    The dashboard's 100-row budget was dominated by general news.  A small
+    cap (default 2 per market) keeps the include-news toggle useful while
+    leaving the bulk of collection to SNS, Shorts, shopping and viral topics.
+    """
+    if max_per_region is None:
+        try:
+            max_per_region = max(0, int(os.getenv("NEXUS_TREND_NEWS_MAX_PER_REGION", "2")))
+        except (TypeError, ValueError):
+            max_per_region = 2
+    counts = {}
+    kept = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if classify_revenue_topic(item.get("topic")).get("revenue_excluded"):
+            region = str(item.get("region") or "GLOBAL").strip().upper() or "GLOBAL"
+            if counts.get(region, 0) >= max_per_region:
+                continue
+            counts[region] = counts.get(region, 0) + 1
+        kept.append(item)
+    return kept
+
+
+def _youtube_discovery_markets():
+    configured = os.getenv("NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS", DEFAULT_YOUTUBE_DISCOVERY_MARKETS)
+    requested = [part.strip().upper() for part in configured.split(",") if part.strip()]
+    try:
+        limit = max(1, min(int(os.getenv("NEXUS_YOUTUBE_SHORTS_MARKETS_PER_SCAN", str(DEFAULT_YOUTUBE_DISCOVERY_LIMIT))), 30))
+    except (TypeError, ValueError):
+        limit = DEFAULT_YOUTUBE_DISCOVERY_LIMIT
+    supported = {row[0] for row in MARKET_REGIONS}
+    return [code for code in dict.fromkeys(requested) if code in supported][:limit]
+
+
+def _youtube_viral_search_plan(period_type="daily"):
+    """Rotating market/query plan for quota-bounded Shorts search expansion.
+
+    search.list costs 100 quota units per call, so only daily scans request a
+    small rotating subset (default 4 markets) and the rotation covers every
+    configured market over a day.
+    """
+    if period_type != "daily" or not youtube_viral_search_enabled():
+        return []
+    configured = os.getenv("NEXUS_YOUTUBE_SHORTS_SEARCH_MARKETS", ",".join(DEFAULT_VIRAL_SEARCH_MARKETS))
+    requested = [part.strip().upper() for part in configured.split(",") if part.strip()]
+    supported = {row[0] for row in MARKET_REGIONS}
+    markets = [code for code in dict.fromkeys(requested) if code in supported]
+    if not markets:
+        return []
+    try:
+        limit = max(1, min(int(os.getenv("NEXUS_YOUTUBE_SHORTS_SEARCH_MARKETS_PER_SCAN", str(YOUTUBE_SEARCH_MARKETS_PER_SCAN))), len(markets)))
+    except (TypeError, ValueError):
+        limit = YOUTUBE_SEARCH_MARKETS_PER_SCAN
+    now = datetime.now(timezone.utc)
+    slot = now.toordinal() * 4 + now.hour // 6
+    start = slot % len(markets)
+    plan = []
+    for offset in range(limit):
+        market = markets[(start + offset) % len(markets)]
+        plan.append((market, (slot + offset) % 4))
+    return plan
+
+
 def fetch_kr_search_shopping_snapshot(period_type="daily"):
     """Return the KR 검색·쇼핑 snapshot (live Google Trends KR + curated fallback).
 
@@ -242,7 +364,8 @@ def _parse_rss_safe(geo, label, url):
             safe_link = normalize_source_url(link)
             if title:
                 items.append((geo, title, label, safe_link or None, source_score))
-            if len(items) >= 12:
+            feed_limit = GOOGLE_NEWS_ITEMS_PER_FEED if label.startswith("Google News") else 5 if label == "BBC News" else 12
+            if len(items) >= feed_limit:
                 break
     except (requests.RequestException, ET.ParseError, ValueError) as exc:
         error = f"{type(exc).__name__}: {str(exc)[:300]}"
@@ -438,16 +561,12 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     kr_snapshot = _apply_kr_search_shopping(items, source_summary, period_type, now.isoformat())
     kr_live_available = bool(kr_snapshot.get("live_available"))
 
+    # Public key-free SNS/community viral signals (Reddit, Bluesky, Mastodon, Lemmy).
+    _apply_social_viral(items, source_summary, now.isoformat())
+
     # Optional public YouTube performance signals; explicitly disabled by default.
     if youtube_shorts_discovery_enabled():
-        configured = os.getenv("NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS", "KR,US,JP,GB,CA,AU,DE,FR,SG,IN")
-        requested = [part.strip().upper() for part in configured.split(",") if part.strip()]
-        try:
-            limit = max(1, min(int(os.getenv("NEXUS_YOUTUBE_SHORTS_MARKETS_PER_SCAN", "10")), 20))
-        except (TypeError, ValueError):
-            limit = 10
-        supported = {row[0] for row in MARKET_REGIONS}
-        markets = [code for code in dict.fromkeys(requested) if code in supported][:limit]
+        markets = _youtube_discovery_markets()
         with ThreadPoolExecutor(max_workers=min(5, max(1, len(markets)))) as pool:
             futures = {code: pool.submit(fetch_market_shorts, code) for code in markets}
             for code, future in futures.items():
@@ -477,7 +596,33 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                         "created_at": now.isoformat(),
                     })
                     items.append(video)
+        # Shorts/viral review search expansion (quota-bounded rotating subset).
+        for code, rotation in _youtube_viral_search_plan(period_type):
+            try:
+                search_rows, reason = fetch_market_viral_search(code, rotation=rotation)
+            except Exception as exc:  # noqa: BLE001
+                search_rows, reason = [], type(exc).__name__
+            source_name = f"YouTube shortsSearch {code}"
+            source_summary[source_name] = {
+                "status": "success" if reason is None else "failed",
+                "region": code,
+                "source_url": "https://www.youtube.com/",
+                "item_count": len(search_rows),
+                "error": None if reason is None else _redact_string_value(str(reason or "no_items"))[:300],
+            }
+            for video in search_rows:
+                video.update({
+                    "source_name": source_name,
+                    "rank_no": video.get("source_rank"),
+                    "source": source_name,
+                    "category": video.get("content_category"),
+                    "ai_reason": video.get("shorts_recommendation_reason"),
+                    "history": [],
+                    "created_at": now.isoformat(),
+                })
+                items.append(video)
 
+    items = _cap_low_value_news(items)
     market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
     identity_candidates = build_cross_language_candidates(items, market_languages, period_type=period_type)
     items = [_annotate_revenue_item(item) for item in items]
@@ -710,6 +855,38 @@ def scan_global_trends(period_type="daily"):
                 "blog_topic": True,
             })
 
+        # Public key-free SNS/community viral signals (Reddit, Bluesky, Mastodon, Lemmy).
+        social_snapshot = fetch_social_viral_snapshot() or {}
+        social_sources = social_snapshot.get("sources") or {}
+        for item in social_snapshot.get("items") or []:
+            if not isinstance(item, dict) or not item.get("topic"):
+                continue
+            dedupe_key = (str(item.get("region") or "GLOBAL"), str(item["topic"]).casefold(), str(item.get("source_name") or ""))
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
+            all_items.append({
+                "region": item.get("region") or "GLOBAL",
+                "rank_no": item.get("rank_no") or item.get("source_rank") or 1,
+                "source_rank": item.get("source_rank") or item.get("rank_no") or 1,
+                "is_global_top10": 0,
+                "topic": item.get("topic"),
+                "matched_channel": match_ch(item.get("topic")),
+                "source_name": item.get("source_name"),
+                "source_url": item.get("source_url"),
+                "source_score": item.get("source_score"),
+                "source_score_label": item.get("source_score_label"),
+                "est_views": None,
+                "avg_cat_views": None,
+                "growth_pct": None,
+                "viral_score": None,
+                "ai_reason": item.get("ai_reason"),
+                "source_category": item.get("source_category") or _social_viral.SOCIAL_CATEGORY,
+                "platform": item.get("platform"),
+                "published_at": item.get("published_at"),
+                "comments": item.get("comments"),
+            })
+
         conn = init_radar_db()
         try:
             successful_sources = 0
@@ -756,18 +933,32 @@ def scan_global_trends(period_type="daily"):
                 successful_sources += int(success)
                 failed_sources += int(not success)
 
+            for source_name, details in social_sources.items():
+                if not isinstance(details, dict):
+                    continue
+                status = details.get("status") or "failed"
+                success = status in ("success", "fallback")
+                health_error = details.get("error")
+                record_source_health(conn, details.get("region") or "GLOBAL", source_name,
+                                     details.get("source_url") or "https://www.reddit.com/r/popular",
+                                     success=success, item_count=int(details.get("item_count") or 0),
+                                     error=health_error, now=now)
+                source_summary[source_name] = {
+                    "region": details.get("region") or "GLOBAL",
+                    "status": status,
+                    "item_count": int(details.get("item_count") or 0),
+                    "error": health_error,
+                    "source_url": details.get("source_url"),
+                    "category": details.get("category") or _social_viral.SOCIAL_CATEGORY,
+                }
+                successful_sources += int(success)
+                failed_sources += int(not success)
+
             # Optional YouTube short-duration performance feed is included in the
             # persisted radar only when explicitly enabled. A <=180s duration is
             # a candidate, never proof of Shorts format; taxonomy gates remain closed.
             if youtube_shorts_discovery_enabled():
-                configured = os.getenv("NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS", "KR,US,JP,GB,CA,AU,DE,FR,SG,IN")
-                requested = [part.strip().upper() for part in configured.split(",") if part.strip()]
-                try:
-                    limit = max(1, min(int(os.getenv("NEXUS_YOUTUBE_SHORTS_MARKETS_PER_SCAN", "10")), 20))
-                except (TypeError, ValueError):
-                    limit = 10
-                supported = {row[0] for row in MARKET_REGIONS}
-                markets = [code for code in dict.fromkeys(requested) if code in supported][:limit]
+                markets = _youtube_discovery_markets()
                 with ThreadPoolExecutor(max_workers=min(5, max(1, len(markets)))) as pool:
                     futures = {code: pool.submit(fetch_market_shorts, code) for code in markets}
                     for code, future in futures.items():
@@ -801,7 +992,40 @@ def scan_global_trends(period_type="daily"):
                             })
                         successful_sources += int(success)
                         failed_sources += int(not success)
-    
+                # Shorts/viral review search expansion (quota-bounded rotating subset).
+                for code, rotation in _youtube_viral_search_plan(period_type):
+                    try:
+                        search_rows, reason = fetch_market_viral_search(code, rotation=rotation)
+                    except Exception as exc:  # noqa: BLE001
+                        search_rows, reason = [], type(exc).__name__
+                    source_name = f"YouTube shortsSearch {code}"
+                    source_url = "https://www.youtube.com/"
+                    success = reason is None
+                    source_summary[source_name] = {
+                        "region": code, "status": "success" if success else "failed",
+                        "item_count": len(search_rows), "error": reason,
+                    }
+                    record_source_health(conn, code, source_name, source_url, success,
+                                         len(search_rows), error=reason, now=now)
+                    for video in search_rows:
+                        classification = classify_shorts_topic(
+                            video.get("topic"), has_video_performance_evidence=True,
+                            video_format_verified=False,
+                        )
+                        all_items.append({
+                            **video, **classification, "region": code,
+                            "source_name": source_name,
+                            "rank_no": video.get("source_rank") or 1,
+                            "is_global_top10": 0,
+                            "matched_channel": classification["content_category"],
+                            "est_views": None, "avg_cat_views": None,
+                            "growth_pct": None, "viral_score": None,
+                            "ai_reason": classification["shorts_recommendation_reason"],
+                        })
+                    successful_sources += int(success)
+                    failed_sources += int(not success)
+
+            all_items = _cap_low_value_news(all_items)
             market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
             identity_candidates = build_cross_language_candidates(all_items, market_languages, period_type=period_type)
             persist_identity_candidates(conn, identity_candidates, now)
