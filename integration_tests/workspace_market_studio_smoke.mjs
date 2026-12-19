@@ -696,6 +696,8 @@ try {
   }
   // AI Studio bridge: an unreachable server degrades to the sample preview without errors.
   await page.route("http://127.0.0.1:8000/**", route => route.abort());
+  // The default AI Studio target is the hosted Render API; abort it too so this offline-fallback check never waits on the public network.
+  await page.route("https://ai-studio-api-qokk.onrender.com/**", route => route.abort());
   await page.locator('.nav [data-menu="studio"]').click();
   await page.locator("#ai-studio-workspace").fill("nexus-studio");
   await page.locator("#ai-studio-load").click();
