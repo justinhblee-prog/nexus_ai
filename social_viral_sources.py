@@ -92,6 +92,24 @@ def lemmy_enabled() -> bool:
     return social_viral_enabled() and _enabled("NEXUS_LEMMY_HOT_ENABLED", "true")
 
 
+MAX_SOURCE_COUNTER = (1 << 64) - 1
+
+
+def _nonnegative_counter(value: Any) -> int | None:
+    """Parse an exact, bounded public-provider counter without coercion."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if 0 <= value <= MAX_SOURCE_COUNTER else None
+    if not isinstance(value, str):
+        return None
+    digits = value.strip()
+    if not digits or len(digits) > 20 or not digits.isascii() or not digits.isdecimal():
+        return None
+    parsed = int(digits)
+    return parsed if parsed <= MAX_SOURCE_COUNTER else None
+
+
 def _clean_title(value: Any, limit: int = 200) -> str:
     return " ".join(str(value or "").split())[:limit]
 
@@ -158,10 +176,7 @@ def parse_reddit_listing(
             continue
         permalink = str(post.get("permalink") or "").strip()
         source_url = f"{REDDIT_BASE}{permalink}" if permalink.startswith("/") else ""
-        try:
-            score = max(0, int(post.get("score") or 0))
-        except (TypeError, ValueError):
-            score = 0
+        score = _nonnegative_counter(post.get("score")) or 0
         created = post.get("created_utc")
         published_at = None
         if isinstance(created, (int, float)) and created > 0:
@@ -169,11 +184,7 @@ def parse_reddit_listing(
                 published_at = datetime.fromtimestamp(float(created), tz=timezone.utc).isoformat()
             except (OverflowError, OSError, ValueError):
                 published_at = None
-        comments = post.get("num_comments")
-        try:
-            comments = max(0, int(comments)) if comments is not None else None
-        except (TypeError, ValueError):
-            comments = None
+        comments = _nonnegative_counter(post.get("num_comments"))
         subreddit = post.get("subreddit_name_prefixed") or (
             f"r/{post.get('subreddit')}" if post.get("subreddit") else ""
         )
@@ -344,10 +355,9 @@ def parse_mastodon_tags(
         history = tag.get("history") if isinstance(tag.get("history"), list) else []
         latest = history[0] if history and isinstance(history[0], dict) else {}
         for key in ("uses", "accounts"):
-            try:
-                uses = max(uses, int(latest.get(key) or 0))
-            except (TypeError, ValueError):
-                continue
+            parsed = _nonnegative_counter(latest.get(key))
+            if parsed is not None:
+                uses = max(uses, parsed)
         rows.append(_item(
             region="GLOBAL",
             topic=f"#{name}",
@@ -380,14 +390,8 @@ def parse_lemmy_posts(
         if not topic:
             continue
         counts = entry.get("counts") if isinstance(entry.get("counts"), dict) else {}
-        try:
-            score = max(0, int(counts.get("score") or 0))
-        except (TypeError, ValueError):
-            score = 0
-        try:
-            comments = max(0, int(counts.get("comments") or 0))
-        except (TypeError, ValueError):
-            comments = None
+        score = _nonnegative_counter(counts.get("score")) or 0
+        comments = _nonnegative_counter(counts.get("comments"))
         url = normalize_source_url(post.get("url")) or normalize_source_url(post.get("ap_id")) or (
             f"https://lemmy.world/post/{post.get('id')}" if post.get("id") else None
         )

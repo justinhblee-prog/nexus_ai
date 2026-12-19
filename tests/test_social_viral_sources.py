@@ -36,6 +36,41 @@ REDDIT_PAYLOAD = {
 }
 
 
+class PublicCounterValidationTests(unittest.TestCase):
+    def test_exact_nonnegative_counters_only_and_uint64_bounded(self):
+        maximum = (1 << 64) - 1
+        for value, expected in (
+            (0, 0), (42, 42), ("42", 42), (" 42 ", 42),
+            (maximum, maximum), (str(maximum), maximum),
+            (True, None), (False, None), (1.5, None), (-1, None),
+            ("-1", None), ("1.0", None), ("1e3", None),
+            (str(maximum + 1), None), ("9" * 5000, None), (None, None),
+        ):
+            with self.subTest(value=str(value)[:40]):
+                self.assertEqual(svs._nonnegative_counter(value), expected)
+
+    def test_reddit_malformed_scores_do_not_become_popularity_evidence(self):
+        payload = {"data": {"children": [{"data": {
+            "title": "Malformed counter fixture", "score": 12.75,
+            "num_comments": True, "permalink": "/r/test/comments/a/",
+        }}]}}
+        row = svs.parse_reddit_listing(payload, "US", "Reddit US")[0]
+        self.assertEqual(row["source_score"], 0)
+        self.assertIsNone(row["comments"])
+
+    def test_mastodon_and_lemmy_ignore_coerced_counter_values(self):
+        mastodon = svs.parse_mastodon_tags([{
+            "name": "CounterCheck", "history": [{"uses": 3.9, "accounts": True}],
+        }])[0]
+        self.assertIsNone(mastodon["source_score"])
+        lemmy = svs.parse_lemmy_posts({"posts": [{
+            "post": {"name": "Counter check", "url": "https://example.com/post"},
+            "counts": {"score": "1e4", "comments": -2},
+        }]})[0]
+        self.assertEqual(lemmy["source_score"], 0)
+        self.assertIsNone(lemmy["comments"])
+
+
 class RedditAdapterTests(unittest.TestCase):
     def test_parse_listing_skips_stickied_and_nsfw_and_keeps_upvotes(self):
         rows = svs.parse_reddit_listing(REDDIT_PAYLOAD, "US", "Reddit US")
