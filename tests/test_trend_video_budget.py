@@ -17,6 +17,7 @@ from unittest.mock import Mock, patch
 from starlette.requests import Request
 
 from hosted_intelligence import build_intelligence_snapshot, build_source_inventory
+from hosted_trend_store import read_shared_trends
 from trend_fallback_limits import (
     allocate_trend_fallback_items,
     trend_fallback_is_video_item,
@@ -280,6 +281,43 @@ class TrendEndpointVideoIntegrationTests(unittest.TestCase):
         youtube_chip = next(item for item in inventory if item["id"] == "youtube")
         self.assertEqual(youtube_chip["status"], "collected")
         self.assertGreater(youtube_chip["count"], 0)
+
+
+class SharedStoreVideoShareTests(unittest.TestCase):
+    """The shared public_trend_signals slice must not drop collected video rows.
+
+    2026-12-19 production: the daily shared store fed ``read_shared_trends`` which
+    returned ``all_items[:100]`` in ``rank_no asc`` order, so rank-1 Google
+    Trends/News rows of 46 markets filled the slice before any YouTube row could
+    reach ``build_intelligence_snapshot`` (video tab = 0).
+    """
+
+    def _rows(self):
+        rows = [_trend(region, 1, index) for index, region in enumerate(["US", "GB", "JP", "DE"] * 30, start=1)]
+        rows += [_youtube(region, rank, rank) for region in ("US", "GB", "JP", "DE") for rank in range(1, 11)]
+        return rows
+
+    def test_shared_store_slice_keeps_the_video_minimum_share(self):
+        rows = self._rows()
+        self.assertGreater(len(rows), 100)
+        client = Mock()
+        client.select.side_effect = [rows, [{"status": "success", "source_summary": {}}], []]
+        result = read_shared_trends(client, limit=100)
+        items = result["items"]
+        self.assertEqual(len(items), 100)
+        youtube = [item for item in items if trend_fallback_is_video_item(item)]
+        self.assertGreaterEqual(len(youtube), 20)
+        # Provider order is preserved for what stays: the slice still starts with a search row.
+        self.assertFalse(trend_fallback_is_video_item(items[0]))
+        # The query is deep enough to reach YouTube ranks beyond rank 1..4.
+        self.assertEqual(client.select.call_args_list[0].args[1]["limit"], "1000")
+
+    def test_shared_store_slice_without_video_rows_is_unchanged(self):
+        rows = [_trend("US", 1, index) for index in range(1, 131)]
+        client = Mock()
+        client.select.side_effect = [rows, [{"status": "success", "source_summary": {}}], []]
+        result = read_shared_trends(client, limit=100)
+        self.assertEqual([item["topic"] for item in result["items"]], [row["topic"] for row in rows[:100]])
 
 
 if __name__ == "__main__":

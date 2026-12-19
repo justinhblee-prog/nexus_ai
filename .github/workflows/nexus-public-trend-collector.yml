@@ -37,6 +37,10 @@ jobs:
       NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
       NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
       NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
+      # Public YouTube most-popular videos (short-duration candidates) are part
+      # of the collected signals so the dashboard video tab has real rows.
+      NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "true"
+      NEXUS_YOUTUBE_DATA_API_KEY: ${{ secrets.NEXUS_YOUTUBE_DATA_API_KEY }}
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Check out repository
@@ -48,7 +52,9 @@ jobs:
       - name: Check out trend collector runtime
         uses: actions/checkout@v4
         with:
-          ref: 7c163046ff00d874b681ac923f2f78d5dae6184f
+          # Track main so the scheduled collector runs the same runtime the
+          # dashboard/API serves (including YouTube most-popular discovery).
+          ref: main
           path: collector-source
 
       - name: Set up Python
