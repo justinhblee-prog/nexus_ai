@@ -278,3 +278,128 @@
 :root[data-layout][data-nexus-theme="clean-light"] #review-blog-section > .view-head h2{color:var(--text)!important;-webkit-text-fill-color:currentColor!important}
 :root[data-layout][data-nexus-theme="clean-light"] #pipeline .statline{background:var(--inset)!important;border-color:var(--line)!important;color:var(--text)!important}
 :root[data-layout][data-nexus-theme="clean-light"] #pipeline .statline span{color:var(--accent)!important}
+
+/* --- 9. light theme, full-screen pass (2026-12-20) -------------------------
+   The map keeps its original navy "night globe" skin inside the light page:
+   the map variables are re-declared on the map frame (and the expanded map),
+   so the canvas palette reader picks the dark values. Map chrome that older
+   layers painted navy (chips, tags, refresh/expand buttons, loading strip)
+   follows the light surface tokens instead. */
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-map-frame,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-market-map.is-map-expanded{
+  /* ocean + atmosphere */
+  --ngi-map-ocean-1:#0a2033;--ngi-map-ocean-2:#05101e;--ngi-map-ocean-3:#03080f;
+  --ngi-map-nebula-a:#2678c8;--ngi-map-nebula-b:#6e50dc;--ngi-map-star-alpha:.55;
+  /* continent silhouettes */
+  --ngi-map-land-1:#f2fffb;--ngi-map-land-2:#a8fbe4;--ngi-map-land-3:#58d8c8;
+  --ngi-map-land-alpha:.9;--ngi-map-land-glow:#6affdd;--ngi-map-coast:#e8fffa;
+  --ngi-map-shape-fill:rgba(72,126,176,.10);--ngi-map-shape-line:rgba(122,190,226,.62);
+  /* particle tint anchors (kept multi-hue like the reference artwork) */
+  --ngi-map-tint-mint:#7cffcd;--ngi-map-tint-cool:#4ef0e8;--ngi-map-tint-cyan:#56bef0;
+  --ngi-map-tint-violet:#b496ff;--ngi-map-tint-warm:#dcf59b;
+  --ngi-map-dot:#f0fffb;--ngi-map-dot-alpha:.22;
+  /* hubs + arcs */
+  --ngi-map-hub:#5ff2d0;--ngi-map-hub-core:#ffe9cc;
+  --ngi-map-arc-a:#6ee0ff;--ngi-map-arc-b:#a8bcff;--ngi-map-arc-network:#8fa8ff;
+  --ngi-map-arc-focus:#ffb45c;--ngi-map-arc-focus-2:#ffe0a6;
+  /* chrome: frame, labels, panels, pills, legends, controls */
+  --ngi-map-frame:radial-gradient(ellipse at 50% 46%,#0c2b46 0%,#061728 62%,#030c16 100%);
+  --ngi-map-frame-line:color-mix(in srgb,var(--accent,#4d8dff) 26%,#1d3550);
+  --ngi-map-ink:#eaf6ff;--ngi-map-ink-soft:#8fb6d4;--ngi-map-label-ink:#8fc4e4;
+  --ngi-map-panel-bg:#081a2cf2;--ngi-map-panel-line:#2f6d9c;
+  --ngi-map-pill-bg:#0b1f33e6;--ngi-map-pill-line:#2a4d72;--ngi-map-pill-ink:#9fdcff;
+  --ngi-map-legend-bg:#04101ce6;--ngi-map-legend-line:#1c3149;--ngi-map-legend-ink:#88a6c4;
+  --ngi-map-control-bg:#07121eee;--ngi-map-control-line:#21415f;--ngi-map-control-ink:#bfe6ff;
+  --ngi-map-canvas-filter:saturate(1.12) brightness(1.06);
+  --ngi-map-expanded-bg:radial-gradient(ellipse at 50% 38%,#0d2b49 0%,transparent 66%),linear-gradient(150deg,#08131f,#050b14);
+  --ngi-map-status-observed:#6cf6d8;--ngi-map-status-stale:#ffd68f;--ngi-map-status-selected:#b79bff;
+}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-shorts-cat-chip,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-fact-tag,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-refresh,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-map-expand{background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important;box-shadow:none!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip b,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-shorts-cat-chip b{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip:hover,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-refresh:hover,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-map-expand:hover{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 6%,var(--panel))!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip.is-active,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip.is-video.is-active,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip.is-blog.is-active{background:var(--accent)!important;border-color:var(--accent)!important;color:#ffffff!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip.is-active b{color:#ffffff!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-fact-tag.is-rank{color:var(--amber)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-fact-tag.is-shared{color:var(--green)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-loading-state{background:var(--inset)!important;border-color:var(--line)!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-loading-state .ngi-loading-label{color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-loading-skeleton span{background:color-mix(in srgb,var(--accent) 22%,var(--line))!important}
+
+/* flow bar: one compact row; the selected trend/draft sits beside the steps */
+@media (min-width:1100px){
+  :root[data-layout][data-nexus-theme] .flow-bridge .flow-bridge-inner{flex-wrap:nowrap}
+  :root[data-layout][data-nexus-theme] .flow-bridge .flow-bridge-steps{flex:0 0 auto;flex-wrap:nowrap}
+}
+:root[data-layout][data-nexus-theme] .flow-bridge .flow-bridge-context{
+  flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;
+  color:var(--muted);font-size:var(--ds-fs-sm)
+}
+:root[data-layout][data-nexus-theme] .flow-bridge .flow-bridge-actions{flex:0 0 auto}
+:root[data-layout][data-nexus-theme] .flow-bridge .flow-bridge-actions .btn{min-height:36px;white-space:nowrap}
+/* dashboard rails: text colours that were tuned for the navy plate */
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-rail-words-head strong,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-title strong,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-country{color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-rail-words-head span,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-categories-label,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-shorts-cat-chip em,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-source,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-time,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-kpi-open,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-pipeline-chevron,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-top-chevron,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-top-markets em.is-flat{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-top-markets-toggle,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-top-markets-toggle span,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-top-markets-chevron,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-rank,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-disclaimer b,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-toggle b{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-top-markets-toggle{border-color:color-mix(in srgb,var(--accent) 35%,var(--line))!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-topic-rank{background:var(--accent)!important;color:#ffffff!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-source-chip{background:var(--inset)!important;border-color:var(--line)!important;color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-source-chip b{color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-source-chip.is-connected,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-source-chip.is-active{background:color-mix(in srgb,var(--green) 10%,var(--panel))!important;border-color:color-mix(in srgb,var(--green) 40%,var(--line))!important;color:var(--green)!important}
+/* work screens: surfaces and text the navy layout layer hard-coded */
+:root[data-layout][data-nexus-theme="clean-light"] .view-head p,
+:root[data-layout][data-nexus-theme="clean-light"] .notice,
+:root[data-layout][data-nexus-theme="clean-light"] p.muted,
+:root[data-layout][data-nexus-theme="clean-light"] .layout-choice small{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .notice.error{color:var(--rose)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .trend-rank{background:var(--accent)!important;color:#ffffff!important}
+:root[data-layout][data-nexus-theme="clean-light"] .setting,
+:root[data-layout][data-nexus-theme="clean-light"] .approval-governance .form,
+:root[data-layout][data-nexus-theme="clean-light"] .approval-governance .toolbar,
+:root[data-layout][data-nexus-theme="clean-light"] .layout-choice{background:var(--inset)!important;border-color:var(--line)!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .layout-choice[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 10%,var(--panel))!important;border-color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .setting strong,
+:root[data-layout][data-nexus-theme="clean-light"] .layout-choice strong{color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .setting label{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .wireframe i{background:color-mix(in srgb,var(--accent) 16%,var(--line))!important;border-color:var(--line)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .main .btn:not(.primary):not(.danger){background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .pill{background:var(--inset)!important;border-color:var(--line)!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .pill.green{background:color-mix(in srgb,var(--green) 12%,var(--panel))!important;color:var(--green)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .pill.amber{background:color-mix(in srgb,var(--amber) 12%,var(--panel))!important;color:var(--amber)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .pill.rose{background:color-mix(in srgb,var(--rose) 10%,var(--panel))!important;color:var(--rose)!important}
+/* dashboard detail rails */
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-source-chip.is-unconnected em{color:var(--rose)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-source-chip.is-collected em{color:var(--green)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-propagation-state,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-panel-heading span,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-signal-row span,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-signal-row small,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-filter-summary{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-region-row b,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-signal strong{color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-signal-row b{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-signal{background:var(--inset)!important;border-color:var(--line)!important}
