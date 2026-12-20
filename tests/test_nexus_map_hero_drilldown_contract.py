@@ -26,7 +26,7 @@ def test_kpi_bar_is_compact_and_pipeline_starts_folded():
     html = read("workspace.html")
     assert "const pipelineOpen = (mapRoot && typeof mapRoot.__nexusPipelineOpen === \"boolean\") ? mapRoot.__nexusPipelineOpen : false;" in js
     assert 'id="nexus-hero-polish-styles"' in html
-    assert "#global-intelligence-root .ngi-kpis>div.ngi-kpi-card{" in html
+    assert "#global-intelligence-root .ngi-kpis>.ngi-kpi-card{" in html
     assert "height:34px;padding:3px 12px 3px 6px!important;" in html
     assert "#global-intelligence-root .ngi-kpi-card .ngi-kpi-sparkline," in html
     # Empty ops-row sections collapse instead of leaving 0%/0건 boxes on the dashboard.

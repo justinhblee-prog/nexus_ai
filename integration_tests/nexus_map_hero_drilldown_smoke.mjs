@@ -145,7 +145,7 @@ try {
   const hero = await page.evaluate(() => {
     const root = document.querySelector("#global-intelligence-root");
     const box = (sel) => { const el = root.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) }; };
-    const kpiCards = [...root.querySelectorAll(".ngi-kpis > div")].map((el) => { const r = el.getBoundingClientRect(); return { y: Math.round(r.y), h: Math.round(r.height) }; });
+    const kpiCards = [...root.querySelectorAll(".ngi-kpis > .ngi-kpi-card")].map((el) => { const r = el.getBoundingClientRect(); return { y: Math.round(r.y), h: Math.round(r.height) }; });
     return {
       kpis: box(".ngi-kpis"), kpiCards, pipeline: box(".ngi-pipeline-overview"), map: box(".ngi-market-map"), frame: box(".ngi-map-frame"),
       viewport: { w: innerWidth, h: innerHeight }, scrollWidth: document.documentElement.scrollWidth,
