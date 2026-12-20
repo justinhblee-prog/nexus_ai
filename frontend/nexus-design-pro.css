@@ -403,3 +403,27 @@
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-signal strong{color:var(--text)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-signal-row b{color:var(--accent)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-signal{background:var(--inset)!important;border-color:var(--line)!important}
+
+/* --- 10. trend → studio hand-off: visible "saving" state ----------------------
+   The studio opens at once; while the selected trends are written to the topic
+   queue a small status line with a spinner sits above the editor, and the batch
+   buttons are disabled so a second press cannot queue the same trends twice. */
+:root[data-layout] #view-studio > .studio-queue-status{order:0!important;position:sticky;top:8px;z-index:30;display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:var(--ds-r-md,10px);background:color-mix(in srgb,var(--accent) 7%,var(--panel));color:var(--text);font-size:var(--ds-fs-sm,13px);font-weight:600}
+:root[data-layout] .studio-queue-status[hidden]{display:none!important}
+:root[data-layout] .studio-queue-spinner{width:16px;height:16px;flex:0 0 16px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 22%,transparent);border-top-color:var(--accent);animation:nexus-studio-queue-spin .8s linear infinite}
+:root[data-layout] .ngi-trend-batch.is-busy{opacity:.7;cursor:progress}
+@keyframes nexus-studio-queue-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){:root[data-layout] .studio-queue-spinner{animation:none}}
+/* every trend of one hand-off stays one press away above the studio */
+:root[data-layout] #view-studio > .studio-batch-picks{order:0!important;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--ds-r-md,10px);background:var(--panel)}
+:root[data-layout] #view-studio > .studio-batch-picks[hidden]{display:none!important}
+:root[data-layout] .studio-batch-label{margin-right:4px;color:var(--muted);font-size:var(--ds-fs-sm,13px)}
+:root[data-layout] .studio-batch-label b{color:var(--accent)}
+:root[data-layout] .studio-batch-pick{display:inline-flex;align-items:center;gap:8px;min-height:40px;max-width:340px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--inset);color:var(--text);font:inherit;font-size:var(--ds-fs-sm,13px);font-weight:600;cursor:pointer}
+:root[data-layout] .studio-batch-pick span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+:root[data-layout] .studio-batch-pick i{display:inline-grid;place-items:center;width:20px;height:20px;flex:0 0 20px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent);font-style:normal;font-size:11px}
+:root[data-layout] .studio-batch-pick small{color:var(--muted);font-weight:500}
+:root[data-layout] .studio-batch-pick:hover{border-color:var(--accent)}
+:root[data-layout] .studio-batch-pick.is-active{border-color:var(--accent);background:var(--accent);color:#ffffff}
+:root[data-layout] .studio-batch-pick.is-active i{background:#ffffff;color:var(--accent)}
+:root[data-layout] .studio-batch-pick.is-active small{color:#ffffffcc}
