@@ -858,6 +858,7 @@
     ];
     var current = 'dashboard';
     if (view === 'review' || view === 'publishing' || view === 'analytics') current = view;
+    else if (view === 'dashboard' || view === 'discovery') current = 'dashboard';
     else if (stage === 'submitted') current = 'review';
     else if (view === 'studio' || stage === 'studio') current = 'studio';
     var activeIndex = steps.findIndex(function (step) { return step[0] === current; });
