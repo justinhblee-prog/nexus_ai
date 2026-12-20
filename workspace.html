@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
-<title>NEXUS STUDIO PRO</title><link rel="stylesheet" href="/frontend/global-intelligence.css"><link rel="stylesheet" href="/frontend/studio-nle.css"><link rel="stylesheet" href="/frontend/nexus-console-v3.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<title>NEXUS STUDIO PRO</title><link rel="stylesheet" href="/frontend/global-intelligence.css"><link rel="stylesheet" href="/frontend/studio-nle.css"><link rel="stylesheet" href="/frontend/nexus-console-v3.css"><link rel="stylesheet" href="/frontend/nexus-dashboard-v4.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>/* Apply the saved NEXUS visual theme before first paint so the workspace never flashes the wrong palette. */
 (function(){var allowed=["modern-dark","clean-light","warm-amber","deep-blue"],theme="deep-blue";try{var stored=window.localStorage.getItem("nexus-theme");if(allowed.indexOf(stored)>=0)theme=stored}catch(_){}
 document.documentElement.setAttribute("data-nexus-theme",theme);})();</script>
@@ -3617,31 +3617,32 @@ document.addEventListener('nexus:studio-draft',event=>{const detail=event.detail
 /* Batch hand-off from the dashboard: every checked trend becomes one entry in the
    workspace production topic queue, then the studio opens for the first one. */
 document.addEventListener('nexus:studio-queue',async event=>{
- const items=Array.isArray(event.detail?.items)?event.detail.items:[];
+ const items=(Array.isArray(event.detail?.items)?event.detail.items:[]).filter(item=>String(item?.topic||'').trim());
  if(!items.length)return;
- if(samplePreview){say('DEMO 샘플 미리보기에서는 제작 주제 큐에 저장하지 않습니다.');return;}
- if(!['owner','admin','editor'].includes(active.member_role)){say('제작 주제 큐 저장 권한이 없습니다. 워크스페이스 관리자에게 요청하세요.',true);return;}
- const saved=[],failed=[];
+ /* The studio always opens with the first selected trend. Saving the rest to the
+    shared topic queue is best effort: demo mode, missing rights, duplicates or a
+    queue outage must not leave the person on the dashboard with nothing happening. */
+ const openStudio=()=>{const first=items[0];document.dispatchEvent(new CustomEvent('nexus:studio-draft',{detail:{topic:String(first.topic).trim(),platform:first.platform||'',region:first.region||'',evidence:[first.platform,first.sourceName].filter(Boolean).join(' · '),format:first.format||''}}))};
+ if(samplePreview){openStudio();say(`DEMO 샘플 미리보기라 제작 주제 큐에는 저장하지 않고, 첫 번째 트렌드를 스튜디오에 불러왔습니다. (선택 ${items.length}건)`);return;}
+ if(!['owner','admin','editor'].includes(active.member_role)){openStudio();say('제작 주제 큐 저장 권한이 없어 첫 번째 트렌드만 스튜디오에 불러왔습니다. 큐 저장은 워크스페이스 관리자에게 요청하세요.',true);return;}
+ const saved=[],duplicate=[],failed=[];
  for(const item of items){
   const topic=String(item.topic||'').trim();
-  if(!topic)continue;
   try{
    await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/topic-queue',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({topic,source:'trend_radar',region:String(item.region||'').slice(0,12),category:String(item.category||'').slice(0,128),source_name:String(item.sourceName||'').slice(0,120),source_url:item.sourceUrl||null})
+    body:JSON.stringify({topic,source:'trend_radar',region:String(item.region||'').slice(0,12),category:String(item.category||'').slice(0,128),source_name:String(item.sourceName||'').slice(0,120),source_url:/^https:\/\//.test(String(item.sourceUrl||''))?item.sourceUrl:null})
    });
    saved.push(topic);
-  }catch(error){failed.push(topic)}
+  }catch(error){(/이미 저장된 주제/.test(String(error?.message||''))?duplicate:failed).push(topic)}
  }
- if(saved.length){
-  const first=items.find(item=>saved.includes(String(item.topic||'').trim()))||items[0];
-  $('topic').value=first.topic;
-  if($('studio-title')&&!$('studio-title').value.trim())$('studio-title').value=first.topic+' 정리';
-  await load({silent:true}).catch(()=>null);
-  setStudioHandoff({topic:first.topic,format:'queue',platform:''});
-  go('studio');
- }
- say(failed.length?`${saved.length}건을 제작 주제 큐에 저장했고 ${failed.length}건은 저장하지 못했습니다.`:`선택한 ${saved.length}건을 제작 주제 큐에 저장했습니다.`,failed.length>0);
+ if(saved.length)await load({silent:true}).catch(()=>null);
+ openStudio();
+ const parts=[];
+ if(saved.length)parts.push(`${saved.length}건을 제작 주제 큐에 저장`);
+ if(duplicate.length)parts.push(`${duplicate.length}건은 이미 큐에 있음`);
+ if(failed.length)parts.push(`${failed.length}건은 큐 저장 실패`);
+ say(`선택한 ${items.length}건 중 ${parts.join(', ')} · 첫 번째 트렌드를 스튜디오에 불러왔습니다.`,failed.length>0);
 });
 document.addEventListener('nexus:intelligence-sync',event=>{const detail=event.detail||{};if(detail.text)setSyncBadge(detail.text,detail.state==='warn'?'warn':detail.state==='error'?'error':'ok')});
 const setSyncBadge=(text,state='ok')=>{const node=$('sync-badge');if(!node)return;const label=node.querySelector('.top-sync-label');if(label)label.textContent=state==='error'?'동기화 실패':state==='warn'?'동기화 중…':'Live';const time=node.querySelector('[data-sync-time]');if(time)time.textContent=/^동기화(\s*(중…?|지연|실패))?$/.test(String(text||''))?'':String(text||'').replace(/^동기화\s*/,'');node.dataset.state=state;node.title=(state==='error'?'동기화 실패':state==='warn'?'일부 영역 동기화 지연':'데이터 동기화 완료')+' · '+text};
