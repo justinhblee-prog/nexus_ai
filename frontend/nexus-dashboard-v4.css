@@ -1,0 +1,181 @@
+/* ============================================================================
+   NEXUS Dashboard v4 refresh (2026-12-20)
+   The global market map (.ngi-command / .ngi-market-map) is intentionally left
+   as it is. This layer only reorganises and restyles what surrounds it:
+   KPI strip, collected-trend list, Trending Opportunities, pipeline, activity,
+   quick actions and the workspace chrome. Theme tokens only, so every theme
+   and all four navigation placements keep working.
+   ========================================================================== */
+
+#global-intelligence-root {
+  --v4-glow-a: color-mix(in srgb, var(--accent, #4d8dff) 22%, transparent);
+  --v4-glow-b: color-mix(in srgb, #c06bff 16%, transparent);
+  --v4-card: color-mix(in srgb, var(--panel, #111a2e) 92%, transparent);
+  --v4-edge: color-mix(in srgb, var(--accent, #4d8dff) 26%, var(--line, #22304a));
+}
+
+/* Shared card treatment for every section around the map --------------------- */
+#global-intelligence-root .ngi-collected,
+#global-intelligence-root .ngi-ops-row > .ngi-section,
+#global-intelligence-root .ngi-intel-drawer {
+  border: 1px solid var(--line, #22304a);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 80% at 0% 0%, var(--v4-glow-a), transparent 42%),
+    radial-gradient(90% 70% at 100% 0%, var(--v4-glow-b), transparent 46%),
+    var(--v4-card);
+  box-shadow: 0 18px 40px -28px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+  position: relative;
+}
+#global-intelligence-root .ngi-collected::before,
+#global-intelligence-root .ngi-ops-row > .ngi-section::before {
+  content: "";
+  position: absolute;
+  inset: 0 18px auto;
+  height: 2px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, transparent, var(--accent, #4d8dff), #c06bff, transparent);
+  opacity: .55;
+  pointer-events: none;
+}
+
+/* KPI strip: evenly sized tiles with a clear value hierarchy ------------------ */
+body #global-intelligence-root .ngi-kpis {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+#global-intelligence-root .ngi-kpis > .ngi-kpi-card {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  border-radius: 14px;
+  border: 1px solid var(--line, #22304a);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent, #4d8dff) 9%, var(--panel, #111a2e)), var(--panel, #111a2e) 70%);
+  transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+#global-intelligence-root .ngi-kpis > .ngi-kpi-card:hover,
+#global-intelligence-root .ngi-kpis > .ngi-kpi-card:focus-visible,
+#global-intelligence-root .ngi-kpis > .ngi-kpi-card.is-kpi-active {
+  border-color: var(--v4-edge);
+  box-shadow: 0 10px 26px -18px var(--accent, #4d8dff);
+  transform: translateY(-1px);
+}
+#global-intelligence-root .ngi-kpis > .ngi-kpi-card strong { font-size: 17px; letter-spacing: -.02em; }
+
+/* Operations row: Trending Opportunities gets the wide column, pipeline and
+   activity stack on the right, quick actions span the full width. ---------- */
+body #global-intelligence-root .ngi-ops-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr) !important;
+  grid-auto-flow: row dense;
+  align-items: start !important;
+  gap: 14px !important;
+}
+body #global-intelligence-root .ngi-ops-row > .ngi-trending { grid-column: 1 !important; grid-row: 1 / span 3; }
+body #global-intelligence-root .ngi-ops-row > .ngi-pipeline { grid-column: 2 !important; grid-row: 1; }
+body #global-intelligence-root .ngi-ops-row > .ngi-activity { grid-column: 2 !important; grid-row: 2; }
+body #global-intelligence-root .ngi-ops-row > .ngi-quick { grid-column: 1 / -1 !important; grid-row: auto; }
+
+/* Trending Opportunities as a two-column card grid instead of one long column */
+body #global-intelligence-root .ngi-trending-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px;
+  align-items: stretch;
+}
+#global-intelligence-root .ngi-trending-item {
+  height: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--line, #22304a);
+  background: color-mix(in srgb, var(--inset, #0b1222) 86%, transparent);
+  transition: border-color .18s ease, background .18s ease;
+}
+#global-intelligence-root .ngi-trending-item:hover,
+#global-intelligence-root .ngi-trending-item:focus-within {
+  border-color: var(--v4-edge);
+  background: color-mix(in srgb, var(--accent, #4d8dff) 7%, var(--inset, #0b1222));
+}
+#global-intelligence-root .ngi-trending-item:has(input[data-trend-select]:checked) {
+  border-color: var(--accent, #4d8dff);
+  box-shadow: 0 0 0 1px var(--accent, #4d8dff) inset;
+}
+#global-intelligence-root .ngi-trending-body { display: flex; flex-direction: column; height: 100%; }
+#global-intelligence-root .ngi-trending-foot { margin-top: auto; }
+
+/* Primary studio hand-off buttons read as one family --------------------------- */
+#global-intelligence-root .ngi-trending-studio,
+#global-intelligence-root .ngi-trend-studio,
+#global-intelligence-root .ngi-collected-studio {
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent, #4d8dff) 55%, transparent);
+  background: color-mix(in srgb, var(--accent, #4d8dff) 14%, transparent);
+  color: var(--text, #eef3ff);
+  font-weight: 800;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+#global-intelligence-root .ngi-trending-studio:hover,
+#global-intelligence-root .ngi-trend-studio:hover,
+#global-intelligence-root .ngi-collected-studio:hover {
+  background: color-mix(in srgb, var(--accent, #4d8dff) 26%, transparent);
+  box-shadow: 0 6px 18px -10px var(--accent, #4d8dff);
+}
+
+/* Batch action: a sticky, unmistakable call to action once trends are picked */
+#global-intelligence-root .ngi-trend-batch-row {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+#global-intelligence-root .ngi-trend-batch:not([hidden]) {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(110deg, var(--accent, #4d8dff), #9b6bff);
+  color: var(--on-accent, #fff);
+  font-weight: 900;
+  box-shadow: 0 14px 30px -14px var(--accent, #4d8dff);
+  cursor: pointer;
+}
+#global-intelligence-root .ngi-trend-batch:not([hidden]):hover { filter: brightness(1.08); }
+#global-intelligence-root .ngi-trend-batch:focus-visible { outline: 2px solid var(--text, #fff); outline-offset: 3px; }
+
+/* Quick actions: equal tiles ---------------------------------------------------- */
+#global-intelligence-root .ngi-quick .ngi-quick-action {
+  border-radius: 14px;
+  min-height: 48px;
+  transition: border-color .16s ease, background .16s ease;
+}
+#global-intelligence-root .ngi-quick .ngi-quick-action:hover { border-color: var(--v4-edge); background: color-mix(in srgb, var(--accent, #4d8dff) 10%, var(--panel, #111a2e)); }
+
+/* Workspace chrome: active navigation and top bar ------------------------------ */
+.side .nav-item.active,
+.side [data-menu].is-group-active {
+  box-shadow: 0 10px 24px -16px var(--accent, #4d8dff), inset 0 0 0 1px color-mix(in srgb, var(--accent, #4d8dff) 45%, transparent);
+}
+header.top {
+  border-radius: 16px;
+  backdrop-filter: blur(10px);
+}
+
+@media (max-width: 1180px) {
+  body #global-intelligence-root .ngi-ops-row { grid-template-columns: minmax(0, 1fr) !important; }
+  body #global-intelligence-root .ngi-ops-row > .ngi-trending,
+  body #global-intelligence-root .ngi-ops-row > .ngi-pipeline,
+  body #global-intelligence-root .ngi-ops-row > .ngi-activity,
+  body #global-intelligence-root .ngi-ops-row > .ngi-quick { grid-column: 1 !important; grid-row: auto; }
+}
+@media (max-width: 760px) {
+  body #global-intelligence-root .ngi-trending-list { grid-template-columns: minmax(0, 1fr) !important; }
+  body #global-intelligence-root .ngi-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #global-intelligence-root .ngi-kpis > .ngi-kpi-card,
+  #global-intelligence-root .ngi-trending-item { transition: none; }
+  #global-intelligence-root .ngi-kpis > .ngi-kpi-card:hover { transform: none; }
+}
