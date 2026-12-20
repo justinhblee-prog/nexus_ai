@@ -364,6 +364,8 @@ try {
 
   // Create a Shorts job and a saved topic through the real UI forms (mocked API).
   await page.locator('[data-view="studio"]').click();
+  await page.locator('[data-studio-format-choice="shorts"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.dataset.studioMode === "shorts", null, { timeout: 5000 });
   if (!(await page.locator("#studio-jobs").innerText()).includes("제작 대기")) {
     throw new Error("A queued job was incorrectly labeled as awaiting human approval");
   }

@@ -330,6 +330,8 @@ try {
   /* 6) Blog: generate Naver package → register (server 503 → browser queue) */
   await page.locator('.nav [data-view="studio"]').first().click();
   await page.waitForFunction(() => document.querySelector("#view-studio")?.classList.contains("active"), null, { timeout: 5000 });
+  await page.locator('[data-studio-format-choice="blog"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.dataset.studioMode === "blog", null, { timeout: 5000 });
   await page.fill("#topic", "경량패딩");
   await page.fill("#studio-title", "경량패딩 추천 정리");
   await page.fill("#studio-script", "경량패딩을 고를 때는 무게와 보온성을 먼저 봅니다. 가격 대비 품질이 좋은 제품을 비교합니다.");

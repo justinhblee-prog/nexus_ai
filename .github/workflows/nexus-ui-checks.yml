@@ -86,6 +86,7 @@ jobs:
           node --check /tmp/nexus-signup.mjs
           node --check /tmp/nexus-workspace.js
           node --check frontend/global-intelligence.js
+          node --check frontend/nexus-console-v3.js
           node --check frontend/i18n.js
       # The NEXUS validation workflow owns the full Python unit-test suite.
       - name: Verify safe 30-output benchmark dry run
@@ -115,6 +116,7 @@ jobs:
           node integration_tests/nexus_wide_layout_smoke.mjs
           node integration_tests/nexus_studio_v2_smoke.mjs
           node integration_tests/nexus_map_hero_drilldown_smoke.mjs
+          node integration_tests/nexus_console_v3_smoke.mjs
       - name: Upload workspace desktop and mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4

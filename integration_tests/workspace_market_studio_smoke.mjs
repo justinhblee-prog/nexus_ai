@@ -710,6 +710,8 @@ try {
   await page.locator("#studio-title").fill("AI 크리에이터 트렌드 정리");
   await page.locator("#studio-script").fill("Hook\nAI 크리에이터 시장이 빠르게 커지고 있습니다.\n\nBody\n국내외 크리에이터가 같은 도구를 씁니다. 편집 자동화가 핵심입니다.");
   await page.locator("#studio-scenes").fill("장면 1 · 오프닝 / 시장 그래프\n장면 2 · 핵심 설명 / 편집 자동화 화면");
+  await page.locator('[data-studio-format-choice="blog"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.dataset.studioMode === "blog", null, { timeout: 5000 });
   await page.locator("#naver-blog-generate").click();
   await page.waitForFunction(() => document.querySelectorAll("#naver-blog-result .naver-title").length >= 3);
   const naverState = await page.evaluate(() => ({
@@ -724,6 +726,8 @@ try {
   }
   // 2026-12-18 completion pass: Studio NLE timeline + Jarvis dot-arc command map.
   await page.locator("#studio-title").fill("AI 크리에이터 트렌드 정리");
+  await page.locator('[data-studio-format-choice="shorts"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.dataset.studioMode === "shorts", null, { timeout: 5000 });
   await page.locator("#nle-ai-draft").click();
   await page.waitForFunction(() => {
     const timeline = document.getElementById("studio-nle-editor")?.__nexusNleHandle?.getTimeline?.();
