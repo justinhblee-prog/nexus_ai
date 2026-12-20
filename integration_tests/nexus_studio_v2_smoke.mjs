@@ -298,6 +298,8 @@ try {
 
   /* 4) 쇼츠 제작 보조 (첫 2초 후킹 + 장면별 대본·자막 + 후킹만 교체 + 톤) */
   step("shorts production kit");
+  await page.locator('[data-studio-format-choice="shorts"]').click();
+  await page.waitForFunction(() => document.querySelector("#view-studio")?.dataset.studioMode === "shorts", null, { timeout: 5000 });
   await page.fill("#studio-script", "가습기 고를 때 용량과 소음을 먼저 보세요. 가성비 모델은 비교표를 확인하세요. 밤새 사용할 분들은 물통 크기도 보세요.");
   await page.fill("#studio-scenes", "장면 1 · 오프닝 / 안개 자욱한 방\n장면 2 · 핵심 설명 / 비교표\n장면 3 · 마무리 / CTA");
   await page.locator("#nle-shorts-build").click();
