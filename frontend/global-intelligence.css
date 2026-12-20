@@ -2135,10 +2135,14 @@
   border:1px solid color-mix(in srgb,var(--line,#20304a) 92%,transparent);background:#08131f;color:var(--text,#eaf2ff);opacity:.72;transition:opacity .15s ease,border-color .15s ease,box-shadow .15s ease}
 #global-intelligence-root .ngi-topic-chip:hover{opacity:1;border-color:color-mix(in srgb,var(--accent,#4d8dff) 55%,transparent)}
 #global-intelligence-root .ngi-topic-chip.is-active{opacity:1;border-color:color-mix(in srgb,var(--accent,#4d8dff) 78%,transparent);background:color-mix(in srgb,var(--accent,#4d8dff) 16%,#08131f);box-shadow:0 0 16px color-mix(in srgb,var(--accent,#4d8dff) 35%,transparent)}
-#global-intelligence-root .ngi-topic-chip .ngi-topic-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#global-intelligence-root .ngi-topic-chip .ngi-topic-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 #global-intelligence-root .ngi-topic-rank{display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:color-mix(in srgb,var(--accent,#4d8dff) 28%,#0a1524);font-size:9px;font-weight:800;font-style:normal}
-#global-intelligence-root .ngi-topic-growth{font-size:10px;color:#63f0c4}
+#global-intelligence-root .ngi-topic-growth{font-size:10px;color:#63f0c4;white-space:nowrap;flex:0 0 auto}
 #global-intelligence-root .ngi-topic-growth.is-down{color:#ff9db0}
+/* Keep the growth/score badge on one line (the percent sign never wraps onto a second line). */
+#global-intelligence-root .ngi-topic-chip b,
+#global-intelligence-root .ngi-topic-chip .ngi-platform-badge,
+#global-intelligence-root .ngi-topic-chip .ngi-topic-rank{flex:0 0 auto;white-space:nowrap}
 #global-intelligence-root .ngi-topic-labels{position:absolute;inset:0;pointer-events:none;z-index:4}
 #global-intelligence-root .ngi-topic-label{position:absolute;transform:translate(-50%,-100%);display:grid;gap:2px;min-width:132px;max-width:190px;padding:6px 9px;border-radius:10px;pointer-events:none;text-align:left;font:inherit;
   background:linear-gradient(165deg,rgba(9,22,38,.94),rgba(6,14,26,.9));border:1px solid color-mix(in srgb,var(--accent,#4d8dff) 52%,transparent);
@@ -2822,7 +2826,7 @@ body.ngi-map-expanded{overflow:hidden}
   background:var(--ngi-map-hub,#5ff2d0);box-shadow:0 0 7px var(--ngi-map-hub,#5ff2d0)}
 #global-intelligence-root .ngi-topic-label.is-origin .ngi-topic-label-pin{background:var(--ngi-map-arc-focus,#ffb45c);box-shadow:0 0 9px var(--ngi-map-arc-focus,#ffb45c)}
 #global-intelligence-root .ngi-topic-label b.is-score{color:var(--ngi-map-ink-soft,#8fb6d4)}
-#global-intelligence-root .ngi-topic-signal{font-size:10px;font-weight:700;color:color-mix(in srgb,var(--ngi-map-hub,#5ff2d0) 82%,var(--text,#eaf2ff));white-space:nowrap}
+#global-intelligence-root .ngi-topic-signal{font-size:10px;font-weight:700;color:color-mix(in srgb,var(--ngi-map-hub,#5ff2d0) 82%,var(--text,#eaf2ff));white-space:nowrap;flex:0 0 auto}
 #global-intelligence-root .ngi-topic-chip .ngi-topic-original{font-style:normal;font-size:9px;color:var(--muted,#8fa6c0);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #global-intelligence-root .ngi-topic-chip.is-active .ngi-topic-original{color:color-mix(in srgb,var(--text,#eaf2ff) 78%,var(--muted,#8fa6c0))}
 @media(max-width:760px){#global-intelligence-root .ngi-topic-chip .ngi-topic-original{display:none}}

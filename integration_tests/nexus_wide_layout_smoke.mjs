@@ -78,7 +78,7 @@ const payload = {
 };
 const jobs = [];
 
-async function routeApp(page) {
+async function routeApp(page, customPayload = null) {
   await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", route => route.fulfill({
     status: 200, contentType: "application/javascript",
     body: `window.supabase = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: "mock-token", user: { id: "11111111-1111-4111-8111-111111111111", email: "owner@nexus.test" } } }, error: null }), signOut: async () => ({ error: null }) } }) };`
@@ -94,7 +94,7 @@ async function routeApp(page) {
     if (path.endsWith("/jobs")) return json({ items: jobs });
     if (path.endsWith("/trend-approvals")) return json({ items: [] });
     if (path.endsWith("/topic-queue") || path.endsWith("/schedules")) return json({ items: [] });
-    if (path.endsWith("/intelligence")) return json(payload);
+    if (path.endsWith("/intelligence")) return json(customPayload || payload);
     if (path.endsWith("/translate")) return json({ target: "ko", items: [] });
     if (path.endsWith("/trends")) return json({ items: [], country_coverage: [], cross_market_topics: [], category_summary: [], global_timeseries: [], scan: { status: "success", item_count: 0 } });
     if (path.endsWith("/preferences") && request.method() === "GET") return json({ configured: true, settings: { locale: "ko", layout: "intelligence", theme: "nexus", accent: "#4d8dff", card: "rounded", density: "comfortable", font: "pretendard", chart: "expanded" }, locale_persisted: true });
@@ -120,6 +120,8 @@ const measure = (page) => page.evaluate(() => {
   const sideTop = box(q(".ngi-side-top"));
   const topMarkets = box(q(".ngi-top-markets"));
   const detail = box(q(".ngi-map-detail:not(.is-idle)"));
+  const column = box(q(".ngi-map-column"));
+  const topicFocus = box(q(".ngi-topic-focus"));
   const frame = box(q(".ngi-map-frame"));
   const world = box(q(".ngi-world-map"));
   const stage = q(".ngi-map-stage");
@@ -175,7 +177,7 @@ const measure = (page) => page.evaluate(() => {
     viewport: { w: innerWidth, h: innerHeight }, scrollWidth: document.documentElement.scrollWidth,
     sidebar: document.documentElement.dataset.sidebar,
     kpiDisplay: getComputedStyle(q(".ngi-kpis")).display,
-    kpiWrap, kpis, map, pipeline, frame, world, side, sideTop, topMarkets, detail,
+    kpiWrap, kpis, map, pipeline, column, topicFocus, frame, world, side, sideTop, topMarkets, detail,
     pipelineBodyHidden: pipelineBody ? pipelineBody.hidden : null,
     pipelineSummary: q(".ngi-pipeline-summary")?.textContent.trim() || "",
     pipelineToggleExpanded: q("[data-pipeline-toggle]")?.getAttribute("aria-expanded") || "",
@@ -222,6 +224,12 @@ async function assertWide(m, label, { collapsed = false } = {}) {
   assert(m.topMarkets && m.topMarkets.x >= m.side.x - 1 && m.topMarkets.right <= m.side.right + 1, `${label}: Top Markets panel is not inside the wide right panel`);
   assert(m.sideTop && m.sideTop.h > 200, `${label}: Top Markets view is collapsed`);
 
+  // 2026-12-20: the map frame must span the whole left map column (the same width
+  // as the filter / 확산 트렌드 rows) and keep its 2:1 canvas — never shrunk to
+  // fit the viewport height with dark bars on both sides.
+  assert(m.column && m.frame.w >= m.column.w - 1, `${label}: map frame does not fill the map column: ${JSON.stringify({ frame: m.frame, column: m.column })}`);
+  assert(m.topicFocus && Math.abs(m.frame.w - m.topicFocus.w) <= 1, `${label}: map frame width differs from the 확산 트렌드 row: ${JSON.stringify({ frame: m.frame, topicFocus: m.topicFocus })}`);
+  assert(Math.abs(m.frame.h - m.frame.w / 2) <= 2, `${label}: map frame is not 2:1: ${JSON.stringify(m.frame)}`);
   assert(m.worldInsideFrame, `${label}: map canvas overflows its frame`);
   assert(m.frameBottomInsideCard, `${label}: map frame overflows the map card`);
   assert(m.map.bottom <= m.viewport.h + 1, `${label}: map + right panel row extends below the first viewport: ${m.map.bottom} > ${m.viewport.h}`);
@@ -369,8 +377,89 @@ try {
     };
     await context.close();
   }
+  /* ---------- 4. Live-height 1920×945 + long topic titles (2026-12-20) ----------
+     The live screen is ~1920×945 (browser chrome excluded) and carries long Korean
+     topic titles with a growth % badge. Before this fix the JS shrank the 2:1 frame
+     to ~974px (or less) to keep the card inside the first screen, leaving dark bars
+     on both sides of the map; the growth badge also wrapped ("11" / "%"). */
+  const longTopics = [
+    ["Mous-K - Gandhi (feat. Lagui) (공식 뮤직 비디오)", ["FR", "US", "KR"]],
+    ["Cyril Kamer - Megan Foxxx (비디오 공식)", ["FR", "BE"]],
+    ["LACAZETTE + JUJU - 그녀 (공식 뮤직 비디오)", ["FR", "KR"]],
+    ["라카제트 + 주주 - 그녀", ["KR"]]
+  ];
+  const longTrends = [];
+  let longId = 0;
+  longTopics.forEach(([topic, regions], ti) => {
+    regions.forEach((cc, ri) => {
+      longTrends.push({
+        trend_id: `lt-${longId++}`, topic, country_code: cc, category: "entertainment",
+        source: ti % 2 ? "YouTube" : "Google Trends", source_name: `YouTube ${cc}`,
+        source_url: `https://example.test/long/${cc}/${longId}`, source_score: 90 - ri * 3, source_score_label: "score",
+        source_rank: ri + 1, source_status: "success", stale: false, velocity_pct: ti < 2 ? 11 + ti * 5 : null, velocity_verified: ti < 2,
+        observed_at: "2026-12-20T04:00:00Z", revenue_category: "comedy_meme",
+        revenue_category_label: "코미디·밈", revenue_category_emoji: "😂",
+        revenue_excluded: false, content_category: "music", platform: ti % 2 ? "YouTube" : "검색·쇼핑"
+      });
+    });
+  });
+  const longPayload = {
+    ...payload,
+    as_of: "2026-12-20T04:00:00Z",
+    total: longTrends.length,
+    trends: longTrends,
+    cross_market_topics: longTopics.map(([topic, regions]) => ({
+      topic, regions, market_count: regions.length, source_count: regions.length,
+      market_evidence: regions.map((r) => ({ evidence_id: `le-${r}`, region: r, recorded_at: "2026-12-20T04:00:00Z", timestamp_basis: "source_observed_at", source_name: `YouTube ${r}`, source_url: "https://example.test/long" })),
+      relationships: regions.slice(1).map((r) => ({ from_market: regions[0], to_market: r, kind: "source_link", status: "observed_relationship", evidence_ids: ["e"], evidence_url: "https://example.test/long" }))
+    })),
+    global_summary: { ...payload.global_summary, observed_signal_count: longTrends.length }
+  };
+  for (const [stressName, collapseSidebar] of [["1920x945-live-expanded", false], ["1920x945-live-collapsed", true]]) {
+    const context = await browser.newContext({ viewport: { width: 1920, height: 945 } });
+    const page = await context.newPage();
+    page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`${stressName}: ${m.text()}`); });
+    page.on("pageerror", (e) => errors.push(`${stressName}: PAGE ${e.message}`));
+    await routeApp(page, longPayload);
+    await page.goto(BASE, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 20000 });
+    await page.waitForTimeout(1100);
+    if (collapseSidebar) {
+      await page.locator("[data-sidebar-toggle]").click();
+      await page.waitForFunction(() => document.documentElement.dataset.sidebar === "collapsed");
+      await page.waitForTimeout(900);
+    }
+    await page.screenshot({ path: CAPTURE(stressName) });
+    const stress = await page.evaluate(() => {
+      const root = document.querySelector("#global-intelligence-root");
+      const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) }; };
+      const frame = root.querySelector(".ngi-map-frame");
+      const chips = [...root.querySelectorAll(".ngi-topic-chip")].map((chip) => {
+        const growth = chip.querySelector(".ngi-topic-growth");
+        const r = chip.getBoundingClientRect();
+        return { text: chip.innerText.replace(/\s+/g, " ").trim().slice(0, 48), w: Math.round(r.width), h: Math.round(r.height), growthH: growth ? Math.round(growth.getBoundingClientRect().height) : null, growthText: growth ? growth.innerText.trim() : "" };
+      });
+      return {
+        column: box(root.querySelector(".ngi-map-column")), topicFocus: box(root.querySelector(".ngi-topic-focus")), frame: box(frame), card: box(root.querySelector(".ngi-market-map")),
+        fitWidth: frame.style.getPropertyValue("--ngi-map-fit-width"), scrollWidth: document.documentElement.scrollWidth, innerWidth, chips
+      };
+    });
+    assert(stress.frame.w >= stress.column.w - 1, `${stressName}: map frame does not fill the map column (${stress.frame.w} of ${stress.column.w})`);
+    assert(Math.abs(stress.frame.w - stress.topicFocus.w) <= 1, `${stressName}: map frame width differs from the 확산 트렌드 row (${stress.frame.w} vs ${stress.topicFocus.w})`);
+    assert(Math.abs(stress.frame.h - stress.frame.w / 2) <= 2, `${stressName}: map frame is not 2:1: ${JSON.stringify(stress.frame)}`);
+    assert(stress.fitWidth === "", `${stressName}: --ngi-map-fit-width cap is still applied: ${stress.fitWidth}`);
+    assert(stress.scrollWidth <= stress.innerWidth + 1, `${stressName}: horizontal overflow ${stress.scrollWidth} > ${stress.innerWidth}`);
+    const growthChips = stress.chips.filter((chip) => chip.growthH !== null);
+    assert(growthChips.length > 0, `${stressName}: no growth % chips rendered`);
+    growthChips.forEach((chip) => {
+      assert(chip.growthH <= 20, `${stressName}: percent badge wrapped onto two lines: ${JSON.stringify(chip)}`);
+      assert(chip.h <= 30, `${stressName}: topic chip grew to two lines: ${JSON.stringify(chip)}`);
+    });
+    summary[stressName] = { column: stress.column.w, topicFocus: stress.topicFocus.w, frame: [stress.frame.w, stress.frame.h], mapBottom: stress.card.bottom, chips: stress.chips };
+    await context.close();
+  }
   assert(errors.length === 0, "console/page errors: " + errors.join(" | "));
-  process.stdout.write(JSON.stringify({ result: "passed", screenshots: [CAPTURE("1920-expanded"), CAPTURE("1920-expanded-top10"), CAPTURE("1920-expanded-nz-detail"), CAPTURE("1920-collapsed"), CAPTURE("1440-expanded"), CAPTURE("1440-expanded-nz-detail")], summary }));
+  process.stdout.write(JSON.stringify({ result: "passed", screenshots: [CAPTURE("1920-expanded"), CAPTURE("1920-expanded-top10"), CAPTURE("1920-expanded-nz-detail"), CAPTURE("1920-collapsed"), CAPTURE("1440-expanded"), CAPTURE("1440-expanded-nz-detail"), CAPTURE("1920x945-live-expanded"), CAPTURE("1920x945-live-collapsed")], summary }));
 } finally {
   await browser.close();
 }
