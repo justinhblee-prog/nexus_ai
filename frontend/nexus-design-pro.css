@@ -239,3 +239,42 @@
 @media(prefers-reduced-motion:reduce){
   :root[data-layout][data-nexus-theme] *{transition-duration:0ms!important;animation-duration:0ms!important}
 }
+
+/* --- 8. default light theme: UUPM product #7 Analytics Dashboard palette ----
+   Primary #1E40AF on #F8FAFC, amber highlights, blue-tinted borders. Also
+   lightens the blocks that older layers painted dark regardless of theme. */
+:root[data-layout][data-nexus-theme="clean-light"]{
+  --bg:#f8fafc;--panel:#ffffff;--inset:#f1f5fb;--line:#dbe4f0;
+  --text:#0f1e3d;--muted:#475569;--accent:#1e40af;--green:#15803d;--amber:#b45309;--rose:#dc2626;
+  --on-accent:#ffffff;
+}
+:root[data-layout][data-nexus-theme="clean-light"] body{background:var(--bg)!important}
+:root[data-layout][data-nexus-theme] .card h3:before,:root[data-layout][data-nexus-theme] .card h2:before{background:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor-main{background:var(--inset)!important;border-color:var(--line)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-word-insight,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-row,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-toggle.is-open,
+:root[data-layout][data-nexus-theme="clean-light"] .market-filter,
+:root[data-layout][data-nexus-theme="clean-light"] #trend-scan-status,
+:root[data-layout][data-nexus-theme="clean-light"] #schedule-form{background:var(--inset)!important;border-color:var(--line)!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-collected-row *{color:inherit}
+:root[data-layout][data-nexus-theme="clean-light"] .sidebar .nav > button[data-menu]{color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .sidebar .nav > button[data-menu] .nav-label{color:var(--text)!important;opacity:1!important}
+:root[data-layout][data-nexus-theme="clean-light"] .item .item-main b,
+:root[data-layout][data-nexus-theme="clean-light"] .statline b{color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .nx-chip span{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .nx-chip b{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-opportunity-badge{color:var(--text)!important;background:color-mix(in srgb,var(--accent) 10%,var(--panel))!important;border-color:var(--line)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .studio-workspace-heading p{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .top-sync-label,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-kpi-delta.is-up{color:var(--green)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-platform-badge,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-filter-label,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-map-honesty,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-pipeline-summary{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-kicker{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .brand-mark{background:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] #review-blog-section > .view-head{background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] #review-blog-section > .view-head h2{color:var(--text)!important;-webkit-text-fill-color:currentColor!important}
+:root[data-layout][data-nexus-theme="clean-light"] #pipeline .statline{background:var(--inset)!important;border-color:var(--line)!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme="clean-light"] #pipeline .statline span{color:var(--accent)!important}
