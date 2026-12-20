@@ -1,5 +1,5 @@
 -- Instagram Reels publish ledger with per-post owner/admin consent.
--- Repository-only until separately approved for live application.
+-- Applied to live Supabase (ai_studio) on 2026-12-20 with owner approval.
 -- Instagram API publishing is PUBLIC; the ledger guarantees at most one
 -- media_publish attempt per delivery and quarantines ambiguous outcomes.
 
@@ -35,6 +35,7 @@ CREATE UNIQUE INDEX instagram_reels_deliveries_one_live_variant_idx
 CREATE INDEX instagram_reels_deliveries_workspace_idx
   ON private.instagram_reels_deliveries(workspace_id, updated_at DESC);
 
+ALTER TABLE private.instagram_reels_deliveries ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.instagram_reels_deliveries FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA private TO service_role;
 
