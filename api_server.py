@@ -3122,7 +3122,11 @@ async def hosted_voice_preview(workspace_id: str, req: HostedVoicePreviewReq, re
     temp_path = None
     try:
         _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-        import edge_tts
+        try:
+            import edge_tts
+        except ImportError as exc:
+            logger.error("Hosted voice preview unavailable: edge-tts is not installed in this deployment")
+            raise HTTPException(status_code=503, detail="음성 미리듣기 엔진(edge-tts)이 서버에 설치되어 있지 않습니다.") from exc
 
         with tempfile.NamedTemporaryFile(prefix="nexus-voice-preview-", suffix=".mp3", delete=False) as handle:
             temp_path = handle.name

@@ -20,6 +20,18 @@ def test_pyproject_declares_vercel_asgi_entrypoint():
 
     assert config["tool"]["vercel"]["entrypoint"] == "main:app"
 
+
+def test_pyproject_installs_edge_tts_for_hosted_voice_preview():
+    """Vercel installs from pyproject.toml, so hosted imports must be declared there."""
+    with (ROOT / "pyproject.toml").open("rb") as project_file:
+        config = tomllib.load(project_file)
+
+    dependencies = [dep.split(">")[0].split("<")[0].split("=")[0].strip().lower() for dep in config["project"]["dependencies"]]
+    assert "edge-tts" in dependencies
+    api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+    assert "import edge_tts" in api
+
+
 try:
     from unittest_compat import load_tests_for
 except ImportError:  # imported as tests.<module> from the repository root
