@@ -1055,50 +1055,30 @@
      the only reliable placement is to measure both after paint: place the pills
      around their hubs, then move each card to a free offset. Nothing is hidden —
      a label that cannot find a free spot stays at its least-colliding offset. */
-  /* Wide desktop (>=1181px): keep the map card + Pipeline Overview row inside the
-     first screen. Platform font metrics differ (wider fallback glyphs wrap the
-     filter rows and the rail copy), so a fixed viewport offset is not enough:
-     measure the real row and
-       1) cap the wide market side panel (Top Markets / market detail) to the
-          remaining viewport height (it scrolls inside), then
-       2) shrink the 2:1 map frame width — each pixel of height costs two of width —
-          until the map card ends inside the viewport.
-     Both are removed again when the row already fits (tall screens, maximized map). */
+  /* Wide desktop (>=1181px): the 2:1 map frame always spans the full width of
+     the left map column (same width as the filter / 확산 트렌드 rows), so the map
+     is the hero and no dark bars sit on either side of it. 2026-12-20 user
+     feedback: "여전히 지도가 작아. 확산 트렌드 있는 곳까지 키워" — the frame width
+     is no longer shrunk to keep the whole card inside the first screen; the map
+     column simply scrolls if it is taller than the viewport.
+     The wide right rail (Top Markets / market detail) is still capped to the
+     viewport height so it scrolls inside its own panel instead of stretching the
+     page. Cleared on narrow screens and the maximized map overlay. */
   const fitMapCardToViewport = (root) => {
     if (typeof window === "undefined") return;
     const card = root?.querySelector?.(".ngi-market-map");
     const frame = root?.querySelector?.(".ngi-map-frame");
     const side = root?.querySelector?.(".ngi-map-side");
     if (!card || !frame) return;
-    if (window.innerWidth < 1181 || card.classList.contains("is-map-expanded")) {
-      frame.style.removeProperty("--ngi-map-fit-width");
-      side?.style?.removeProperty("--ngi-side-max-height");
-      return;
-    }
     frame.style.removeProperty("--ngi-map-fit-width");
-    if (side) {
-      side.style.removeProperty("--ngi-side-max-height");
-      const sideRect = side.getBoundingClientRect();
-      const cardRect = card.getBoundingClientRect();
-      /* Keep the card's own bottom padding/honesty line inside the viewport too,
-         not just the side panel's last pixel. */
-      const tail = Math.max(0, cardRect.bottom - sideRect.bottom);
-      const sideOverflow = sideRect.bottom + tail - window.innerHeight;
-      if (sideOverflow > 1) {
-        const capped = Math.max(240, Math.floor(sideRect.height - sideOverflow - 2));
-        side.style.setProperty("--ngi-side-max-height", `${capped}px`);
-      }
-    }
-    let lastWidth = 0;
-    for (let pass = 0; pass < 3; pass += 1) {
-      const overflow = card.getBoundingClientRect().bottom - window.innerHeight;
-      if (overflow <= 1) break;
-      const current = frame.getBoundingClientRect().width;
-      if (!current) break;
-      const target = Math.max(300, Math.floor(current - overflow * 2 - 4));
-      if (lastWidth && target >= lastWidth - 1) break;
-      lastWidth = target;
-      frame.style.setProperty("--ngi-map-fit-width", `${target}px`);
+    if (side) side.style.removeProperty("--ngi-side-max-height");
+    if (!side) return;
+    if (window.innerWidth < 1181 || card.classList.contains("is-map-expanded")) return;
+    const sideRect = side.getBoundingClientRect();
+    const sideOverflow = sideRect.bottom - window.innerHeight;
+    if (sideOverflow > 1) {
+      const capped = Math.max(240, Math.floor(sideRect.height - sideOverflow - 2));
+      side.style.setProperty("--ngi-side-max-height", `${capped}px`);
     }
   };
   const layoutMapOverlays = (root) => {
