@@ -135,7 +135,7 @@
         { label: "주제·제목 입력", done: Boolean(topic && title), next: !(topic && title) },
         { label: "본문·장면 메모 작성", done: Boolean(script || scenes), next: Boolean(topic && title) && !(script || scenes) },
         { label: "상품 링크·제휴 설정", done: Boolean(pkg), next: Boolean(script) && !pkg },
-        { label: "발행 대기열 등록 → 03 승인·배포", done: false, next: Boolean(pkg) }
+        { label: "발행 대기열 등록 → 03 검토·승인", done: false, next: Boolean(pkg) }
       ];
     }
     return [
@@ -171,20 +171,20 @@
       var src = handoff && handoff.platform ? " · " + esc(handoff.platform) : "";
       contextLine = '<div class="v3-topic-line"><span>현재 주제</span><b>' + esc(topic || handoff.topic) + '</b><span>' + region + src + "</span></div>";
     } else {
-      contextLine = '<div class="v3-topic-line"><span class="muted">아직 주제가 없습니다. 아래 1번 원고 입력칸에 트렌드 주제를 입력하거나 <button type="button" class="v3-panel-link" data-goto="dashboard">01 인텔리전스에서 트렌드 선택</button></span></div>';
+      contextLine = '<div class="v3-topic-line"><span class="muted">아직 주제가 없습니다. 아래 1번 원고 입력칸에 트렌드 주제를 입력하거나 <button type="button" class="v3-panel-link" data-goto="dashboard">01 발견에서 트렌드 선택</button></span></div>';
     }
 
     host.innerHTML =
       '<div class="v3-headline">' +
         '<div>' +
-          '<span class="v3-kicker">02 · 스튜디오 — 제작 워크스페이스</span>' +
+          '<span class="v3-kicker">02 · 제작 — 제작 워크스페이스</span>' +
           '<h3 class="v3-title">무엇을 만들까요?</h3>' +
-          '<p class="v3-sub">트렌드를 <b>블로그 글</b>이나 <b>쇼츠</b>로 골라 바로 작성하고, 완성하면 03 승인·배포로 넘깁니다.</p>' +
+          '<p class="v3-sub">트렌드를 <b>블로그 글</b>이나 <b>쇼츠</b>로 골라 바로 작성하고, 완성하면 03 검토·승인으로 넘깁니다.</p>' +
           contextLine +
         '</div>' +
         '<div class="v3-chip-row">' +
           '<span class="v3-stat">승인 대기 <strong>' + pendingTotal + '</strong>건</span>' +
-          '<button type="button" class="btn primary" data-goto="review">03 승인·배포로 넘기기 →</button>' +
+          '<button type="button" class="btn primary" data-goto="review">03 검토·승인으로 넘기기 →</button>' +
         '</div>' +
       '</div>' +
       '<div class="v3-grid-2">' +
@@ -209,8 +209,8 @@
             }).join("") +
           '</ol>' +
           '<p class="v3-section-hint">' + (mode === "blog"
-            ? "2. 상품 링크·제휴 설정 → 3. 블로그 패키지 생성 → 4. 발행 대기열 등록. 등록한 글은 03 승인·배포의 ‘블로그 글 승인 대기’에 나타납니다."
-            : "2. 후킹·장면 자막 만들기 → 3. 음성·이미지 소재 확인 → 4. 채널 선택 후 제작 요청. 만든 영상은 03 승인·배포의 최종 검수 대기에 나타납니다.") + '</p>' +
+            ? "2. 상품 링크·제휴 설정 → 3. 블로그 패키지 생성 → 4. 발행 대기열 등록. 등록한 글은 03 검토·승인의 ‘블로그 글 승인 대기’에 나타납니다."
+            : "2. 후킹·장면 자막 만들기 → 3. 음성·이미지 소재 확인 → 4. 채널 선택 후 제작 요청. 만든 영상은 03 검토·승인의 최종 검수 대기에 나타납니다.") + '</p>' +
         '</div>' +
       '</div>';
 
@@ -260,14 +260,14 @@
     host.innerHTML =
       '<div class="v3-headline">' +
         '<div>' +
-          '<span class="v3-kicker">03 · 승인·배포 — 승인 큐</span>' +
+          '<span class="v3-kicker">03 · 검토·승인 — 승인 큐</span>' +
           '<h3 class="v3-title">초안을 한눈에 비교하고, 미리보기 → 승인 → 채널별 발행</h3>' +
           '<p class="v3-sub">영상과 블로그 초안을 한 큐에서 확인합니다. 모든 항목은 사람의 최종 승인 후에만 비공개 업로드·발행 대기열로 넘어갑니다.</p>' +
         '</div>' +
         '<div class="v3-chip-row">' +
           '<span class="v3-stat' + (c.total ? " is-warn" : "") + '">승인 대기 <strong>' + c.total + '</strong>건</span>' +
-          '<button type="button" class="btn" data-goto="studio">02 스튜디오에서 초안 만들기 →</button>' +
-          '<button type="button" class="btn" data-goto="publishing">게시·등록 현황 보기 →</button>' +
+          '<button type="button" class="btn" data-goto="studio">02 제작에서 초안 만들기 →</button>' +
+          '<button type="button" class="btn" data-goto="publishing">04 게시 현황 보기 →</button>' +
         '</div>' +
       '</div>' +
       '<div class="v3-chip-row" role="toolbar" aria-label="승인 큐 필터">' +
@@ -279,7 +279,7 @@
         '</div>' +
         '<span class="v3-stat">트렌드 1차 승인 대기 <strong>' + c.trendPending + '</strong>건</span>' +
       '</div>' +
-      '<div class="v3-note"><b>승인 후 경로</b> · 🎬 영상 → YouTube 비공개 업로드 · TikTok 인박스 전달 / 📝 블로그 → 승인 후 집 PC 워처가 네이버 임시저장, 티스토리는 직접 발행 · 결과는 <b>04 성과 분석</b>의 발행 리포트에 기록됩니다.</div>';
+      '<div class="v3-note"><b>승인 후 경로</b> · 🎬 영상 → YouTube 비공개 업로드 · TikTok 인박스 전달 / 📝 블로그 → 승인 후 집 PC 워처가 네이버 임시저장, 티스토리는 직접 발행 · 결과는 <b>05 성과</b>의 발행 리포트에 기록됩니다.</div>';
   }
 
   function applyReviewFilter() {
@@ -347,10 +347,10 @@
         kpiNote.hidden = true;
       } else if (an.status === "reauth_required" || an.status === "scope_required" || an.status === "error") {
         kpiNote.hidden = false;
-        kpiNote.innerHTML = "<b>YouTube 연결을 확인해 주세요.</b> 05 설정에서 YouTube 계정을 다시 연결하거나 권한을 추가하면 Analytics 지표가 다시 수집됩니다.";
+        kpiNote.innerHTML = "<b>YouTube 연결을 확인해 주세요.</b> 관리 › 워크스페이스 설정에서 YouTube 계정을 다시 연결하거나 권한을 추가하면 Analytics 지표가 다시 수집됩니다.";
       } else {
         kpiNote.hidden = false;
-        kpiNote.innerHTML = "<b>아직 YouTube Analytics가 연결되지 않았습니다.</b> 05 설정에서 YouTube 계정을 연결하면 실제 조회수·시청 시간이 수집됩니다.";
+        kpiNote.innerHTML = "<b>아직 YouTube Analytics가 연결되지 않았습니다.</b> 관리 › 워크스페이스 설정에서 YouTube 계정을 연결하면 실제 조회수·시청 시간이 수집됩니다.";
       }
     }
     var tone = ok ? "is-green" : an.status === "reauth_required" || an.status === "scope_required" || an.status === "error" ? "is-rose" : "is-amber";
@@ -359,7 +359,7 @@
     host.innerHTML =
       '<div class="v3-headline">' +
         '<div>' +
-          '<span class="v3-kicker">04 · 성과 분석 — 성과·발행 리포트</span>' +
+          '<span class="v3-kicker">05 · 성과 — 성과·발행 리포트</span>' +
           '<h3 class="v3-title">채널별 수집 가능 상태와 발행 실적</h3>' +
           '<p class="v3-sub">YouTube는 Analytics API로 실제 지표를 수집하고(2일 지연 집계), 수동 등록 채널은 외부 조회수를 가져오지 못하므로 <b>발행 이력 중심</b>으로 보여줍니다. 수집할 수 없는 숫자는 0으로 표시하지 않습니다.</p>' +
         '</div>' +
@@ -387,7 +387,7 @@
       pill.textContent = "실시간 " + oauthCount + " · 수동 등록 " + manualCount;
     }
     if (!channels.length) {
-      host.innerHTML = '<div class="empty v3-empty-cta"><b>연결된 채널이 없습니다</b><span>05 설정에서 YouTube OAuth 연결 또는 수동 채널 등록을 먼저 진행하세요.</span><button type="button" class="btn primary" data-goto="settings">설정에서 채널 연결 →</button></div>';
+      host.innerHTML = '<div class="empty v3-empty-cta"><b>연결된 채널이 없습니다</b><span>관리 › 워크스페이스 설정에서 YouTube OAuth 연결 또는 수동 채널 등록을 먼저 진행하세요.</span><button type="button" class="btn primary" data-goto="settings">설정에서 채널 연결 →</button></div>';
       return;
     }
     var rows = channels.map(function (ch) {
@@ -468,7 +468,7 @@
       var tone = stage === "published" ? "is-green" : stage === "review_pending" ? "is-amber" : stage === "cancelled" ? "is-rose" : "is-blue";
       return '<div class="v3-report-row"><span class="v3-matrix-icon" aria-hidden="true">🎬</span>' +
         '<div><b>' + esc(j.title || j.topic || "제목 미정") + '</b><small>' + esc(meta.label) + ' · ' + esc(timeText(j.created_at)) + '</small></div>' +
-        '<div class="v3-report-side"><span class="v3-badge ' + tone + '">' + esc(stageLabel) + '</span><button type="button" class="v3-panel-link" data-goto="review">승인·배포에서 보기</button></div></div>';
+        '<div class="v3-report-side"><span class="v3-badge ' + tone + '">' + esc(stageLabel) + '</span><button type="button" class="v3-panel-link" data-goto="review">03 검토·승인에서 보기</button></div></div>';
     }).join("");
 
     host.innerHTML =
@@ -483,7 +483,7 @@
       '</div>' +
       (channelRows
         ? '<div class="v3-table-wrap"><table class="v3-table"><thead><tr><th>채널</th><th class="num">발행 완료</th><th class="num">임시저장</th><th class="num">실패</th><th class="num">합계</th></tr></thead><tbody>' + channelRows + '</tbody></table></div>'
-        : '<div class="empty v3-empty-cta"><b>아직 외부 발행 기록이 없습니다</b><span>03 승인·배포에서 첫 글을 승인하면 집 PC 워처가 발행을 진행하고, 결과가 이 표에 채널별로 기록됩니다.</span><button type="button" class="btn primary" data-goto="review">03 승인·배포로 이동 →</button></div>') +
+        : '<div class="empty v3-empty-cta"><b>아직 외부 발행 기록이 없습니다</b><span>03 검토·승인에서 첫 글을 승인하면 집 PC 워처가 발행을 진행하고, 결과가 이 표에 채널별로 기록됩니다.</span><button type="button" class="btn primary" data-goto="review">03 검토·승인으로 이동 →</button></div>') +
       (reportRows ? '<div class="v3-report-list">' + reportRows + '</div>' : '') +
       (jobRows ? '<div class="v3-panel-head" style="margin-top:4px"><div><h3 style="font-size:12px">최근 제작 작업</h3></div></div><div class="v3-report-list">' + jobRows + '</div>' : '');
   }
@@ -503,7 +503,7 @@
     host.innerHTML =
       '<div class="v3-headline">' +
         '<div>' +
-          '<span class="v3-kicker">05 · 설정 — 워크스페이스 설정 콘솔</span>' +
+          '<span class="v3-kicker">관리 · 설정 — 워크스페이스 설정 콘솔</span>' +
           '<h3 class="v3-title">채널 연결과 자동화 규칙을 한눈에</h3>' +
           '<p class="v3-sub">OAuth 연결(자동 업로드 가능)과 수동 등록(직접 발행·워처)을 구분해 보여줍니다. 공개 자동 게시는 어떤 채널에서도 허용되지 않습니다.</p>' +
           '<div class="v3-jump" aria-label="설정 섹션 바로가기">' +
