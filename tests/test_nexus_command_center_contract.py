@@ -1,7 +1,7 @@
 """Command-centre contract for the 2026-12-17 second workspace pass.
 
 The approved brief for this pass:
-1. the default visual theme is the navy ``deep-blue`` sketch tone,
+1. the default visual theme was the navy ``deep-blue`` sketch tone (since 2026-12-20 the default is ``clean-light``),
 2. the first screen keeps the map, the country rail, the propagation chart, the
    keyword trends, the pipeline and the quick actions, while the long expert
    panels stay in a collapsed "인텔리전스 상세 분석" drawer with their data intact,
@@ -30,10 +30,10 @@ class CommandCentreContract(unittest.TestCase):
         cls.css = STYLES.read_text(encoding="utf-8")
 
     # ------------------------------------------------------------ 1. theme
-    def test_default_visual_theme_is_the_navy_deep_blue(self):
-        self.assertIn('var allowed=["modern-dark","clean-light","warm-amber","deep-blue"],theme="deep-blue"', self.html)
-        self.assertIn(")?stored:'deep-blue'}", self.html)
-        self.assertIn("themeChoices.some(choice=>choice[0]===name)?name:'deep-blue'", self.html)
+    def test_default_visual_theme_is_clean_light_and_deep_blue_stays_selectable(self):
+        self.assertIn('var allowed=["modern-dark","clean-light","warm-amber","deep-blue"],theme="clean-light"', self.html)
+        self.assertIn(")?stored:'clean-light'}", self.html)
+        self.assertIn("themeChoices.some(choice=>choice[0]===name)?name:'clean-light'", self.html)
         # the four selectable themes and their palettes stay untouched
         for theme in ("modern-dark", "clean-light", "warm-amber", "deep-blue"):
             self.assertIn(f'data-theme-choice="{theme}"', self.html)
