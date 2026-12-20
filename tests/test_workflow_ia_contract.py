@@ -36,6 +36,25 @@ class WorkflowIaContract(unittest.TestCase):
     def test_loading_a_project_unfolds_the_timeline_before_scrolling(self):
         self.assertIn("window.NexusStudioSimplify?.unfold?.('studio-timeline-panel');$('studio-timeline-panel').scrollIntoView", self.html)
 
+    def test_design_system_layer_is_token_driven_and_accessible(self):
+        css = (ROOT / "frontend" / "nexus-design-pro.css").read_text(encoding="utf-8")
+        self.assertLess(self.html.index("/frontend/nexus-workflow-ia.css"), self.html.index("/frontend/nexus-design-pro.css"))
+        self.assertIn(":focus-visible{", css)
+        self.assertIn("prefers-reduced-motion:reduce", css)
+        self.assertIn("min-height:44px", css)
+        self.assertNotIn("global-intelligence-root", css)
+
+    def test_shell_uses_vector_icons_and_step_titles(self):
+        shell = (ROOT / "frontend" / "nexus-shell.js").read_text(encoding="utf-8")
+        console = (ROOT / "frontend" / "nexus-console-v3.js").read_text(encoding="utf-8")
+        self.assertIn("window.NexusShell?.sync?.(name);", self.html)
+        for key in ("intelligence", "studio", "approve", "publish", "insights", "operations", "settings"):
+            self.assertIn(key + ":", shell)
+        self.assertIn("studio: ['02', '제작'", shell)
+        for emoji in ("🎬", "📝"):
+            self.assertNotIn(emoji, console)
+
+
 
 if __name__ == "__main__":
     unittest.main()
