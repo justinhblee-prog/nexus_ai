@@ -73,6 +73,20 @@ from tiktok_inbox_delivery import (
     TikTokInboxDeliveryError, deliver_approved_variant_to_tiktok_inbox,
     reconcile_tiktok_inbox_delivery,
 )
+from instagram_oauth import (
+    INSTAGRAM_PUBLISH_SCOPE, INSTAGRAM_SCOPES, InstagramOAuthConfig, InstagramOAuthError, normalize_instagram_scopes,
+)
+from instagram_hosted_credentials import (
+    InstagramHostedCredentialError, resolve_instagram_access_token,
+)
+from instagram_reels_consent import (
+    INSTAGRAM_REELS_CONSENT_VERSION, InstagramReelsConsentError,
+    build_instagram_reels_consent_snapshot,
+)
+from instagram_reels_delivery import (
+    InstagramReelsDeliveryError, advance_instagram_reels_delivery, start_instagram_reels_delivery,
+)
+from instagram_reels_publish import fetch_publishing_quota
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -214,7 +228,7 @@ class OAuthCallbackLogFilter(logging.Filter):
         args = record.args
         if isinstance(args, tuple) and len(args) >= 3:
             target = args[2]
-            if isinstance(target, str) and target.startswith(("/api/hosted/youtube/callback", "/api/hosted/tiktok/callback")):
+            if isinstance(target, str) and target.startswith(("/api/hosted/youtube/callback", "/api/hosted/tiktok/callback", "/api/hosted/instagram/callback")):
                 redacted = list(args)
                 redacted[2] = record.args[2].split("?", 1)[0] + "?[REDACTED]"
                 record.args = tuple(redacted)
@@ -323,7 +337,7 @@ async def enforce_local_origin_and_session(request, call_next):
             return await call_next(request)
         if path == "/api/health" and request.method == "GET":
             return await call_next(request)
-        if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback"} and request.method == "GET":
+        if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback", "/api/hosted/instagram/callback"} and request.method == "GET":
             return await call_next(request)
         # The home-PC Naver/Tistory watcher uses these two stable paths with a
         # verified Supabase bearer token (the same JWT the workspace uses).
@@ -512,6 +526,18 @@ class HostedTikTokInboxDeliveryReq(BaseModel):
     title: str = Field(min_length=1, max_length=150)
     description: str = Field(default="", max_length=2200)
     hashtags: list[str] = Field(default_factory=list, max_length=10)
+    idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
+
+    class Config:
+        extra = "forbid"
+
+
+class HostedInstagramReelsPublishReq(BaseModel):
+    consent_confirmed: bool
+    public_visibility_acknowledged: bool
+    preview_sha256: str = Field(pattern="^[0-9a-f]{64}$")
+    description: str = Field(default="", max_length=2200)
+    hashtags: list[str] = Field(default_factory=list, max_length=30)
     idempotency_key: str = Field(min_length=16, max_length=128, pattern="^[A-Za-z0-9._:-]{16,128}$")
 
     class Config:
@@ -4720,6 +4746,453 @@ def hosted_tiktok_inbox_delivery_reconcile(
     ) as exc:
         logger.warning("TikTok inbox reconciliation stopped (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="TikTok inbox status could not be reconciled safely") from exc
+
+
+# --- Instagram Reels (Instagram API with Instagram Login) -------------------
+# Publishing through the Instagram API is PUBLIC. Every post requires final
+# human approval of the job and variant, plus an owner/admin's explicit,
+# per-post consent bound to the exact reviewed media, account, and caption.
+
+
+def _hosted_require_owner_admin(client, workspace_id, user_id, detail="Workspace owner or admin permission required"):
+    memberships = client.select("workspace_members", {
+        "select": "role",
+        "workspace_id": f"eq.{workspace_id}",
+        "user_id": f"eq.{user_id}",
+        "limit": "1",
+    }) or []
+    if not any(item.get("role") in {"owner", "admin"} for item in memberships):
+        raise HTTPException(status_code=403, detail=detail)
+
+
+def _instagram_signed_media_prefix():
+    supabase_url = os.getenv("NEXUS_SUPABASE_URL", "").strip().rstrip("/")
+    if not supabase_url.startswith("https://"):
+        raise HTTPException(status_code=503, detail="Instagram media hosting is not configured")
+    return supabase_url + "/storage/v1/object/sign/nexus-shorts/"
+
+
+def _instagram_publish_config():
+    try:
+        config = InstagramOAuthConfig.from_env()
+    except InstagramOAuthError as exc:
+        raise HTTPException(status_code=503, detail="Instagram publishing is not configured") from exc
+    if not config.publish_enabled:
+        raise HTTPException(status_code=409, detail="Instagram publishing is disabled by the operator")
+    return config
+
+
+def _hosted_instagram_connection(client, workspace_id, connection_id):
+    connections = client.select("youtube_connections", {
+        "select": "connection_id,provider,provider_account_id,display_name,status,scopes",
+        "workspace_id": f"eq.{workspace_id}",
+        "connection_id": f"eq.{connection_id}",
+        "provider": "eq.instagram",
+        "limit": "1",
+    }) or []
+    if not connections:
+        raise HTTPException(status_code=409, detail="Instagram destination account is unavailable")
+    connection = connections[0]
+    if connection.get("status") != "connected" or INSTAGRAM_PUBLISH_SCOPE not in normalize_instagram_scopes(connection.get("scopes")):
+        raise HTTPException(status_code=409, detail="Instagram content publish authorization is required")
+    return connection
+
+
+def _hosted_instagram_variant_context(client, workspace_id, variant_id, user_id):
+    _hosted_require_owner_admin(client, workspace_id, user_id, "Workspace owner or admin permission required for Instagram publishing")
+    variants = client.select("shorts_job_platform_variants", {
+        "select": "variant_id,workspace_id,job_id,platform_id,target_channel_id,status,metadata,storage_key,locale",
+        "workspace_id": f"eq.{workspace_id}",
+        "variant_id": f"eq.{variant_id}",
+        "limit": "1",
+    }) or []
+    if not variants:
+        raise HTTPException(status_code=404, detail="Instagram platform variant not found")
+    variant = variants[0]
+    if variant.get("platform_id") != "instagram" or variant.get("status") != "approved":
+        raise HTTPException(status_code=409, detail="Only finally approved Instagram variants can be published")
+    jobs = client.select("shorts_jobs", {
+        "select": "job_id,approval_status",
+        "workspace_id": f"eq.{workspace_id}",
+        "job_id": f"eq.{variant['job_id']}",
+        "limit": "1",
+    }) or []
+    if not jobs or jobs[0].get("approval_status") != "approved":
+        raise HTTPException(status_code=409, detail="Parent content must have final human approval")
+    channels = client.select("shorts_channels", {
+        "select": "channel_id,connection_id",
+        "workspace_id": f"eq.{workspace_id}",
+        "channel_id": f"eq.{variant['target_channel_id']}",
+        "limit": "1",
+    }) or []
+    if not channels or not channels[0].get("connection_id"):
+        raise HTTPException(status_code=409, detail="Instagram destination account is unavailable")
+    connection = _hosted_instagram_connection(client, workspace_id, channels[0]["connection_id"])
+    return variant, connection
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/instagram/connect")
+def hosted_instagram_connect(workspace_id: str, request: Request):
+    """Start Instagram Business Login for an owner/admin."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        _hosted_require_owner_admin(client, workspace_id, user["user_id"])
+        config = InstagramOAuthConfig.from_env()
+        state, state_hash = create_oauth_state()
+        # Instagram Login does not use PKCE; the stored verifier is unused but
+        # keeps the shared one-time state record shape.
+        verifier, _challenge = create_pkce_pair()
+        return_uri = f"{config.app_url}/signup"
+        expires_at = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+        SupabaseAdminRestClient().store_oauth_state(
+            state_hash, user["user_id"], workspace_id, config.redirect_uri,
+            return_uri, verifier, expires_at, provider="instagram",
+        )
+        return {"authorization_url": config.authorization_url(state)}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (InstagramOAuthError, SupabaseAdminError) as exc:
+        raise HTTPException(status_code=503, detail="Instagram OAuth is not configured") from exc
+
+
+@app.get("/api/hosted/instagram/callback")
+def hosted_instagram_callback(
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    error_reason: str | None = None,
+    error_description: str | None = None,
+):
+    if not state:
+        raise HTTPException(status_code=400, detail="OAuth state is required")
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    try:
+        admin = SupabaseAdminRestClient()
+        state_data = admin.consume_oauth_state(state_hash)
+        if not state_data or state_data.get("provider") != "instagram":
+            raise HTTPException(status_code=400, detail="Instagram OAuth state is invalid, expired, or already consumed")
+        config = InstagramOAuthConfig.from_env()
+        expected_return_uri = f"{config.app_url}/signup"
+        if state_data.get("redirect_uri") != config.redirect_uri or state_data.get("return_uri") != expected_return_uri:
+            raise HTTPException(status_code=400, detail="Instagram OAuth redirect configuration mismatch")
+        if error:
+            logger.info("Instagram OAuth was not completed (%s)", str(error)[:64])
+            return RedirectResponse(f"{expected_return_uri}?instagram=denied", status_code=303)
+        if not code:
+            raise HTTPException(status_code=400, detail="Instagram authorization code is missing")
+        # Instagram appends "#_" to the code in some redirects.
+        code = code.split("#", 1)[0]
+
+        def _still_owner_admin():
+            memberships = admin.list_account_user_memberships(state_data["user_id"])
+            if not any(
+                row.get("workspace_id") == state_data["workspace_id"]
+                and row.get("role") in {"owner", "admin"}
+                for row in memberships
+            ):
+                raise HTTPException(status_code=403, detail="Workspace owner or admin permission is no longer available")
+
+        _still_owner_admin()
+        short_lived = config.exchange_code(code)
+        long_lived = config.exchange_long_lived_token(short_lived["access_token"])
+        account = config.fetch_account(long_lived["access_token"])
+        # Instagram may omit "permissions"; fall back to the scopes we requested.
+        scopes = short_lived["scopes"] or sorted(INSTAGRAM_SCOPES)
+        encrypted = encrypt_refresh_token(long_lived["access_token"], provider="instagram")
+        token_expires_at = (
+            datetime.now(timezone.utc) + timedelta(seconds=int(long_lived["expires_in"]))
+        ).isoformat()
+        _still_owner_admin()
+
+        connections = admin.upsert_connection({
+            "workspace_id": state_data["workspace_id"],
+            "provider": "instagram",
+            "provider_account_id": account["account_id"],
+            "display_name": account["display_name"],
+            "status": "connected",
+            "scopes": scopes,
+            "connected_by": state_data["user_id"],
+            "disconnected_at": None,
+        })
+        if not connections:
+            raise SupabaseAdminError("Instagram connection metadata could not be saved")
+        connection_id = connections[0]["connection_id"]
+        try:
+            admin.upsert_credential(
+                connection_id, state_data["workspace_id"], encrypted["ciphertext_hex"],
+                encrypted["key_version"], scopes, token_expires_at, provider="instagram",
+            )
+            admin.upsert_channel({
+                "workspace_id": state_data["workspace_id"],
+                "connection_id": connection_id,
+                "platform": "instagram",
+                "provider_channel_id": account["account_id"],
+                "display_name": account["display_name"],
+                "created_by": state_data["user_id"],
+            })
+        except SupabaseAdminError:
+            admin.update_connection(connection_id, state_data["workspace_id"], {
+                "status": "reauth_required",
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            })
+            raise
+        return RedirectResponse(f"{expected_return_uri}?instagram=connected", status_code=303)
+    except HTTPException:
+        raise
+    except (InstagramOAuthError, SupabaseAdminError, TokenVaultError, ValueError) as exc:
+        logger.warning("Instagram OAuth callback failed (%s)", type(exc).__name__)
+        try:
+            config = InstagramOAuthConfig.from_env()
+            return RedirectResponse(f"{config.app_url}/signup?instagram=error", status_code=303)
+        except InstagramOAuthError:
+            raise HTTPException(status_code=503, detail="Instagram OAuth is not configured") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/instagram/{connection_id}/disconnect")
+def hosted_instagram_disconnect(workspace_id: str, connection_id: UUID, request: Request):
+    """Disconnect an Instagram account and delete its stored token.
+
+    Instagram Login has no token revocation endpoint; the user can also remove
+    the app under Instagram > Settings > Apps and websites.
+    """
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user = request.state.hosted_user
+    try:
+        _hosted_require_owner_admin(client, workspace_id, user["user_id"])
+        rows = client.select("youtube_connections", {
+            "select": "connection_id,provider",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": f"eq.{connection_id}",
+            "provider": "eq.instagram",
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="Instagram connection not found")
+        admin = SupabaseAdminRestClient()
+        connection_key = str(connection_id)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        updated = admin.update_connection(connection_key, workspace_id, {
+            "status": "disconnected", "disconnected_at": now_iso, "updated_at": now_iso,
+        })
+        if not updated:
+            raise SupabaseAdminError("Instagram connection could not be updated")
+        admin.update_channels(workspace_id, connection_key, {"is_active": False, "updated_at": now_iso})
+        admin.delete_credential(connection_key)
+        return {"status": "disconnected", "connection_id": connection_key}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=502, detail="Instagram disconnection could not be completed safely") from exc
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/instagram/approved-variants")
+def hosted_instagram_approved_variants(workspace_id: str, request: Request):
+    """List finally approved Instagram variants that an owner/admin can review for publishing."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _hosted_require_owner_admin(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.select("shorts_job_platform_variants", {
+            "select": "variant_id,job_id,platform_id,locale,status,metadata,storage_key",
+            "workspace_id": f"eq.{workspace_id}",
+            "platform_id": "eq.instagram",
+            "status": "eq.approved",
+            "order": "updated_at.desc",
+            "limit": "100",
+        }) or []
+        items = []
+        for row in rows:
+            try:
+                snapshot = build_instagram_reels_consent_snapshot(row)
+            except InstagramReelsConsentError:
+                continue
+            items.append({
+                "variant_id": row["variant_id"],
+                "job_id": row["job_id"],
+                "locale": snapshot["locale"],
+                "title": snapshot["title"],
+                "caption": snapshot["caption"],
+                "content_sha256": snapshot["content_sha256"],
+            })
+        enabled = os.getenv("NEXUS_INSTAGRAM_PUBLISH_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+        return {"items": items, "publish_enabled": enabled}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/instagram/variants/{variant_id}/publish-preview")
+def hosted_instagram_publish_preview(workspace_id: str, variant_id: UUID, request: Request):
+    """Return the exact media, account, and caption an owner/admin must confirm."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        variant, connection = _hosted_instagram_variant_context(client, workspace_id, str(variant_id), user_id)
+        snapshot = build_instagram_reels_consent_snapshot(variant, connection["connection_id"])
+        _instagram_publish_config()
+        signed_url = SupabaseAdminRestClient().create_signed_url(variant["storage_key"], 900)
+        return {
+            "variant_id": str(variant_id),
+            "connection_id": connection["connection_id"],
+            "destination_account": connection.get("display_name") or "Instagram account",
+            "signed_url": signed_url,
+            "expires_in": 900,
+            "consent_required": True,
+            "publishes_publicly": True,
+            **snapshot,
+        }
+    except HTTPException:
+        raise
+    except InstagramReelsConsentError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (SupabaseAdminError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Instagram publish preview is temporarily unavailable") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/instagram/variants/{variant_id}/publish")
+def hosted_instagram_publish(
+    workspace_id: str, variant_id: UUID, req: HostedInstagramReelsPublishReq, request: Request
+):
+    """Start a consented public Reels publish: reserve the ledger row and create the container."""
+    _validate_workspace_id(workspace_id)
+    if req.consent_confirmed is not True or req.public_visibility_acknowledged is not True:
+        raise HTTPException(status_code=400, detail="Explicit per-post consent to public Instagram publishing is required")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        variant, connection = _hosted_instagram_variant_context(client, workspace_id, str(variant_id), user_id)
+        preview_snapshot = build_instagram_reels_consent_snapshot(variant, connection["connection_id"])
+        if req.preview_sha256 != preview_snapshot["content_sha256"]:
+            raise HTTPException(status_code=409, detail="Instagram video or destination changed; reopen the preview and confirm again")
+        snapshot = build_instagram_reels_consent_snapshot(
+            variant, connection["connection_id"],
+            reviewed_copy={"description": req.description, "hashtags": req.hashtags},
+        )
+        config = _instagram_publish_config()
+        media_prefix = _instagram_signed_media_prefix()
+        admin = SupabaseAdminRestClient()
+        credentials = resolve_instagram_access_token(
+            admin, connection["connection_id"], workspace_id, config,
+            decrypt_token=decrypt_refresh_token, encrypt_token=encrypt_refresh_token,
+        )
+        quota = fetch_publishing_quota(
+            credentials["access_token"], connection["provider_account_id"], graph_version=config.graph_version,
+        )
+        if quota and quota["quota_usage"] >= quota["quota_total"]:
+            raise HTTPException(status_code=429, detail="Instagram 24-hour publishing limit reached")
+        signed_url = admin.create_signed_url(variant["storage_key"], 900)
+        result = start_instagram_reels_delivery(
+            admin,
+            variant_id=str(variant_id),
+            idempotency_key=req.idempotency_key,
+            consent_user_id=user_id,
+            consent_version=INSTAGRAM_REELS_CONSENT_VERSION,
+            content_sha256=snapshot["content_sha256"],
+            access_token=credentials["access_token"],
+            granted_scopes=credentials["granted_scopes"],
+            ig_user_id=connection["provider_account_id"],
+            video_url=signed_url,
+            verified_url_prefix=media_prefix,
+            caption=snapshot["caption"],
+            graph_version=config.graph_version,
+        )
+        return {
+            **result,
+            "destination_account": connection.get("display_name") or "Instagram account",
+            "reviewed_caption": snapshot["caption"],
+        }
+    except HTTPException:
+        raise
+    except InstagramReelsConsentError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (
+        InstagramOAuthError, InstagramHostedCredentialError, InstagramReelsDeliveryError,
+        SupabaseAdminError, TokenVaultError, ValueError,
+    ) as exc:
+        logger.warning("Instagram publish stopped (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Instagram publishing could not be started safely") from exc
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/instagram/deliveries")
+def hosted_instagram_delivery_history(workspace_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _hosted_require_owner_admin(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = SupabaseAdminRestClient().list_instagram_reels_deliveries(workspace_id)
+        return {
+            "items": [
+                {
+                    "delivery_id": row["delivery_id"],
+                    "variant_id": row["variant_id"],
+                    "status": row["state"],
+                    "permalink": row.get("permalink"),
+                    "failure_code": row.get("failure_code"),
+                    "created_at": row.get("created_at"),
+                    "updated_at": row.get("updated_at"),
+                    "can_advance": row["state"] == "container_created",
+                    "reconciliation_required": row["state"] in {"publishing", "outcome_unknown"},
+                }
+                for row in rows
+            ],
+        }
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (SupabaseAdminError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Instagram publish history is temporarily unavailable") from exc
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/instagram/deliveries/{delivery_id}/advance")
+def hosted_instagram_delivery_advance(workspace_id: str, delivery_id: UUID, request: Request):
+    """Check container processing once; publish exactly once when Instagram reports FINISHED."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _hosted_require_owner_admin(client, workspace_id, request.state.hosted_user["user_id"])
+        admin = SupabaseAdminRestClient()
+        delivery = admin.get_instagram_reels_delivery(str(delivery_id))
+        if not delivery or delivery.get("workspace_id") != workspace_id:
+            raise HTTPException(status_code=404, detail="Instagram delivery not found")
+        if delivery.get("state") != "container_created":
+            return advance_instagram_reels_delivery(
+                admin, delivery=delivery, access_token="", granted_scopes=[], ig_user_id="",
+            )
+        connection = _hosted_instagram_connection(client, workspace_id, delivery["connection_id"])
+        config = _instagram_publish_config()
+        credentials = resolve_instagram_access_token(
+            admin, delivery["connection_id"], workspace_id, config,
+            decrypt_token=decrypt_refresh_token, encrypt_token=encrypt_refresh_token,
+        )
+        return advance_instagram_reels_delivery(
+            admin,
+            delivery=delivery,
+            access_token=credentials["access_token"],
+            granted_scopes=credentials["granted_scopes"],
+            ig_user_id=connection["provider_account_id"],
+            graph_version=config.graph_version,
+        )
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    except (
+        InstagramOAuthError, InstagramHostedCredentialError, InstagramReelsDeliveryError,
+        SupabaseAdminError, TokenVaultError, ValueError,
+    ) as exc:
+        logger.warning("Instagram publish step stopped (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Instagram publish step could not be completed safely") from exc
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/jobs/{job_id}/variants/{variant_id}/retry")

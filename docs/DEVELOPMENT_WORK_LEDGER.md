@@ -2015,3 +2015,16 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Tests**: local `pytest -q tests/` → 1869 passed, 1 skipped, 2,172 subtests passed(신규 9건 포함); `node --check frontend/global-intelligence.js frontend/i18n.js` OK; Playwright 로컬(127.0.0.1:4173) 신규 `nexus_wide_layout_smoke`(1920×1080 펼침/접힘, 1440×900) 3회 연속 통과 + `ui_smoke`·`hosted_oauth_return_smoke`·`nexus_manual_social_channels_smoke`·`nexus_map_theme_smoke`·`hosted_global_intelligence_smoke`·`nexus_map_pan_shorts_smoke`·`nexus_sidebar_collapse_smoke`·`nexus_translation_coverage_smoke`·`nexus_approval_preview_smoke` 통과, `workspace_market_studio_smoke`는 기존 AI Studio 오프라인 타이밍 1차 실패 후 재실행 통과.
 - **Exact GitHub Actions run ids**: pending — recorded in the PR body/comment after push.
 - **Blocker and next safe action**: 로컬 작업 시점에 GitHub 연결이 `GitHub is not connected`(GH_TOKEN 무효)·`vault GITHUB_PAT` 비어 있음·`git ls-remote` 403으로 push/PR 불가. 사용자 GitHub 재인증 또는 GITHUB_PAT 입력 후 이 브랜치를 push → PR CI → `main` 병합 → Vercel Production 반영 확인, 운영 사이트 `🎬 영상(유튜브·틱톡)` 탭의 실제 YouTube 건수 확인.
+
+
+## 2026-12-20 — Instagram 릴스 게시(승인 후) + TikTok 앱 심사 체크리스트
+
+- **Branch + commit sha**: `feat/instagram-reels-publish` (base `main` `c4f462c2`). Draft PR. No live Supabase migration, no worker activation, no paid provider call; `NEXUS_INSTAGRAM_PUBLISH_ENABLED` defaults to `false`.
+- **Status**: `IMPLEMENTED_UNVERIFIED` — needs Meta app credentials, live migration approval, and one real end-to-end publish by the user.
+- **Acceptance criteria**:
+  1. 소유자·관리자가 Instagram Business Login으로 프로페셔널 계정을 연결하고(장기 토큰 암호화 저장, 만료 전 갱신) 연결 해제 시 토큰이 삭제된다.
+  2. 최종 승인된 Instagram 변형만 미리보기→건별 동의(내용 + 즉시 공개 확인)→컨테이너 생성→`FINISHED` 확인→원자적 claim 후 `media_publish` 1회로 게시된다.
+  3. 게시 결과가 불확실하면 `outcome_unknown`으로 격리하고 자동 재시도하지 않으며, 같은 변형은 두 번 게시될 수 없다.
+- **Dependencies**: `instagram_oauth.py`, `instagram_reels_publish.py`, `instagram_reels_consent.py`, `instagram_hosted_credentials.py`, `instagram_reels_delivery.py`, `api_server.py` (instagram endpoints), `supabase_admin.py`, `social_platforms.py`, `workspace.html`/`signup.html` (연결 버튼·게시 패널), migration `20261220120000_nexus_instagram_reels_publish.sql`.
+- **Tests**: local `pytest -q tests/` → 1996 passed (신규 34건). Migration replayed on a local PostgreSQL 16 with stub auth/tables: anon/editor refused, idempotent replay, duplicate-variant block, single-winner publish claim, failed-after-publishing refused, private table not readable by `authenticated`. Full `supabase migration up` replay pending in CI.
+- **Blocker and next safe action**: 사용자 Meta 앱 설정·Vercel 환경변수 입력(docs/INSTAGRAM_REELS_PUBLISH_SETUP.md) → 라이브 마이그레이션 적용 승인 → 본인 계정으로 1건 게시 검증. TikTok은 docs/TIKTOK_APP_REVIEW_CHECKLIST.md 대로 앱 심사 제출.

@@ -31,11 +31,11 @@ PLATFORM_DEFINITIONS = (
     {
         "id": "instagram",
         "label": "Instagram",
-        "detail": "Meta 계정 권한과 Instagram Reels 게시 API 검증을 준비하고 있습니다.",
-        "capabilities": ["account_connect", "reels_publish", "insights"],
-        "adapter_ready": False,
-        "publish_adapter_ready": False,
-        "publish_status": "meta_app_review_and_adapter_required",
+        "detail": "Instagram 프로페셔널(비즈니스·크리에이터) 계정을 연결합니다. 최종 승인된 릴스만 소유자·관리자의 건별 확인 후 게시되며, Instagram API 게시는 즉시 공개됩니다.",
+        "capabilities": ["account_connect", "reels_publish"],
+        "adapter_ready": True,
+        "publish_adapter_ready": True,
+        "publish_status": "public_reels_publish_after_approval",
     },
     {
         "id": "facebook",
@@ -107,7 +107,7 @@ MANUAL_CHANNEL_DEFINITIONS = (
         "publish_mode": "direct_publish",
         "publish_status": "manual_registration_direct_publish",
         "status_label": "수동 등록 · 직접 발행",
-        "detail": "Instagram은 게시 API 연동 전까지 수동 등록으로 관리하며, 콘텐츠는 Instagram 앱에서 직접 발행합니다.",
+        "detail": "수동 등록한 Instagram 계정은 직접 발행 대상으로 표시됩니다. 자동 게시는 Instagram 로그인(OAuth) 연결과 건별 게시 확인이 필요합니다.",
         "auto_publish_supported": False,
     },
     {
@@ -262,6 +262,15 @@ def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[di
             "NEXUS_HOSTED_APP_URL",
         )
     )
+    instagram_ready = all(
+        values.get(key, "").strip()
+        for key in (
+            "NEXUS_INSTAGRAM_APP_ID",
+            "NEXUS_INSTAGRAM_APP_SECRET",
+            "NEXUS_INSTAGRAM_OAUTH_REDIRECT_URI",
+            "NEXUS_HOSTED_APP_URL",
+        )
+    )
     result = []
     for definition in PLATFORM_DEFINITIONS:
         item = dict(definition)
@@ -275,6 +284,9 @@ def get_social_platform_catalog(env: Mapping[str, str] | None = None) -> list[di
             item["status"] = "ready"
             item["connectable"] = True
         elif item["id"] == "tiktok" and tiktok_ready:
+            item["status"] = "ready"
+            item["connectable"] = True
+        elif item["id"] == "instagram" and instagram_ready:
             item["status"] = "ready"
             item["connectable"] = True
         else:
