@@ -12,6 +12,10 @@
   var bound = false;
   var reviewFilter = "all";
 
+  /* Vector icons (UI UX Pro Max: no emoji as structural icons). */
+  var SVG_ATTR = ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+  var ICON_BLOG = '<svg class="v3-svg"' + SVG_ATTR + '><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></svg>';
+  var ICON_VIDEO = '<svg class="v3-svg"' + SVG_ATTR + '><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>';
   function $(id) { return document.getElementById(id); }
   function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function esc(v) {
@@ -190,13 +194,13 @@
       '<div class="v3-grid-2">' +
         '<div class="v3-format-grid" role="group" aria-label="제작 포맷 선택">' +
           '<button type="button" class="v3-format-card' + (mode === "blog" ? " is-active" : "") + '" data-studio-format-choice="blog" aria-pressed="' + (mode === "blog") + '">' +
-            '<span class="v3-format-icon" aria-hidden="true">📝</span>' +
+            '<span class="v3-format-icon" aria-hidden="true">' + ICON_BLOG + '</span>' +
             '<span class="v3-format-copy"><strong>블로그 글</strong><small>네이버 블로그 · 티스토리 · 제휴 상품 링크</small></span>' +
             (blogPick ? '<span class="v3-format-flag">인텔리전스 추천</span>' : '') +
             '<span class="v3-format-cta v3-format-flag is-pick">' + (mode === "blog" ? "선택됨 ✓" : "선택") + '</span>' +
           '</button>' +
           '<button type="button" class="v3-format-card' + (mode === "shorts" ? " is-active" : "") + '" data-studio-format-choice="shorts" aria-pressed="' + (mode === "shorts") + '">' +
-            '<span class="v3-format-icon" aria-hidden="true">🎬</span>' +
+            '<span class="v3-format-icon" aria-hidden="true">' + ICON_VIDEO + '</span>' +
             '<span class="v3-format-copy"><strong>쇼츠</strong><small>YouTube Shorts · TikTok · Instagram</small></span>' +
             (shortsPick ? '<span class="v3-format-flag">인텔리전스 추천</span>' : '') +
             '<span class="v3-format-cta v3-format-flag is-pick">' + (mode === "shorts" ? "선택됨 ✓" : "선택") + '</span>' +
@@ -273,13 +277,13 @@
       '<div class="v3-chip-row" role="toolbar" aria-label="승인 큐 필터">' +
         '<div class="v3-tabs" role="tablist" aria-label="승인 초안 종류">' +
           '<button type="button" role="tab" class="v3-tab' + (reviewFilter === "all" ? " is-active" : "") + '" data-review-filter="all" aria-selected="' + (reviewFilter === "all") + '">전체 ' + allCount + '</button>' +
-          '<button type="button" role="tab" class="v3-tab' + (reviewFilter === "video" ? " is-active" : "") + '" data-review-filter="video" aria-selected="' + (reviewFilter === "video") + '">🎬 영상 ' + c.pendingVideo + '</button>' +
-          '<button type="button" role="tab" class="v3-tab' + (reviewFilter === "blog" ? " is-active" : "") + '" data-review-filter="blog" aria-selected="' + (reviewFilter === "blog") + '">📝 블로그 ' + c.blogPending + '</button>' +
+          '<button type="button" role="tab" class="v3-tab' + (reviewFilter === "video" ? " is-active" : "") + '" data-review-filter="video" aria-selected="' + (reviewFilter === "video") + '">' + ICON_VIDEO + ' 영상 ' + c.pendingVideo + '</button>' +
+          '<button type="button" role="tab" class="v3-tab' + (reviewFilter === "blog" ? " is-active" : "") + '" data-review-filter="blog" aria-selected="' + (reviewFilter === "blog") + '">' + ICON_BLOG + ' 블로그 ' + c.blogPending + '</button>' +
           '<button type="button" role="tab" class="v3-tab' + (reviewFilter === "rejected" ? " is-active" : "") + '" data-review-filter="rejected" aria-selected="' + (reviewFilter === "rejected") + '">↩ 반려·수정 ' + c.rejected + '</button>' +
         '</div>' +
         '<span class="v3-stat">트렌드 1차 승인 대기 <strong>' + c.trendPending + '</strong>건</span>' +
       '</div>' +
-      '<div class="v3-note"><b>승인 후 경로</b> · 🎬 영상 → YouTube 비공개 업로드 · TikTok 인박스 전달 / 📝 블로그 → 승인 후 집 PC 워처가 네이버 임시저장, 티스토리는 직접 발행 · 결과는 <b>05 성과</b>의 발행 리포트에 기록됩니다.</div>';
+      '<div class="v3-note"><b>승인 후 경로</b> · 영상 → YouTube 비공개 업로드 · TikTok 인박스 전달 / 블로그 → 승인 후 집 PC 워처가 네이버 임시저장, 티스토리는 직접 발행 · 결과는 <b>05 성과</b>의 발행 리포트에 기록됩니다.</div>';
   }
 
   function applyReviewFilter() {
@@ -466,7 +470,7 @@
       var stage = j.stage || "";
       var stageLabel = stage === "published" ? "게시 완료" : stage === "review_pending" ? "승인 대기" : stage === "queued" ? "제작 대기" : stage === "rendered" ? "렌더 완료" : stage === "cancelled" ? "반려·취소" : stage || "상태 미정";
       var tone = stage === "published" ? "is-green" : stage === "review_pending" ? "is-amber" : stage === "cancelled" ? "is-rose" : "is-blue";
-      return '<div class="v3-report-row"><span class="v3-matrix-icon" aria-hidden="true">🎬</span>' +
+      return '<div class="v3-report-row"><span class="v3-matrix-icon" aria-hidden="true">' + ICON_VIDEO + '</span>' +
         '<div><b>' + esc(j.title || j.topic || "제목 미정") + '</b><small>' + esc(meta.label) + ' · ' + esc(timeText(j.created_at)) + '</small></div>' +
         '<div class="v3-report-side"><span class="v3-badge ' + tone + '">' + esc(stageLabel) + '</span><button type="button" class="v3-panel-link" data-goto="review">03 검토·승인에서 보기</button></div></div>';
     }).join("");
