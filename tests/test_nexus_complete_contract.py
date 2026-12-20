@@ -101,7 +101,8 @@ class NexusCompleteContract(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, self.js)
         # the KPI strip keeps its literal container for the command-centre order contract
-        self.assertIn('<div class="ngi-kpis"><div class="ngi-kpi-card tone-cyan">', self.js)
+        self.assertIn('<div class="ngi-kpis">', self.js)
+        self.assertIn('<button type="button" class="ngi-kpi-card tone-cyan" data-kpi-detail="signals"', self.js)
 
     def test_dot_map_and_sparkline_styles_exist(self):
         for marker in (

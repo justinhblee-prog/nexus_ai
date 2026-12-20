@@ -52,7 +52,7 @@ class RevenueCategoryUiContract(unittest.TestCase):
             'data-revenue-category=""',
             'data-revenue-category="${esc(item.key)}"',
             'data-revenue-news-toggle aria-pressed',
-            "revenueFilterMarkup}${topicChipsMarkup(topicFocus, activeTopicKey)}",
+            "<div class=\"ngi-filter-bar\">${channelFilterMarkup}${revenueFilterMarkup}</div>${topicChipsMarkup(topicFocus, activeTopicKey)}",
             "const revenueFilterMarkup = `",
         ):
             with self.subTest(marker=marker):

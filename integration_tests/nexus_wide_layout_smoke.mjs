@@ -112,7 +112,7 @@ const measure = (page) => page.evaluate(() => {
   const q = (sel) => root.querySelector(sel);
   const box = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height), right: Math.round(b.right), bottom: Math.round(b.bottom) }; };
   const kpiWrap = box(q(".ngi-kpis"));
-  const kpis = [...root.querySelectorAll(".ngi-kpis > div")].map(box);
+  const kpis = [...root.querySelectorAll(".ngi-kpis > .ngi-kpi-card")].map(box);
   const map = box(q(".ngi-market-map"));
   const pipeline = box(q(".ngi-pipeline-overview"));
   const pipelineBody = q(".ngi-pipeline-body");
@@ -369,6 +369,67 @@ try {
       extras: document.querySelectorAll("#global-intelligence-root .ngi-top-market-list > li[data-top-market-extra]").length
     }));
     assert(foldedAfterBack.visible === 5 && foldedAfterBack.extras === 5, `${name}: Top 10 accordion could not fold after the detail round-trip: ${JSON.stringify(foldedAfterBack)}`);
+
+    // 5) KPI chips are buttons that open their own drill-down in the right rail
+    //    (2026-12-20): signals breakdown, 46-market list, source status, coverage.
+    if (name === "1920-expanded") {
+      for (const [kind, expectText] of [["signals", "채널별 분포"], ["markets", "수집 대상 시장 목록"], ["sources", "소스별 수집 상태"], ["coverage", "마지막 수집 시각"]]) {
+        const chip = page.locator(`#global-intelligence-root [data-kpi-detail="${kind}"]`);
+        assert(await chip.evaluate((el) => el.tagName === "BUTTON"), `KPI chip ${kind} is not a <button>`);
+        await chip.click();
+        await page.waitForTimeout(200);
+        const state = await page.evaluate((k) => {
+          const root = document.querySelector("#global-intelligence-root");
+          const panel = root.querySelector("[data-kpi-panel]");
+          const side = root.querySelector(".ngi-map-side");
+          const sideTop = root.querySelector("[data-side-top]");
+          const detail = root.querySelector("[data-map-detail]");
+          const active = root.querySelector(`[data-kpi-detail="${k}"]`);
+          return {
+            hidden: panel?.hidden, text: panel?.innerText.replace(/\s+/g, " ").slice(0, 400) || "",
+            sideTopHidden: Boolean(sideTop?.hidden), detailHidden: Boolean(detail?.hidden),
+            aria: active?.getAttribute("aria-expanded"), activeClass: active?.classList.contains("is-kpi-active"),
+            sideClass: side?.className || "", kind: panel?.dataset.kpiKind || ""
+          };
+        }, kind);
+        assert(!state.hidden && state.kind === kind, `KPI panel ${kind} did not open: ${JSON.stringify(state)}`);
+        assert(state.text.includes(expectText), `KPI panel ${kind} missing "${expectText}": ${state.text}`);
+        assert(state.sideTopHidden && state.detailHidden, `KPI panel ${kind} did not take over the rail: ${JSON.stringify(state)}`);
+        assert(state.aria === "true" && state.activeClass, `KPI chip ${kind} is not marked active`);
+        assert(state.sideClass.includes("has-kpi"), `rail missing has-kpi class: ${state.sideClass}`);
+        if (kind === "markets") {
+          const marketCount = await page.evaluate(() => document.querySelectorAll("#global-intelligence-root .ngi-kpi-market[data-map-country]").length);
+          assert(marketCount === 46, `KPI market list should list all 46 configured markets, got ${marketCount}`);
+        }
+        await page.screenshot({ path: CAPTURE(`1920-expanded-kpi-${kind}`) });
+        // close via the panel's back button
+        await page.locator("#global-intelligence-root [data-kpi-close]").click();
+        await page.waitForTimeout(150);
+        const closed = await page.evaluate(() => {
+          const root = document.querySelector("#global-intelligence-root");
+          const panel = root.querySelector("[data-kpi-panel]");
+          return { hidden: panel?.hidden, sideTopHidden: Boolean(root.querySelector("[data-side-top]")?.hidden), detailHidden: Boolean(root.querySelector("[data-map-detail]")?.hidden) };
+        });
+        assert(closed.hidden && !closed.sideTopHidden && !closed.detailHidden, `KPI panel ${kind} did not restore Top Markets: ${JSON.stringify(closed)}`);
+      }
+      // Clicking a market row in the KPI panel selects that market on the map.
+      await page.locator('#global-intelligence-root [data-kpi-detail="markets"]').click();
+      await page.waitForTimeout(150);
+      await page.locator('#global-intelligence-root .ngi-kpi-market[data-map-country="KR"]').click();
+      await page.waitForFunction(() => document.querySelector("#global-intelligence-root .ngi-map-detail-head strong")?.textContent.includes("대한민국"), null, { timeout: 5000 });
+      const kpiMarketSelect = await page.evaluate(() => {
+        const root = document.querySelector("#global-intelligence-root");
+        const panel = root.querySelector("[data-kpi-panel]");
+        return {
+          panelHidden: Boolean(panel?.hidden), sideTopHidden: Boolean(root.querySelector("[data-side-top]")?.hidden),
+          selected: document.querySelectorAll('.ngi-map-point.is-selected[data-map-country="KR"]').length,
+          chipAria: root.querySelector('[data-kpi-detail="markets"]')?.getAttribute("aria-expanded")
+        };
+      });
+      assert(kpiMarketSelect.panelHidden && kpiMarketSelect.sideTopHidden && kpiMarketSelect.selected === 1 && kpiMarketSelect.chipAria === "false", `KPI market click did not select KR on the map: ${JSON.stringify(kpiMarketSelect)}`);
+      await page.locator("[data-market-back]").click();
+      await page.waitForTimeout(200);
+    }
 
     summary[name] = {
       sideWidth: m.side.w, mapBottom: m.map.bottom, pipelineHeight: m.pipeline.h, frame: [m.frame.w, m.frame.h],

@@ -75,14 +75,16 @@ class CommandCentreContract(unittest.TestCase):
         for marker in (
             '${designHeaderMarkup}',
             '<div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>',
-            '<div class="ngi-kpis">',
+            "${kpiMarkup}",
             "${pipelineMarkup}",
             "${quickActionMarkup}",
         ):
             self.assertIn(marker, first_screen)
         # The 2026-12-18 pass: KPI tiles first, map right below them, then the pipeline.
-        self.assertLess(first_screen.index("${designHeaderMarkup}"), first_screen.index('<div class="ngi-kpis">'))
-        self.assertLess(first_screen.index('<div class="ngi-kpis">'), first_screen.index("${mapMarkupWithPipeline}"))
+        # 2026-12-20: the 4 KPI chips are clickable buttons built in kpiMarkup.
+        self.assertIn('<div class="ngi-kpis">', self.js)
+        self.assertLess(first_screen.index("${designHeaderMarkup}"), first_screen.index("${kpiMarkup}"))
+        self.assertLess(first_screen.index("${kpiMarkup}"), first_screen.index("${mapMarkupWithPipeline}"))
         self.assertLess(first_screen.index("${mapMarkupWithPipeline}"), first_screen.index("${pipelineMarkup}"))
         self.assertIn('<div class="ngi-ops-row">', first_screen)
         # The heavy observation timeline and keyword trend chart moved into the drawer
