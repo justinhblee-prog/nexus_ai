@@ -150,6 +150,21 @@
     ];
   }
 
+  /* The "current topic" line under the studio heading. It is rebuilt on every sync,
+     so a trend handed over from the map shows up even when the console was already
+     rendered before the topic arrived. */
+  function studioContextLine(topic, handoff) {
+    var contextLine = "";
+    if (topic || handoff && handoff.topic) {
+      var region = handoff && handoff.region ? " · " + esc(handoff.region) : "";
+      var src = handoff && handoff.platform ? " · " + esc(handoff.platform) : "";
+      contextLine = '<div class="v3-topic-line"><span>현재 주제</span><b>' + esc(topic || handoff.topic) + '</b><span>' + region + src + "</span></div>";
+    } else {
+      contextLine = '<div class="v3-topic-line"><span class="muted">아직 주제가 없습니다. 아래 1번 원고 입력칸에 트렌드 주제를 입력하거나 <button type="button" class="v3-panel-link" data-goto="dashboard">01 발견에서 트렌드 선택</button></span></div>';
+    }
+    return contextLine;
+  }
+
   function renderStudioCommand() {
     var host = $("studio-command");
     if (!host) return;
@@ -169,14 +184,7 @@
     var steps = studioSteps(state);
     var blogPick = recommended === "blog" || (handoff && handoff.format === "blog");
     var shortsPick = recommended === "video" || (handoff && (handoff.format === "video" || handoff.format === "shorts"));
-    var contextLine = "";
-    if (topic || handoff && handoff.topic) {
-      var region = handoff && handoff.region ? " · " + esc(handoff.region) : "";
-      var src = handoff && handoff.platform ? " · " + esc(handoff.platform) : "";
-      contextLine = '<div class="v3-topic-line"><span>현재 주제</span><b>' + esc(topic || handoff.topic) + '</b><span>' + region + src + "</span></div>";
-    } else {
-      contextLine = '<div class="v3-topic-line"><span class="muted">아직 주제가 없습니다. 아래 1번 원고 입력칸에 트렌드 주제를 입력하거나 <button type="button" class="v3-panel-link" data-goto="dashboard">01 발견에서 트렌드 선택</button></span></div>';
-    }
+    var contextLine = studioContextLine(topic, handoff);
 
     host.innerHTML =
       '<div class="v3-headline">' +
@@ -223,6 +231,18 @@
 
   function syncStudioCommandState() {
     var state = st();
+    var line = document.querySelector("#studio-command .v3-topic-line");
+    if (line) {
+      var topicNow = ($("topic") && $("topic").value || "").trim();
+      var handoffNow = state.studioHandoff || null;
+      var key = [topicNow, handoffNow && handoffNow.topic, handoffNow && handoffNow.region, handoffNow && handoffNow.platform].join("|");
+      if (line.dataset.topicKey !== key) {
+        var holder = document.createElement("div");
+        holder.innerHTML = studioContextLine(topicNow, handoffNow);
+        var fresh = holder.firstElementChild;
+        if (fresh) { fresh.dataset.topicKey = key; line.replaceWith(fresh); }
+      }
+    }
     var steps = studioSteps(state);
     qa("#studio-command .v3-steps li").forEach(function (li, i) {
       var s = steps[i];
