@@ -67,6 +67,14 @@ _ALLOWED_RPCS = {
     "record_tiktok_inbox_status",
     "get_tiktok_inbox_delivery",
     "list_tiktok_inbox_deliveries",
+    "reserve_instagram_reels_publish",
+    "record_instagram_reels_container",
+    "mark_instagram_reels_failed",
+    "begin_instagram_reels_media_publish",
+    "record_instagram_reels_published",
+    "mark_instagram_reels_outcome_unknown",
+    "get_instagram_reels_delivery",
+    "list_instagram_reels_deliveries",
     "reserve_naver_search_trend_request",
     "finish_hosted_studio_asset_cleanup",
 }
@@ -423,6 +431,84 @@ class SupabaseAdminRestClient:
             "p_provider_status": provider_status,
             "p_failure_code": str(failure_code or "")[:80] or None,
         }) is True
+
+    # --- Instagram Reels publish ledger (service-only RPCs) -----------------
+
+    _UUID_RE = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+
+    def _instagram_delivery_id(self, delivery_id):
+        value = str(delivery_id or "")
+        if not re.fullmatch(self._UUID_RE, value):
+            raise ValueError("Instagram delivery ID is invalid")
+        return value
+
+    def reserve_instagram_reels_publish(
+        self, variant_id, idempotency_key, consent_user_id, consent_version, content_sha256
+    ):
+        if not re.fullmatch(self._UUID_RE, str(variant_id or "")):
+            raise ValueError("Instagram variant ID is invalid")
+        if not isinstance(idempotency_key, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", idempotency_key):
+            raise ValueError("Instagram delivery idempotency key is invalid")
+        if not re.fullmatch(self._UUID_RE, str(consent_user_id or "")):
+            raise ValueError("Instagram consent actor ID is invalid")
+        if consent_version != "instagram-reels-v1":
+            raise ValueError("Instagram consent version is invalid")
+        if not isinstance(content_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", content_sha256):
+            raise ValueError("Instagram reviewed-content digest is invalid")
+        result = self.rpc("reserve_instagram_reels_publish", {
+            "p_variant_id": variant_id,
+            "p_idempotency_key": idempotency_key,
+            "p_consent_user_id": consent_user_id,
+            "p_consent_version": consent_version,
+            "p_content_sha256": content_sha256,
+        })
+        return result if isinstance(result, dict) else None
+
+    def record_instagram_reels_container(self, delivery_id, container_id):
+        if not isinstance(container_id, str) or not re.fullmatch(r"[0-9]{1,32}", container_id):
+            raise ValueError("Instagram container ID is invalid")
+        return self.rpc("record_instagram_reels_container", {
+            "p_delivery_id": self._instagram_delivery_id(delivery_id),
+            "p_container_id": container_id,
+        }) is True
+
+    def mark_instagram_reels_failed(self, delivery_id, failure_code="provider_failed"):
+        return self.rpc("mark_instagram_reels_failed", {
+            "p_delivery_id": self._instagram_delivery_id(delivery_id),
+            "p_failure_code": str(failure_code or "provider_failed")[:80],
+        }) is True
+
+    def begin_instagram_reels_media_publish(self, delivery_id):
+        return self.rpc("begin_instagram_reels_media_publish", {
+            "p_delivery_id": self._instagram_delivery_id(delivery_id),
+        }) is True
+
+    def record_instagram_reels_published(self, delivery_id, media_id, permalink=None):
+        if not isinstance(media_id, str) or not re.fullmatch(r"[0-9]{1,32}", media_id):
+            raise ValueError("Instagram media ID is invalid")
+        return self.rpc("record_instagram_reels_published", {
+            "p_delivery_id": self._instagram_delivery_id(delivery_id),
+            "p_media_id": media_id,
+            "p_permalink": (permalink or None) if isinstance(permalink, str) else None,
+        }) is True
+
+    def mark_instagram_reels_outcome_unknown(self, delivery_id, failure_code="publish_outcome_unknown"):
+        return self.rpc("mark_instagram_reels_outcome_unknown", {
+            "p_delivery_id": self._instagram_delivery_id(delivery_id),
+            "p_failure_code": str(failure_code or "publish_outcome_unknown")[:80],
+        }) is True
+
+    def get_instagram_reels_delivery(self, delivery_id):
+        rows = self.rpc("get_instagram_reels_delivery", {
+            "p_delivery_id": self._instagram_delivery_id(delivery_id),
+        }) or []
+        return rows[0] if rows else None
+
+    def list_instagram_reels_deliveries(self, workspace_id):
+        value = str(workspace_id or "")
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", value):
+            raise ValueError("Workspace ID is invalid")
+        return self.rpc("list_instagram_reels_deliveries", {"p_workspace_id": value}) or []
 
     def download_storage_object(self, storage_key):
         if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):

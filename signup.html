@@ -1257,6 +1257,7 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         const callbackQuery = new URLSearchParams(window.location.search);
         const youtubeStatus = callbackQuery.get("youtube");
         const tiktokStatus = callbackQuery.get("tiktok");
+        const instagramStatus = callbackQuery.get("instagram");
         const destinationQuery = new URLSearchParams();
         if (["connected", "denied", "reauth_required", "error"].includes(youtubeStatus)) {
           destinationQuery.set("youtube", youtubeStatus);
@@ -1264,10 +1265,13 @@ button.secondary{min-height:44px;border:1px solid #2c3b55;border-radius:12px;bac
         if (["connected", "denied", "error"].includes(tiktokStatus)) {
           destinationQuery.set("tiktok", tiktokStatus);
         }
-        if (youtubeStatus || tiktokStatus) {
+        if (["connected", "denied", "error"].includes(instagramStatus)) {
+          destinationQuery.set("instagram", instagramStatus);
+        }
+        if (youtubeStatus || tiktokStatus || instagramStatus) {
           const nextView = youtubeStatus === "connected"
             ? "studio"
-            : (tiktokStatus === "connected" ? "publishing" : "dashboard");
+            : ((tiktokStatus === "connected" || instagramStatus === "connected") ? "publishing" : "dashboard");
           destinationQuery.set("view", nextView);
         }
         const query = destinationQuery.toString();
