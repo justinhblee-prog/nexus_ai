@@ -94,7 +94,7 @@ class ApprovalPreviewFlowContractTests(unittest.TestCase):
         self.assertIn("setStudioHandoff({topic,platform,format:isBlog?'blog':'video'});go('studio');", self.ui)
         self.assertIn("document.dispatchEvent(new CustomEvent('nexus:studio-draft',{detail:{topic:String(first.topic).trim()", self.ui)
         self.assertIn("setStudioHandoff({topic:trend.topic,format:'video',platform:''});", self.ui)
-        self.assertIn("01 인텔리전스 → 02 스튜디오 연결됨", self.ui)
+        self.assertIn("01 발견 → 02 제작 연결됨", self.ui)
         self.assertIn("data-studio-handoff-topic", self.ui)
         self.assertIn("function renderStudioTrendContext()", self.ui)
         self.assertIn("인텔리전스에서 보낸 트렌드", self.ui)
