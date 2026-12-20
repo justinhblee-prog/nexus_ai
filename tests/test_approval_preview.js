@@ -175,6 +175,11 @@ assert.match(reviewBridge, /data-flow-action="studio" data-flow-goto="studio">�
 const submittedBridge = lib.flowBridgeHtml({ stage: "submitted", view: "studio", topic: "경량패딩", title: "경량패딩 정리", reviewCount: 1 });
 assert.match(submittedBridge, /data-flow-step="review" data-flow-goto="review" aria-current="step"/);
 assert.match(submittedBridge, /data-flow-action="review" data-flow-goto="review">승인 화면에서 미리보기 →</);
+// The map screen is always step 01, even after a trend was already handed to the studio.
+const mapAfterHandoff = lib.flowBridgeHtml({ stage: "studio", view: "dashboard", topic: "경량패딩", title: "경량패딩 정리" });
+assert.match(mapAfterHandoff, /data-flow-current="dashboard"/);
+assert.match(mapAfterHandoff, /data-flow-step="dashboard" data-flow-goto="dashboard" aria-current="step"/);
+assert.match(mapAfterHandoff, /data-flow-action="studio" data-flow-goto="studio">02 제작 이어서 하기 →</);
 
 
 /* ---- 2026-12-19 제휴 링크 변수 · 빈 링크 비교 참고용 · 플랫폼별 고지 · 예약 발행 ---- */
