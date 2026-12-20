@@ -55,6 +55,14 @@ class WorkflowIaContract(unittest.TestCase):
             self.assertNotIn(emoji, console)
 
 
+    def test_default_theme_is_the_analytics_light_palette(self):
+        css = (ROOT / "frontend" / "nexus-design-pro.css").read_text(encoding="utf-8")
+        self.assertIn('theme="clean-light"', self.html)
+        self.assertIn('ls.getItem("nexus-theme-default-v2")!=="clean-light"', self.html)
+        self.assertIn(':root[data-layout][data-nexus-theme="clean-light"]{', css)
+        self.assertIn("--accent:#1e40af", css)
+        self.assertIn(".studio-editor-main{background:var(--inset)!important", css)
+
 
 if __name__ == "__main__":
     unittest.main()

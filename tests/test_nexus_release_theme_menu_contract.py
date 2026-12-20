@@ -34,14 +34,14 @@ class ReleaseThemeMenuContract(unittest.TestCase):
         self.assertIn("--accent:#4f46e5", self.html)
         self.assertIn("--accent:#f0b23f", self.html)
 
-    def test_default_theme_is_deep_blue_and_survives_reload(self):
-        self.assertIn('var allowed=["modern-dark","clean-light","warm-amber","deep-blue"],theme="deep-blue"', self.html)
+    def test_default_theme_is_clean_light_and_survives_reload(self):
+        self.assertIn('var allowed=["modern-dark","clean-light","warm-amber","deep-blue"],theme="clean-light"', self.html)
         self.assertIn("localStorage.setItem(themeStorageKey,next)", self.html)
         self.assertIn("const themeStorageKey='nexus-theme'", self.html)
         self.assertIn("document.documentElement.dataset.nexusTheme=next", self.html)
-        # the boot script, the current-theme fallback and the switcher all default to deep-blue
-        self.assertIn(")?stored:'deep-blue'}", self.html)
-        self.assertIn("themeChoices.some(choice=>choice[0]===name)?name:'deep-blue'", self.html)
+        # the boot script, the current-theme fallback and the switcher all default to clean-light (UUPM analytics light, chosen 2026-12-20)
+        self.assertIn(")?stored:'clean-light'}", self.html)
+        self.assertIn("themeChoices.some(choice=>choice[0]===name)?name:'clean-light'", self.html)
 
     def test_theme_switcher_is_a_click_target_in_the_top_bar(self):
         header = self.html.split('<header class="top">', 1)[1].split("</header>", 1)[0]
