@@ -147,13 +147,27 @@ assert.match(noVideo, /data-ap-video-player-missing/);
 assert.match(noVideo, /대상 채널 미지정 · 비공개 업로드/);
 assert.match(noVideo, /data-ap-video-scene><span class="ap-scene-index">01<\/span><div><b>도입<\/b>/);
 
-/* ---- Flow bridge: three connected steps with the active step + context ---- */
+/* ---- Flow bridge: five workflow steps (발견→제작→검토·승인→게시→성과) ---- */
 const bridge = lib.flowBridgeHtml({ stage: "studio", view: "studio", topic: "경량패딩", title: "경량패딩 정리", reviewCount: 2 });
 assert.match(bridge, /data-flow-step="dashboard" data-flow-goto="dashboard"/);
 assert.match(bridge, /data-flow-step="studio" data-flow-goto="studio" aria-current="step"/);
 assert.match(bridge, /data-flow-step="review" data-flow-goto="review"/);
 assert.match(bridge, /data-flow-context>트렌드 “경량패딩” · 작성물 “경량패딩 정리”</);
-assert.match(bridge, /data-flow-action="review" data-flow-goto="review">승인 · 배포에서 확인 →</);
+assert.match(bridge, /data-flow-action="review" data-flow-goto="review">검토·승인에서 확인 →</);
+assert.match(bridge, /data-flow-step="publishing" data-flow-goto="publishing"/);
+assert.match(bridge, /data-flow-step="analytics" data-flow-goto="analytics"/);
+assert.match(bridge, /data-flow-step-count>2</);
+assert.equal((bridge.match(/data-flow-step="/g) || []).length, 5);
+const publishBridge = lib.flowBridgeHtml({ stage: "submitted", view: "publishing" });
+assert.match(publishBridge, /data-flow-step="publishing" data-flow-goto="publishing" aria-current="step"/);
+assert.match(publishBridge, /data-flow-action="analytics" data-flow-goto="analytics">05 성과 확인 →</);
+const analyticsBridge = lib.flowBridgeHtml({ view: "analytics" });
+assert.match(analyticsBridge, /data-flow-step="analytics" data-flow-goto="analytics" aria-current="step"/);
+assert.match(analyticsBridge, /data-flow-action="dashboard" data-flow-goto="dashboard">다음 트렌드 발견 →</);
+assert.doesNotMatch(analyticsBridge, /flow-bridge-inner" hidden/);
+const discoveryBridge = lib.flowBridgeHtml({ view: "discovery" });
+assert.match(discoveryBridge, /data-flow-step="dashboard" data-flow-goto="dashboard" aria-current="step"/);
+assert.doesNotMatch(discoveryBridge, /data-flow-action=/);
 const reviewBridge = lib.flowBridgeHtml({ stage: "submitted", view: "review", topic: "경량패딩", reviewCount: 3 });
 assert.match(reviewBridge, /data-flow-step="review" data-flow-goto="review" aria-current="step"/);
 assert.match(reviewBridge, /data-flow-review-count>승인 대기 3건</);
