@@ -1,0 +1,107 @@
+/* ==========================================================================
+   NEXUS workflow IA (2026-12-20)
+   Sidebar follows the work order in docs/NEXUS_SCREEN_BLUEPRINT.md:
+   01 발견 → 02 제작 → 03 검토·승인 → 04 게시 → 05 성과, with 운영·설정 in a
+   separate "관리" group. Every legacy view id and data-view selector is kept.
+   The global map is not touched here.
+   ========================================================================== */
+
+/* --- sidebar: "업무 흐름" label + numbered steps ------------------------- */
+:root[data-layout] .nav .nav-flow-label{
+  display:block;padding:2px 12px 6px;font-size:10px;font-weight:800;letter-spacing:.14em;
+  color:color-mix(in srgb,var(--accent) 55%,var(--muted));
+}
+:root[data-layout] .sidebar .nav > button[data-menu]{position:relative}
+/* step number sits in front of the label as the primary cue */
+:root[data-layout="intelligence"] .sidebar .nav > button[data-menu] .nav-step,
+:root[data-layout="operations"] .sidebar .nav > button[data-menu] .nav-step{
+  display:inline-block!important;order:-1;margin:0 2px 0 0!important;min-width:18px;
+  font-size:9.5px!important;font-weight:800;opacity:.75;
+}
+/* vertical connector between steps: reads as one flow, not five unrelated menus */
+:root[data-layout="intelligence"] .sidebar .nav > button[data-menu]:not(:last-of-type)::after,
+:root[data-layout="operations"] .sidebar .nav > button[data-menu]:not(:last-of-type)::after{
+  content:"";position:absolute;left:22px;bottom:-6px;width:1px;height:6px;
+  background:color-mix(in srgb,var(--accent) 35%,var(--line));
+}
+
+/* sub screen that belongs to one step (발견 › 국가·트렌드 탐색) */
+:root[data-layout] .nav .nav-sub.nav-sub-step{
+  display:grid!important;margin:-1px 0 2px!important;padding:0 0 0 18px!important;border:0!important;
+}
+:root[data-layout] .nav .nav-sub.nav-sub-step .nav-sub-item{
+  padding:6px 10px 6px 14px!important;font-size:11.5px!important;
+  border-left:1px solid color-mix(in srgb,var(--accent) 30%,var(--line))!important;border-radius:0 8px 8px 0!important;
+}
+
+/* 관리 group: visually separated from the work flow */
+:root[data-layout] .nav .nav-sub.nav-sub-admin{
+  margin-top:12px!important;padding-top:10px!important;border-top:1px solid var(--line)!important;
+}
+:root[data-layout] .nav .nav-sub.nav-sub-admin .nav-sub-label{display:block!important}
+
+/* compact icon rail / top nav / phones: labels go, structure stays */
+:root[data-layout="global"] .nav .nav-flow-label,
+:root[data-layout="creator"] .nav .nav-flow-label{display:none}
+:root[data-layout="creator"] .nav .nav-sub.nav-sub-step{padding:0!important;display:flex!important}
+:root[data-layout="creator"] .nav .nav-sub.nav-sub-step .nav-sub-item{border-left:0!important}
+:root[data-layout="global"] .nav .nav-sub.nav-sub-step{padding:0!important}
+@media(max-width:980px){
+  :root[data-layout] .nav .nav-flow-label{display:none}
+  :root[data-layout] .nav .nav-sub.nav-sub-step{display:none!important}
+  :root[data-layout] .nav .nav-sub.nav-sub-admin{margin-top:4px!important;padding-top:6px!important}
+  :root[data-layout] .nav .nav-sub.nav-sub-admin .nav-sub-label{display:none!important}
+  :root[data-layout] .sidebar .nav > button[data-menu]::after{display:none}
+}
+
+/* --- flow bridge: the same 5-step strip on every work screen -------------- */
+.flow-bridge{position:relative}
+.flow-bridge .flow-bridge-steps{flex:1 1 auto}
+.flow-bridge .flow-step{position:relative}
+.flow-bridge .flow-step.is-done .flow-step-no{background:color-mix(in srgb,var(--accent) 30%,var(--inset));color:var(--text)}
+.flow-bridge .flow-step.is-active .flow-step-no{background:var(--accent);color:#04121a}
+.flow-bridge .flow-step-badge{
+  display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 5px;
+  border-radius:99px;background:var(--amber,#f5b041);color:#1a1204;font-size:10px;font-weight:800;
+}
+@media(max-width:1180px){
+  .flow-bridge .flow-step-copy small{display:none}
+}
+@media(max-width:760px){
+  .flow-bridge .flow-bridge-steps{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .flow-bridge .flow-step{padding:5px 8px}
+  .flow-bridge .flow-step-arrow{display:none}
+  .flow-bridge .flow-bridge-actions{margin-left:0;width:100%}
+}
+
+/* the per-view sub tab strip is replaced by the sidebar sub items */
+:root[data-nexus-step] .view-tabs{display:none!important}
+
+@media (prefers-reduced-motion:reduce){.flow-bridge .flow-step{transition:none}}
+
+/* --- 02 제작: simpler first screen --------------------------------------- */
+/* format choice on top, the four production steps as one compact row below */
+#studio-command .v3-grid-2{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+#studio-command .v3-steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#studio-command .v3-steps li{padding:6px 9px;font-size:11.5px}
+#studio-command .v3-section-hint{display:none}
+@media(max-width:760px){#studio-command .v3-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* advanced tools start folded; the header button stays as a one-line row */
+.studio-fold-toggle{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  margin:0 0 12px;padding:10px 14px;border:1px dashed color-mix(in srgb,var(--accent) 35%,var(--line));
+  border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--inset,transparent));
+  color:var(--text);font-family:inherit;text-align:left;cursor:pointer;
+}
+.studio-fold-toggle:hover{border-style:solid;border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.studio-fold-toggle .studio-fold-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.studio-fold-toggle b{font-size:12.5px}
+.studio-fold-toggle small{font-size:11px;color:var(--muted)}
+.studio-fold-toggle .studio-fold-state{flex:0 0 auto;font-size:11px;font-weight:800;color:var(--accent)}
+.studio-fold-toggle .studio-fold-state::after{content:" ▾"}
+.studio-fold-toggle[aria-expanded="true"] .studio-fold-state::after{content:" ▴"}
+.is-studio-folded > :not(.studio-fold-toggle){display:none!important}
+.is-studio-folded{padding:8px!important;min-height:0!important}
+.is-studio-folded > .studio-fold-toggle{margin:0}
+.is-studio-folded > .studio-fold-toggle{border:0;background:transparent;padding:6px 8px}

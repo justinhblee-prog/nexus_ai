@@ -850,12 +850,14 @@
     var stage = clean(data.stage) || 'idle';
     var view = clean(data.view) || '';
     var steps = [
-      ['dashboard', '01', '인텔리전스', '트렌드 선택'],
-      ['studio', '02', '스튜디오', '내용 작성'],
-      ['review', '03', '승인 · 배포', '미리보기 후 승인']
+      ['dashboard', '01', '발견', '트렌드 선택'],
+      ['studio', '02', '제작', '내용 작성'],
+      ['review', '03', '검토·승인', '미리보기 후 승인'],
+      ['publishing', '04', '게시', '채널 등록'],
+      ['analytics', '05', '성과', '결과 → 다음 발견']
     ];
     var current = 'dashboard';
-    if (view === 'review' || view === 'publishing') current = 'review';
+    if (view === 'review' || view === 'publishing' || view === 'analytics') current = view;
     else if (stage === 'submitted') current = 'review';
     else if (view === 'studio' || stage === 'studio') current = 'studio';
     var activeIndex = steps.findIndex(function (step) { return step[0] === current; });
@@ -869,18 +871,25 @@
     var stepHtml = steps.map(function (step, index) {
       var isActive = index === activeIndex;
       var isDone = index < activeIndex;
+      var badge = step[0] === 'review' && reviewCount > 0 ? '<span class="flow-step-badge" data-flow-step-count>' + reviewCount + '</span>' : '';
       return '<button type="button" class="flow-step' + (isActive ? ' is-active' : '') + (isDone ? ' is-done' : '') + '" data-flow-step="' + step[0] + '" data-flow-goto="' + step[0] + '"' + (isActive ? ' aria-current="step"' : '') + '>' +
-        '<span class="flow-step-no">' + step[1] + '</span><span class="flow-step-copy"><b>' + step[2] + '</b><small>' + step[3] + '</small></span></button>';
+        '<span class="flow-step-no">' + step[1] + '</span><span class="flow-step-copy"><b>' + step[2] + '</b><small>' + step[3] + '</small></span>' + badge + '</button>';
     }).join('<span class="flow-step-arrow" aria-hidden="true">→</span>');
     var action = '';
-    if (stage === 'submitted' && view !== 'review' && view !== 'publishing') {
+    if (stage === 'submitted' && view !== 'review' && view !== 'publishing' && view !== 'analytics') {
       action = '<span class="flow-bridge-count" data-flow-review-count>승인 대기 ' + reviewCount + '건</span><button type="button" class="btn primary flow-bridge-action" data-flow-action="review" data-flow-goto="review">승인 화면에서 미리보기 →</button>';
+    } else if (current === 'dashboard' && topic) {
+      action = '<button type="button" class="btn flow-bridge-action" data-flow-action="studio" data-flow-goto="studio">02 제작 이어서 하기 →</button>';
     } else if (current === 'studio') {
-      action = '<button type="button" class="btn flow-bridge-action" data-flow-action="review" data-flow-goto="review">승인 · 배포에서 확인 →</button>';
+      action = '<button type="button" class="btn flow-bridge-action" data-flow-action="review" data-flow-goto="review">검토·승인에서 확인 →</button>';
     } else if (current === 'review') {
       action = '<span class="flow-bridge-count" data-flow-review-count>승인 대기 ' + reviewCount + '건</span><button type="button" class="btn flow-bridge-action" data-flow-action="studio" data-flow-goto="studio">스튜디오로 돌아가기</button>';
+    } else if (current === 'publishing') {
+      action = '<button type="button" class="btn flow-bridge-action" data-flow-action="analytics" data-flow-goto="analytics">05 성과 확인 →</button>';
+    } else if (current === 'analytics') {
+      action = '<button type="button" class="btn flow-bridge-action" data-flow-action="dashboard" data-flow-goto="dashboard">다음 트렌드 발견 →</button>';
     }
-    var show = Boolean(topic || title || stage === 'studio' || stage === 'submitted' || view === 'studio' || view === 'review' || view === 'publishing');
+    var show = Boolean(topic || title || stage === 'studio' || stage === 'submitted' || view === 'dashboard' || view === 'discovery' || view === 'studio' || view === 'review' || view === 'publishing' || view === 'analytics');
     return '<div class="flow-bridge-inner"' + (show ? '' : ' hidden') + ' data-flow-stage="' + esc(stage) + '" data-flow-current="' + esc(current) + '">' +
       '<div class="flow-bridge-steps" aria-label="작업 흐름">' + stepHtml + '</div>' +
       (contextParts.length ? '<div class="flow-bridge-context" data-flow-context>' + esc(contextParts.join(' · ')) + '</div>' : '') +

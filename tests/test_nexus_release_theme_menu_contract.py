@@ -58,9 +58,14 @@ class ReleaseThemeMenuContract(unittest.TestCase):
 
     # ----------------------------------------------------------------- menus
     def test_five_core_menus_in_work_order(self):
-        self.assertIn("const menuGroups=[['intelligence','◎','인텔리전스','dashboard'],['studio','✦','스튜디오','studio'],['approve','✓','승인 · 배포','review'],['insights','◫','성과 분석','analytics'],['setup','⚙','설정','settings']];", self.html)
-        self.assertIn("const navSubViews=[['discovery','국가·트렌드 탐색','intelligence'],['publishing','게시·계정','approve'],['operations','운영·자동화','setup']];", self.html)
-        self.assertIn("const viewGroup={dashboard:'intelligence',discovery:'intelligence',studio:'studio',review:'approve',publishing:'approve',analytics:'insights',operations:'setup',settings:'setup'};", self.html)
+        """Sidebar follows the blueprint workflow: 발견 → 제작 → 검토·승인 → 게시 → 성과, with 관리 separate."""
+        self.assertIn("const menuGroups=[['intelligence','◎','발견','dashboard'],['studio','✦','제작','studio'],['approve','✓','검토·승인','review'],['publish','↗','게시','publishing'],['insights','◫','성과','analytics']];", self.html)
+        self.assertIn("const navSubViews=[['discovery','국가·트렌드 탐색','intelligence'],['operations','운영·자동화','setup'],['settings','워크스페이스 설정','setup']];", self.html)
+        self.assertIn("const viewGroup={dashboard:'intelligence',discovery:'intelligence',studio:'studio',review:'approve',publishing:'publish',analytics:'insights',operations:'setup',settings:'setup'};", self.html)
+        self.assertIn('<span class="nav-flow-label" aria-hidden="true">업무 흐름</span>', self.html)
+        self.assertIn('<div class="nav-sub nav-sub-admin" role="group" aria-label="관리 메뉴"><span class="nav-sub-label">관리</span>', self.html)
+        self.assertIn("navSubViews.filter(v=>v[2]===g[0])", self.html)
+        self.assertNotIn("빠른 이동", self.html)
         for view in ("dashboard", "discovery", "studio", "review", "publishing", "analytics", "operations", "settings"):
             self.assertIn(f'id="view-{view}"', self.html)
 
@@ -71,7 +76,8 @@ class ReleaseThemeMenuContract(unittest.TestCase):
         self.assertIn("document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name))", self.html)
 
     def test_sub_screen_tabs_cover_multi_screen_menus(self):
-        self.assertIn("const groupTabs={intelligence:[['dashboard','확산 지도'],['discovery','국가별 탐색']],approve:[['review','최종 검토 승인'],['publishing','게시·등록']],setup:[['settings','워크스페이스 설정'],['operations','운영·자동화']]};", self.html)
+        self.assertIn("const groupTabs={intelligence:[['dashboard','확산 지도'],['discovery','국가별 탐색']],setup:[['settings','워크스페이스 설정'],['operations','운영·자동화']]};", self.html)
+        self.assertNotIn("['publishing','게시·등록']],setup:[['settings','워크스페이스 설정'],['operations','운영·자동화']]};", self.html)
         self.assertIn("function renderViewTabs(){", self.html)
         self.assertIn("view-tabs", self.html)
 
