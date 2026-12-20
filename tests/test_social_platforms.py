@@ -33,8 +33,11 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         tiktok = next(item for item in items if item["id"] == "tiktok")
         self.assertEqual(tiktok["status"], "setup_required")
         self.assertFalse(tiktok["connectable"])
+        instagram = next(item for item in items if item["id"] == "instagram")
+        self.assertEqual(instagram["status"], "setup_required")
+        self.assertFalse(instagram["connectable"])
         for provider in items:
-            if provider["id"] in {"instagram", "facebook", "linkedin"}:
+            if provider["id"] in {"facebook", "linkedin"}:
                 self.assertEqual(provider["status"], "coming_soon")
                 self.assertFalse(provider["connectable"])
 
@@ -54,7 +57,9 @@ class SocialPlatformCatalogTests(unittest.TestCase):
         self.assertTrue(providers["tiktok"]["connectable"])
         self.assertFalse(providers["tiktok"]["publish_adapter_ready"])
         self.assertEqual(providers["tiktok"]["publish_status"], "creator_inbox_video_upload_provider_approval_required")
-        for platform_id in ("instagram", "facebook", "linkedin"):
+        self.assertTrue(providers["instagram"]["publish_adapter_ready"])
+        self.assertEqual(providers["instagram"]["publish_status"], "public_reels_publish_after_approval")
+        for platform_id in ("facebook", "linkedin"):
             self.assertFalse(providers[platform_id]["publish_adapter_ready"])
 
     def test_tiktok_is_connectable_after_server_credentials_are_configured(self):
