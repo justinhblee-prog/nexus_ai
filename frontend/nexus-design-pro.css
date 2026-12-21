@@ -438,10 +438,12 @@ html:root[data-layout="global"][data-nexus-theme] .app{grid-template-columns:84p
 html:root[data-layout="global"][data-nexus-theme] .sidebar{width:84px!important;min-width:84px!important;padding:14px 6px!important;align-items:center!important;overflow-x:hidden!important}
 html:root[data-layout="global"][data-nexus-theme] .sidebar .brand{justify-content:center!important;padding:4px 0 10px!important;gap:0!important}
 html:root[data-layout="global"][data-nexus-theme] .sidebar .brand-copy,
-html:root[data-layout="global"][data-nexus-theme] .sidebar .sidebar-toggle,
 html:root[data-layout="global"][data-nexus-theme] .sidebar .sidefoot,
 html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-flow-label,
 html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-sub-label{display:none!important}
+/* The « / » toggle stays visible in this layout too, centred under the logo
+   (it was hidden here, so a collapsed rail could not be expanded again). */
+html:root[data-layout="global"][data-nexus-theme] .sidebar .sidebar-toggle{display:inline-flex!important;align-self:center!important;margin:0 0 6px!important}
 html:root[data-layout="global"][data-nexus-theme] .sidebar .nav{width:100%!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:4px!important}
 html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu]{
   display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;

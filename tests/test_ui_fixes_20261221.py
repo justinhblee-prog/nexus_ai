@@ -68,6 +68,9 @@ def test_menu_tabs_and_theme_picker_fixes():
     gi = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
     # sidebar structure and collapse behaviour stay as they were (colour fixes only)
     assert '.sidebar > :not(.sidebar-toggle){display:none!important}' not in css
+    # the « / » toggle is never hidden in the Global layout (could not re-expand)
+    assert 'html:root[data-layout="global"][data-nexus-theme] .sidebar .sidebar-toggle,' not in css
+    assert 'html:root[data-layout="global"][data-nexus-theme] .sidebar .sidebar-toggle{display:inline-flex!important' in css
     # collapsed rail: text hidden, every item (sub-menus too) keeps its icon
     assert '[data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-label' in css
     assert '[data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-sub .nav-sub-item{' in css
