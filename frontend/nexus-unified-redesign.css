@@ -183,3 +183,89 @@ select,input,textarea{background:var(--inset,var(--nexus-inset));color:var(--tex
  #view-studio #nle-preview-canvas{min-height:190px}
 }
 @media(prefers-reduced-motion:reduce){.btn,.nav button{transition:none!important}}
+
+
+/* ─────────────────────────────────────────────────────────────
+   UI UX Pro Max implementation pass
+   Resilient layout, readable states, accessible controls and
+   predictable reflow. Existing view IDs and interaction hooks stay intact.
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --nx-focus:var(--accent,#62c8df);
+  --nx-control-height:44px;
+  --nx-content-max:1840px;
+}
+html{scroll-behavior:smooth}
+body{overflow-x:clip}
+.app,.main,.view,.card,.item,.setting,.toolbar,.form{min-width:0}
+.main{max-width:var(--nx-content-max)}
+h1,h2,h3,h4,p,small,label,button,a,span{overflow-wrap:anywhere}
+button,select,input,textarea{font:inherit}
+button:not(.nav button),.btn{min-height:var(--nx-control-height)}
+select,input,textarea{min-height:var(--nx-control-height);max-width:100%}
+input[type="checkbox"],input[type="radio"]{width:18px;height:18px;min-height:18px;accent-color:var(--accent);flex:0 0 auto}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--nx-focus);outline-offset:3px
+}
+button:disabled,.btn:disabled{cursor:not-allowed;opacity:.58;filter:saturate(.7)}
+.nav button{min-height:44px}
+.card h3{line-height:1.35}
+.item{min-width:0}
+.item-main,.item>div,.trend>div{min-width:0}
+.pill{white-space:normal;text-align:center;line-height:1.35}
+.empty{overflow-wrap:anywhere}
+.form>*{min-width:0}
+.form input,.form select,.form textarea{flex:1 1 180px}
+#view-studio .nle-body{min-width:0}
+#view-studio .nle-left,#view-studio .nle-stage,#view-studio .nle-inspector{min-width:0}
+#view-studio .nle-timeline{overflow-x:auto;overscroll-behavior-x:contain}
+#view-studio #nle-preview-canvas{max-width:100%;height:auto}
+#view-dashboard .market-countries,#view-discovery .market-filter,#view-publishing .toolbar,#view-settings .toolbar{min-width:0}
+#view-dashboard .market-countries>*{max-width:100%}
+#view-review #review-list>.item{min-width:0}
+#view-operations #pipeline>*{min-width:0;overflow-wrap:anywhere}
+#view-settings .setting>*{min-width:0}
+#notice{overflow-wrap:anywhere}
+@media(min-width:1440px){
+  .main{padding-left:clamp(34px,3vw,58px);padding-right:clamp(34px,3vw,58px)}
+  #view-dashboard #metrics .metric{min-height:126px}
+  #view-studio .nle-body{min-height:700px}
+}
+@media(max-width:1180px){
+  #view-dashboard .global-analysis-grid>.card{grid-column:span 6}
+  #view-dashboard #global-trend-timeline,#view-dashboard #country-market-comparison{grid-column:span 12}
+  #view-operations .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .sidebar{z-index:5}
+  .nav{scrollbar-width:thin;scroll-snap-type:x proximity}
+  .nav button{scroll-snap-align:start}
+  #view-discovery .two{grid-template-columns:minmax(0,1fr)}
+  #view-review #review-list{grid-template-columns:minmax(0,1fr)}
+  #view-operations .two{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px){
+  :root{--nx-control-height:44px}
+  .main{padding:16px 12px 36px}
+  .top{margin-bottom:18px}
+  .user-actions{width:100%;gap:7px}
+  .user-actions>*{max-width:100%}
+  .view-head{gap:8px;margin-bottom:14px}
+  .card{padding:14px}
+  #view-dashboard .nexus-global-banner{padding:18px}
+  #view-dashboard .ngb-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-dashboard .market-hero{grid-template-columns:minmax(0,1fr)}
+  #view-dashboard .global-analysis-grid>.card,#view-dashboard #global-trend-timeline,#view-dashboard #country-market-comparison{grid-column:1/-1}
+  #view-discovery .market-filter{grid-template-columns:minmax(0,1fr)}
+  #view-discovery #topic-form{grid-template-columns:minmax(0,1fr)}
+  #view-review #review-list>.item{grid-template-columns:minmax(0,1fr)}
+  #view-publishing #schedule-form{grid-template-columns:minmax(0,1fr)}
+  #view-operations .settings-grid{grid-template-columns:minmax(0,1fr)}
+  #view-studio .nle-head{align-items:flex-start;flex-direction:column}
+  #view-studio .nle-stage{padding:12px;min-height:260px}
+  #view-studio #nle-preview-canvas{min-height:180px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
