@@ -80,7 +80,7 @@
         if (item.step > prev.step) {
           prev.step = item.step; prev.label = item.label; prev.tone = item.tone; prev.alert = item.alert;
           prev.jobId = item.jobId || prev.jobId; prev.blogId = item.blogId || prev.blogId;
-          if (item.kindFixed) prev.kind = item.kind;
+          if (item.kindFixed) { prev.kind = item.kind; prev.kindFixed = true; }
         }
         prev.created = Math.min(prev.created || item.created, item.created || prev.created);
         return;
@@ -236,7 +236,10 @@
       (items.length ? (ui.view === "board" ? boardHtml(items.filter(function (it) { return ui.kind === "all" || it.kind === ui.kind; })) : '<div class="pb-list">' + (list.map(rowHtml).join("") || '<div class="pb-empty">이 조건에 맞는 의뢰가 없습니다.</div>') + "</div>")
         : '<div class="pb-empty">아직 제작 의뢰가 없습니다. 01 발견에서 트렌드를 골라 넘기면 여기에 번호 순서대로 쌓입니다.</div>') +
       (picked.length ? '<div class="pb-bulk"><span>' + picked.length + '건 선택</span><button type="button" class="pb-btn" data-pb-bulk="exclude">제외</button><button type="button" class="pb-btn" data-pb-bulk="restore">복원</button><button type="button" class="pb-btn" data-pb-bulk="shorts">쇼츠로</button><button type="button" class="pb-btn" data-pb-bulk="blog">블로그로</button><button type="button" class="pb-btn" data-pb-bulk="clear">선택 해제</button></div>' : "") +
-      focusHtml(selected);
+      focusHtml(selected) +
+      (selected && selected.kind === "shorts" && selected.jobId && !selected.excluded ? '<div class="pb-track" data-pb-track></div>' : "");
+    var track = host.querySelector("[data-pb-track]");
+    if (track && window.NexusShortsTrack) window.NexusShortsTrack.mount(track, selected, bridge);
   }
 
   function find(id) { return lastItems.filter(function (it) { return it.id === id; })[0] || null; }
