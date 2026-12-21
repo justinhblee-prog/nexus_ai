@@ -1,10 +1,10 @@
 /*
- * Playwright smoke (2026-12-18): left sidebar collapse / expand (icon rail).
+ * Playwright smoke (2026-12-18, updated 2026-12-21): left menu hide / show.
  *
- * - 1440px desktop: the toggle button (« / ») shrinks the sidebar from 252px to a
- *   68px icon-only rail; text labels hide, icons stay visible and every menu keeps its
- *   hover tooltip (title). The central content + map stage widen to fill the space and
- *   the canvas/overlay resize together without clipping.
+ * - 1440px desktop: the labelled toggle ("« 메뉴 숨기기") hides the whole menu column;
+ *   the same button then floats at the screen edge as "☰ 메뉴 펼치기". The menu keeps
+ *   its normal look when shown. The central content + map stage widen to fill the space
+ *   and the canvas/overlay resize together without clipping.
  * - State is stored in localStorage (`nexus-sidebar-collapsed`) and survives reloads.
  * - Clicking again restores the full sidebar; reload keeps it expanded.
  * - Creator top-nav layout and ≤980px mobile keep the full navigation (toggle hidden).
@@ -97,9 +97,9 @@ const snapshot = (page) => page.evaluate(() => {
     mapState: state ? { width: state.width, height: state.height, zoom: state.zoom } : null,
     toggle: toggle ? { visible: getComputedStyle(toggle).display !== "none", text: toggle.textContent.trim(), title: toggle.title, ariaExpanded: toggle.getAttribute("aria-expanded"), ariaLabel: toggle.getAttribute("aria-label"), rect: rect(toggle) } : null,
     firstButton: firstBtn ? { title: firstBtn.title, text: firstBtn.innerText.trim(), rect: btnRect, labelDisplay: label ? getComputedStyle(label).display : null, labelWidth: label ? rect(label)?.w : null, iconDisplay: icon ? getComputedStyle(icon).display : null, iconRect: rect(icon), fontSize: getComputedStyle(firstBtn).fontSize, iconFontSize: icon ? getComputedStyle(icon).fontSize : null } : null,
-    navSubVisible: (() => { const el = document.querySelector(".nav-sub"); return el ? getComputedStyle(el).display !== "none" : false; })(),
-    sidefootVisible: (() => { const el = document.querySelector(".sidefoot"); return el ? getComputedStyle(el).display !== "none" : false; })(),
-    navButtons: [...document.querySelectorAll(".sidebar .nav > button[data-menu]")].map(b => ({ title: b.title, label: b.querySelector(".nav-label")?.textContent || "", icon: b.querySelector(".nav-icon")?.textContent || "" })),
+    navSubVisible: (() => { const el = document.querySelector(".nav-sub"); return el ? el.getClientRects().length > 0 : false; })(),
+    sidefootVisible: (() => { const el = document.querySelector(".sidefoot"); return el ? el.getClientRects().length > 0 : false; })(),
+    navButtons: [...document.querySelectorAll(".sidebar .nav > button[data-menu]")].map(b => ({ title: b.title, label: b.querySelector(".nav-label")?.textContent || "", icon: b.querySelector(".nav-icon")?.textContent || (b.querySelector("svg") ? "svg" : "") })),
     scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
     bodyScrollWidth: document.body.scrollWidth
   };
@@ -124,34 +124,34 @@ try {
   assert(s.stored !== "1", "fresh profile should not start collapsed: " + s.stored);
   assert(s.sidebar.w >= 230 && s.sidebar.w <= 268, "expanded sidebar width unexpected: " + JSON.stringify({ w: s.sidebar.w, grid: s.appGrid, appW: s.appWidth }));
   assert(s.toggle && s.toggle.visible, "sidebar toggle button missing");
-  assert(s.toggle.text === "«", "expanded toggle icon should be «, got " + s.toggle.text);
+  assert(s.toggle.text.startsWith("«") && s.toggle.text.includes("메뉴 숨기기"), "expanded toggle should read « 메뉴 숨기기, got " + s.toggle.text);
+  assert(s.toggle.rect.w >= 120 && s.toggle.rect.h >= 30, "hide button is too small to find: " + JSON.stringify(s.toggle.rect));
   assert(s.toggle.ariaExpanded === "true", "expanded aria-expanded should be true: " + s.toggle.ariaExpanded);
-  assert(s.toggle.title.includes("접기"), "expanded toggle title should offer collapse: " + s.toggle.title);
+  assert(s.toggle.title.includes("숨기기"), "expanded toggle title should offer hide: " + s.toggle.title);
   assert(s.navButtons.length === 5, "five core menus expected: " + s.navButtons.length);
   for (const b of s.navButtons) assert(b.title && b.label && b.icon, "menu button lost its label/icon/tooltip: " + JSON.stringify(b));
   assert(s.firstButton.labelDisplay !== "none" && s.navSubVisible, "expanded sidebar should show text labels and sub navigation");
   const expanded = s;
   await page.screenshot({ path: `${OUT_DIR}/sidebar-expanded-1440.png` });
 
-  /* --- collapse to icon rail ---------------------------------------------- */
+  /* --- hide the whole menu ------------------------------------------------ */
   await page.locator("[data-sidebar-toggle]").click();
   await page.waitForFunction(() => document.documentElement.dataset.sidebar === "collapsed");
   await page.waitForTimeout(700); // allow ResizeObserver + map static rebuild
   s = await snapshot(page);
   assert(s.datasetSidebar === "collapsed", "toggle did not set data-sidebar=collapsed");
   assert(s.stored === "1", "collapsed state was not saved to localStorage: " + s.stored);
-  assert(s.sidebar.w >= 60 && s.sidebar.w <= 76, "collapsed rail width is not 64~72px: " + JSON.stringify({ w: s.sidebar.w, grid: s.appGrid, appW: s.appWidth, ds: s.datasetSidebar }));
-  assert(s.toggle.text === "»", "collapsed toggle icon should be », got " + s.toggle.text);
+  assert(s.sidebar.w <= 2, "hidden menu still takes width: " + JSON.stringify({ w: s.sidebar.w, grid: s.appGrid, appW: s.appWidth, ds: s.datasetSidebar }));
+  assert(s.toggle.visible && s.toggle.text.startsWith("☰") && s.toggle.text.includes("메뉴 펼치기"), "show-menu button should read ☰ 메뉴 펼치기, got " + s.toggle.text);
+  assert(s.toggle.rect.w >= 90 && s.toggle.rect.h >= 30 && s.toggle.rect.x >= 0 && s.toggle.rect.y >= 0, "show-menu button is not on screen: " + JSON.stringify(s.toggle.rect));
   assert(s.toggle.ariaExpanded === "false", "collapsed aria-expanded should be false: " + s.toggle.ariaExpanded);
   assert(s.toggle.title.includes("펼치기"), "collapsed toggle title should offer expand: " + s.toggle.title);
-  assert(s.firstButton.labelDisplay === "none" && s.firstButton.labelWidth === 0, "text labels are still visible in the rail: " + JSON.stringify(s.firstButton));
-  assert(s.firstButton.iconDisplay !== "none" && s.firstButton.iconRect.w >= 12 && s.firstButton.iconRect.h >= 12, "menu icons are not visible in the rail: " + JSON.stringify(s.firstButton));
-  assert(s.navSubVisible === false, "sub navigation should hide in icon rail");
-  assert(s.sidefootVisible === false, "version card should hide in icon rail");
-  for (const b of s.navButtons) assert(b.title && b.title.length > 0, "rail button lost hover tooltip: " + JSON.stringify(b));
+  assert(s.firstButton.rect.w === 0 && s.firstButton.labelWidth === 0, "menu items are still visible after hiding: " + JSON.stringify(s.firstButton));
+  assert(s.navSubVisible === false, "sub navigation should hide with the menu");
+  assert(s.sidefootVisible === false, "version card should hide with the menu");
   const rail = s;
   /* central content widens by almost exactly the sidebar delta (180px) */
-  assert(rail.main.w > expanded.main.w + 140, "main content did not widen when sidebar collapsed: " + JSON.stringify({ expanded: expanded.main.w, rail: rail.main.w }));
+  assert(rail.main.w > expanded.main.w + 200, "main content did not widen when sidebar collapsed: " + JSON.stringify({ expanded: expanded.main.w, rail: rail.main.w }));
   assert(rail.stage.w > expanded.stage.w + 100, "map stage did not widen when sidebar collapsed: " + JSON.stringify({ expanded: expanded.stage.w, rail: rail.stage.w }));
   assert(rail.mapState && Math.abs(rail.mapState.width - rail.stage.w) <= 2, "map handle width did not follow the widened stage: " + JSON.stringify({ state: rail.mapState, stage: rail.stage }));
   assert(rail.svg && Math.abs(rail.svg.w - rail.stage.w) <= 2 && Math.abs(rail.svg.h - rail.stage.h) <= 2, "SVG overlay did not resize with the stage: " + JSON.stringify({ svg: rail.svg, stage: rail.stage }));
@@ -159,16 +159,16 @@ try {
   assert(rail.scrollWidth <= rail.innerWidth + 1, "horizontal overflow after collapse: " + JSON.stringify({ scrollWidth: rail.scrollWidth, innerWidth: rail.innerWidth }));
   await page.screenshot({ path: `${OUT_DIR}/sidebar-collapsed-1440.png` });
 
-  /* --- reload keeps the rail collapsed ------------------------------------ */
+  /* --- reload keeps the menu hidden --------------------------------------- */
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 20000 });
   await page.waitForTimeout(900);
   s = await snapshot(page);
   assert(s.datasetSidebar === "collapsed", "reload lost the collapsed state: " + s.datasetSidebar);
   assert(s.stored === "1", "reload lost localStorage value: " + s.stored);
-  assert(s.sidebar.w >= 60 && s.sidebar.w <= 76, "rail width after reload unexpected: " + s.sidebar.w);
-  assert(s.toggle.text === "»", "reload lost the » icon: " + s.toggle.text);
-  assert(s.firstButton.labelDisplay === "none" && s.firstButton.iconRect.w >= 12, "rail labels/icons after reload unexpected: " + JSON.stringify(s.firstButton));
+  assert(s.sidebar.w <= 2, "menu width after reload unexpected: " + s.sidebar.w);
+  assert(s.toggle.text.startsWith("☰"), "reload lost the show-menu button: " + s.toggle.text);
+  assert(s.firstButton.rect.w === 0, "menu items visible after reload: " + JSON.stringify(s.firstButton));
   assert(s.stage.w > expanded.stage.w + 100 && s.mapState && Math.abs(s.mapState.width - s.stage.w) <= 2, "map did not stay widened after reload: " + JSON.stringify({ stage: s.stage, state: s.mapState }));
   await page.screenshot({ path: `${OUT_DIR}/sidebar-collapsed-reloaded-1440.png` });
 
@@ -179,36 +179,36 @@ try {
   s = await snapshot(page);
   assert(s.stored === "0", "expanded state was not saved: " + s.stored);
   assert(s.sidebar.w >= 230 && s.sidebar.w <= 268, "sidebar did not restore its width: " + s.sidebar.w);
-  assert(s.firstButton.labelDisplay !== "none" && s.toggle.text === "«" && s.toggle.ariaExpanded === "true", "expanded controls not restored: " + JSON.stringify(s.toggle));
+  assert(s.firstButton.labelDisplay !== "none" && s.toggle.text.startsWith("«") && s.toggle.ariaExpanded === "true", "expanded controls not restored: " + JSON.stringify(s.toggle));
   assert(s.navSubVisible && s.sidefootVisible, "nav sub / footer not restored on expand");
   assert(Math.abs(s.stage.w - expanded.stage.w) <= 3, "map stage width did not return to expanded size: " + JSON.stringify({ before: expanded.stage.w, after: s.stage.w }));
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.querySelectorAll("#global-intelligence-root .ngi-map-point").length > 0, null, { timeout: 20000 });
   await page.waitForTimeout(700);
   s = await snapshot(page);
-  assert(s.datasetSidebar === "expanded" && s.sidebar.w >= 230 && s.toggle.text === "«", "reload did not keep the sidebar expanded: " + JSON.stringify({ ds: s.datasetSidebar, w: s.sidebar.w, toggle: s.toggle }));
+  assert(s.datasetSidebar === "expanded" && s.sidebar.w >= 230 && s.toggle.text.startsWith("«"), "reload did not keep the sidebar expanded: " + JSON.stringify({ ds: s.datasetSidebar, w: s.sidebar.w, toggle: s.toggle }));
   assert(s.scrollWidth <= s.innerWidth + 1, "horizontal overflow after expand: " + JSON.stringify({ scrollWidth: s.scrollWidth, innerWidth: s.innerWidth }));
 
   /* --- layout switch: creator hides toggle, returning restores collapse --- */
-  await page.selectOption("#header-layout", "creator");
+  await page.evaluate(v => { const s = document.getElementById("header-layout"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, "creator");
   await page.waitForFunction(() => document.documentElement.dataset.layout === "creator");
   await page.waitForTimeout(500);
   s = await snapshot(page);
   assert(s.toggle.visible === false, "creator top-nav layout should hide the sidebar toggle");
   assert(s.firstButton.labelDisplay !== "none", "creator layout lost its text labels");
-  await page.selectOption("#header-layout", "intelligence");
+  await page.evaluate(v => { const s = document.getElementById("header-layout"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, "intelligence");
   await page.waitForFunction(() => document.documentElement.dataset.layout === "intelligence");
   await page.waitForTimeout(500);
   await page.locator("[data-sidebar-toggle]").click();
   await page.waitForFunction(() => document.documentElement.dataset.sidebar === "collapsed");
-  await page.selectOption("#header-layout", "global");
+  await page.evaluate(v => { const s = document.getElementById("header-layout"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, "global");
   await page.waitForFunction(() => document.documentElement.dataset.layout === "global");
   await page.waitForTimeout(600);
   s = await snapshot(page);
-  assert(s.datasetSidebar === "collapsed" && s.sidebar.w >= 60 && s.sidebar.w <= 76, "global layout did not honor collapsed rail: " + JSON.stringify({ w: s.sidebar.w }));
-  assert(s.toggle.visible && s.toggle.text === "»", "global layout lost the rail toggle: " + JSON.stringify(s.toggle));
+  assert(s.datasetSidebar === "collapsed" && s.sidebar.w <= 2, "global layout did not hide the menu: " + JSON.stringify({ w: s.sidebar.w }));
+  assert(s.toggle.visible && s.toggle.text.startsWith("☰"), "global layout lost the show-menu button: " + JSON.stringify(s.toggle));
   await page.screenshot({ path: `${OUT_DIR}/sidebar-collapsed-global-layout-1440.png` });
-  await page.selectOption("#header-layout", "intelligence");
+  await page.evaluate(v => { const s = document.getElementById("header-layout"); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, "intelligence");
   await page.waitForTimeout(400);
   await page.locator("[data-sidebar-toggle]").click();
   await page.waitForFunction(() => document.documentElement.dataset.sidebar === "expanded");
@@ -235,7 +235,7 @@ try {
 
   process.stdout.write(JSON.stringify({
     result: "passed",
-    checks: ["sidebar-expanded-252", "collapse-to-68px-rail", "icons-visible-labels-hidden", "hover-tooltips-kept", "localstorage-persist-collapsed", "reload-collapsed", "expand-restores-252", "reload-expanded", "main-and-map-resize", "canvas-svg-match", "creator-layout-hides-toggle", "global-layout-rail", "mobile-no-overflow"],
+    checks: ["sidebar-expanded-252", "hide-whole-menu", "show-menu-button-visible", "labelled-toggle", "localstorage-persist-collapsed", "reload-collapsed", "expand-restores-252", "reload-expanded", "main-and-map-resize", "canvas-svg-match", "creator-layout-hides-toggle", "global-layout-hide", "mobile-no-overflow"],
     widths: { expandedSidebar: expanded.sidebar.w, railSidebar: rail.sidebar.w, expandedStage: expanded.stage.w, railStage: rail.stage.w }
   }));
 } finally {
