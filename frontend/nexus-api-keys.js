@@ -20,6 +20,7 @@
   }
   function isAdmin() { var r = ctx().role; return r === "owner" || r === "admin"; }
   function say(msg, err) { if (bridge && typeof bridge.say === "function") bridge.say(msg, err); }
+  function errorText(e) { return e && e.message ? " (" + e.message + ")" : ""; }
   function base() { return "/api/hosted/workspaces/" + encodeURIComponent(ctx().ws) + "/api-keys"; }
   function when(v) {
     if (!v) return "사용 기록 없음";
@@ -81,7 +82,7 @@
         once.innerHTML = '<p><b>지금 복사해 두세요.</b> 이 창을 벗어나면 다시 볼 수 없습니다.</p><div class="ak-key"><code data-ak-key>' + esc(res.key) + '</code><button class="btn" type="button" data-ak-copy>복사</button><button class="btn" type="button" data-ak-hide>닫기</button></div>';
         say("API 키를 만들었습니다. 지금 복사해 두세요.");
         return load(el);
-      }).catch(function () { say("API 키를 만들지 못했습니다.", true); });
+      }).catch(function (e) { say("API 키를 만들지 못했습니다." + errorText(e), true); });
     });
     el.addEventListener("click", function (ev) {
       var t = ev.target;
@@ -96,7 +97,7 @@
         t.disabled = true;
         bridge.api(base() + "/" + encodeURIComponent(t.dataset.akRevoke) + "/revoke", { method: "POST", body: "{}" })
           .then(function () { say("키를 폐기했습니다."); return load(el); })
-          .catch(function () { t.disabled = false; say("키를 폐기하지 못했습니다.", true); });
+          .catch(function (e) { t.disabled = false; say("키를 폐기하지 못했습니다." + errorText(e), true); });
       }
     });
   }

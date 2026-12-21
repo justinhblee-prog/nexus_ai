@@ -39,6 +39,20 @@ class SupabaseRestClientTests(unittest.TestCase):
         self.assertEqual(http.call_args.kwargs["params"]["workspace_id"], "eq.wsp_1")
         self.assertEqual(http.call_args.kwargs["headers"]["Prefer"], "return=representation")
 
+    def test_mutation_can_skip_representation_for_column_restricted_tables(self):
+        http = Mock()
+        response = Mock(status_code=201)
+        response.json.side_effect = ValueError
+        http.return_value = response
+        client = SupabaseRestClient("verified.user.jwt", env=ENV, http_request=http)
+        result = client.insert("workspace_api_keys", {"name": "key"}, prefer="return=minimal")
+        self.assertIsNone(result)
+        self.assertEqual(http.call_args.kwargs["headers"]["Prefer"], "return=minimal")
+        response.status_code = 204
+        result = client.update("workspace_api_keys", {"id": "eq.x"}, {"revoked_at": "now"}, prefer="return=minimal")
+        self.assertIsNone(result)
+        self.assertNotIn("select", http.call_args.kwargs["params"] or {})
+
     def test_unsupported_tables_and_missing_user_tokens_fail_closed(self):
         with self.assertRaises(ValueError):
             SupabaseRestClient("", env=ENV)

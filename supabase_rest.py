@@ -94,7 +94,7 @@ class SupabaseRestClient:
         self.access_token = access_token.strip()
         self.http_request = http_request or requests.request
 
-    def _request(self, method: str, table: str, params=None, payload=None):
+    def _request(self, method: str, table: str, params=None, payload=None, prefer: str | None = None):
         if table not in _ALLOWED_TABLES:
             raise ValueError("Unsupported Supabase table")
         url = f"{self.base_url}/rest/v1/{quote(table, safe='')}"
@@ -105,7 +105,9 @@ class SupabaseRestClient:
         }
         if payload is not None:
             headers["Content-Type"] = "application/json"
-            headers["Prefer"] = "return=representation"
+            headers["Prefer"] = prefer or "return=representation"
+        elif prefer:
+            headers["Prefer"] = prefer
         try:
             response = self.http_request(
                 method,
@@ -183,17 +185,17 @@ class SupabaseRestClient:
             raise SupabaseRestError(502, "Supabase did not return an exact row count")
         return int(match.group(1))
 
-    def insert(self, table: str, payload: dict, params: dict | None = None):
-        return self._request("POST", table, params=params, payload=payload)
+    def insert(self, table: str, payload: dict, params: dict | None = None, prefer: str | None = None):
+        return self._request("POST", table, params=params, payload=payload, prefer=prefer)
 
     def delete(self, table: str, params: dict):
         return self._request("DELETE", table, params=params)
 
-    def update(self, table: str, params: dict, payload: dict, select_params: str | None = None):
+    def update(self, table: str, params: dict, payload: dict, select_params: str | None = None, prefer: str | None = None):
         query = dict(params or {})
         if select_params:
             query["select"] = select_params
-        return self._request("PATCH", table, params=query or None, payload=payload)
+        return self._request("PATCH", table, params=query or None, payload=payload, prefer=prefer)
 
 
     def rpc(self, name: str, payload: dict):

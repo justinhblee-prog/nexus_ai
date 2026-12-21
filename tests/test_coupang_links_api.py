@@ -220,8 +220,12 @@ class HostedCoupangLinkTests(unittest.TestCase):
     def test_admin_issues_hashed_key_once_and_can_revoke(self):
         import hashlib
         client = Mock()
-        client.select.return_value = [{"role": "admin"}]
-        client.insert.return_value = [{"id": REQ_ID, "name": "쿠팡 봇", "key_prefix": "nxk_abcdefgh", "scopes": ["coupang"]}]
+        key_row = {"id": REQ_ID, "name": "쿠팡 봇", "key_prefix": "nxk_abcdefgh", "scopes": ["coupang"]}
+        client.select.side_effect = [
+            [{"role": "admin"}], [key_row],
+            [{"role": "admin"}], [{**key_row, "revoked_at": "2026-12-21T00:00:00+00:00"}],
+        ]
+        client.insert.return_value = None
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             result = self.api.hosted_workspace_api_key_create(WORKSPACE_ID, self.api.WorkspaceApiKeyReq(name=" 쿠팡  봇 "), _request("/api/hosted/x"))
         key = result["key"]
@@ -231,12 +235,21 @@ class HostedCoupangLinkTests(unittest.TestCase):
         self.assertNotIn(key, str(stored.values()))
         self.assertEqual(stored["key_prefix"], key[:12])
         self.assertEqual(stored["name"], "쿠팡 봇")
-        self.assertNotIn("key_hash", client.insert.call_args.kwargs["params"]["select"])
+        # Column-restricted table: write with return=minimal and read the safe columns back.
+        self.assertEqual(client.insert.call_args.kwargs["prefer"], "return=minimal")
+        self.assertIsNone(client.insert.call_args.kwargs.get("params"))
+        read_back = client.select.call_args_list[1]
+        self.assertEqual(read_back.args[0], "workspace_api_keys")
+        self.assertNotIn("key_hash", read_back.args[1]["select"])
+        self.assertEqual(read_back.args[1]["key_prefix"], f"eq.{key[:12]}")
         self.assertNotIn("key_hash", result["item"])
-        client.update.return_value = [{"id": REQ_ID, "revoked_at": "2026-12-21T00:00:00+00:00"}]
         with patch.object(self.api, "_hosted_rest_client", return_value=client):
             revoked = self.api.hosted_workspace_api_key_revoke(WORKSPACE_ID, REQ_ID, _request("/api/hosted/x"))
         self.assertTrue(revoked["item"]["revoked_at"])
+        self.assertEqual(client.update.call_args.kwargs["prefer"], "return=minimal")
+        revoke_read = client.select.call_args_list[3]
+        self.assertEqual(revoke_read.args[1]["id"], f"eq.{REQ_ID}")
+        self.assertNotIn("key_hash", revoke_read.args[1]["select"])
         editor = Mock()
         editor.select.return_value = [{"role": "editor"}]
         with patch.object(self.api, "_hosted_rest_client", return_value=editor):

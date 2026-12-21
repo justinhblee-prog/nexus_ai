@@ -27,4 +27,8 @@ assert.equal(calls, 0);
 // The plain key is never written to storage by the module.
 assert.ok(!/localStorage|sessionStorage/.test(src));
 assert.ok(/X-Api-Key/.test(src));
+// Failures surface the server's detail instead of hiding it behind a generic toast.
+assert.ok(/function errorText\(e\)/.test(src));
+assert.ok(/say\("API 키를 만들지 못했습니다\." \+ errorText\(e\), true\)/.test(src));
+assert.ok(/say\("키를 폐기하지 못했습니다\." \+ errorText\(e\), true\)/.test(src));
 console.log("api keys ui tests passed");

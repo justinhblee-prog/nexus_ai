@@ -8904,16 +8904,28 @@ def hosted_workspace_api_key_create(workspace_id: str, req: WorkspaceApiKeyReq, 
         _require_workspace_api_key_admin(client, workspace_id, user_id)
         key = "nxk_" + secrets.token_urlsafe(32)
         key_hash = hashlib.sha256(key.encode("utf-8")).hexdigest()
-        rows = client.insert("workspace_api_keys", {
+        key_prefix = key[:12]
+        # workspace_api_keys grants the authenticated role SELECT only on the safe
+        # columns (key_hash is insert-only), so PostgREST's return=representation
+        # (INSERT ... RETURNING *) is rejected with 42501. Write without a
+        # representation and read the safe columns back explicitly.
+        client.insert("workspace_api_keys", {
             "workspace_id": workspace_id,
             "name": name,
-            "key_prefix": key[:12],
+            "key_prefix": key_prefix,
             "key_hash": key_hash,
             "scopes": ["coupang"],
             "created_by": user_id,
-        }, params={"select": WORKSPACE_API_KEY_COLUMNS}) or []
+        }, prefer="return=minimal")
+        rows = client.select("workspace_api_keys", {
+            "select": WORKSPACE_API_KEY_COLUMNS,
+            "workspace_id": f"eq.{workspace_id}",
+            "key_prefix": f"eq.{key_prefix}",
+            "order": "created_at.desc",
+            "limit": "1",
+        }) or []
         if not rows:
-            raise HTTPException(status_code=403, detail="Workspace API key write was denied")
+            raise HTTPException(status_code=502, detail="Workspace API key was created but could not be read back")
         item = rows[0] if isinstance(rows[0], dict) else {}
         item.pop("key_hash", None)
         return {"item": item, "key": key}
@@ -8932,12 +8944,18 @@ def hosted_workspace_api_key_revoke(workspace_id: str, key_id: str, request: Req
     client = _hosted_rest_client(request)
     try:
         _require_workspace_api_key_admin(client, workspace_id, user_id)
-        rows = client.update(
+        client.update(
             "workspace_api_keys",
             {"workspace_id": f"eq.{workspace_id}", "id": f"eq.{key_id}"},
             {"revoked_at": _utc_now_iso()},
-            select_params=WORKSPACE_API_KEY_COLUMNS,
-        ) or []
+            prefer="return=minimal",
+        )
+        rows = client.select("workspace_api_keys", {
+            "select": WORKSPACE_API_KEY_COLUMNS,
+            "workspace_id": f"eq.{workspace_id}",
+            "id": f"eq.{key_id}",
+            "limit": "1",
+        }) or []
         if not rows:
             raise HTTPException(status_code=404, detail="API key was not found")
         item = rows[0] if isinstance(rows[0], dict) else {}
