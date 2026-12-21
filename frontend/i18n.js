@@ -2146,4 +2146,8 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["플랫폼별 신호 분포"] = "Signal distribution by platform"; dictionaries.ja["플랫폼별 신호 분포"] = "プラットフォーム別のシグナル分布";
   dictionaries.en["현재 표시"] = "Displayed now"; dictionaries.ja["현재 표시"] = "現在表示中";
   dictionaries.en["확인 중"] = "Checking"; dictionaries.ja["확인 중"] = "確認中";
+  dictionaries.en["지도 보기"] = "Map view"; dictionaries.ja["지도 보기"] = "地図ビュー";
+  dictionaries.en["전체 목록"] = "Full list"; dictionaries.ja["전체 목록"] = "全リスト";
+  dictionaries.en["작업·활동"] = "Jobs & activity"; dictionaries.ja["작업·활동"] = "作業・活動";
+  dictionaries.en["01 발견 보기 전환"] = "Switch discovery view"; dictionaries.ja["01 발견 보기 전환"] = "01 発見ビューの切替";
 })();

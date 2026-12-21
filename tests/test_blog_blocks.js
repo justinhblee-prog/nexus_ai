@@ -117,4 +117,64 @@ assert.ok(bb.textLength(compare) > 200);
   assert.equal(cta.slot, "1");
   assert.equal(cta.keyword, "무선 청소기");
 }
+
+// 2026-12-21 regression: after “네이버 발행 큐로 보내기” the board merges the queued
+// draft as item.blogId ("t:<uuid>:naver_blog"). The editor must keep reading the same
+// topic document (local key + server doc path) instead of loading a blank seed.
+{
+  const store = new Map();
+  const calls = [];
+  const serverDoc = { doc_key: "t:abc", template: "compare", updated_at: "2099-01-01T00:00:00Z", blocks: [{ type: "intro", text: "작성한 본문 유지" }] };
+  const bridge = {
+    state: () => ({ active: { workspace_id: "wsp_1", member_role: "editor" } }),
+    api: (path) => {
+      calls.push(path);
+      if (path.includes("/coupang-link-requests")) return Promise.resolve({ items: [] });
+      return Promise.resolve({ doc: serverDoc });
+    },
+    say: () => {}
+  };
+  const ns = { console, document: { addEventListener() {} }, Element: class {}, setTimeout, clearTimeout,
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) } };
+  ns.window = ns;
+  vm.createContext(ns);
+  vm.runInContext(readFileSync(fileURLToPath(new URL("../frontend/nexus-blog-blocks.js", import.meta.url)), "utf8"), ns);
+  const editor = ns.NexusBlogBlocks;
+  const host = () => ({ isConnected: true, innerHTML: "", querySelector: () => null, contains: () => true });
+  const first = host();
+  editor.mount(first, { id: "t:abc", no: 15, title: "AI안경" }, bridge);
+  await new Promise((r) => setTimeout(r, 0));
+  const merged = host();
+  editor.mount(merged, { id: "t:abc", blogId: "t:abc:naver_blog", no: 15, title: "AI안경" }, bridge);
+  await new Promise((r) => setTimeout(r, 0));
+  const docCalls = calls.filter((p) => p.includes("/blog-editor/docs/"));
+  assert.ok(docCalls.length >= 1);
+  for (const path of docCalls) assert.equal(path, "/api/hosted/workspaces/wsp_1/blog-editor/docs/t%3Aabc", "blogId suffix must not change the server doc path");
+  assert.equal(calls.filter((p) => p.includes(":naver_blog")).length, 0);
+  // the Coupang link queue also uses the canonical draft id after the merge
+  assert.ok(calls.some((p) => p.includes("coupang-link-requests?draft_id=t%3Aabc")));
+  assert.match(merged.innerHTML, /작성한 본문 유지/);
+  assert.ok(store.has("nexus-blog-blocks:t:abc"));
+  assert.equal(store.has("nexus-blog-blocks:t:abc:naver_blog"), false);
+}
+
+// A document saved under the old blogId/id key is migrated to the canonical topic key.
+{
+  const store = new Map([["nexus-blog-blocks:t:legacy:naver_blog", JSON.stringify({ template: "compare", blocks: [{ type: "intro", text: "이전 키 본문" }], saved_at: "2026-12-21T00:00:00Z" })]]);
+  const bridge = {
+    state: () => ({ active: { workspace_id: "wsp_1", member_role: "editor" } }),
+    api: (path) => Promise.resolve(path.includes("/coupang-link-requests") ? { items: [] } : { doc: null }),
+    say: () => {}
+  };
+  const ns = { console, document: { addEventListener() {} }, Element: class {}, setTimeout, clearTimeout,
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) } };
+  ns.window = ns;
+  vm.createContext(ns);
+  vm.runInContext(readFileSync(fileURLToPath(new URL("../frontend/nexus-blog-blocks.js", import.meta.url)), "utf8"), ns);
+  const host = { isConnected: true, innerHTML: "", querySelector: () => null, contains: () => true };
+  ns.NexusBlogBlocks.mount(host, { id: "b:t:legacy:naver_blog", blogId: "t:legacy:naver_blog", no: 3, title: "이전 키 글" }, bridge);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.match(host.innerHTML, /이전 키 본문/);
+  assert.match(store.get("nexus-blog-blocks:t:legacy"), /이전 키 본문/);
+}
 console.log("blog blocks tests passed");

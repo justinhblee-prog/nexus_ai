@@ -70,7 +70,9 @@
     var heading = document.getElementById('heading');
     if (heading) heading.textContent = t[1];
     var eyebrow = document.querySelector('.top .eyebrow');
-    if (eyebrow) eyebrow.textContent = (t[0] === '관리' ? '관리' : 'STEP ' + t[0] + ' / 05') + ' · ' + t[2];
+    /* 2026-12-21 first-screen tidy: the sidebar already carries the step number,
+       so the eyebrow only names the current screen instead of repeating STEP n / 05. */
+    if (eyebrow) eyebrow.textContent = t[2];
   }
 
   function activeView() {
