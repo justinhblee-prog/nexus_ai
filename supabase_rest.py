@@ -72,6 +72,7 @@ _ALLOWED_TABLES = {
     "public_trend_market_relationships",
     "naver_blog_drafts",
     "publish_reports",
+    "blog_editor_docs",
 }
 
 
