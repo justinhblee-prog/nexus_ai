@@ -488,3 +488,85 @@ html:root[data-layout="global"][data-nexus-theme] .sidebar .brand::before{conten
 .ngi-collected-row .nx-tr-line,.ngi-trending-item .nx-tr-line{font-size:11px}
 /* Discovery sub-tabs: the selected tab must read as selected in every theme. */
 /* Full list (전체 목록): checkbox per row + batch hand-off, same as Top10. */
+
+/* --- 12. readable text pass (2026-12-21, real-pixel audit) ---------------
+   Clean Light still had navy panels from the dark layout layer (blog package
+   head, studio voice/dubbing aside, media bin, publishing heads) with navy
+   text on them. They become light inset panels; the video stage and NLE
+   timeline stay dark on purpose (editor surface). */
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor > aside,
+:root[data-layout][data-nexus-theme="clean-light"] #studio-dubbing-panel,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-note,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-workspace-card .toolbar,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-media-bin,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-cue-table-wrap,
+:root[data-layout][data-nexus-theme="clean-light"] #studio-timeline-visual,
+:root[data-layout][data-nexus-theme="clean-light"] .nx-chip.amber{background:var(--inset)!important;background-image:none!important;border-color:var(--line)!important;color:var(--text)!important;box-shadow:none!important}
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head::before,
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head::after{display:none!important}
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head h2,
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head h3,
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head h4,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor > aside label,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor > aside h3,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor > aside h4,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor > aside strong{color:var(--text)!important;-webkit-text-fill-color:currentColor!important}
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head .view-kicker{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .card .view-head p,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor > aside p,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-editor > aside small,
+:root[data-layout][data-nexus-theme="clean-light"] .studio-audio-status{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-topic-chip{opacity:.9}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-topic-chip .ngi-topic-rank{background:#0a1640!important;color:#ffffff!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-kpi-back,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-back{background:var(--panel)!important;border-color:var(--line)!important;color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-kpi-back *,
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-back *{color:inherit!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-kpi-top-go{color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-state{background:var(--inset)!important;border-color:var(--line)!important;color:var(--muted)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-state.is-observed{background:color-mix(in srgb,var(--green) 12%,var(--panel))!important;color:var(--green)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-globe{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-filter-reset{background:var(--panel)!important;color:var(--accent)!important;border-color:var(--line)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-map-frame .ngi-filter-reset{background:rgba(255,255,255,.08)!important;color:#dbeafe!important;border-color:#93c5fd66!important}
+:root[data-layout][data-nexus-theme] .flow-bridge .flow-step-arrow{opacity:1}
+/* Deep Blue accent (#4d8dff) is too light for white 12px text: dark label. */
+:root[data-layout][data-nexus-theme="deep-blue"] .ngi-subtab.is-active,
+:root[data-layout][data-nexus-theme="deep-blue"] .ngi-subtab.is-active b,
+:root[data-layout][data-nexus-theme="deep-blue"] .nle-ratio.is-active,
+:root[data-layout][data-nexus-theme="deep-blue"] .btn.primary,
+:root[data-layout][data-nexus-theme="deep-blue"] .btn.primary *{color:#0b1220!important;-webkit-text-fill-color:currentColor!important}
+:root[data-layout][data-nexus-theme] .studio-stage-overline{color:#dbe7f7!important}
+
+/* --- 13. menu + theme picker (2026-12-21) --------------------------------- */
+/* Menu hover: the navy hover (#0e1c2e) from the dark layout layer turned black
+   in Clean Light. Hover is now an accent tint of the theme's own panel. */
+:root[data-layout][data-nexus-theme] .nav button:not(.is-group-active):not(.active):hover,
+:root[data-layout][data-nexus-theme] .nav button:not(.is-group-active):not(.active):focus-visible,
+:root[data-layout][data-nexus-theme] .nav-sub .nav-sub-item:not(.is-active):hover{background:color-mix(in srgb,var(--accent) 10%,var(--panel))!important;border-color:color-mix(in srgb,var(--accent) 32%,var(--line))!important;color:var(--text)!important}
+:root[data-layout][data-nexus-theme] .nav button:hover .nav-label,
+:root[data-layout][data-nexus-theme] .nav button:hover .nx-icon,
+:root[data-layout][data-nexus-theme] .nav-sub .nav-sub-item:hover .nx-icon{color:var(--text)!important}
+
+/* Collapsed sidebar: icons only, centred. The workflow label, step numbers and
+   sub-menu stayed visible and were squeezed into a 49 px column. */
+@media (min-width:981px){
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-flow-label,
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-sub,
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-step,
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-label,
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-group-label,
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .sidefoot{display:none!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav button{display:flex!important;justify-content:center!important;align-items:center!important;padding:0!important;min-height:42px!important;grid-template-columns:none!important;gap:0!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-icon{position:static!important;margin:0!important;width:20px!important;height:20px!important;display:inline-grid!important;place-items:center!important}
+}
+
+/* Theme picker: a 13 px dot did not show what a theme looks like. Each button
+   now carries a mini screen: page colour, a panel bar, text line, accent. */
+:root[data-layout] .theme-choice i{width:34px!important;height:22px!important;border-radius:6px!important;border:1px solid #94a3b866!important;flex:0 0 auto}
+:root[data-layout] .theme-choice[data-theme-choice="modern-dark"] i{background:linear-gradient(#34d399,#34d399) 5px 14px/14px 4px no-repeat,linear-gradient(#9aa6b4,#9aa6b4) 5px 9px/20px 2px no-repeat,linear-gradient(#1f232b,#1f232b) 3px 3px/26px 15px no-repeat,#121417!important}
+:root[data-layout] .theme-choice[data-theme-choice="clean-light"] i{background:linear-gradient(#1e40af,#1e40af) 5px 14px/14px 4px no-repeat,linear-gradient(#475569,#475569) 5px 9px/20px 2px no-repeat,linear-gradient(#ffffff,#ffffff) 3px 3px/26px 15px no-repeat,#e2e8f0!important}
+:root[data-layout] .theme-choice[data-theme-choice="warm-amber"] i{background:linear-gradient(#f0b23f,#f0b23f) 5px 14px/14px 4px no-repeat,linear-gradient(#b6a894,#b6a894) 5px 9px/20px 2px no-repeat,linear-gradient(#2c2926,#2c2926) 3px 3px/26px 15px no-repeat,#1b1917!important}
+:root[data-layout] .theme-choice[data-theme-choice="deep-blue"] i{background:linear-gradient(#4d8dff,#4d8dff) 5px 14px/14px 4px no-repeat,linear-gradient(#a3b1c6,#a3b1c6) 5px 9px/20px 2px no-repeat,linear-gradient(#111a2e,#111a2e) 3px 3px/26px 15px no-repeat,#050811!important}
+:root[data-layout] .theme-choice span{display:inline!important}
+:root[data-layout] .theme-choice[aria-pressed="true"] i{outline:2px solid var(--accent);outline-offset:1px}

@@ -3453,7 +3453,9 @@ body.ngi-map-expanded{overflow:hidden}
 :root[data-layout][data-nexus-theme="modern-dark"] #global-intelligence-root .ngi-subtabs .ngi-subtab.is-active,
 :root[data-layout][data-nexus-theme="modern-dark"] #global-intelligence-root .ngi-subtabs .ngi-subtab.is-active b,
 :root[data-layout][data-nexus-theme="warm-amber"] #global-intelligence-root .ngi-subtabs .ngi-subtab.is-active,
-:root[data-layout][data-nexus-theme="warm-amber"] #global-intelligence-root .ngi-subtabs .ngi-subtab.is-active b{color:#0b1220!important}
+:root[data-layout][data-nexus-theme="warm-amber"] #global-intelligence-root .ngi-subtabs .ngi-subtab.is-active b,
+:root[data-layout][data-nexus-theme="deep-blue"] #global-intelligence-root .ngi-subtabs .ngi-subtab.is-active,
+:root[data-layout][data-nexus-theme="deep-blue"] #global-intelligence-root .ngi-subtabs .ngi-subtab.is-active b{color:#0b1220!important}
 :root[data-layout][data-nexus-theme] #global-intelligence-root .ngi-map-frame .ngi-filter-reset{color:#dbeafe!important;border-color:#93c5fd66!important}
 #global-intelligence-root .ngi-collected-row{align-items:center}
 #global-intelligence-root .ngi-collected-check{flex:0 0 auto;margin-right:2px}
