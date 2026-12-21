@@ -646,3 +646,23 @@ button:disabled,.btn:disabled{cursor:not-allowed;opacity:.58;filter:saturate(.7)
  #view-settings #social-platforms,
  #view-settings>.setting .layout-options{grid-template-columns:1fr}
 }
+
+
+/* Settings grid container: keep the existing .view visibility contract intact. */
+#view-settings.active{
+ display:grid;
+ grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+ gap:14px;
+ align-content:start;
+}
+#view-settings>.view-head{grid-column:1/-1}
+#view-settings>.card.section{grid-column:1/-1}
+@media(max-width:1080px){
+ #view-settings.active{grid-template-columns:minmax(0,1fr)}
+ #view-settings>.view-head,
+ #view-settings>.card.section,
+ #view-settings>#ai-studio-settings,
+ #view-settings>.setting,
+ #view-settings>.toolbar.section,
+ #view-settings>.muted{grid-column:1}
+}
