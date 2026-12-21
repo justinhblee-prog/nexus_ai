@@ -32,6 +32,9 @@ def test_i18n_maps_stale_locale_text_back_to_korean():
 def test_translate_and_contrast_modules_are_wired():
     assert '<script src="/frontend/nexus-content-translate.js"></script>' in HTML
     assert '<script src="/frontend/nexus-contrast-guard.js"></script>' in HTML
+    guard = (ROOT / "frontend" / "nexus-contrast-guard.js").read_text(encoding="utf-8")
+    # v2: every colour is normalised (color-mix/color(srgb)) and every gradient stop counts.
+    assert "getImageData" in guard and "COLOR_RE" in guard and "overlayLayers" in guard
     assert "window.NexusContentTranslate?.init(" in HTML
     assert 'id="header-content-translate"' in HTML
     js = (ROOT / "frontend" / "nexus-content-translate.js").read_text(encoding="utf-8")
@@ -58,3 +61,21 @@ def test_pipeline_stage_labels_are_localized():
     assert 'tr("제작 파이프라인")' in gi
     html = (root / "workspace.html").read_text(encoding="utf-8")
     assert "[['Discovery','트렌드 탐색 및 주제 큐']" not in html
+
+
+def test_menu_tabs_and_theme_picker_fixes():
+    css = (ROOT / "frontend" / "nexus-design-pro.css").read_text(encoding="utf-8")
+    gi = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    shell = (ROOT / "frontend" / "nexus-shell.js").read_text(encoding="utf-8")
+    # collapsed sidebar hides the workflow label, step numbers and sub-menu
+    assert '[data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-flow-label' in css
+    assert "btn.title = text" in shell
+    # menu hover uses the theme panel, not the old navy #0e1c2e
+    assert ".nav button:not(.is-group-active):not(.active):hover" in css
+    # theme picker shows a mini screen per theme
+    assert '.theme-choice[data-theme-choice="clean-light"] i{background:linear-gradient(#1e40af' in css
+    # discovery tabs render above the map pane and tab clicks never scrollIntoView
+    assert gi.index('<nav class="ngi-subtabs"') < gi.index('<div class="ngi-command" ${ngiPaneAttrs("map")}>')
+    assert 'root.querySelector(".ngi-trending")?.scrollIntoView?.({ block: "nearest" })' not in gi
+    # clean-light: nested card heads (blog package etc.) are light panels
+    assert ':root[data-layout][data-nexus-theme="clean-light"] .card .view-head,' in css
