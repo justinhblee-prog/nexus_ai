@@ -74,10 +74,17 @@ class MultilingualVoiceTests(unittest.TestCase):
         self.assertEqual((voice, fallback), ("en-US-AndrewMultilingualNeural", "ko"))
 
     def test_explicit_voice_is_never_silently_replaced_by_gtts(self):
+        import importlib
+        import sys
         import tempfile
-        from unittest.mock import patch
+        from unittest.mock import MagicMock, patch
 
-        video_maker = __import__("video_maker")
+        # CI installs only the API dependencies, so stub the heavy render libraries.
+        stubs = {name: MagicMock() for name in ("openai", "edge_tts", "gtts", "moviepy")}
+        with patch.dict(sys.modules, stubs):
+            sys.modules.pop("video_maker", None)
+            video_maker = importlib.import_module("video_maker")
+        sys.modules.pop("video_maker", None)
         with tempfile.TemporaryDirectory() as folder, \
                 patch.object(video_maker, "_synth_edge", side_effect=OSError("blocked")), \
                 patch.object(video_maker, "gTTS") as gtts:
