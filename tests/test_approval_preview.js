@@ -235,4 +235,27 @@ if (!editorHtml.includes('value="가습기 B"')) throw new Error("product name f
 if (lib.extractLinkVariables("{{LINK_2}} x {{LINK_1}} {{LINK_2}}").join(",") !== "LINK_2,LINK_1") throw new Error("extract variables in appearance order failed");
 if (lib.AFFILIATE_PLATFORM_ORDER.join(",") !== "none,coupang,musinsa,custom") throw new Error("platform order kept failed");
 
+/* ---- 2026-12-21: block-editor {{image:img_n}} placeholders render as images, not text ---- */
+const placeholderDoc = lib.renderBlogPreview({
+  channel: "naver_blog", title: "AI안경",
+  body_lines: ["{{image:img_1}}", "AI안경 · 스마트 글래스 연출 이미지", "본문 첫 줄", "{{image:img_2}}", "마무리 문단"],
+  images: [
+    { placeholder: "img_1", url: "https://images.pexels.com/photos/1/a.jpg", alt: "AI안경 대표", caption: "연출 이미지 1" },
+    { placeholder: "img_2", url: "https://images.pexels.com/photos/2/b.jpg", alt: "AI안경 디테일", caption: "연출 이미지 2" }
+  ]
+});
+assert.doesNotMatch(placeholderDoc, /\{\{image:/, "raw image placeholder must not print as text");
+assert.equal((placeholderDoc.match(/data-ap-md-image/g) || []).length, 2, "each placeholder becomes an inline figure");
+assert.match(placeholderDoc, /data-ap-md-image><img src="https:\/\/images\.pexels\.com\/photos\/1\/a\.jpg"/);
+assert.doesNotMatch(placeholderDoc, /data-ap-blog-images/, "inline images are not duplicated at the bottom");
+const placeholderBody = placeholderDoc.slice(placeholderDoc.indexOf("data-ap-blog-body"), placeholderDoc.indexOf("data-ap-blog-tags"));
+assert.ok(placeholderBody.indexOf("photos/1/a.jpg") < placeholderBody.indexOf("본문 첫 줄"), "image 1 renders before the following paragraph");
+assert.ok(placeholderBody.indexOf("본문 첫 줄") < placeholderBody.indexOf("photos/2/b.jpg"), "image 2 renders at its own position");
+const mdPlaceholder = lib.renderBlogPreview({ channel: "naver_blog", title: "AI안경", markdown: "# AI안경\n\n{{image:img_2}}\n\n본문", images: [{ placeholder: "img_2", url: "https://img.example/b.png", alt: "B" }] });
+assert.doesNotMatch(mdPlaceholder, /\{\{image:/);
+assert.match(mdPlaceholder, /data-ap-md-image><img src="https:\/\/img\.example\/b\.png"/);
+const orphanPlaceholder = lib.renderBlogPreview({ channel: "naver_blog", title: "AI안경", body_lines: ["{{image:img_9}}", "본문"] });
+assert.doesNotMatch(orphanPlaceholder, /\{\{image:/, "unmatched placeholder is dropped instead of printed");
+assert.match(orphanPlaceholder, /<p>본문<\/p>/);
+
 console.log("NEXUS_APPROVAL_PREVIEW: all checks passed");

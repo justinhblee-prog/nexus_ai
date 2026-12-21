@@ -82,7 +82,10 @@
         if (!res.ok && res.status !== 401 && res.status !== 404) {
           window.setTimeout(function () {
             var n = notice();
-            if (n && n.textContent === before) say("요청이 실패했습니다 (" + res.status + "). 잠시 후 다시 시도하세요.", true);
+            /* 2026-12-21: only a failed request that followed a user click is
+               reported here. Background sync calls that race a token refresh
+               must not pop a toast the screen itself did not ask for. */
+            if (n && n.textContent === before && Date.now() - lastClick.at < 4000) say("요청이 실패했습니다 (" + res.status + "). 잠시 후 다시 시도하세요.", true);
           }, 500);
         }
         return res;

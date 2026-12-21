@@ -324,7 +324,7 @@
     return html.join('\n');
   }
 
-  function renderBodyLines(bodyLines) {
+  function renderBodyLines(bodyLines, renderPlaceholder) {
     var lines = Array.isArray(bodyLines) ? bodyLines : [];
     var html = [];
     var list = [];
@@ -333,9 +333,20 @@
       html.push('<ul class="ap-md-list">' + list.map(function (item) { return '<li>' + renderInline(item) + '</li>'; }).join('') + '</ul>');
       list = [];
     }
+    var placeholderOnly = /^\{\{\s*image:([A-Za-z0-9_]+)\s*\}\}$/i;
     lines.forEach(function (raw) {
       var line = String(raw == null ? '' : raw).trim();
       if (!line) { flushList(); return; }
+      /* 2026-12-21: a block-editor image placeholder is rendered at its own
+         position (or dropped when no image matches) instead of printing the
+         raw {{image:img_n}} token as a paragraph. */
+      var placeholder = placeholderOnly.exec(line);
+      if (placeholder) {
+        flushList();
+        var figure = typeof renderPlaceholder === 'function' ? renderPlaceholder(placeholder[1]) : '';
+        if (figure) html.push(figure);
+        return;
+      }
       var heading = /^(#{1,4})\s+(.*)$/.exec(line);
       if (heading) {
         flushList();
@@ -348,6 +359,11 @@
         return;
       }
       flushList();
+      if (/\{\{\s*image:/i.test(line)) {
+        var cleaned = line.replace(/\{\{\s*image:[A-Za-z0-9_]+\s*\}\}/ig, '').trim();
+        if (cleaned) html.push('<p>' + renderInline(cleaned) + '</p>');
+        return;
+      }
       html.push('<p>' + renderInline(line) + '</p>');
     });
     flushList();
@@ -614,7 +630,7 @@
       if (!image) return;
       var src = safeUrl(typeof image === 'string' ? image : image.url || image.src);
       if (!src) return;
-      out.push({ url: src, alt: clean(image.alt || image.caption || ''), caption: clean(image.caption || image.alt || '') });
+      out.push({ url: src, alt: clean(image.alt || image.caption || ''), caption: clean(image.caption || image.alt || ''), placeholder: clean(image.placeholder || '') });
     });
     return out;
   }
@@ -624,10 +640,33 @@
     var channel = channelLabel(data.channel);
     var status = draftStatusLabel(data.status || 'pending');
     var title = clean(data.title) || '제목 없음';
-    var markdown = String(data.markdown || '');
+    var rawMarkdown = String(data.markdown || '');
     var bodyLines = Array.isArray(data.body_lines) ? data.body_lines : [];
-    var bodyHtml = markdown.trim() ? renderMarkdown(markdown) : renderBodyLines(bodyLines);
     var images = normalizeImages(data.images);
+    var usedImages = [];
+    function imageForPlaceholder(placeholder) {
+      var token = clean(placeholder).toLowerCase();
+      var match = /^img_(\d+)$/.exec(token);
+      var found = null;
+      images.some(function (image) { if (clean(image.placeholder).toLowerCase() === token) { found = image; return true; } return false; });
+      if (!found && match) found = images[Number(match[1]) - 1] || null;
+      return found;
+    }
+    function placeholderFigure(image) {
+      if (!image || usedImages.indexOf(image) >= 0) return '';
+      usedImages.push(image);
+      return '<figure class="ap-md-figure" data-ap-md-image><img src="' + esc(image.url) + '" alt="' + esc(image.alt) + '" loading="lazy">' +
+        (image.caption ? '<figcaption>' + esc(image.caption) + '</figcaption>' : '') + '</figure>';
+    }
+    function placeholderImageMarkup(placeholder) {
+      var image = imageForPlaceholder(placeholder);
+      if (!image) return '';
+      if (usedImages.indexOf(image) < 0) usedImages.push(image);
+      return '\n\n![' + clean(image.alt || image.caption || placeholder).replace(/[\[\]]/g, '') + '](' + image.url + ')\n\n';
+    }
+    var markdown = rawMarkdown.replace(/\{\{\s*image:([A-Za-z0-9_]+)\s*\}\}/ig, function (_match, placeholder) { return placeholderImageMarkup(placeholder); }).replace(/\n{3,}/g, '\n\n');
+    var bodyHtml = markdown.trim() ? renderMarkdown(markdown) : renderBodyLines(bodyLines, function (placeholder) { return placeholderFigure(imageForPlaceholder(placeholder)); });
+    var remainingImages = images.filter(function (image) { return usedImages.indexOf(image) < 0; });
     var tags = (Array.isArray(data.tags) ? data.tags : []).map(normalizeTag).filter(Boolean);
     var affiliate = normalizeAffiliate(data.affiliate, markdown, bodyLines);
     var ctas = resolveBlogCtas(data, markdown, bodyLines);
@@ -655,14 +694,14 @@
       html.push('    <p class="ap-affiliate-disclosure" data-ap-affiliate-disclosure data-placement="top">' + esc(affiliate.disclosure) + '</p>');
     }
     html.push('    <div class="ap-blog-body" data-ap-blog-body>' + bodyHtml + '</div>');
-    if (images.length) {
+    if (remainingImages.length) {
       html.push('    <div class="ap-blog-images" data-ap-blog-images>');
-      images.forEach(function (image) {
+      remainingImages.forEach(function (image) {
         html.push('      <figure class="ap-blog-image" data-ap-blog-image><img src="' + esc(image.url) + '" alt="' + esc(image.alt) + '" loading="lazy">' +
           (image.caption ? '<figcaption>' + esc(image.caption) + '</figcaption>' : '') + '</figure>');
       });
       html.push('    </div>');
-    } else {
+    } else if (!images.length) {
       html.push('    <p class="ap-note" data-ap-blog-images-empty>첨부 이미지 없음</p>');
     }
     html.push('    <div class="ap-affiliate" data-ap-affiliate data-ap-affiliate-active="' + (affiliate.active ? 'true' : 'false') + '" data-ap-affiliate-platform="' + esc(affiliate.platform || '') + '">');

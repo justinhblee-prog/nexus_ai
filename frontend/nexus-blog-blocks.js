@@ -307,13 +307,53 @@
 
   var bridge = null, host = null, current = null, state = {}, meta = {};
 
-  function storeKey(item) { return "nexus-blog-blocks:" + (item.blogId || item.id); }
+  /* 2026-12-21: one canonical document key per topic. The production board merges
+     a queued blog draft (post_id "t:<uuid>:naver_blog") into the topic item as
+     item.blogId; using blogId first changed the storage key and doc path and made
+     the editor drop the saved blocks for a blank seed. baseDocId strips the channel
+     suffix so local and server documents always resolve to the same key before and
+     after the merge. */
+  function stripChannelSuffix(value) { return String(value || "").replace(/:(naver_blog|tistory)$/i, ""); }
+  function baseDocId(item) {
+    var id = String((item && item.id) || "");
+    var blogId = String((item && item.blogId) || "");
+    var fromId = stripChannelSuffix(id);
+    var fromBlog = stripChannelSuffix(blogId);
+    if (fromId.indexOf("t:") === 0) return fromId;
+    if (fromBlog) return fromBlog;
+    if (fromId.indexOf("b:") === 0) return stripChannelSuffix(fromId.slice(2));
+    return fromId || "blog";
+  }
+  function storeKey(item) { return "nexus-blog-blocks:" + baseDocId(item); }
+  function legacyStoreKeys(item) {
+    var key = storeKey(item), out = [];
+    [String((item && item.blogId) || ""), String((item && item.id) || "")].forEach(function (raw) {
+      if (!raw) return;
+      var variants = [raw, stripChannelSuffix(raw), "b:" + raw, "b:" + stripChannelSuffix(raw)];
+      if (raw.indexOf("b:") === 0) variants.push(raw.slice(2));
+      variants.forEach(function (variant) {
+        var candidate = "nexus-blog-blocks:" + variant;
+        if (variant && candidate !== key && out.indexOf(candidate) < 0) out.push(candidate);
+      });
+    });
+    return out;
+  }
+  function readSavedDoc(key) {
+    try { var saved = JSON.parse(window.localStorage.getItem(key) || "null"); return saved && Array.isArray(saved.blocks) ? saved : null; } catch (_) { return null; }
+  }
   function load(item) {
     var key = storeKey(item);
     if (state[key]) return state[key];
-    var saved = null;
-    try { saved = JSON.parse(window.localStorage.getItem(key) || "null"); } catch (_) { saved = null; }
-    if (!saved || !Array.isArray(saved.blocks)) {
+    var saved = readSavedDoc(key);
+    if (!saved) {
+      /* Migrate a document saved under the old blogId/id key. */
+      var legacyKeys = legacyStoreKeys(item);
+      for (var i = 0; i < legacyKeys.length; i += 1) {
+        saved = readSavedDoc(legacyKeys[i]);
+        if (saved) { try { window.localStorage.setItem(key, JSON.stringify(saved)); } catch (_) {} break; }
+      }
+    }
+    if (!saved) {
       var template = /룩북|코디|시착|패딩|니트|lookbook|outfit/i.test(item.title || "") ? "lookbook" : "compare";
       saved = { template: template, blocks: seed(template, { topic: item.title, pkg: packageFor(item) }), saved_at: "" };
     }
@@ -332,7 +372,7 @@
     return { ws: s.active && s.active.workspace_id, role: s.active && s.active.member_role, sample: !!s.samplePreview };
   }
   function m(item) { var key = storeKey(item); return meta[key] || (meta[key] = { server: "idle", serverAt: "", message: "", dirty: false }); }
-  function docKey(item) { return String(item.blogId || item.id || "blog").replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 200); }
+  function docKey(item) { return String(baseDocId(item) || "blog").replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 200); }
   function serverPath(item) {
     return "/api/hosted/workspaces/" + encodeURIComponent(ctx().ws) + "/blog-editor/docs/" + encodeURIComponent(docKey(item));
   }
@@ -465,7 +505,7 @@
 
   function mount(el, item, nextBridge) {
     bridge = nextBridge || bridge;
-    if (host === el && current && item && current.id === item.id) return;
+    if (host === el && current && item && current.id === item.id) { current = item; return; }
     host = el; current = item;
     if (!el || !item) return;
     load(item);
