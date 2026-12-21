@@ -55,8 +55,34 @@
   function stripScriptLabel(line) {
     return String(line || "").replace(/^\s*(hook|body|payoff|intro|outro|cta|opening|closing)\s*[:：\-–]?\s*/i, "").trim();
   }
+  /* Auto-drafted studio scripts carry bracketed meta labels ([후킹 · 0~2초],
+     [장면 1 · 0~3초 | 후킹 컷], [캡션 · 해시태그]) plus 화면:/자막: lines.
+     Only the spoken hook and caption sentences belong in the shorts kit, so
+     the labels, screen directions, section headers and hashtag lines are
+     dropped here before sentences and captions are split. */
+  const META_LABEL_LINE = /^\s*\[(?:[^\]]*(?:후킹|장면|캡션|해시태그|hook|body|payoff|scene|shot|cta|intro|outro|opening|closing)[^\]]*)\]\s*/i;
+  const META_DROP_LINE = /^\s*\[(?:[^\]]*(?:근거|해시태그|evidence|hashtags?)[^\]]*)\]/i;
+  const VISUAL_DIRECTION_LINE = /^\s*(?:화면|장면\s*메모|컷|비주얼|visual|screen|b-?roll|shot\s*note)\s*[:：]/i;
+  const CAPTION_LABEL_PREFIX = /^\s*(?:자막|대사|나레이션|내레이션|caption|voice\s*over|vo|narration)\s*[:：]\s*/i;
+  const SECTION_HEADER_ONLY = /^(?:hook|body|payoff|intro|outro|cta|opening|closing|제목|도입|본문|마무리|요약|근거|캡션|해시태그)$/i;
+  const HASHTAG_ONLY_LINE = /^(?:#[^\s#]+\s*)+$/;
+  function cleanNarrationLine(raw) {
+    let line = String(raw || "").trim();
+    if (!line) return "";
+    if (META_DROP_LINE.test(line)) return "";
+    let hadLabel = false;
+    while (META_LABEL_LINE.test(line)) { line = line.replace(META_LABEL_LINE, "").trim(); hadLabel = true; }
+    if (hadLabel && !line) return "";
+    line = line.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+    if (!line || VISUAL_DIRECTION_LINE.test(line)) return "";
+    line = line.replace(CAPTION_LABEL_PREFIX, "").trim();
+    line = line.replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
+    line = stripScriptLabel(line);
+    if (!line || SECTION_HEADER_ONLY.test(line) || HASHTAG_ONLY_LINE.test(line)) return "";
+    return line;
+  }
   function splitSentences(text) {
-    const lines = String(text || "").split(/\r?\n/).map(stripScriptLabel).filter((line) => line && !SCRIPT_LABELS.test(line));
+    const lines = String(text || "").split(/\r?\n/).map(cleanNarrationLine).filter(Boolean);
     const sentences = [];
     const pushChunk = (chunk) => {
       const clean = String(chunk || "").trim();
@@ -79,11 +105,19 @@
     });
     return sentences.filter(Boolean).slice(0, 24);
   }
+  function cleanSceneLabel(value) {
+    return String(value || "")
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/\d+(?:\.\d+)?\s*(?:~|-|–)\s*\d+(?:\.\d+)?\s*초/g, " ")
+      .replace(/\s+/g, " ")
+      .replace(/^[·/|\-–:\s]+|[·/|\-–:\s]+$/g, "")
+      .trim();
+  }
   function splitScenes(text) {
     return String(text || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line, index) => {
       const cleaned = line.replace(/^\s*(장면|scene|shot)\s*\d+\s*[·:：\-–]?\s*/i, "").trim();
       const parts = cleaned.split(/\s*[\/|]\s*/);
-      const label = (parts[0] || `장면 ${index + 1}`).trim().slice(0, 26);
+      const label = (cleanSceneLabel(parts[0]) || `장면 ${index + 1}`).trim().slice(0, 26);
       const note = parts.slice(1).join(" / ").trim().slice(0, 80);
       return { label, note };
     }).filter((scene) => scene.label || scene.note);
@@ -1647,7 +1681,7 @@
 
   const api = {
     FPS, MIN_CLIP_MS, MAX_TIMELINE_MS,
-    formatTimecode, formatRuler, srtTime, splitSentences, splitScenes, waveformPeaks,
+    formatTimecode, formatRuler, srtTime, splitSentences, splitScenes, cleanNarrationLine, cleanSceneLabel, waveformPeaks,
     SHORTS_TONES, shortsHookVariants, buildShortsKit, shortsKitToScript, shortsKitToScenes,
     emptyTimeline, timelineStats, timelineEnd, allClips, findClip, trackOf, clipEnd,
     buildAiDraftTimeline, distributeCaptions,

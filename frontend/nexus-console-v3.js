@@ -139,7 +139,7 @@
         { label: "주제·제목 입력", done: Boolean(topic && title), next: !(topic && title) },
         { label: "본문·장면 메모 작성", done: Boolean(script || scenes), next: Boolean(topic && title) && !(script || scenes) },
         { label: "상품 링크·제휴 설정", done: Boolean(pkg), next: Boolean(script) && !pkg },
-        { label: "발행 대기열 등록 → 03 검토·승인", done: false, next: Boolean(pkg) }
+        { label: "네이버로 보내기 → 03 검토·승인", done: false, next: Boolean(pkg) }
       ];
     }
     return [
@@ -195,7 +195,7 @@
           contextLine +
         '</div>' +
         '<div class="v3-chip-row">' +
-          '<span class="v3-stat">승인 대기 <strong>' + pendingTotal + '</strong>건</span>' +
+          '<span class="v3-stat" data-studio-pending-count>승인 대기 <strong>' + pendingTotal + '</strong>건</span>' +
           '<button type="button" class="btn primary" data-goto="review">03 검토·승인으로 넘기기 →</button>' +
         '</div>' +
       '</div>' +
@@ -221,7 +221,7 @@
             }).join("") +
           '</ol>' +
           '<p class="v3-section-hint">' + (mode === "blog"
-            ? "2. 상품 링크·제휴 설정 → 3. 블로그 패키지 생성 → 4. 발행 대기열 등록. 등록한 글은 03 검토·승인의 ‘블로그 글 승인 대기’에 나타납니다."
+            ? "2. 상품 링크·제휴 설정 → 3. 블로그 패키지 생성 → 4. 네이버로 보내기. 등록한 글은 03 검토·승인의 ‘블로그 글 승인 대기’에 나타납니다."
             : "2. 후킹·장면 자막 만들기 → 3. 음성·이미지 소재 확인 → 4. 채널 선택 후 제작 요청. 만든 영상은 03 검토·승인의 최종 검수 대기에 나타납니다.") + '</p>' +
         '</div>' +
       '</div>';
@@ -258,6 +258,13 @@
       var cta = b.querySelector(".v3-format-cta");
       if (cta) cta.textContent = on ? "선택됨 ✓" : "선택";
     });
+    /* The approval count uses the same draft-count rule as 03 검토·승인. */
+    var pendingJobsNow = ((state.data && Array.isArray(state.data.jobs)) ? state.data.jobs : []).filter(function (j) { return j.approval_status === "pending" && j.stage === "review_pending"; }).length;
+    var pendingBlogsNow = (state.reviewBlogItems || []).filter(function (it) {
+      try { return window.NexusApprovalPreview && window.NexusApprovalPreview.isAwaitingApprovalBlogStatus(it.status); } catch (_) { return false; }
+    }).length;
+    var pendingStat = document.querySelector("#studio-command [data-studio-pending-count] strong");
+    if (pendingStat) pendingStat.textContent = String(pendingJobsNow + pendingBlogsNow);
   }
 
   /* ======================================================================
@@ -324,6 +331,13 @@
       blogSection.style.display = (reviewFilter === "video" || reviewFilter === "rejected") ? "none" : "";
       var blogEmpty = $("review-blog-queue") && $("review-blog-queue").querySelector(".empty");
       if (blogEmpty && reviewFilter === "blog" && blogVisibleCount === 0) blogEmpty.hidden = false;
+    }
+    /* "현재 검토할 콘텐츠가 없습니다" is a video empty state: it stays out of the
+       page when blog drafts are waiting and only appears under the 영상 filter. */
+    var videoEmpty = view.querySelector("[data-review-video-empty]");
+    if (videoEmpty) {
+      var videoCards = qa("#review-list [data-queue-kind='video']").filter(function (n) { return !n.hidden; }).length;
+      videoEmpty.hidden = !(reviewFilter === "video" && videoCards === 0);
     }
     qa("#review-command [data-review-filter]").forEach(function (b) {
       var on = b.dataset.reviewFilter === reviewFilter;

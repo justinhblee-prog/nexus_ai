@@ -3503,6 +3503,8 @@ body.ngi-map-expanded{overflow:hidden}
 #global-intelligence-root .ngi-map-stage .ngi-globe-map{position:absolute;left:0;top:0;width:100%;height:100%;z-index:3;display:none;border-radius:10px;cursor:grab;touch-action:none}
 #global-intelligence-root .ngi-map-stage .ngi-globe-map.is-dragging{cursor:grabbing}
 #global-intelligence-root .ngi-map-frame.is-globe .ngi-globe-map{display:block}
+#global-intelligence-root .ngi-map-frame:not(.is-globe) [data-globe-autorotate]{display:none!important}
+#global-intelligence-root .ngi-map-frame.is-globe [data-globe-autorotate]{opacity:1}
 #global-intelligence-root .ngi-map-frame.is-globe .ngi-world-map{visibility:hidden!important;pointer-events:none!important}
 #global-intelligence-root .ngi-map-frame.is-globe .ngi-dot-map,
 #global-intelligence-root .ngi-map-frame.is-globe .ngi-topic-labels,

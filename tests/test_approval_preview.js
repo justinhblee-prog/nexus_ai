@@ -152,7 +152,10 @@ const bridge = lib.flowBridgeHtml({ stage: "studio", view: "studio", topic: "경
 assert.match(bridge, /data-flow-step="dashboard" data-flow-goto="dashboard"/);
 assert.match(bridge, /data-flow-step="studio" data-flow-goto="studio" aria-current="step"/);
 assert.match(bridge, /data-flow-step="review" data-flow-goto="review"/);
-assert.match(bridge, /data-flow-context>트렌드 “경량패딩” · 작성물 “경량패딩 정리”</);
+assert.match(bridge, /data-flow-context>트렌드 “경량패딩” · 작업 “경량패딩 정리”</);
+const noWorkTitleBridge = lib.flowBridgeHtml({ stage: "studio", view: "studio", topic: "경량패딩" });
+assert.match(noWorkTitleBridge, /data-flow-context>트렌드 “경량패딩”</);
+assert.doesNotMatch(noWorkTitleBridge, /작업 “|작성물/);
 assert.match(bridge, /data-flow-action="review" data-flow-goto="review">검토·승인에서 확인 →</);
 assert.match(bridge, /data-flow-step="publishing" data-flow-goto="publishing"/);
 assert.match(bridge, /data-flow-step="analytics" data-flow-goto="analytics"/);

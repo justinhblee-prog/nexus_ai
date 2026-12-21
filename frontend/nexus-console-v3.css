@@ -171,6 +171,7 @@ button.v3-stat:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(-
 
 #review-command.v3-review-empty-note { border-style: dashed; }
 .v3-empty-cta { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 18px; }
+.v3-empty-cta[hidden] { display: none !important; }
 .v3-empty-cta b { color: var(--text); font-size: 13px; }
 .v3-empty-cta span { color: var(--muted); font-size: 11px; line-height: 1.55; max-width: 560px; }
 .v3-empty-cta .btn { margin-top: 4px; }

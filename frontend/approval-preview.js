@@ -907,7 +907,7 @@
     var reviewCount = Number(data.reviewCount || 0);
     var contextParts = [];
     if (topic) contextParts.push('트렌드 “' + topic + '”');
-    if (title && title !== topic) contextParts.push('작성물 “' + title + '”');
+    if (title && title !== topic) contextParts.push('작업 “' + title + '”');
     var stepHtml = steps.map(function (step, index) {
       var isActive = index === activeIndex;
       var isDone = index < activeIndex;

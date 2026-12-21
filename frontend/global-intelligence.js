@@ -893,7 +893,12 @@
     scope?.querySelectorAll?.("[data-map-projection]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mapProjection === mode)));
     const globeCanvas = scope?.querySelector?.("[data-globe-map]");
     globeCanvas?.__nexusGlobeHandle?.setActive?.(globe);
+    const autoOn = globeCanvas?.__nexusGlobeHandle?.getState?.().autoRotate !== false;
+    scope?.querySelectorAll?.("[data-globe-autorotate]").forEach((button) => button.setAttribute("aria-pressed", String(autoOn)));
     return mode;
+  };
+  const syncGlobeAutoRotateButton = (scope, on) => {
+    scope?.querySelectorAll?.("[data-globe-autorotate]").forEach((button) => button.setAttribute("aria-pressed", String(on !== false)));
   };
   /* --------------------------------------------------------- map anchoring ---
      A market pin must sit on its own country silhouette. The country outlines were
@@ -1934,8 +1939,8 @@
             <section class="ngi-drill-block is-money"><h5><span aria-hidden="true">④</span> ${esc(tr("왜 수익이 되나"))}</h5>${moneyMarkup}</section>
           </div>
           <div class="ngi-drill-actions" aria-label="${esc(tr("원클릭 제작"))}">
-            <button type="button" class="ngi-drill-cta is-blog" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}" data-studio-format="blog" data-studio-evidence="${esc(rowEvidence)}">📝 ${esc(tr("블로그 매거진 제작"))}</button>
-            <button type="button" class="ngi-drill-cta is-video" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}" data-studio-format="video" data-studio-evidence="${esc(rowEvidence)}">🎬 ${esc(tr("쇼츠 제작"))}</button>
+            <button type="button" class="ngi-drill-cta is-blog" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}" data-studio-category="${esc(row.trend?.revenue_category || row.trend?.category || "")}" data-studio-source="${esc(row.trend?.source_name || row.trend?.source || "")}" data-studio-url="${esc(row.trend?.source_url || "")}" data-studio-format="blog" data-studio-evidence="${esc(rowEvidence)}">📝 ${esc(tr("블로그 매거진 제작"))}</button>
+            <button type="button" class="ngi-drill-cta is-video" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}" data-studio-category="${esc(row.trend?.revenue_category || row.trend?.category || "")}" data-studio-source="${esc(row.trend?.source_name || row.trend?.source || "")}" data-studio-url="${esc(row.trend?.source_url || "")}" data-studio-format="video" data-studio-evidence="${esc(rowEvidence)}">🎬 ${esc(tr("쇼츠 제작"))}</button>
             ${rowUrl ? `<a class="ngi-drill-open" href="${esc(rowUrl)}" target="_blank" rel="noopener noreferrer">${esc(tr("원문 열기"))} ↗</a>` : ""}
           </div>
         </div>`;
@@ -1943,7 +1948,7 @@
         <span class="ngi-spread-rank" aria-hidden="true">${index + 1}</span>
         <label class="ngi-trend-check"><input type="checkbox" data-trend-select="market" data-trend-topic="${esc(row.topic || "")}" data-trend-platform="${esc(row.platform.label)}" data-trend-region="${esc(selectedRegion)}" data-trend-category="${esc(row.trend?.revenue_category || row.trend?.category || "")}" data-trend-source="${esc(row.trend?.source_name || row.trend?.source || "")}" data-trend-url="${esc(row.trend?.source_url || "")}" data-trend-format="${esc(studioFormatOf(row.trend))}" aria-label="${esc(tr("선택"))}: ${esc(row.topic || "")}"><span aria-hidden="true"></span></label>
         <div class="ngi-market-trend-main"><span class="ngi-platform-badge" style="--platform-color:${row.platform.color}"><i aria-hidden="true"></i>${esc(row.platform.label)}</span><span class="ngi-revenue-badge" data-revenue-badge="${esc(meta.key)}">${esc(meta.emoji)} ${esc(tr(meta.label))}</span>${channelBadgeMarkup(row.trend)}${opportunityBadgeMarkup(row.trend, { className: "ngi-opportunity-inline" })}${row.trend?.curated_fallback ? `<span class="ngi-fallback-badge" title="${esc(tr("외부 실시간 조회 실패 시에도 글감을 제공하는 NEXUS 큐레이션"))}">${esc(tr("폴백"))}</span>` : ""}${rowTitle}${opportunityReasonMarkup(row.trend, "ngi-opportunity-reason-inline")}</div>
-        <div class="ngi-market-trend-meta"><span class="ngi-spread-meta"><small>${esc(tr("확산 국가"))}</small>${spreadMarkup}</span>${isMeaningfulGrowth(row.velocity) ? `<b title="${esc(tr("실측 시계열 변화율"))}" class="${row.velocity >= 0 ? "is-up" : "is-down"}">${row.velocity >= 0 ? "▲" : "▼"} ${Math.abs(row.velocity).toFixed(0)}%</b>` : `<span class="ngi-fact-tags">${factTagsMarkup(row.trend, crossMarket)}</span>`}<button type="button" class="ngi-drill-toggle" data-drill-toggle aria-expanded="${isOpen ? "true" : "false"}" aria-controls="${esc(panelId)}"><span data-drill-toggle-label>${esc(tr(isOpen ? "접기" : "자세히"))}</span><span class="ngi-drill-chevron" aria-hidden="true">${isOpen ? "⌃" : "⌄"}</span></button><button type="button" class="ngi-trend-studio" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}"${studioFormatOf(row.trend) === "blog" ? ` data-studio-format="blog"` : ` data-studio-format="video"`}>${esc(tr("스튜디오 제작"))} →</button></div>
+        <div class="ngi-market-trend-meta"><span class="ngi-spread-meta"><small>${esc(tr("확산 국가"))}</small>${spreadMarkup}</span>${isMeaningfulGrowth(row.velocity) ? `<b title="${esc(tr("실측 시계열 변화율"))}" class="${row.velocity >= 0 ? "is-up" : "is-down"}">${row.velocity >= 0 ? "▲" : "▼"} ${Math.abs(row.velocity).toFixed(0)}%</b>` : `<span class="ngi-fact-tags">${factTagsMarkup(row.trend, crossMarket)}</span>`}<button type="button" class="ngi-drill-toggle" data-drill-toggle aria-expanded="${isOpen ? "true" : "false"}" aria-controls="${esc(panelId)}"><span data-drill-toggle-label>${esc(tr(isOpen ? "접기" : "자세히"))}</span><span class="ngi-drill-chevron" aria-hidden="true">${isOpen ? "⌃" : "⌄"}</span></button><button type="button" class="ngi-trend-studio" data-studio-draft="${esc(row.topic)}" data-studio-platform="${esc(row.platform.label)}" data-studio-region="${esc(selectedRegion)}" data-studio-category="${esc(row.trend?.revenue_category || row.trend?.category || "")}" data-studio-source="${esc(row.trend?.source_name || row.trend?.source || "")}" data-studio-url="${esc(row.trend?.source_url || "")}"${studioFormatOf(row.trend) === "blog" ? ` data-studio-format="blog"` : ` data-studio-format="video"`}>${esc(tr("스튜디오 제작"))} →</button></div>
         ${drillPanel}
       </li>`;
       }).join("")}</ol>
@@ -2106,7 +2111,7 @@
         <g class="ngi-map-callouts">${calloutMarkup}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-hit" r="17" aria-hidden="true"/><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes></g>
         <text class="ngi-map-label" x="115" y="275">${esc(tr("아메리카"))}</text><text class="ngi-map-label" x="475" y="55">${esc(tr("유럽·아프리카"))}</text><text class="ngi-map-label" x="770" y="300">${esc(tr("아시아·태평양"))}</text>
-      </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><canvas class="ngi-globe-map" data-globe-map aria-label="${esc(tr("지구본 지도"))}"></canvas><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkupFromLayout(pillLayout)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div><div class="ngi-map-projection" role="group" aria-label="${esc(tr("지도 보기 방식"))}"><button type="button" data-map-projection="flat" aria-pressed="true">${esc(tr("평면"))}</button><button type="button" data-map-projection="globe" aria-pressed="false">${esc(tr("지구본"))}</button></div></div>
+      </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><canvas class="ngi-globe-map" data-globe-map aria-label="${esc(tr("지구본 지도"))}"></canvas><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkupFromLayout(pillLayout)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div><div class="ngi-map-projection" role="group" aria-label="${esc(tr("지도 보기 방식"))}"><button type="button" data-map-projection="flat" aria-pressed="true">${esc(tr("평면"))}</button><button type="button" data-map-projection="globe" aria-pressed="false">${esc(tr("지구본"))}</button><button type="button" data-globe-autorotate aria-pressed="true" title="${esc(tr("지구본 자동 회전 켜기/끄기"))}">${esc(tr("자동 회전"))}</button></div></div>
         <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
         <p class="ngi-map-honesty" data-map-honesty-note>${esc(tr("연결선은 같은 주제가 여러 국가에서 동시에 포착된 관계입니다(전파 인과 아님). 상승률(%)은 실측 시계열 API가 연결된 경우에만 표시하며, 그 외에는 실시간 포착·출처 순위·동시 포착 국가 수를 표시합니다."))}</p>
       </div>
@@ -2334,7 +2339,7 @@
                 <span class="ngi-trending-market">${flagEmoji(trend.country_code)} ${esc(marketNameOf(trend.country_code))}</span>
                 ${isMeaningfulGrowth(velocity) ? `<em title="${esc(tr("실측 시계열 변화율"))}" class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</em>` : ""}
                 ${series ? miniSparkline(series.totals.map((value) => value === null ? 0 : value), "mint", 76, 22) : ""}
-                <button type="button" class="ngi-trending-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(String(trend.country_code || "").toUpperCase())}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(trendEvidenceLine(trend))}">${esc(tr("스튜디오 제작"))} →</button>
+                <button type="button" class="ngi-trending-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(String(trend.country_code || "").toUpperCase())}" data-studio-category="${esc(trend.content_category || trend.revenue_category || trend.category || "")}" data-studio-source="${esc(trend.source_name || trend.source || "")}" data-studio-url="${esc(trend.source_url || "")}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(trendEvidenceLine(trend))}">${esc(tr("스튜디오 제작"))} →</button>
               </div>
             </div>
           </li>`;
@@ -2615,7 +2620,7 @@
           <div class="ngi-collected-title">${trendTitleMarkup(trend)}${compactTrendChipsMarkup(trend, platform)}</div>
           <div class="ngi-collected-meta"><span class="ngi-collected-country">${flagEmoji(code)} ${esc(code ? marketNameOf(code) || code : tr("글로벌"))}</span><span class="ngi-collected-source">${esc(trend.source_name || trend.source || tr("출처 미확인"))}</span><span class="ngi-collected-time">${esc(recordedTimeLabel(trend.observed_at || trend.created_at))}</span></div>
         </div>
-        <button type="button" class="ngi-collected-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(code)}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(evidence)}">${esc(tr("스튜디오 제작"))} →</button>
+        <button type="button" class="ngi-collected-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(code)}" data-studio-category="${esc(trend.content_category || trend.revenue_category || trend.category || "")}" data-studio-source="${esc(trend.source_name || trend.source || "")}" data-studio-url="${esc(trend.source_url || "")}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(evidence)}">${esc(tr("스튜디오 제작"))} →</button>
       </li>`;
     };
     const collectedListMarkup = collectedRows.length
@@ -2934,7 +2939,8 @@
         region: input.dataset.trendRegion || "",
         category: input.dataset.trendCategory || "",
         sourceName: input.dataset.trendSource || "",
-        sourceUrl: input.dataset.trendUrl || ""
+        sourceUrl: input.dataset.trendUrl || "",
+        format: input.dataset.trendFormat || ""
       })).filter((item) => item.topic);
       if (!items.length) return;
       root.dispatchEvent(new CustomEvent("nexus:studio-queue", { bubbles: true, detail: { items } }));
@@ -2987,7 +2993,7 @@
         <div class="ngi-spread-route"><span>${esc(tr("발원"))}</span><strong>${esc(originLabel)}</strong>${targetLabel ? `<i aria-hidden="true">→</i><span>${esc(tr("확산"))}</span><strong>${esc(targetLabel)}</strong>` : `<i aria-hidden="true">→</i><span>${esc(tr("확산 대상"))}</span><strong>${esc(tr("다중 시장"))}</strong>`}</div>
         <ul class="ngi-spread-evidence">${evidenceBits.map((bit) => `<li>${esc(bit)}</li>`).join("")}</ul>
         <p class="ngi-spread-summary">${esc(summary)}</p>
-        <button type="button" class="ngi-spread-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(fromCode)}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(evidenceText)}">${esc(tr("이 트렌드로 스튜디오 제작"))} →</button>
+        <button type="button" class="ngi-spread-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(fromCode)}" data-studio-category="${esc(trend.content_category || trend.revenue_category || trend.category || "")}" data-studio-source="${esc(trend.source_name || trend.source || "")}" data-studio-url="${esc(trend.source_url || "")}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(evidenceText)}">${esc(tr("이 트렌드로 스튜디오 제작"))} →</button>
         <p class="ngi-rail-note">${esc(tr("확산 선·허브·국가를 누르면 이 패널에 해당 트렌드의 근거가 표시됩니다."))}</p>`;
       panel.hidden = false;
       applyTitleTranslations(panel);
@@ -3079,6 +3085,7 @@
             target?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
           },
           nameOf: (code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code,
+          onAutoRotateChange: (on) => syncGlobeAutoRotateButton(root, on),
           tr
         });
       }
@@ -3343,13 +3350,21 @@
         if (chip) { applyTopicFocus(root, chip.dataset.topicFocus || ""); return; }
         const studioDraft = event.target.closest("[data-studio-draft]");
         if (studioDraft) {
+          /* One rule for every 스튜디오 제작 button: the card button and the batch
+             button both save to the topic queue, add the request to the board with
+             its format, and open the matching workbench (blog → block editor). */
           try {
-            root.dispatchEvent(new CustomEvent("nexus:studio-draft", { bubbles: true, detail: {
-              topic: studioDraft.dataset.studioDraft || "",
-              platform: studioDraft.dataset.studioPlatform || "",
-              region: studioDraft.dataset.studioRegion || "",
-              evidence: studioDraft.dataset.studioEvidence || "",
-              format: studioDraft.dataset.studioFormat || ""
+            root.dispatchEvent(new CustomEvent("nexus:studio-queue", { bubbles: true, detail: {
+              items: [{
+                topic: studioDraft.dataset.studioDraft || "",
+                platform: studioDraft.dataset.studioPlatform || "",
+                region: studioDraft.dataset.studioRegion || "",
+                category: studioDraft.dataset.studioCategory || "",
+                sourceName: studioDraft.dataset.studioSource || "",
+                sourceUrl: studioDraft.dataset.studioUrl || "",
+                evidence: studioDraft.dataset.studioEvidence || "",
+                format: studioDraft.dataset.studioFormat || ""
+              }]
             } }));
           } catch (_) {}
           return;
@@ -3403,6 +3418,15 @@
         const projectionButton = event.target.closest("[data-map-projection]");
         if (projectionButton) {
           applyMapProjection(root, projectionButton.dataset.mapProjection === "globe" ? "globe" : "flat");
+          return;
+        }
+        const autoRotateButton = event.target.closest("[data-globe-autorotate]");
+        if (autoRotateButton) {
+          const globeHandle = root.querySelector("[data-globe-map]")?.__nexusGlobeHandle;
+          if (globeHandle && typeof globeHandle.toggleAutoRotate === "function") {
+            const on = globeHandle.toggleAutoRotate();
+            syncGlobeAutoRotateButton(root, on);
+          }
           return;
         }
         const zoomButton = event.target.closest("[data-map-zoom]");
