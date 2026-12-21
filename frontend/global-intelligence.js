@@ -2814,15 +2814,16 @@
       <section class="ngi-shell" aria-label="글로벌 트렌드 인텔리전스 대시보드" data-ngi-active-tab="${activeNgTab}">
         ${designHeaderMarkup}
         ${kpiMarkup}
-        <div class="ngi-command" ${ngiPaneAttrs("map")}>
-          <div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>
-        </div>
+        <!-- Tabs sit above every pane (map included) so switching never moves them. -->
         <nav class="ngi-subtabs" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
           <button type="button" role="tab" ${ngiTabAttrs("map")}>${esc(tr("지도 보기"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("feed")}>${esc(tr("전체 목록"))} <b>${number(trends.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("trending")}>${esc(tr("수익 기회"))} <b>${number(trendingRows.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("ops")}>${esc(tr("작업·활동"))}</button>
         </nav>
+        <div class="ngi-command" ${ngiPaneAttrs("map")}>
+          <div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>
+        </div>
         <div class="ngi-pane ngi-pane-feed" ${ngiPaneAttrs("feed")}>${collectedFeedMarkup}</div>
         <div class="ngi-pane ngi-trend-pane" ${ngiPaneAttrs("trending")}>
           ${trendingMarkup}
@@ -2882,8 +2883,9 @@
         button.setAttribute("aria-selected", String(on));
       });
       root.querySelectorAll("[data-ngi-pane]").forEach((pane) => { pane.hidden = pane.dataset.ngiPane !== next; });
-      if (next === "trending") root.querySelector(".ngi-trending")?.scrollIntoView?.({ block: "nearest" });
-      if (next === "feed") root.querySelector("[data-collected-feed]")?.scrollIntoView?.({ block: "nearest" });
+      /* No scrollIntoView here: jumping to the pane made a tab click land the
+         page somewhere else ("수익 기회 클릭하면 포커스가 이상해"). The click
+         handler keeps the tab bar where the user clicked it instead. */
       return next;
     };
 
@@ -3145,7 +3147,21 @@
         const ngiTabButton = event.target.closest("button[data-ngi-tab]");
         if (ngiTabButton) {
           event.preventDefault();
+          /* Keep the tab bar under the pointer: the map pane above it can
+             appear/disappear, so shift the scroll by however far the bar moved. */
+          const bar = ngiTabButton.closest(".ngi-subtabs");
+          const before = bar ? bar.getBoundingClientRect().top : null;
           root.__nexusSetTab?.(String(ngiTabButton.dataset.ngiTab || "map"));
+          if (bar && before !== null) {
+            const delta = bar.getBoundingClientRect().top - before;
+            if (Math.abs(delta) > 1) {
+              let scroller = bar.parentElement;
+              while (scroller && scroller !== document.body && !(scroller.scrollHeight > scroller.clientHeight + 2 && /(auto|scroll)/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+              if (!scroller || scroller === document.body) scroller = document.scrollingElement || document.documentElement;
+              scroller.scrollTop += delta;
+            }
+          }
+          ngiTabButton.focus({ preventScroll: true });
           return;
         }
         /* The root itself carries data-kpi-detail while a panel is open, so a bare

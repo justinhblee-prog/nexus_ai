@@ -59,6 +59,13 @@
       var key = node.dataset.view;
       if (PATHS[key] && !node.querySelector('.nx-icon')) node.insertAdjacentHTML('afterbegin', svg(key));
     });
+    /* Collapsed sidebar shows icons only: every item keeps its name as a tooltip. */
+    nav.querySelectorAll('button').forEach(function (btn) {
+      if (btn.title) return;
+      var label = btn.querySelector('.nav-label') || btn;
+      var text = (label.textContent || '').replace(/\s+/g, ' ').trim();
+      if (text) btn.title = text;
+    });
     nav.dataset.nxIcons = '1';
   }
 
