@@ -519,6 +519,11 @@
        bitmap at an offset (no redraw per frame); a zoom change blits it scaled
        while the gesture is live and redraws it crisply once the zoom settles. */
     let staticK = 1;
+    /* Part of the zoom-space world the cached bitmap covers (CSS px at staticK).
+       At 1x it is the whole map; zoomed in it is the viewport plus a pan margin,
+       so the bitmap keeps full device-pixel sharpness instead of being squeezed
+       into one capped whole-world texture (which blurred the map when zoomed). */
+    let staticRegion = { x: 0, y: 0, w: 0, h: 0 };
     let dotStep = dotStepFor(0);
     let dots = landDots(state.countries, dotStep);
     const shapeByCode = new Map(countryShapes(state.countries).map((shape) => [shape.code, shape]));
@@ -563,13 +568,24 @@
          only blits this bitmap at (tx, ty): no dot sampling or path filling per
          pointer move, so dragging stays smooth at 60fps. */
       const worldW = Math.max(1, width * staticK), worldH = Math.max(1, height * staticK);
-      const layerCap = 4096;
-      const layerScale = Math.max(0.25, Math.min(dpr, layerCap / worldW, layerCap / worldH));
-      staticLayer.width = Math.max(1, Math.round(worldW * layerScale));
-      staticLayer.height = Math.max(1, Math.round(worldH * layerScale));
+      let rx = 0, ry = 0, rw = worldW, rh = worldH;
+      if (staticK > 1.001) {
+        const s = staticK / Math.max(MIN_ZOOM, view.k || 1);
+        const vx = -view.tx * s, vy = -view.ty * s, vw = width * s, vh = height * s;
+        const mx = width * 0.5, my = height * 0.5;
+        rx = Math.max(0, Math.floor(vx - mx)); ry = Math.max(0, Math.floor(vy - my));
+        rw = Math.min(worldW, Math.ceil(vx + vw + mx)) - rx;
+        rh = Math.min(worldH, Math.ceil(vy + vh + my)) - ry;
+        if (rw < 1 || rh < 1) { rx = 0; ry = 0; rw = worldW; rh = worldH; }
+      }
+      staticRegion = { x: rx, y: ry, w: rw, h: rh };
+      const layerCap = 6144, layerArea = 16000000;
+      const layerScale = Math.max(0.25, Math.min(dpr, layerCap / rw, layerCap / rh, Math.sqrt(layerArea / (rw * rh))));
+      staticLayer.width = Math.max(1, Math.round(rw * layerScale));
+      staticLayer.height = Math.max(1, Math.round(rh * layerScale));
       const layer = staticLayer.getContext("2d");
       if (!layer) return;
-      layer.setTransform(layerScale, 0, 0, layerScale, 0, 0);
+      layer.setTransform(layerScale, 0, 0, layerScale, -rx * layerScale, -ry * layerScale);
       const wx = (x) => (x / VIEW_WIDTH) * worldW;
       const wy = (y) => (y / VIEW_HEIGHT) * worldH;
 
@@ -614,7 +630,7 @@
       const mapScaleY = worldH / VIEW_HEIGHT;
       if (palette.landAlpha > 0.01) {
         layer.save();
-        layer.setTransform(layerScale * mapScaleX, 0, 0, layerScale * mapScaleY, 0, 0);
+        layer.setTransform(layerScale * mapScaleX, 0, 0, layerScale * mapScaleY, -rx * layerScale, -ry * layerScale);
         const landGradient = layer.createLinearGradient(60, 20, 940, 480);
         landGradient.addColorStop(0, hexToRgba(palette.land1, palette.landAlpha));
         landGradient.addColorStop(0.48, hexToRgba(palette.land2, palette.landAlpha * 0.94));
@@ -689,6 +705,7 @@
         const jitterX = (((seed >>> 10) % 100) / 100 - 0.5) * 1.7;
         const jitterY = (((seed >>> 17) % 100) / 100 - 0.5) * 1.7;
         const px = wx(dot.x) + jitterX, py = wy(dot.y) + jitterY;
+        if (px < rx - 6 || py < ry - 6 || px > rx + rw + 6 || py > ry + rh + 6) continue;
         const tint = landTint(dot.x, dot.y, palette);
         let color = `rgba(${tint[0]},${tint[1]},${tint[2]},`;
         let alpha = baseAlpha + Math.pow(spark, 1.3) * sparkAlpha;
@@ -1304,7 +1321,18 @@
       ctx.clearRect(0, 0, width, height);
       // Blit the cached zoom-space bitmap at the current pan offset and zoom scale.
       // Panning never rebuilds this layer, so dragging stays a single drawImage.
-      ctx.drawImage(staticLayer, 0, 0, staticLayer.width, staticLayer.height, view.tx, view.ty, width * view.k, height * view.k);
+      const s = view.k / staticK;
+      const region = staticRegion;
+      const partial = region.x > 0 || region.y > 0 || region.w < width * staticK - 0.5 || region.h < height * staticK - 0.5;
+      if (partial) {
+        // Outside the cached region (mid-gesture) show the deep ocean, never a hole.
+        ctx.fillStyle = palette.ocean2;
+        ctx.fillRect(0, 0, width, height);
+        const vx = -view.tx / s, vy = -view.ty / s, vw = width / s, vh = height / s;
+        const covered = vx >= region.x - 1 && vy >= region.y - 1 && vx + vw <= region.x + region.w + 1 && vy + vh <= region.y + region.h + 1;
+        if (!covered && !staticRebuildTimer) requestStaticRebuild(40);
+      }
+      ctx.drawImage(staticLayer, 0, 0, staticLayer.width, staticLayer.height, view.tx + region.x * s, view.ty + region.y * s, region.w * s, region.h * s);
 
       // Ambient network arcs, then the selected market's highlighted spread arcs.
       const ambient = state.arcs.ambient || [];
