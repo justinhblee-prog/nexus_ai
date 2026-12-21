@@ -124,6 +124,13 @@ class NaverBlogDraftReq(BaseModel):
     status: str = Field(default="pending", max_length=40)
 
 
+class BlogEditorDocReq(BaseModel):
+    """One block-editor working draft for a blog request (02 제작). Blocks only; no HTML."""
+    title: str = Field(default="", max_length=300)
+    template: str = Field(default="compare", max_length=20)
+    blocks: list[dict] = Field(default_factory=list, max_length=120)
+
+
 class ManualSocialChannelReq(BaseModel):
     """Manually register an SNS channel or blog without an OAuth grant."""
     platform: str = Field(min_length=1, max_length=40)
@@ -7816,6 +7823,125 @@ def hosted_naver_blog_draft_delete(workspace_id: str, post_id: str, request: Req
             ) from exc
         _hosted_rest_error(exc)
 
+
+BLOG_EDITOR_TEMPLATES = ("compare", "lookbook")
+BLOG_EDITOR_BLOCK_TYPES = (
+    "hero", "ai_notice", "intro", "summary", "price_date", "section", "table", "picks",
+    "product", "look", "caution", "checklist", "cta", "disclosure",
+)
+BLOG_EDITOR_BLOCK_FIELDS = (
+    "src", "alt", "caption", "text", "items", "heading", "columns", "rows", "name", "spec",
+    "points", "cons", "verdict", "quote", "title", "product", "url", "note",
+)
+_BLOG_EDITOR_DOC_KEY = re.compile(r"[A-Za-z0-9._:-]{1,200}")
+_BLOG_EDITOR_MIGRATION_DETAIL = "블로그 에디터 초안 저장소 마이그레이션이 아직 적용되지 않았습니다."
+
+
+def _blog_editor_doc_key(doc_key: str) -> str:
+    key = str(doc_key or "").strip()
+    if not _BLOG_EDITOR_DOC_KEY.fullmatch(key):
+        raise HTTPException(status_code=422, detail="doc_key is invalid")
+    return key
+
+
+def _clean_blog_editor_blocks(blocks) -> list[dict]:
+    """Keep only known block types and string fields; the browser escapes them when rendering."""
+    cleaned = []
+    for block in (blocks or [])[:120]:
+        if not isinstance(block, dict):
+            continue
+        kind = str(block.get("type") or "")
+        if kind not in BLOG_EDITOR_BLOCK_TYPES:
+            continue
+        item = {"type": kind}
+        for key in BLOG_EDITOR_BLOCK_FIELDS:
+            value = block.get(key)
+            if value is None or isinstance(value, (dict, list)):
+                continue
+            item[key] = str(value)[:20000]
+        cleaned.append(item)
+    return cleaned
+
+
+def _blog_editor_doc_view(row: dict) -> dict:
+    return {
+        "doc_key": row.get("doc_key"),
+        "title": row.get("title") or "",
+        "template": row.get("template") or "compare",
+        "blocks": _clean_blog_editor_blocks(row.get("blocks") if isinstance(row.get("blocks"), list) else []),
+        "updated_at": row.get("updated_at"),
+        "updated_by": row.get("updated_by"),
+    }
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/blog-editor/docs/{doc_key}")
+def hosted_blog_editor_doc_get(workspace_id: str, doc_key: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    key = _blog_editor_doc_key(doc_key)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("blog_editor_docs", {
+            "select": "doc_key,title,template,blocks,updated_at,updated_by",
+            "workspace_id": f"eq.{workspace_id}",
+            "doc_key": f"eq.{key}",
+            "limit": "1",
+        }) or []
+        doc = _blog_editor_doc_view(rows[0]) if rows and isinstance(rows[0], dict) else None
+        return {"doc": doc, "storage": "server"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail=_BLOG_EDITOR_MIGRATION_DETAIL) from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/blog-editor/docs/{doc_key}")
+def hosted_blog_editor_doc_put(workspace_id: str, doc_key: str, req: BlogEditorDocReq, request: Request):
+    _validate_workspace_id(workspace_id)
+    key = _blog_editor_doc_key(doc_key)
+    template = str(req.template or "").strip().lower()
+    if template not in BLOG_EDITOR_TEMPLATES:
+        raise HTTPException(status_code=422, detail="template is not supported")
+    blocks = _clean_blog_editor_blocks(req.blocks)
+    title = " ".join(str(req.title or "").split())[:300]
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        role = _hosted_workspace_role(client, workspace_id, user_id)
+        _require_publish_editor_role(role)
+        payload = {"title": title, "template": template, "blocks": blocks, "updated_by": user_id, "updated_at": now}
+        existing = client.select("blog_editor_docs", {
+            "select": "doc_key",
+            "workspace_id": f"eq.{workspace_id}",
+            "doc_key": f"eq.{key}",
+            "limit": "1",
+        }) or []
+        if existing:
+            rows = client.update(
+                "blog_editor_docs",
+                {"workspace_id": f"eq.{workspace_id}", "doc_key": f"eq.{key}"},
+                payload,
+            ) or []
+        else:
+            rows = client.insert("blog_editor_docs", {
+                "workspace_id": workspace_id,
+                "doc_key": key,
+                "created_at": now,
+                **payload,
+            }) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="Workspace blog editor write was denied")
+        return {"doc": _blog_editor_doc_view(rows[0]), "storage": "server", "created": not existing}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail=_BLOG_EDITOR_MIGRATION_DETAIL) from exc
+        _hosted_rest_error(exc)
 
 @app.post("/api/hosted/workspaces/{workspace_id}/publish/report")
 def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, request: Request):

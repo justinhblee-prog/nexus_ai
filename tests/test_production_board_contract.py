@@ -47,8 +47,12 @@ def test_blog_block_editor_is_loaded_and_never_publishes():
     assert tag in html
     assert html.index(tag) < html.index('<script src="/frontend/nexus-production-board.js"></script>')
     js = (ROOT / "frontend" / "nexus-blog-blocks.js").read_text(encoding="utf-8")
-    # The editor only writes this browser's draft; approval and publishing stay on 03 / 04.
-    assert "bridge.api" not in js and "fetch(" not in js
+    # The editor only reads/writes its own draft; approval and publishing stay on 03 / 04.
+    assert "fetch(" not in js
+    assert "/publish" not in js and "/approve" not in js and "naver-blog" not in js
+    assert js.count("bridge.api(") == 2 and js.count("bridge.api(serverPath(item)") == 2
+    assert '"/blog-editor/docs/"' in js
+    assert 'method: "PUT"' in js and 'method: "POST"' not in js
     # Purchase links are https-only and marked sponsored, with the partner disclosure.
     assert 'rel="noopener sponsored"' in js
     assert "쿠팡 파트너스 활동의 일환" in js

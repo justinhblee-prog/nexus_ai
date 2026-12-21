@@ -62,4 +62,21 @@ assert.equal(c["가격 기준일"], false);
 c = names([{ type: "look", src: "" }]);
 assert.equal(c["AI 이미지 고지"], false);
 assert.ok(bb.textLength(compare) > 200);
+
+// Server drafts: a newer server copy replaces the local seed; save writes blocks with PUT.
+{
+  const calls = [];
+  const serverDoc = { doc_key: "b:7", template: "lookbook", updated_at: "2099-01-01T00:00:00Z", blocks: [{ type: "intro", text: "서버 초안" }] };
+  const bridge = {
+    state: () => ({ active: { workspace_id: "wsp_1", member_role: "editor" } }),
+    api: (path, opts) => { calls.push([path, opts]); return Promise.resolve(opts && opts.method === "PUT" ? { doc: { updated_at: "2099-01-02T00:00:00Z" } } : { doc: serverDoc }); },
+    say: () => {}
+  };
+  const host = { isConnected: true, innerHTML: "", querySelector: () => null, contains: () => true };
+  bb.mount(host, { id: "b:7", blogId: "b:7", no: 7, title: "테스트 비교" }, bridge);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls[0][0], "/api/hosted/workspaces/wsp_1/blog-editor/docs/b%3A7");
+  assert.match(host.innerHTML, /서버 초안/);
+  assert.match(host.innerHTML, /AI 시착 룩북형/);
+}
 console.log("blog blocks tests passed");
