@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
-const sandbox = { console, document: { addEventListener() {} }, Element: class {}, setTimeout, localStorage: { getItem: () => null, setItem() {} } };
+const sandbox = { console, document: { addEventListener() {} }, Element: class {}, setTimeout, clearTimeout, localStorage: { getItem: () => null, setItem() {} } };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(readFileSync(fileURLToPath(new URL("../frontend/nexus-blog-blocks.js", import.meta.url)), "utf8"), sandbox);
@@ -69,7 +69,11 @@ assert.ok(bb.textLength(compare) > 200);
   const serverDoc = { doc_key: "b:7", template: "lookbook", updated_at: "2099-01-01T00:00:00Z", blocks: [{ type: "intro", text: "서버 초안" }] };
   const bridge = {
     state: () => ({ active: { workspace_id: "wsp_1", member_role: "editor" } }),
-    api: (path, opts) => { calls.push([path, opts]); return Promise.resolve(opts && opts.method === "PUT" ? { doc: { updated_at: "2099-01-02T00:00:00Z" } } : { doc: serverDoc }); },
+    api: (path, opts) => {
+      calls.push([path, opts]);
+      if (path.includes("/coupang-link-requests")) return Promise.resolve({ items: [] });
+      return Promise.resolve(opts && opts.method === "PUT" ? { doc: { updated_at: "2099-01-02T00:00:00Z" } } : { doc: serverDoc });
+    },
     say: () => {}
   };
   const host = { isConnected: true, innerHTML: "", querySelector: () => null, contains: () => true };
@@ -78,5 +82,39 @@ assert.ok(bb.textLength(compare) > 200);
   assert.equal(calls[0][0], "/api/hosted/workspaces/wsp_1/blog-editor/docs/b%3A7");
   assert.match(host.innerHTML, /서버 초안/);
   assert.match(host.innerHTML, /AI 시착 룩북형/);
+}
+
+// JTRENDS spec: images (2+ https), 2,000~2,800 chars advisory, disclosure, {{LINK_N}} CTA gate the queue.
+{
+  const long = "가".repeat(2300);
+  const post = [
+    { type: "hero", src: "https://img.example/a.png", alt: "a" },
+    { type: "intro", text: long },
+    { type: "look", src: "https://img.example/b.png", title: "Look 1" },
+    { type: "cta", product: "미닉스", slot: "2", keyword: "미닉스 음식물 처리기" },
+    { type: "disclosure" }
+  ];
+  const jt = Object.fromEntries(Array.from(bb.jtrends(post), (c) => [c.key, c.ok]));
+  assert.deepEqual(jt, { images: true, length: true, disclosure: true, cta: true });
+  assert.equal(bb.queueReady(post), true);
+  assert.equal(bb.queueReady(post.filter((b) => b.type !== "look")), false, "one image is not enough");
+  assert.equal(bb.queueReady(post.filter((b) => b.type !== "disclosure")), false);
+  assert.equal(bb.queueReady([...post.slice(0, 3), { type: "cta", product: "x" }, post[4]]), false, "CTA needs a link or slot");
+  assert.equal(bb.queueReady(post.map((b) => (b.type === "intro" ? { ...b, text: "짧음" } : b))), true, "length is advisory");
+  // Export keeps {{LINK_2}} for the bot; preview still asks for a link.
+  assert.match(bb.toHtml(post, { exportMode: true }), /href="\{\{LINK_2\}\}" target="_blank" rel="noopener sponsored"/);
+  assert.match(bb.toHtml(post), /링크 입력 필요/);
+  const out = bb.toLines(post);
+  assert.deepEqual(Array.from(out.images, (i) => i.placeholder), ["img_1", "img_2"]);
+  assert.ok(out.lines.includes("{{image:img_1}}"));
+  assert.ok(out.lines.some((l) => l.endsWith(": {{LINK_2}}")));
+  assert.ok(out.lines.some((l) => /쿠팡 파트너스 활동의 일환/.test(l)));
+}
+
+// Seeded CTAs carry LINK_1 and a search keyword for the Coupang bot.
+{
+  const cta = Array.from(bb.seed("compare", { topic: "무선 청소기" })).find((b) => b.type === "cta");
+  assert.equal(cta.slot, "1");
+  assert.equal(cta.keyword, "무선 청소기");
 }
 console.log("blog blocks tests passed");

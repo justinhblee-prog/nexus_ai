@@ -73,6 +73,8 @@ _ALLOWED_TABLES = {
     "naver_blog_drafts",
     "publish_reports",
     "blog_editor_docs",
+    "coupang_link_requests",
+    "workspace_api_keys",
 }
 
 
@@ -181,14 +183,17 @@ class SupabaseRestClient:
             raise SupabaseRestError(502, "Supabase did not return an exact row count")
         return int(match.group(1))
 
-    def insert(self, table: str, payload: dict):
-        return self._request("POST", table, payload=payload)
+    def insert(self, table: str, payload: dict, params: dict | None = None):
+        return self._request("POST", table, params=params, payload=payload)
 
     def delete(self, table: str, params: dict):
         return self._request("DELETE", table, params=params)
 
-    def update(self, table: str, params: dict, payload: dict):
-        return self._request("PATCH", table, params=params, payload=payload)
+    def update(self, table: str, params: dict, payload: dict, select_params: str | None = None):
+        query = dict(params or {})
+        if select_params:
+            query["select"] = select_params
+        return self._request("PATCH", table, params=query or None, payload=payload)
 
 
     def rpc(self, name: str, payload: dict):
@@ -231,3 +236,75 @@ class SupabaseRestClient:
             return response.json()
         except ValueError:
             return None
+
+
+_API_KEY_RPCS = {"coupang_targets_by_api_key", "coupang_link_report_by_api_key"}
+
+
+class SupabaseAnonRpcClient:
+    """Publishable-key client limited to the two X-Api-Key watcher RPCs.
+
+    It never sends an Authorization header. The database resolves the hashed API
+    key inside a SECURITY DEFINER function scoped to one workspace, so a leaked
+    publishable key alone cannot read or write any workspace table.
+    """
+
+    def __init__(
+        self,
+        env: Mapping[str, str] | None = None,
+        http_request=None,
+    ):
+        values = os.environ if env is None else env
+        config = public_auth_config(values)
+        self.base_url = config["supabase_url"].rstrip("/")
+        self.publishable_key = config["publishable_key"]
+        self.http_request = http_request or requests.request
+
+    def rpc(self, name: str, payload: dict):
+        if name not in _API_KEY_RPCS:
+            raise ValueError("Unsupported Supabase API-key RPC")
+        url = f"{self.base_url}/rest/v1/rpc/{quote(name, safe='')}"
+        headers = {
+            "apikey": self.publishable_key,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+        try:
+            response = self.http_request(
+                "POST",
+                url,
+                json=payload,
+                headers=headers,
+                timeout=8,
+            )
+        except requests.RequestException as exc:
+            raise SupabaseRestError(502, "Supabase data service is temporarily unavailable") from exc
+        if response.status_code == 204:
+            return None
+        if not 200 <= response.status_code < 300:
+            if response.status_code in (401, 403):
+                message = "Watcher API key was rejected"
+            elif response.status_code == 404:
+                message = "Requested workspace operation was not found"
+            elif response.status_code == 409:
+                message = "Workspace operation conflicts with current state"
+            elif 400 <= response.status_code < 500:
+                message = "Supabase rejected the workspace operation"
+            else:
+                message = "Supabase data service is temporarily unavailable"
+            provider_code = _postgrest_error_code(response)
+            logger.warning("Supabase PostgREST request rejected status=%s operation=RPC:%s provider_code=%s", response.status_code, name, provider_code or "unavailable")
+            raise SupabaseRestError(response.status_code, message, provider_code=provider_code, table=f"rpc:{name}", operation="POST")
+        try:
+            return response.json()
+        except ValueError:
+            return None
+
+    def _forbidden(self, *_args, **_kwargs):
+        raise ValueError("API-key client only reaches the Coupang watcher RPCs")
+
+    select = _forbidden
+    count = _forbidden
+    insert = _forbidden
+    update = _forbidden
+    delete = _forbidden
