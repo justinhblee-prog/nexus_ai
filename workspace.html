@@ -3227,7 +3227,7 @@ body.ap-modal-open{overflow:hidden}
 }
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><div class="nexus-loading-card"><span class="nexus-loading-spinner" aria-hidden="true"></span><span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b><small data-i18n="잠시만 기다려 주세요">잠시만 기다려 주세요</small></span></div><span class="nexus-network-loading-bar"></span></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
-<script src="/frontend/i18n.js"></script>
+<script src="/frontend/nexus-click-feedback.js"></script><script src="/frontend/i18n.js"></script>
 <script src="/frontend/studio-cue-state.js"></script>
 <script src="/frontend/nexus-command-map.js"></script>
 <script src="/frontend/global-intelligence.js"></script>
@@ -3235,7 +3235,7 @@ body.ap-modal-open{overflow:hidden}
 <script src="/frontend/naver-blog-package.js"></script>
 <script src="/frontend/publish-status.js"></script>
 <script src="/frontend/approval-preview.js"></script>
-<script src="/frontend/studio-nle.js"></script><script src="/frontend/nexus-console-v3.js"></script><script src="/frontend/nexus-shorts-track.js"></script><script src="/frontend/nexus-blog-blocks.js"></script><script src="/frontend/nexus-production-board.js"></script><script src="/frontend/nexus-studio-simplify.js"></script><script src="/frontend/nexus-shell.js"></script>
+<script src="/frontend/studio-nle.js"></script><script src="/frontend/nexus-console-v3.js"></script><script src="/frontend/nexus-shorts-track.js"></script><script src="/frontend/nexus-blog-blocks.js"></script><script src="/frontend/nexus-coupang-links.js"></script><script src="/frontend/nexus-api-keys.js"></script><script src="/frontend/nexus-production-board.js"></script><script src="/frontend/nexus-studio-simplify.js"></script><script src="/frontend/nexus-shell.js"></script>
 <script>
 (async()=>{
 const root=document.getElementById('app'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5283,6 +5283,9 @@ nleEditor?.syncSource?.();
 document.addEventListener('nexus:studio-mode-changed',event=>{const mode=event.detail&&event.detail.mode;if(mode!=='blog'&&mode!=='shorts')return;if(/revision/.test(String(workflowState.format||'')))return;workflowState={...workflowState,format:mode==='blog'?'blog':'video'};persistWorkflowState();renderWorkflowBridge()});
 try{window.NexusConsoleV3?.init({state:()=>({data,active,samplePreview,verify,settings,layout,approvalCanReview,approvalPreventSelf,reviewBlogItems,reviewBlogServerMessage,workflowState,studioHandoff,selectedTrendContext,naverBlogPackage,activeStudioProject,activeStudioProjectEditable,activeStudioProjectJobId}),api,go,say,loadReviewBlogQueue,loadSocialAccounts})}catch(_){}
 try{window.NexusProductionBoard?.init({state:()=>({data,active,samplePreview,verify,settings,layout,approvalCanReview,approvalPreventSelf,reviewBlogItems,reviewBlogServerMessage,workflowState,studioHandoff,selectedTrendContext,naverBlogPackage,activeStudioProject,activeStudioProjectEditable,activeStudioProjectJobId}),api,go,say,loadReviewBlogQueue,loadSocialAccounts})}catch(_){}
+try{window.NexusCoupangLinks?.init({state:()=>({active}),api,say})}catch(_){}
+try{window.NexusApiKeys?.init({state:()=>({active}),api,say})}catch(_){}
+document.addEventListener('nexus:studio-open-job',event=>{const d=event.detail||{};if(d.jobId)void loadStudioProject(String(d.jobId),String(d.stage||'queued'))});
 applyTheme(currentThemeName());
 renderViewTabs();
 fillAiStudioSettingsForm();
