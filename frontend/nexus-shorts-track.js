@@ -169,7 +169,7 @@
     }).join("");
     return '<div class="st-steps">' + steps + "</div>" + bar + note +
       (log ? '<ol class="st-log">' + log + "</ol>" : "") +
-      '<div class="st-actions"><button type="button" class="pb-btn is-primary" data-st-open-studio>스튜디오에서 열기 →</button></div>';
+      '<div class="st-actions"><button type="button" class="pb-btn is-primary" data-st-open-studio>타임라인에서 열기 ↓</button></div>';
   }
 
   function editView(item, c) {
@@ -185,7 +185,7 @@
       : pv && pv.error ? '<div class="st-note is-error">' + esc(pv.error) + "</div>" : "";
     return '<div class="st-sub">출고 점검 (렌더 직후 자동)</div>' + head + '<div class="st-chips">' + chips + "</div>" + player +
       '<div class="st-actions"><button type="button" class="pb-btn" data-st-preview>' + (pv && pv.loading ? "불러오는 중…" : "만든 영상 보기") + "</button>" +
-      '<button type="button" class="pb-btn is-primary" data-st-open-studio>타임라인에서 편집 →</button></div>';
+      '<button type="button" class="pb-btn is-primary" data-st-open-studio>타임라인에서 편집 ↓</button></div>';
   }
 
   function publishView(item, c, ctx) {
@@ -254,18 +254,27 @@
     schedule();
   }
 
+  /* Load the job into the studio timeline (it does not need to be in the recent list),
+     unfold the folded timeline panel and scroll to it so the result is visible. */
+  function openInStudio(item) {
+    document.dispatchEvent(new CustomEvent("nexus:studio-open-job", { detail: { jobId: item.jobId, stage: item.jobStage || "" } }));
+    try { if (window.NexusStudioSimplify && window.NexusStudioSimplify.unfold) window.NexusStudioSimplify.unfold("studio-timeline-panel"); } catch (_) {}
+    var panel = document.getElementById("studio-timeline-panel");
+    if (panel) {
+      panel.scrollIntoView({ block: "start", behavior: "smooth" });
+      panel.classList.add("is-flash");
+      window.setTimeout(function () { panel.classList.remove("is-flash"); }, 1600);
+    }
+    if (bridge && typeof bridge.say === "function") bridge.say((item.no ? item.no + "번 " : "") + "작업을 아래 스튜디오 타임라인에 열었습니다.");
+  }
+
   function onClick(event) {
     var node = event.target instanceof Element ? event.target : null;
     if (!node || !host || !host.contains(node) || !current) return;
     var el, item = current;
     if ((el = node.closest("[data-st-tab]"))) { ui.tab[item.jobId] = el.dataset.stTab; paint(); return; }
     if (node.closest("[data-st-refresh]")) { load(item, true); return; }
-    if (node.closest("[data-st-open-studio]")) {
-      var btn = document.querySelector('[data-studio-project="' + (window.CSS && CSS.escape ? CSS.escape(item.jobId) : item.jobId) + '"]');
-      if (btn) { btn.click(); btn.scrollIntoView({ block: "center", behavior: "smooth" }); }
-      else if (bridge && typeof bridge.say === "function") bridge.say("최근 프로젝트 목록에서 이 작업을 찾지 못했습니다. 새로고침 후 다시 시도하세요.", true);
-      return;
-    }
+    if (node.closest("[data-st-open-studio]")) { openInStudio(item); return; }
     if ((el = node.closest("[data-st-go]"))) { if (bridge && bridge.go) bridge.go(el.dataset.stGo); return; }
     if (node.closest("[data-st-preview]")) {
       var pv = ui.preview[item.jobId] = { loading: true };

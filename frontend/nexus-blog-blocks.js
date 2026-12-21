@@ -7,7 +7,11 @@
    affiliate disclosure. Output is inline-styled HTML that pastes into Tistory's HTML mode.
    Drafts are kept per request in this browser and, for signed-in editors, on the server
    (blog_editor_docs, blocks only) so they can be continued on another PC. The newer of
-   the two wins when the editor opens. Approval and publishing stay on 03 / 04. */
+   the two wins when the editor opens.
+   Purchase buttons carry a {{LINK_n}} slot and a Coupang search keyword: "쿠팡 링크 대기열 등록"
+   queues the keywords for the home-PC Coupang bot, and issued link.coupang.com links are
+   filled back in. "네이버 발행 큐로 보내기" / "티스토리 발행 대기열 등록" hand a post that meets
+   the JTRENDS spec to the existing blog draft queue (pending), where 03 review still applies. */
 (function () {
   "use strict";
 
@@ -119,8 +123,10 @@
       return '<h2 style="margin:34px 0 14px;padding-left:12px;border-left:4.8px solid ' + C.coral + ';font-size:21px;font-weight:800;">' + esc(b.heading || "5분 체크리스트") + "</h2>" +
         '<ol style="margin:0 0 22px;padding-left:22px;">' + lines(b.items).map(function (i) { return '<li style="margin:4px 0;">' + esc(i) + "</li>"; }).join("") + "</ol>";
     },
-    cta: function (b) {
+    cta: function (b, opts) {
       var url = safeUrl(b.url);
+      var slot = slotOf(b);
+      if (!url && slot && opts && opts.exportMode) url = "{{LINK_" + slot + "}}";
       var label = "👉 " + (clean(b.product) || "상품") + " 쿠팡 최저가 확인하기";
       var button = 'style="display:block;padding:15px 12px;border-radius:12px;background:linear-gradient(120deg,' + C.orange + " 0%," + C.coral + " 50%," + C.pink + ' 100%);color:#fff;font-weight:800;text-align:center;text-decoration:none;"';
       return '<div style="margin:30px 0 18px;padding:18px 20px;background:#fff;border:1px solid #f1e6e0;border-radius:16px;">' +
@@ -135,17 +141,79 @@
     }
   };
 
-  function toHtml(blocks) {
+  function slotOf(b) {
+    var n = parseInt(String((b && b.slot) || "").replace(/^\s*(?:LINK_)?/i, ""), 10);
+    return n >= 1 && n <= 50 ? n : 0;
+  }
+
+  /* opts.exportMode: a CTA without a link keeps its {{LINK_n}} placeholder for the queue. */
+  function toHtml(blocks, opts) {
     return '<div class="nexus-jtrends-post" style="' + FONT + '">' + (blocks || []).map(function (b) {
       var fn = R[b && b.type];
-      return fn ? fn(b) : "";
+      return fn ? fn(b, opts) : "";
     }).join("") + "</div>";
+  }
+
+  /* Plain lines + image placeholders for the Naver watcher (SmartEditor has no HTML mode). */
+  function toLines(blocks) {
+    var out = [], images = [], k = 0;
+    var push = function (v) { lines(v).forEach(function (l) { out.push(l); }); };
+    var head = function (v) { if (clean(v)) out.push("■ " + clean(v)); };
+    (blocks || []).forEach(function (b) {
+      var src = safeUrl(b.src);
+      switch (b.type) {
+        case "hero": case "look":
+          if (b.type === "look") head(b.title);
+          if (src) { k += 1; out.push("{{image:img_" + k + "}}"); images.push({ placeholder: "img_" + k, url: src, alt: clean(b.alt || b.caption || b.title), caption: clean(b.caption) }); }
+          push(b.caption); break;
+        case "ai_notice": push("🤖 " + (b.text || AI_NOTICE)); break;
+        case "intro": push(b.text); break;
+        case "summary": out.push("💡 3줄 결론 요약"); lines(b.items).forEach(function (l, i) { out.push((CIRCLED[i] || i + 1 + ".") + " " + l); }); break;
+        case "price_date": out.push("※ 가격 기준일 " + (clean(b.text) || today())); break;
+        case "section": head(b.heading); push(b.text); break;
+        case "table":
+          head(b.heading);
+          var cols = String(b.columns || "").split(/[|\n]/).map(clean).filter(Boolean);
+          if (cols.length) out.push(cols.join(" | "));
+          lines(b.rows).forEach(function (r) { out.push(r.split("|").map(clean).join(" | ")); }); break;
+        case "picks": head(b.heading || "상황별 추천"); lines(b.items).forEach(function (l, i) { var p = l.split("|"); out.push((CIRCLED[i] || i + 1 + ".") + " " + clean(p[0]) + (p.length > 1 ? " — " + clean(p.slice(1).join("|")) : "")); }); break;
+        case "product":
+          out.push("▶ " + clean(b.name)); if (clean(b.spec)) out.push("스펙 · " + clean(b.spec));
+          lines(b.points).slice(0, 3).forEach(function (l) { out.push("- " + l); });
+          if (clean(b.cons)) out.push("아쉬운 점(후기) · " + clean(b.cons));
+          if (clean(b.verdict)) out.push(clean(b.verdict)); if (clean(b.quote)) out.push("💬 " + clean(b.quote)); break;
+        case "caution": head(b.heading || "주의할 점"); lines(b.items).forEach(function (l) { out.push("- " + l); }); break;
+        case "checklist": head(b.heading || "5분 체크리스트"); lines(b.items).forEach(function (l, i) { out.push(i + 1 + ". " + l); }); break;
+        case "cta":
+          var url = safeUrl(b.url) || (slotOf(b) ? "{{LINK_" + slotOf(b) + "}}" : "");
+          if (clean(b.note)) out.push(clean(b.note));
+          out.push("👉 " + (clean(b.product) || "상품") + " 쿠팡 최저가 확인하기" + (url ? ": " + url : "")); break;
+        case "disclosure": push(b.text || DISCLOSURE); break;
+      }
+    });
+    return { lines: out, images: images };
   }
 
   function textLength(blocks) {
     var tmp = toHtml(blocks).replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ");
     return tmp.replace(/\s+/g, "").length;
   }
+
+  /* JTRENDS publishing spec; images, disclosure and CTA gate the queue buttons, length is advisory. */
+  var JT_MIN = 2000, JT_MAX = 2800;
+  function jtrends(blocks) {
+    var list = blocks || [];
+    var imgs = list.filter(function (b) { return (b.type === "hero" || b.type === "look") && safeUrl(b.src); }).length;
+    var len = textLength(list);
+    var ctas = list.filter(function (b) { return b.type === "cta"; });
+    return [
+      { key: "images", label: "이미지 " + imgs + "장 (2장 이상)", ok: imgs >= 2, gate: true },
+      { key: "length", label: "본문 " + len.toLocaleString() + "자 (2,000~2,800 권장)", ok: len >= JT_MIN && len <= JT_MAX, gate: false },
+      { key: "disclosure", label: "파트너스 고지문", ok: list.some(function (b) { return b.type === "disclosure" && /파트너스/.test(b.text || DISCLOSURE); }), gate: true },
+      { key: "cta", label: "{{LINK_N}} CTA", ok: ctas.length > 0 && ctas.every(function (b) { return !!safeUrl(b.url) || !!slotOf(b); }), gate: true }
+    ];
+  }
+  function queueReady(blocks) { return jtrends(blocks).every(function (c) { return c.ok || !c.gate; }); }
 
   /* Checks before the post goes to approval. */
   function checks(blocks) {
@@ -195,7 +263,7 @@
         return { type: "product", name: p.name, spec: p.spec + (p.price && !/확인/.test(p.price) ? " · " + p.price : ""), points: "핏·소재 포인트\n코디 활용도\n가격 대비 만족도", cons: "후기에서 많이 나온 아쉬운 점", verdict: "이런 분께 추천", quote: p.note };
       })).concat([
         { type: "checklist", heading: "5분 체크리스트", items: "내 체형과 기장 확인\n소재 혼용률 확인\n세탁 방법 확인\n교환·반품 조건 확인\n최저가와 쿠폰 확인" },
-        { type: "cta", product: first.name || topic, url: url, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
+        { type: "cta", product: first.name || topic, url: url, slot: "1", keyword: first.name && !/^제품 \d/.test(first.name) ? first.name : topic, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
         { type: "disclosure", text: DISCLOSURE }
       ]);
     }
@@ -208,7 +276,7 @@
       { type: "table", heading: "한눈에 비교", columns: "제품|스펙|가격|한줄평", rows: products.slice(0, 6).map(function (p) { return [p.name, p.spec, p.price, p.note].join(" | "); }).join("\n") },
       { type: "picks", heading: "상황별 추천", items: products.slice(0, 3).map(function (p, i) { return (["가성비를 원하면", "무난한 선택을 원하면", "최고 사양을 원하면"][i] || "추천") + " → " + p.name + " | " + (p.note || ""); }).join("\n") },
       { type: "caution", heading: "주의할 점", items: "설치 공간과 크기를 먼저 확인하세요.\n소모품·유지비까지 함께 계산하세요.\n후기에서 반복되는 불만을 확인하세요." },
-      { type: "cta", product: first.name || topic, url: url, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
+      { type: "cta", product: first.name || topic, url: url, slot: "1", keyword: first.name && !/^제품 \d/.test(first.name) ? first.name : topic, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
       { type: "disclosure", text: DISCLOSURE }
     ]);
   }
@@ -220,6 +288,7 @@
     if (type === "disclosure") b.text = DISCLOSURE;
     if (type === "ai_notice") b.text = AI_NOTICE;
     if (type === "price_date") b.text = today();
+    if (type === "cta") b.slot = "1";
     return b;
   }
 
@@ -233,7 +302,7 @@
     product: [["name", "제품명"], ["spec", "스펙"], ["points", "포인트 3개 (줄마다)", 3], ["cons", "아쉬운 점(후기)"], ["verdict", "추천·패스"], ["quote", "💬 한마디"]],
     look: [["title", "제목 (예: Look 1)"], ["src", "이미지 주소 (https)"], ["caption", "캡션"]],
     caution: [["heading", "소제목"], ["items", "주의할 점 (줄마다)", 3]], checklist: [["heading", "소제목"], ["items", "체크 항목 (줄마다)", 5]],
-    cta: [["product", "상품명"], ["url", "구매 링크 (https)"], ["note", "안내 문구"]], disclosure: [["text", "고지 문구", 2]]
+    cta: [["product", "상품명"], ["keyword", "쿠팡 검색어 (봇이 링크 발급)"], ["slot", "링크 번호 (LINK_n)"], ["url", "구매 링크 (https, 비우면 {{LINK_n}})"], ["note", "안내 문구"]], disclosure: [["text", "고지 문구", 2]]
   };
 
   var bridge = null, host = null, current = null, state = {}, meta = {};
@@ -339,7 +408,7 @@
         return '<label class="bb-field"><span>' + esc(f[1]) + "</span>" + (f[2] ? '<textarea rows="' + f[2] + '" data-bb-field="' + f[0] + '" data-bb-index="' + i + '">' + esc(v) + "</textarea>"
           : '<input type="text" value="' + esc(v) + '" data-bb-field="' + f[0] + '" data-bb-index="' + i + '">') + "</label>";
       }).join("");
-      return '<div class="bb-block"><div class="bb-block-head"><b>' + (i + 1) + ". " + esc(TYPES[b.type] || b.type) + "</b><span>" +
+      return '<div class="bb-block"><div class="bb-block-head"><b>' + (i + 1) + ". " + esc(TYPES[b.type] || b.type) + linkBadge(item, b) + "</b><span>" +
         '<button type="button" data-bb-move="-1" data-bb-index="' + i + '" aria-label="위로">↑</button><button type="button" data-bb-move="1" data-bb-index="' + i + '" aria-label="아래로">↓</button><button type="button" data-bb-remove="' + i + '" aria-label="삭제">✕</button></span></div>' + fields + "</div>";
     }).join("");
     var add = '<select data-bb-add aria-label="블록 추가"><option value="">+ 블록 추가</option>' + Object.keys(TYPES).map(function (t) { return '<option value="' + t + '">' + esc(TYPES[t]) + "</option>"; }).join("") + "</select>";
@@ -349,12 +418,16 @@
       '<span class="st-tabs" role="tablist">' + Object.keys(TEMPLATES).map(function (t) { return '<button type="button" class="st-tab' + (doc.template === t ? " is-on" : "") + '" data-bb-template="' + t + '">' + TEMPLATES[t] + "</button>"; }).join("") + "</span>" +
       '<span class="bb-count">' + textLength(doc.blocks).toLocaleString() + "자 · 이미지 " + imgs + "</span></div>" +
       '<div class="st-chips">' + chk + "</div>" +
+      '<div class="st-chips bb-jt" data-bb-jtrends>' + jtChips(doc.blocks) + "</div>" +
       '<div class="bb-wrap"><div class="bb-edit">' + rows + '<div class="bb-add">' + add + "</div></div>" +
       '<div class="bb-preview"><div class="bb-preview-head">미리보기 · 티스토리 HTML 모드에 붙여 넣으면 이 모양 그대로 나옵니다</div><div class="bb-preview-body" data-bb-preview>' + toHtml(doc.blocks) + "</div></div></div>" +
       '<div class="st-actions"><span class="bb-saved" data-bb-saved>' + esc(savedLabel(item, doc)) + "</span>" +
       '<button type="button" class="pb-btn" data-bb-reset>템플릿으로 다시 채우기</button>' +
       '<button type="button" class="pb-btn" data-bb-download>HTML 내려받기</button>' +
       '<button type="button" class="pb-btn" data-bb-copy>HTML 복사</button>' +
+      '<button type="button" class="pb-btn" data-bb-links>쿠팡 링크 대기열 등록</button>' +
+      '<button type="button" class="pb-btn" data-bb-send="naver_blog"' + (queueReady(doc.blocks) ? "" : " disabled") + ">네이버 발행 큐로 보내기</button>" +
+      '<button type="button" class="pb-btn" data-bb-send="tistory"' + (queueReady(doc.blocks) ? "" : " disabled") + ">티스토리 발행 대기열 등록</button>" +
       '<button type="button" class="pb-btn is-primary" data-bb-save>저장</button></div>';
   }
 
@@ -371,6 +444,22 @@
     if (count) count.textContent = textLength(doc.blocks).toLocaleString() + "자 · 이미지 " + doc.blocks.filter(function (b) { return b.type === "hero" || b.type === "look"; }).length;
     var chips = host.querySelector(".st-chips");
     if (chips) chips.innerHTML = checks(doc.blocks).map(function (c) { return '<span class="st-chip is-' + (c.ok ? "ok" : "fail") + '">' + (c.ok ? "✓ " : "! ") + esc(c.label) + "</span>"; }).join("");
+    var jt = host.querySelector("[data-bb-jtrends]");
+    if (jt) jt.innerHTML = jtChips(doc.blocks);
+    var ready = queueReady(doc.blocks);
+    Array.prototype.forEach.call(host.querySelectorAll("[data-bb-send]"), function (btn) { btn.disabled = !ready; });
+  }
+  function jtChips(blocks) {
+    return '<span class="st-kicker">JTRENDS 규격</span>' + jtrends(blocks).map(function (c) {
+      return '<span class="st-chip is-' + (c.ok ? "ok" : c.gate ? "fail" : "warn") + '">' + (c.ok ? "✓ " : "! ") + esc(c.label) + "</span>";
+    }).join("");
+  }
+  function linkBadge(item, b) {
+    if (b.type !== "cta" || !slotOf(b)) return "";
+    var it = (m(item).links || {})[slotOf(b)];
+    var st = it ? it.status : "";
+    var label = st === "done" ? "쿠팡 링크 완료" : st === "failed" ? "쿠팡 링크 실패" : st === "pending" ? "쿠팡 링크 대기" : "LINK_" + slotOf(b);
+    return ' <span class="bb-link is-' + (st || "none") + '" data-bb-link-badge="' + slotOf(b) + '">' + esc(label) + "</span>";
   }
   function say(msg, err) { if (bridge && typeof bridge.say === "function") bridge.say(msg, err); }
 
@@ -381,6 +470,7 @@
     if (!el || !item) return;
     load(item);
     pull(item);
+    loadLinks(item);
     paint();
   }
 
@@ -421,6 +511,8 @@
     if ((el = node.closest("[data-bb-remove]"))) { doc.blocks.splice(Number(el.dataset.bbRemove), 1); paint(); return; }
     if (node.closest("[data-bb-reset]")) { doc.blocks = seed(doc.template, { topic: current.title, pkg: packageFor(current) }); paint(); return; }
     if (node.closest("[data-bb-save]")) { save(current, node.closest("[data-bb-save]")); return; }
+    if (node.closest("[data-bb-links]")) { queueLinks(current, node.closest("[data-bb-links]")); return; }
+    if ((el = node.closest("[data-bb-send]"))) { sendToQueue(current, el.dataset.bbSend, el); return; }
     if (node.closest("[data-bb-copy]")) {
       var html = toHtml(doc.blocks);
       var done = function () { say("HTML을 복사했습니다. 티스토리 글쓰기에서 HTML 모드로 바꾼 뒤 붙여 넣으세요."); };
@@ -435,6 +527,77 @@
       document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     }
+  }
+
+  /* ---------- Coupang link queue (home-PC bot fills link.coupang.com links) ---------- */
+  function linksPath() { return "/api/hosted/workspaces/" + encodeURIComponent(ctx().ws) + "/coupang-link-requests"; }
+  var linkTimer = 0;
+  function applyLinks(item, items) {
+    var info = m(item), doc = load(item), changed = false;
+    info.links = {};
+    (items || []).forEach(function (it) { info.links[it.slot_index] = it; });
+    doc.blocks.forEach(function (b) {
+      var it = b.type === "cta" && info.links[slotOf(b)];
+      if (it && it.status === "done" && /^https:\/\/link\.coupang\.com\//.test(it.short_url || "") && b.url !== it.short_url) { b.url = it.short_url; changed = true; }
+    });
+    if (changed) persist(item);
+    if (current && storeKey(current) === storeKey(item)) paint();
+    window.clearTimeout(linkTimer);
+    var pending = (items || []).some(function (it) { return it.status === "pending"; });
+    if (pending) linkTimer = window.setTimeout(function () { if (current && storeKey(current) === storeKey(item) && host && host.isConnected) loadLinks(item); }, 20000);
+  }
+  function loadLinks(item) {
+    if (!serverReady()) return;
+    bridge.api(linksPath() + "?draft_id=" + encodeURIComponent(docKey(item))).then(function (r) { applyLinks(item, r && r.items); }, function () {});
+  }
+  function queueLinks(item, button) {
+    var doc = load(item);
+    var items = doc.blocks.filter(function (b) { return b.type === "cta" && slotOf(b) && clean(b.keyword); }).map(function (b) {
+      return { slot_index: slotOf(b), keyword: clean(b.keyword).slice(0, 120), product_name: clean(b.product).slice(0, 200) };
+    });
+    if (!items.length) { say("구매 버튼 블록에 쿠팡 검색어와 링크 번호를 넣어 주세요.", true); return; }
+    if (!serverReady() || !canWrite()) { say("로그인한 워크스페이스의 편집자만 쿠팡 링크를 요청할 수 있습니다.", true); return; }
+    if (button) button.disabled = true;
+    bridge.api(linksPath(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ draft_id: docKey(item), items: items })
+    }).then(function (r) {
+      applyLinks(item, r && r.items);
+      say(items.length + "개 상품 검색어를 쿠팡 링크 대기열에 올렸습니다. 집 PC 봇이 링크를 만들면 자동으로 채워집니다.");
+    }, function (e) {
+      if (button) button.disabled = false;
+      say("쿠팡 링크 대기열 등록 실패: " + ((e && e.message) || ""), true);
+    });
+  }
+
+  /* ---------- JTRENDS export to the existing blog draft queue ---------- */
+  function sendToQueue(item, channel, button) {
+    var doc = load(item);
+    if (channel !== "naver_blog" && channel !== "tistory") return;
+    if (!queueReady(doc.blocks)) { say("JTRENDS 규격(이미지 2장, 파트너스 고지문, {{LINK_N}} CTA)을 먼저 채워 주세요.", true); return; }
+    if (!serverReady() || !canWrite()) { say("로그인한 워크스페이스의 편집자만 발행 큐로 보낼 수 있습니다.", true); return; }
+    var out = toLines(doc.blocks);
+    var label = channel === "tistory" ? "티스토리 발행 대기열" : "네이버 발행 큐";
+    if (button) button.disabled = true;
+    persist(item);
+    bridge.api("/api/hosted/workspaces/" + encodeURIComponent(ctx().ws) + "/naver-blog/drafts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        post_id: docKey(item) + ":" + channel, channel: channel, title: String(item.title || "블로그 글").slice(0, 300),
+        body_lines: out.lines.slice(0, 2000), images: out.images, tags: [], status: "pending",
+        html: toHtml(doc.blocks, { exportMode: true })
+      })
+    }).then(function () {
+      if (button) button.disabled = false;
+      var waiting = doc.blocks.some(function (b) { return b.type === "cta" && !safeUrl(b.url); });
+      say(item.no + "번 글을 " + label + "에 넣었습니다. 03 검토·승인에서 확인할 수 있습니다." + (waiting ? " 쿠팡 링크가 발급되면 {{LINK_N}} 자리가 자동으로 채워집니다." : ""));
+      if (bridge && typeof bridge.loadReviewBlogQueue === "function") { try { bridge.loadReviewBlogQueue(); } catch (_) {} }
+    }, function (e) {
+      if (button) button.disabled = false;
+      say(label + " 전송 실패: " + ((e && e.message) || ""), true);
+    });
   }
 
   function save(item, button) {
@@ -460,5 +623,5 @@
   document.addEventListener("change", onChange);
   document.addEventListener("click", onClick);
 
-  window.NexusBlogBlocks = { mount: mount, toHtml: toHtml, seed: seed, checks: checks, textLength: textLength, TEMPLATES: TEMPLATES };
+  window.NexusBlogBlocks = { mount: mount, toHtml: toHtml, toLines: toLines, seed: seed, checks: checks, jtrends: jtrends, queueReady: queueReady, textLength: textLength, TEMPLATES: TEMPLATES };
 })();
