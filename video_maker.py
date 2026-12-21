@@ -30,14 +30,26 @@ async def _synth_edge(text, voice, rate, pitch, out_path):
     communicate = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
     await communicate.save(out_path)
 
+class VoiceSynthesisError(RuntimeError):
+    """Edge TTS could not produce the voice the user explicitly selected."""
+
+
 def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
     voice, rate, pitch, fallback_language = resolve_voice_settings(channel_name, voice_settings)
-    try:
-        asyncio.run(_synth_edge(text, voice, rate, pitch, out_path))
-        if os.path.exists(out_path) and os.path.getsize(out_path) > 500:
-            return
-    except Exception:
-        pass
+    explicit_voice = isinstance(voice_settings, dict) and bool(voice_settings.get("voice_profile"))
+    last_error = "empty_audio"
+    for _attempt in range(2):
+        try:
+            asyncio.run(_synth_edge(text, voice, rate, pitch, out_path))
+            if os.path.exists(out_path) and os.path.getsize(out_path) > 500:
+                return
+        except Exception as exc:
+            last_error = type(exc).__name__
+    logging.getLogger(__name__).warning("Edge TTS failed for %s (%s)", voice, last_error)
+    if explicit_voice:
+        # gTTS has a single female voice per language. Silently swapping to it made every
+        # selected voice (including male voices) sound like the same woman, so fail loudly.
+        raise VoiceSynthesisError(f"edge_tts_failed:{voice}:{last_error}")
     gTTS(text=text, lang=fallback_language).save(out_path)
 
 def get_caption_font(language, size):
