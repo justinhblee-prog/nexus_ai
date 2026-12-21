@@ -5,9 +5,9 @@
    3-line summary box, price date, H2 section, comparison table, situational picks,
    product review, look figure, cautions, checklist, lowest-price CTA card and the
    affiliate disclosure. Output is inline-styled HTML that pastes into Tistory's HTML mode.
-   Drafts are kept per request in this browser; approval and publishing stay on 03 / 04.
-   shortcut: drafts live in localStorage only; move them to the blog draft API once it
-   accepts block or HTML bodies. */
+   Drafts are kept per request in this browser and, for signed-in editors, on the server
+   (blog_editor_docs, blocks only) so they can be continued on another PC. The newer of
+   the two wins when the editor opens. Approval and publishing stay on 03 / 04. */
 (function () {
   "use strict";
 
@@ -236,7 +236,7 @@
     cta: [["product", "상품명"], ["url", "구매 링크 (https)"], ["note", "안내 문구"]], disclosure: [["text", "고지 문구", 2]]
   };
 
-  var bridge = null, host = null, current = null, state = {};
+  var bridge = null, host = null, current = null, state = {}, meta = {};
 
   function storeKey(item) { return "nexus-blog-blocks:" + (item.blogId || item.id); }
   function load(item) {
@@ -255,6 +255,74 @@
     var key = storeKey(item), doc = state[key];
     doc.saved_at = new Date().toISOString();
     try { window.localStorage.setItem(key, JSON.stringify(doc)); return true; } catch (_) { return false; }
+  }
+
+  /* ---------- server drafts (one per blog request, blocks only) ---------- */
+  function ctx() {
+    var s = bridge && typeof bridge.state === "function" ? bridge.state() || {} : {};
+    return { ws: s.active && s.active.workspace_id, role: s.active && s.active.member_role, sample: !!s.samplePreview };
+  }
+  function m(item) { var key = storeKey(item); return meta[key] || (meta[key] = { server: "idle", serverAt: "", message: "", dirty: false }); }
+  function docKey(item) { return String(item.blogId || item.id || "blog").replace(/[^A-Za-z0-9._:-]/g, "-").slice(0, 200); }
+  function serverPath(item) {
+    return "/api/hosted/workspaces/" + encodeURIComponent(ctx().ws) + "/blog-editor/docs/" + encodeURIComponent(docKey(item));
+  }
+  function serverReady() { var c = ctx(); return !!(bridge && typeof bridge.api === "function" && c.ws && !c.sample); }
+  function canWrite() { var r = String(ctx().role || "").toLowerCase(); return r === "owner" || r === "admin" || r === "editor"; }
+  function time(iso) { var t = new Date(iso); return isNaN(t) ? "" : t.toLocaleTimeString("ko-KR"); }
+
+  function pull(item) {
+    var info = m(item), key = storeKey(item);
+    if (info.server !== "idle") return;
+    if (!serverReady()) { info.server = "off"; return; }
+    info.server = "loading";
+    bridge.api(serverPath(item)).then(function (r) {
+      var d = r && r.doc, doc = state[key];
+      info.server = "ok";
+      if (d && Array.isArray(d.blocks) && d.blocks.length) {
+        info.serverAt = d.updated_at || "";
+        if (!info.dirty && (Date.parse(d.updated_at) || 0) > (Date.parse(doc.saved_at) || 0)) {
+          doc.template = TEMPLATES[d.template] ? d.template : doc.template;
+          doc.blocks = d.blocks;
+          doc.saved_at = d.updated_at;
+          try { window.localStorage.setItem(key, JSON.stringify(doc)); } catch (_) {}
+          if (current && storeKey(current) === key) { paint(); return; }
+        }
+      }
+      showSaved();
+    }, function (e) {
+      info.server = "error"; info.message = (e && e.message) || "";
+      showSaved();
+    });
+  }
+  function push(item) {
+    var doc = state[storeKey(item)], info = m(item);
+    return bridge.api(serverPath(item), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: String(item.title || "").slice(0, 300), template: doc.template, blocks: doc.blocks })
+    }).then(function (r) {
+      info.server = "ok"; info.message = "";
+      info.serverAt = (r && r.doc && r.doc.updated_at) || new Date().toISOString();
+      return true;
+    }, function (e) {
+      info.server = "error"; info.message = (e && e.message) || "";
+      return false;
+    });
+  }
+  function savedLabel(item, doc) {
+    var info = m(item);
+    if (info.server === "loading") return "서버 초안 확인 중…";
+    if (info.server === "saving") return "서버에 저장 중…";
+    if (info.serverAt && info.server === "ok") return "서버에 저장됨 · " + time(info.serverAt) + (info.dirty ? " · 저장 안 된 변경 있음" : "");
+    var local = doc.saved_at ? "이 브라우저에 저장됨 · " + time(doc.saved_at) : "아직 저장 전";
+    if (info.server === "error") return local + " · 서버 연결 실패: " + info.message;
+    return local + (info.dirty ? " · 저장 안 된 변경 있음" : "");
+  }
+  function showSaved() {
+    if (!host || !current) return;
+    var el = host.querySelector("[data-bb-saved]");
+    if (el) el.textContent = savedLabel(current, load(current));
   }
   function packageFor(item) {
     var s = bridge && typeof bridge.state === "function" ? bridge.state() || {} : {};
@@ -283,7 +351,7 @@
       '<div class="st-chips">' + chk + "</div>" +
       '<div class="bb-wrap"><div class="bb-edit">' + rows + '<div class="bb-add">' + add + "</div></div>" +
       '<div class="bb-preview"><div class="bb-preview-head">미리보기 · 티스토리 HTML 모드에 붙여 넣으면 이 모양 그대로 나옵니다</div><div class="bb-preview-body" data-bb-preview>' + toHtml(doc.blocks) + "</div></div></div>" +
-      '<div class="st-actions"><span class="bb-saved" data-bb-saved>' + (doc.saved_at ? "이 브라우저에 저장됨 · " + esc(new Date(doc.saved_at).toLocaleTimeString("ko-KR")) : "아직 저장 전") + "</span>" +
+      '<div class="st-actions"><span class="bb-saved" data-bb-saved>' + esc(savedLabel(item, doc)) + "</span>" +
       '<button type="button" class="pb-btn" data-bb-reset>템플릿으로 다시 채우기</button>' +
       '<button type="button" class="pb-btn" data-bb-download>HTML 내려받기</button>' +
       '<button type="button" class="pb-btn" data-bb-copy>HTML 복사</button>' +
@@ -311,6 +379,8 @@
     if (host === el && current && item && current.id === item.id) return;
     host = el; current = item;
     if (!el || !item) return;
+    load(item);
+    pull(item);
     paint();
   }
 
@@ -321,18 +391,21 @@
     var b = doc.blocks[Number(node.dataset.bbIndex)];
     if (!b) return;
     b[node.dataset.bbField] = node.value;
+    if (!m(current).dirty) { m(current).dirty = true; showSaved(); }
     refreshPreview();
   }
   function onChange(event) {
     var node = event.target;
     if (!host || !host.contains(node) || !node.matches || !node.matches("[data-bb-add]") || !node.value) return;
     load(current).blocks.push(blankBlock(node.value));
+    m(current).dirty = true;
     paint();
   }
   function onClick(event) {
     var node = event.target instanceof Element ? event.target : null;
     if (!node || !host || !host.contains(node) || !current) return;
     var doc = load(current), el;
+    if (node.closest("[data-bb-template],[data-bb-move],[data-bb-remove],[data-bb-reset]")) m(current).dirty = true;
     if ((el = node.closest("[data-bb-template]"))) {
       if (doc.template === el.dataset.bbTemplate) return;
       doc.template = el.dataset.bbTemplate;
@@ -347,7 +420,7 @@
     }
     if ((el = node.closest("[data-bb-remove]"))) { doc.blocks.splice(Number(el.dataset.bbRemove), 1); paint(); return; }
     if (node.closest("[data-bb-reset]")) { doc.blocks = seed(doc.template, { topic: current.title, pkg: packageFor(current) }); paint(); return; }
-    if (node.closest("[data-bb-save]")) { var ok = persist(current); paint(); say(ok ? current.no + "번 블로그 글을 이 브라우저에 저장했습니다." : "브라우저 저장 공간이 부족해 저장하지 못했습니다.", !ok); return; }
+    if (node.closest("[data-bb-save]")) { save(current, node.closest("[data-bb-save]")); return; }
     if (node.closest("[data-bb-copy]")) {
       var html = toHtml(doc.blocks);
       var done = function () { say("HTML을 복사했습니다. 티스토리 글쓰기에서 HTML 모드로 바꾼 뒤 붙여 넣으세요."); };
@@ -362,6 +435,25 @@
       document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     }
+  }
+
+  function save(item, button) {
+    var ok = persist(item), info = m(item);
+    info.dirty = false;
+    if (!serverReady() || !canWrite()) {
+      paint();
+      say(ok ? item.no + "번 블로그 글을 이 브라우저에 저장했습니다." + (serverReady() ? " (편집 권한이 없어 서버에는 저장하지 않았습니다.)" : "")
+        : "브라우저 저장 공간이 부족해 저장하지 못했습니다.", !ok);
+      return;
+    }
+    if (button) button.disabled = true;
+    info.server = "saving";
+    showSaved();
+    push(item).then(function (done) {
+      paint();
+      say(done ? item.no + "번 블로그 글을 서버에 저장했습니다. 다른 PC에서도 이어 쓸 수 있습니다."
+        : "서버 저장 실패 (" + info.message + "). 이 브라우저에는 저장했습니다.", !done);
+    });
   }
 
   document.addEventListener("input", onInput);
