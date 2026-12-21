@@ -43,6 +43,7 @@ from supabase_rest import SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import read_shared_trends
+from voice_profiles import SUPPORTED_EDGE_VOICES, voice_supports_language
 from trend_fallback_limits import (
     allocate_trend_fallback_items as _allocate_trend_fallback_items,
     trend_fallback_region_limits as _trend_fallback_region_limits,
@@ -575,7 +576,7 @@ class HostedVoicePreviewReq(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     voice_profile: str = Field(
         default="ko-KR-SunHiNeural",
-        pattern="^(ko-KR-SunHiNeural|ko-KR-InJoonNeural|ko-KR-HyunsuMultilingualNeural|en-US-JennyNeural|en-US-GuyNeural|ja-JP-NanamiNeural|ja-JP-KeitaNeural)$",
+        pattern="^(" + "|".join(sorted(SUPPORTED_EDGE_VOICES)) + ")$",
     )
     voice_rate: int = Field(default=12, ge=-20, le=30)
     voice_pitch: int = Field(default=2, ge=-10, le=10)
@@ -3047,7 +3048,8 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if set(studio_settings) - allowed_settings:
                 raise HTTPException(status_code=422, detail="Unsupported Studio setting")
             voice_profile = studio_settings.get("voice_profile", "ko-KR-SunHiNeural")
-            if voice_profile not in {"ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural"}:
+            # Hosted master renders are Korean, so accept every catalog voice that speaks Korean.
+            if voice_profile not in SUPPORTED_EDGE_VOICES or not voice_supports_language(voice_profile, "ko"):
                 raise HTTPException(status_code=422, detail="Unsupported voice profile")
             voice_rate = studio_settings.get("voice_rate", 12)
             voice_pitch = studio_settings.get("voice_pitch", 2)
