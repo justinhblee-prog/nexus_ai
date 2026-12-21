@@ -26,3 +26,16 @@ def test_production_board_does_not_publish_on_its_own():
     # The board only navigates; approval and publishing stay on their own screens.
     assert "bridge.api" not in js
     assert "fetch(" not in js
+
+
+def test_shorts_track_is_loaded_before_the_board_and_keeps_safeguards():
+    html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+    track_tag = '<script src="/frontend/nexus-shorts-track.js"></script>'
+    assert track_tag in html
+    assert html.index(track_tag) < html.index('<script src="/frontend/nexus-production-board.js"></script>')
+    js = (ROOT / "frontend" / "nexus-shorts-track.js").read_text(encoding="utf-8")
+    # Approval and publishing stay on 03 / 04; the track never approves or publishes.
+    assert "/approve" not in js and "/publish" not in js and "/schedule" not in js
+    # The only write is the existing failed-version retry, shown to editors and above.
+    assert js.count('method: "POST"') == 1
+    assert 'role === "owner" || role === "admin" || role === "editor"' in js
