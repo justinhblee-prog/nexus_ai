@@ -1600,6 +1600,9 @@
   }
   /* View memory survives dashboard re-renders (a country click repaints the map). */
   const GLOBE_MEMORY = { lon: 127, lat: 24, k: 1, selected: "" };
+  /* 자전과 같은 자동 회전: 경도축으로만 서→동(화면 왼쪽→오른쪽)으로 아주 느리게,
+     About one revolution every three minutes (2°/s). A click or drag stops it. */
+  const GLOBE_AUTO_ROTATE_DEG_PER_SEC = 2;
   let globeDotsCache = null;
   function globeLandDots(countries) {
     const list = Array.isArray(countries) ? countries : [];
@@ -1670,8 +1673,11 @@
     GLOBE_MEMORY.selected = state.selectedRegion;
     let width = 0, height = 0, dpr = 1, radius = 1, cx = 0, cy = 0;
     let active = false, raf = 0, disposed = false;
+    let autoRotate = options.autoRotate !== false;
+    let lastFrameAt = 0;
     const started = typeof performance !== "undefined" ? performance.now() : Date.now();
     const remember = () => { GLOBE_MEMORY.lon = view.lon; GLOBE_MEMORY.lat = view.lat; GLOBE_MEMORY.k = view.k; };
+    const syncAutoRotate = () => { try { options.onAutoRotateChange?.(autoRotate); } catch (_) {} };
 
     function ensureSize() {
       const rect = canvas.getBoundingClientRect();
@@ -1865,7 +1871,18 @@
     function frame(now) {
       if (disposed || !canvas.isConnected) { stopLoop(); return; }
       if (!active) { raf = 0; return; }
+      const dt = lastFrameAt ? Math.min(0.1, Math.max(0, (now - lastFrameAt) / 1000)) : 0;
+      lastFrameAt = now;
       step();
+      /* 자전: latitude stays fixed; only the longitude turns, slowly and steadily,
+         in the Earth's rotation direction (surface flows west → east across the view). */
+      if (autoRotate && !drag && !target && dt > 0) {
+        let lon = view.lon - dt * GLOBE_AUTO_ROTATE_DEG_PER_SEC;
+        while (lon > 180) lon -= 360;
+        while (lon < -180) lon += 360;
+        view.lon = lon;
+        remember();
+      }
       paint((now - started) / 1000);
       raf = window.requestAnimationFrame(frame);
     }
@@ -1958,6 +1975,7 @@
     let drag = null;
     const onDown = (event) => {
       if (event.button !== undefined && event.button !== 0) return;
+      stopAutoRotate();
       target = null;
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, lon: view.lon, lat: view.lat, moved: false };
       try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
@@ -1986,6 +2004,7 @@
     };
     const onUp = (event) => {
       if (!drag || event.pointerId !== drag.id) return;
+      stopAutoRotate();
       const wasDrag = drag.moved;
       drag = null;
       canvas.classList.remove("is-dragging");
@@ -1999,11 +2018,26 @@
     const onWheel = (event) => {
       event.preventDefault();
       event.stopPropagation();
+      stopAutoRotate();
       view.k = Math.max(0.7, Math.min(3.2, view.k * Math.exp(-event.deltaY * 0.0015)));
       remember();
       if (!raf) paint(0);
     };
     const onLeave = () => { if (!drag) hideTip(); };
+    function setAutoRotate(on) {
+      autoRotate = Boolean(on);
+      lastFrameAt = 0;
+      syncAutoRotate();
+      if (autoRotate) startLoop();
+      else if (!raf && active) paint(0);
+      return autoRotate;
+    }
+    function stopAutoRotate() {
+      if (!autoRotate) return false;
+      autoRotate = false;
+      syncAutoRotate();
+      return true;
+    }
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onMove);
     canvas.addEventListener("pointerup", onUp);
@@ -2017,8 +2051,12 @@
     const handle = {
       setActive(on) {
         active = Boolean(on);
+        lastFrameAt = 0;
         if (active) { palette = readPalette(readVar, currentThemeId(document)); paint(0); startLoop(); } else { stopLoop(); hideTip(); }
       },
+      setAutoRotate(on) { return setAutoRotate(on); },
+      toggleAutoRotate() { return setAutoRotate(!autoRotate); },
+      stopAutoRotate() { return stopAutoRotate(); },
       zoomIn() { zoomBy(1.3); },
       zoomOut() { zoomBy(1 / 1.3); },
       zoomReset() { view.k = 1; remember(); if (!raf) paint(0); },
@@ -2038,7 +2076,8 @@
       hitTest,
       refreshTheme,
       getState() {
-        return { active, lon: view.lon, lat: view.lat, zoom: view.k, radius, width, height, dotCount: dots.length,
+        return { active, lon: view.lon, lat: view.lat, zoom: view.k, radius, width, height, dotCount: dots.length, autoRotate,
+          autoRotateDegPerSec: GLOBE_AUTO_ROTATE_DEG_PER_SEC,
           selectedRegion: state.selectedRegion, ambientArcs: (state.arcs.ambient || []).length, focusArcs: (state.arcs.focus || []).length };
       },
       project(code) {
@@ -2072,7 +2111,7 @@
     parsePathRings, pointInRing, pointInRings, ringsBBox, countryShapes, countryCenters, countryAnchors,
     buildLandDots, rasterLandDots, quadraticArc, pointOnQuadratic, buildArcs,
     sparkline, waveformPeaks, mountCanvas,
-    mountGlobe, greatCircle, globeProject, globeInvert, mapPointToLonLat, lonLatToMapPoint
+    mountGlobe, greatCircle, globeProject, globeInvert, mapPointToLonLat, lonLatToMapPoint, GLOBE_AUTO_ROTATE_DEG_PER_SEC
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (global) global.NEXUS_COMMAND_MAP = api;

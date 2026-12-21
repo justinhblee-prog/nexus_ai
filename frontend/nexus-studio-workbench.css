@@ -1,0 +1,92 @@
+/* NEXUS 02 제작 — two-column workbench (2026-12-22).
+   Left: the request list (#production-board). Right: one workbench with tabs
+   (작업대 · 주제·원고 · SEO 패키지 / 쇼츠 작업대 · 도구·최근). The pipeline flow strip
+   sits once above the two columns; the page stays within one to two screens. */
+
+#view-studio.active { display: flex; flex-direction: column; gap: 12px; }
+#view-studio.active > * { order: 20; margin-bottom: 0 !important; }
+#view-studio.active > #studio-command { order: 1; }
+#view-studio.active > .studio-handoff-banner { order: 2; }
+#view-studio.active > #studio-board-flow { order: 3; }
+#view-studio.active > .sw-layout { order: 4; }
+
+/* Compact command bar: format chips, current topic, approval chip. The 4-step
+   checklist is absorbed by the single pipeline flow strip above the columns. */
+#studio-command { padding: 12px 16px !important; gap: 8px !important; margin-bottom: 0 !important; }
+#studio-command .v3-title { margin: 2px 0 0 !important; font-size: 16px !important; }
+#studio-command .v3-sub { display: none !important; }
+#studio-command .v3-steps { display: none !important; }
+#studio-command .v3-grid-2 { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) !important; gap: 12px !important; align-items: center !important; }
+#studio-command .v3-format-grid { margin-top: 0 !important; gap: 8px !important; }
+#studio-command .v3-format-card { padding: 8px 10px !important; gap: 8px !important; border-radius: 11px !important; }
+#studio-command .v3-format-icon { flex: 0 0 26px !important; width: 26px !important; height: 26px !important; font-size: 13px !important; border-radius: 8px !important; }
+#studio-command .v3-format-copy strong { font-size: 12.5px !important; }
+#studio-command .v3-format-copy small { display: none !important; }
+#studio-command .v3-section-hint { margin: 0 !important; font-size: 10.5px !important; }
+
+/* The single stage indicator above the two columns. */
+#studio-board-flow .pb-flow { margin-bottom: 0 !important; padding: 9px 12px !important; }
+#studio-board-flow .pb-ring, #studio-board-flow .pb-ring svg { width: 78px !important; height: 78px !important; }
+#studio-board-flow .pb-ring b { font-size: 15px !important; }
+#studio-board-flow .pb-dot { width: 40px !important; height: 40px !important; font-size: 14px !important; }
+#studio-board-flow .pb-nodes:before, #studio-board-flow .pb-nodes:after { top: 19px !important; }
+#studio-board-flow .pb-nm { font-size: 11px !important; }
+
+.sw-layout { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (min-width: 1600px) { .sw-layout { grid-template-columns: minmax(360px, 480px) minmax(0, 1fr); } }
+.sw-side { min-width: 0; }
+.sw-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+#production-board { margin: 0 !important; padding: 12px 14px !important; }
+#production-board .pb-head p { font-size: 11px; margin: 0; }
+#production-board .pb-head h3 { font-size: 15px; }
+#production-board .pb-legend { display: none; }
+#production-board .pb-list { max-height: calc(100vh - 395px); min-height: 240px; }
+#production-board .pb-bulk { flex-direction: column; align-items: flex-start; }
+/* Narrow list rows: title on the first line, state + next action on the second. */
+#production-board .pb-row {
+  grid-template-columns: 16px 26px minmax(0, 1fr) auto;
+  grid-template-areas: "pick no main state" ". . main next";
+  row-gap: 2px;
+}
+#production-board .pb-row > input { grid-area: pick; }
+#production-board .pb-row > .pb-no { grid-area: no; }
+#production-board .pb-row > .pb-main { grid-area: main; }
+#production-board .pb-row > .pb-state { grid-area: state; justify-self: end; }
+#production-board .pb-row > .pb-next { grid-area: next; justify-self: end; }
+#production-board .pb-row .pb-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#production-board .pb-row .pb-dots { flex: 0 0 auto; }
+
+.sw-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--inset); }
+.sw-tab { border: 0; border-radius: 9px; padding: 7px 12px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; min-height: 34px; }
+.sw-tab:hover { color: var(--text); }
+.sw-tab.is-active { background: color-mix(in srgb, var(--accent) 20%, var(--inset)); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.sw-panel[hidden] { display: none !important; }
+.sw-panel > .card, .sw-panel > article { margin: 0 !important; }
+#view-studio[data-studio-mode="blog"] [data-sw-tab="nle"],
+#view-studio[data-studio-mode="shorts"] [data-sw-tab="seo"] { display: none !important; }
+
+.sw-stage { min-height: 96px; }
+.sw-stage .pb-focus { margin-top: 0 !important; }
+.sw-stage .pb-track { margin-top: 10px !important; }
+.sw-stage .bb-edit, .sw-stage .bb-preview-body { max-height: calc(100vh - 380px); }
+.sw-stage .pb-focus .pb-btn[data-sw-tab] { margin-left: 6px; }
+
+/* The NLE workbench and the topic form scroll inside the workbench instead of
+   stretching the whole page. */
+#view-studio [data-sw-panel="nle"] #studio-nle-editor { max-height: calc(100vh - 190px); overflow: auto; }
+#view-studio [data-sw-panel="nle"] #studio-timeline-panel { margin-top: 12px !important; }
+#view-studio [data-sw-panel="tools"] > * + * { margin-top: 12px; }
+#view-studio [data-sw-panel="tools"] #production-planner,
+#view-studio [data-sw-panel="tools"] #ai-studio-panel,
+#view-studio [data-sw-panel="tools"] #studio-timeline-panel { margin: 0 !important; }
+
+/* Flow bridge on 02 제작: the 5-step strip is already shown by the pipeline flow,
+   so only the context line and the next action stay at the top. */
+html[data-nexus-view="studio"] #nexus-flow-bridge .flow-bridge-steps { display: none !important; }
+
+@media (max-width: 1100px) {
+  .sw-layout { grid-template-columns: 1fr; }
+  #production-board .pb-list { max-height: 420px; }
+  #view-studio [data-sw-panel="nle"] #studio-nle-editor { max-height: none; overflow: visible; }
+  .sw-stage .bb-edit, .sw-stage .bb-preview-body { max-height: none; }
+}

@@ -153,14 +153,24 @@ async function runViewport(browser, label, viewport) {
   const studioBlog = await page.evaluate(() => ({
     mode: document.querySelector("#view-studio")?.dataset.studioMode,
     cards: document.querySelectorAll("#studio-command [data-studio-format-choice]").length,
-    blogVisible: document.querySelector("#naver-blog-panel")?.getClientRects().length > 0,
+    seoVisible: document.querySelector("#naver-blog-panel")?.getClientRects().length > 0,
     shortsVisible: document.querySelector("#studio-nle-editor")?.getClientRects().length > 0,
+    topicVisible: document.querySelector(".studio-workspace-card")?.getClientRects().length > 0,
+    activeTab: document.querySelector("#studio-workbench-tabs .sw-tab.is-active")?.dataset.swTab || "",
+    twoColumns: (() => {
+      const layout = document.querySelector("#view-studio .sw-layout");
+      const side = document.querySelector("#view-studio .sw-side");
+      const main = document.querySelector("#view-studio .sw-main");
+      if (!layout || !side || !main) return false;
+      return main.getBoundingClientRect().left > side.getBoundingClientRect().right - 4 && side.getBoundingClientRect().width > 240;
+    })(),
     steps: document.querySelectorAll("#studio-command .v3-steps li").length,
     heading: document.querySelector("#view-studio .studio-workspace-heading h3")?.textContent || ""
   }));
   assert(studioBlog.cards === 2 && studioBlog.steps === 4, `${label} studio command bar incomplete: ${JSON.stringify(studioBlog)}`);
-  assert(studioBlog.mode === "blog" && studioBlog.blogVisible && !studioBlog.shortsVisible, `${label} studio default blog workbench wrong: ${JSON.stringify(studioBlog)}`);
+  assert(studioBlog.mode === "blog" && studioBlog.activeTab === "topic" && studioBlog.topicVisible && !studioBlog.shortsVisible && !studioBlog.seoVisible, `${label} studio default blog workbench wrong: ${JSON.stringify(studioBlog)}`);
   assert(studioBlog.heading.includes("주제와 원고"), `${label} studio step-1 heading missing: ${studioBlog.heading}`);
+  if (label !== "390") assert(studioBlog.twoColumns, `${label} studio must be a two-column request list → workbench layout: ${JSON.stringify(studioBlog)}`);
   await page.screenshot({ path: `${OUT_DIR}/nexus-console-v3-${label}-02-studio-blog.png` });
   await noOverflow("studio-blog");
 
@@ -169,14 +179,12 @@ async function runViewport(browser, label, viewport) {
   const studioShorts = await page.evaluate(() => ({
     mode: document.querySelector("#view-studio")?.dataset.studioMode,
     pressed: document.querySelector('#studio-command [data-studio-format-choice="shorts"]')?.getAttribute("aria-pressed"),
-    blogVisible: document.querySelector("#naver-blog-panel")?.getClientRects().length > 0,
+    seoVisible: document.querySelector("#naver-blog-panel")?.getClientRects().length > 0,
     shortsVisible: document.querySelector("#studio-nle-editor")?.getClientRects().length > 0,
-    workspaceBeforeNle: Boolean(document.querySelector(".studio-workspace-card") && document.querySelector("#studio-nle-editor") &&
-      document.querySelector(".studio-workspace-card").getBoundingClientRect().top < document.querySelector("#studio-nle-editor").getBoundingClientRect().top)
+    activeTab: document.querySelector("#studio-workbench-tabs .sw-tab.is-active")?.dataset.swTab || ""
   }));
   assert(studioShorts.mode === "shorts" && studioShorts.pressed === "true", `${label} shorts format did not switch: ${JSON.stringify(studioShorts)}`);
-  assert(studioShorts.shortsVisible && !studioShorts.blogVisible, `${label} shorts workbench visibility wrong: ${JSON.stringify(studioShorts)}`);
-  assert(studioShorts.workspaceBeforeNle, `${label} shorts workbench must list the step-1 editor before the NLE timeline`);
+  assert(studioShorts.activeTab === "nle" && studioShorts.shortsVisible && !studioShorts.seoVisible, `${label} shorts workbench visibility wrong: ${JSON.stringify(studioShorts)}`);
   await page.screenshot({ path: `${OUT_DIR}/nexus-console-v3-${label}-02-studio-shorts.png` });
   await noOverflow("studio-shorts");
 

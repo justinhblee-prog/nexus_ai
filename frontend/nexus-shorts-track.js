@@ -257,6 +257,7 @@
   /* Load the job into the studio timeline (it does not need to be in the recent list),
      unfold the folded timeline panel and scroll to it so the result is visible. */
   function openInStudio(item) {
+    try { document.dispatchEvent(new CustomEvent("nexus:studio-tab", { detail: { tab: "nle" } })); } catch (_) {}
     document.dispatchEvent(new CustomEvent("nexus:studio-open-job", { detail: { jobId: item.jobId, stage: item.jobStage || "" } }));
     try { if (window.NexusStudioSimplify && window.NexusStudioSimplify.unfold) window.NexusStudioSimplify.unfold("studio-timeline-panel"); } catch (_) {}
     var panel = document.getElementById("studio-timeline-panel");

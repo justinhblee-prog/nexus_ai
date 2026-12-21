@@ -29,6 +29,7 @@
   var TEMPLATES = { compare: "비교 가이드형", lookbook: "AI 시착 룩북형" };
   var DISCLOSURE = "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
   var AI_NOTICE = "이 글의 일부 이미지는 AI로 만든 연출·시착 이미지입니다. 실제 제품의 색상·핏과 다를 수 있습니다.";
+  var COUPANG_AFFILIATE = { platform: "coupang", disclosure: DISCLOSURE, active: true };
 
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
@@ -248,6 +249,24 @@
     var intro = sections[0] && sections[0].paragraphs ? sections[0].paragraphs.join("\n") : topic + "을(를) 고민하는 분들을 위해 직접 비교해 정리했습니다.";
     var body = sections.slice(1, 3).map(function (x) { return { type: "section", heading: x.heading, text: (x.paragraphs || []).join("\n") }; });
     var first = products[0] || {};
+    /* The SEO package seeds placeholder product names ("제품 1 · 가성비"). The
+       real product name for the CTA is the request topic so the approval
+       preview and affiliate link panel show it instead of "제품 1", and the
+       comparison rows use topic-based labels instead of placeholders. */
+    var ctaProduct = function (product) {
+      var name = clean(product && product.name);
+      return name && !/^제품\s*\d/.test(name) ? name : topic;
+    };
+    var ctaKeyword = function (product) {
+      var name = clean(product && product.name);
+      return name && !/^제품\s*\d/.test(name) ? name : topic;
+    };
+    var productName = function (product, index) {
+      var name = clean(product && product.name);
+      if (name && !/^제품\s*\d/.test(name)) return name;
+      return topic + " " + (["가성비", "추천", "프리미엄"][index] || ("추천 " + (index + 1)));
+    };
+    products = products.map(function (p, i) { return Object.assign({}, p, { name: productName(p, i) }); });
     var url = "";
     (pkg.ctas || []).some(function (c) { if (c && c.active && safeUrl(c.url)) { url = c.url; return true; } return false; });
     if (template === "lookbook") {
@@ -263,7 +282,7 @@
         return { type: "product", name: p.name, spec: p.spec + (p.price && !/확인/.test(p.price) ? " · " + p.price : ""), points: "핏·소재 포인트\n코디 활용도\n가격 대비 만족도", cons: "후기에서 많이 나온 아쉬운 점", verdict: "이런 분께 추천", quote: p.note };
       })).concat([
         { type: "checklist", heading: "5분 체크리스트", items: "내 체형과 기장 확인\n소재 혼용률 확인\n세탁 방법 확인\n교환·반품 조건 확인\n최저가와 쿠폰 확인" },
-        { type: "cta", product: first.name || topic, url: url, slot: "1", keyword: first.name && !/^제품 \d/.test(first.name) ? first.name : topic, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
+        { type: "cta", product: ctaProduct(first), url: url, slot: "1", keyword: ctaKeyword(first), note: "가격은 시간마다 바뀌니 구매 직전에 다시 확인하세요." },
         { type: "disclosure", text: DISCLOSURE }
       ]);
     }
@@ -276,7 +295,7 @@
       { type: "table", heading: "한눈에 비교", columns: "제품|스펙|가격|한줄평", rows: products.slice(0, 6).map(function (p) { return [p.name, p.spec, p.price, p.note].join(" | "); }).join("\n") },
       { type: "picks", heading: "상황별 추천", items: products.slice(0, 3).map(function (p, i) { return (["가성비를 원하면", "무난한 선택을 원하면", "최고 사양을 원하면"][i] || "추천") + " → " + p.name + " | " + (p.note || ""); }).join("\n") },
       { type: "caution", heading: "주의할 점", items: "설치 공간과 크기를 먼저 확인하세요.\n소모품·유지비까지 함께 계산하세요.\n후기에서 반복되는 불만을 확인하세요." },
-      { type: "cta", product: first.name || topic, url: url, slot: "1", keyword: first.name && !/^제품 \d/.test(first.name) ? first.name : topic, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
+      { type: "cta", product: ctaProduct(first), url: url, slot: "1", keyword: ctaKeyword(first), note: "가격은 시간마다 바뀌니 구매 직전에 다시 확인하세요." },
       { type: "disclosure", text: DISCLOSURE }
     ]);
   }
@@ -466,8 +485,9 @@
       '<button type="button" class="pb-btn" data-bb-download>HTML 내려받기</button>' +
       '<button type="button" class="pb-btn" data-bb-copy>HTML 복사</button>' +
       '<button type="button" class="pb-btn" data-bb-links>쿠팡 링크 대기열 등록</button>' +
-      '<button type="button" class="pb-btn" data-bb-send="naver_blog"' + (queueReady(doc.blocks) ? "" : " disabled") + ">네이버 발행 큐로 보내기</button>" +
-      '<button type="button" class="pb-btn" data-bb-send="tistory"' + (queueReady(doc.blocks) ? "" : " disabled") + ">티스토리 발행 대기열 등록</button>" +
+      '<button type="button" class="pb-btn" data-bb-seo>SEO 패키지 불러오기</button>' +
+      '<button type="button" class="pb-btn" data-bb-send="naver_blog"' + (queueReady(doc.blocks) ? "" : " disabled") + ">네이버로 보내기</button>" +
+      '<button type="button" class="pb-btn" data-bb-send="tistory"' + (queueReady(doc.blocks) ? "" : " disabled") + ">티스토리로 보내기</button>" +
       '<button type="button" class="pb-btn is-primary" data-bb-save>저장</button></div>';
   }
 
@@ -552,6 +572,13 @@
     if (node.closest("[data-bb-reset]")) { doc.blocks = seed(doc.template, { topic: current.title, pkg: packageFor(current) }); paint(); return; }
     if (node.closest("[data-bb-save]")) { save(current, node.closest("[data-bb-save]")); return; }
     if (node.closest("[data-bb-links]")) { queueLinks(current, node.closest("[data-bb-links]")); return; }
+    if (node.closest("[data-bb-seo]")) {
+      /* One blog front door: the block editor is primary and the SEO package is
+         a helper tab opened from here. */
+      try { document.dispatchEvent(new CustomEvent("nexus:studio-tab", { detail: { tab: "seo" } })); } catch (_) {}
+      say("SEO 패키지 보조 도구를 열었습니다. 생성한 패키지는 ‘네이버로 보내기’로 발행 대기열에 넣을 수 있습니다.");
+      return;
+    }
     if ((el = node.closest("[data-bb-send]"))) { sendToQueue(current, el.dataset.bbSend, el); return; }
     if (node.closest("[data-bb-copy]")) {
       var html = toHtml(doc.blocks);
@@ -598,6 +625,7 @@
     if (!items.length) { say("구매 버튼 블록에 쿠팡 검색어와 링크 번호를 넣어 주세요.", true); return; }
     if (!serverReady() || !canWrite()) { say("로그인한 워크스페이스의 편집자만 쿠팡 링크를 요청할 수 있습니다.", true); return; }
     if (button) button.disabled = true;
+    m(item).coupangQueued = true;
     bridge.api(linksPath(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -611,6 +639,35 @@
     });
   }
 
+  /* Draft metadata sent with the queued post so the approval preview shows the
+     real product name (not "제품 1") and defaults the affiliate platform to
+     Coupang Partners when Coupang links are queued. */
+  function draftMeta(item) {
+    var doc = load(item);
+    var info = m(item);
+    var coupons = [];
+    doc.blocks.forEach(function (b) {
+      if (b.type !== "cta" || !slotOf(b)) return;
+      coupons.push({
+        variable: "LINK_" + slotOf(b),
+        name: clean(b.product) || clean(item.title) || "상품",
+        url: safeUrl(b.url) || "",
+        keyword: clean(b.keyword) || "",
+        platform: "coupang"
+      });
+    });
+    return {
+      topic: clean(item.title),
+      products: coupons,
+      affiliate: coupons.length || info.coupangQueued ? {
+        platform: "coupang",
+        active: true,
+        disclosure: DISCLOSURE,
+        links: coupons.reduce(function (acc, c) { acc[c.variable] = { url: c.url, platform: "coupang", label: c.name }; return acc; }, {})
+      } : null
+    };
+  }
+
   /* ---------- JTRENDS export to the existing blog draft queue ---------- */
   function sendToQueue(item, channel, button) {
     var doc = load(item);
@@ -619,6 +676,7 @@
     if (!serverReady() || !canWrite()) { say("로그인한 워크스페이스의 편집자만 발행 큐로 보낼 수 있습니다.", true); return; }
     var out = toLines(doc.blocks);
     var label = channel === "tistory" ? "티스토리 발행 대기열" : "네이버 발행 큐";
+    var meta = draftMeta(item);
     if (button) button.disabled = true;
     persist(item);
     bridge.api("/api/hosted/workspaces/" + encodeURIComponent(ctx().ws) + "/naver-blog/drafts", {
@@ -632,6 +690,13 @@
     }).then(function () {
       if (button) button.disabled = false;
       var waiting = doc.blocks.some(function (b) { return b.type === "cta" && !safeUrl(b.url); });
+      try {
+        document.dispatchEvent(new CustomEvent("nexus:blog-draft-queued", { detail: {
+          postId: docKey(item) + ":" + channel, channel: channel, item: item,
+          title: String(item.title || "블로그 글"), body_lines: out.lines.slice(0, 2000), images: out.images,
+          products: meta.products, affiliate: meta.affiliate, topic: meta.topic
+        } }));
+      } catch (_) {}
       say(item.no + "번 글을 " + label + "에 넣었습니다. 03 검토·승인에서 확인할 수 있습니다." + (waiting ? " 쿠팡 링크가 발급되면 {{LINK_N}} 자리가 자동으로 채워집니다." : ""));
       if (bridge && typeof bridge.loadReviewBlogQueue === "function") { try { bridge.loadReviewBlogQueue(); } catch (_) {} }
     }, function (e) {
@@ -663,5 +728,5 @@
   document.addEventListener("change", onChange);
   document.addEventListener("click", onClick);
 
-  window.NexusBlogBlocks = { mount: mount, toHtml: toHtml, toLines: toLines, seed: seed, checks: checks, jtrends: jtrends, queueReady: queueReady, textLength: textLength, TEMPLATES: TEMPLATES };
+  window.NexusBlogBlocks = { mount: mount, toHtml: toHtml, toLines: toLines, seed: seed, checks: checks, jtrends: jtrends, queueReady: queueReady, textLength: textLength, TEMPLATES: TEMPLATES, _draftMeta: draftMeta };
 })();
