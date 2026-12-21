@@ -39,3 +39,16 @@ def test_shorts_track_is_loaded_before_the_board_and_keeps_safeguards():
     # The only write is the existing failed-version retry, shown to editors and above.
     assert js.count('method: "POST"') == 1
     assert 'role === "owner" || role === "admin" || role === "editor"' in js
+
+
+def test_blog_block_editor_is_loaded_and_never_publishes():
+    html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+    tag = '<script src="/frontend/nexus-blog-blocks.js"></script>'
+    assert tag in html
+    assert html.index(tag) < html.index('<script src="/frontend/nexus-production-board.js"></script>')
+    js = (ROOT / "frontend" / "nexus-blog-blocks.js").read_text(encoding="utf-8")
+    # The editor only writes this browser's draft; approval and publishing stay on 03 / 04.
+    assert "bridge.api" not in js and "fetch(" not in js
+    # Purchase links are https-only and marked sponsored, with the partner disclosure.
+    assert 'rel="noopener sponsored"' in js
+    assert "쿠팡 파트너스 활동의 일환" in js
