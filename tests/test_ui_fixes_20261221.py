@@ -49,3 +49,12 @@ def test_translation_targets_other_than_korean():
     assert hosted_translation.needs_translation("nochebuena", "ko") is True
     assert hosted_translation.needs_translation("大韓民国のトレンド", "ja") is False
     assert hosted_translation.needs_translation("12345", "en") is False
+
+
+def test_pipeline_stage_labels_are_localized():
+    root = Path(__file__).resolve().parents[1]
+    gi = (root / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    assert '["Discover","Plan","Create","Review","Approve","Publish"]' not in gi
+    assert 'tr("제작 파이프라인")' in gi
+    html = (root / "workspace.html").read_text(encoding="utf-8")
+    assert "[['Discovery','트렌드 탐색 및 주제 큐']" not in html
