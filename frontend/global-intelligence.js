@@ -814,6 +814,7 @@
       }
     }
     root.querySelector("[data-dot-map]")?.__nexusMapHandle?.setTopic?.(activeTopicKey);
+    root.querySelector("[data-globe-map]")?.__nexusGlobeHandle?.setTopic?.(activeTopicKey);
   };
   const shortTopic = (topic, limit = 22) => {
     const text = String(topic || "").trim();
@@ -877,6 +878,22 @@
       </button>`;
     }).join("");
     return `<div class="ngi-topic-focus" role="tablist" aria-label="${esc(tr("SNS 트렌드 확산 필터"))}"><span class="ngi-topic-focus-label">${esc(tr("확산 트렌드"))}</span>${all}${chips}</div>`;
+  };
+  /* ------------------------------------------------- 평면 / 지구본 toggle ---
+     The flat map stays the default; the choice is remembered on this device. */
+  const MAP_PROJECTION_KEY = "nexus-map-projection";
+  const mapProjection = () => {
+    try { return window.localStorage?.getItem(MAP_PROJECTION_KEY) === "globe" ? "globe" : "flat"; } catch (_) { return "flat"; }
+  };
+  const applyMapProjection = (scope, next) => {
+    if (next) { try { window.localStorage?.setItem(MAP_PROJECTION_KEY, next); } catch (_) {} }
+    const mode = next || mapProjection();
+    const globe = mode === "globe";
+    scope?.querySelectorAll?.(".ngi-map-frame").forEach((frame) => frame.classList.toggle("is-globe", globe));
+    scope?.querySelectorAll?.("[data-map-projection]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.mapProjection === mode)));
+    const globeCanvas = scope?.querySelector?.("[data-globe-map]");
+    globeCanvas?.__nexusGlobeHandle?.setActive?.(globe);
+    return mode;
   };
   /* --------------------------------------------------------- map anchoring ---
      A market pin must sit on its own country silhouette. The country outlines were
@@ -2089,7 +2106,7 @@
         <g class="ngi-map-callouts">${calloutMarkup}</g>
         <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-hit" r="17" aria-hidden="true"/><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes></g>
         <text class="ngi-map-label" x="115" y="275">${esc(tr("아메리카"))}</text><text class="ngi-map-label" x="475" y="55">${esc(tr("유럽·아프리카"))}</text><text class="ngi-map-label" x="770" y="300">${esc(tr("아시아·태평양"))}</text>
-      </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkupFromLayout(pillLayout)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div></div>
+      </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><canvas class="ngi-globe-map" data-globe-map aria-label="${esc(tr("지구본 지도"))}"></canvas><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkupFromLayout(pillLayout)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div><div class="ngi-map-projection" role="group" aria-label="${esc(tr("지도 보기 방식"))}"><button type="button" data-map-projection="flat" aria-pressed="true">${esc(tr("평면"))}</button><button type="button" data-map-projection="globe" aria-pressed="false">${esc(tr("지구본"))}</button></div></div>
         <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
         <p class="ngi-map-honesty" data-map-honesty-note>${esc(tr("연결선은 같은 주제가 여러 국가에서 동시에 포착된 관계입니다(전파 인과 아님). 상승률(%)은 실측 시계열 API가 연결된 경우에만 표시하며, 그 외에는 실시간 포착·출처 순위·동시 포착 국가 수를 표시합니다."))}</p>
       </div>
@@ -3040,6 +3057,32 @@
         nameOf: (code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code,
         tr
       });
+      /* 평면 / 지구본: the globe reuses the same points, arcs and selection. A country
+         picked on the globe goes through the same click path as the flat map. */
+      const globeCanvas = root.querySelector("[data-globe-map]");
+      if (globeCanvas && typeof commandMap.mountGlobe === "function") {
+        commandMap.mountGlobe(globeCanvas, {
+          countries: NEXUS_WORLD_COUNTRIES,
+          points: mapPoints,
+          extraPoints: centers,
+          crossMarket,
+          trends,
+          platformByTopic: dominantPlatformByTopic(trends),
+          selectedRegion: selectedRegion || "",
+          activeTopic: activeTopicKey,
+          arcs: commandMap.buildArcs({ points: mapPoints, crossMarket, trends, selectedRegion: selectedRegion || "", extraPoints: centers, platformByTopic: dominantPlatformByTopic(trends) }),
+          onHit: handleClue,
+          onSelect: (code) => {
+            const key = String(code || "").toUpperCase();
+            if (!key) return;
+            const target = [...root.querySelectorAll(".ngi-world-map [data-map-country]")].find((node) => String(node.dataset.mapCountry || "").toUpperCase() === key);
+            target?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+          },
+          nameOf: (code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code,
+          tr
+        });
+      }
+      applyMapProjection(root);
     }
 
     // Non-blocking: any title the server could not translate is fetched now and
@@ -3357,9 +3400,16 @@
           if (code) { onRegionSelect?.(code); }
           return;
         }
+        const projectionButton = event.target.closest("[data-map-projection]");
+        if (projectionButton) {
+          applyMapProjection(root, projectionButton.dataset.mapProjection === "globe" ? "globe" : "flat");
+          return;
+        }
         const zoomButton = event.target.closest("[data-map-zoom]");
         if (zoomButton) {
-          const handle = root.querySelector("[data-dot-map]")?.__nexusMapHandle;
+          const handle = mapProjection() === "globe"
+            ? root.querySelector("[data-globe-map]")?.__nexusGlobeHandle
+            : root.querySelector("[data-dot-map]")?.__nexusMapHandle;
           const action = zoomButton.dataset.mapZoom;
           if (action === "in") handle?.zoomIn?.();
           else if (action === "out") handle?.zoomOut?.();
@@ -4031,6 +4081,7 @@
         word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(normalizedRegion));
       });
       root.querySelector("[data-dot-map]")?.__nexusMapHandle?.select?.(normalizedRegion);
+      root.querySelector("[data-globe-map]")?.__nexusGlobeHandle?.select?.(normalizedRegion);
       applyTitleTranslations(root);
       window.NEXUS_I18N?.apply(root);
       root.dataset.ngiLiveBound = "true";
@@ -4108,6 +4159,7 @@
       root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
       root.querySelectorAll(".ngi-map-point").forEach((marker) => { const selected = marker.dataset.mapCountry === code; marker.classList.toggle("is-selected", selected); marker.setAttribute("aria-pressed", String(selected)); });
       root.querySelector("[data-dot-map]")?.__nexusMapHandle?.select?.(code);
+      root.querySelector("[data-globe-map]")?.__nexusGlobeHandle?.select?.(code);
       root.querySelectorAll("[data-word-market-codes]").forEach((word) => {
         word.classList.toggle("is-selected-market", String(word.dataset.wordMarketCodes || "").split(",").includes(code));
       });

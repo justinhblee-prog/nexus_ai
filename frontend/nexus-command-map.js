@@ -1542,12 +1542,537 @@
     return handle;
   }
 
+  /* ------------------------------------------------------------ globe view --
+   * Optional "지구본" projection of the same map (2026-12-21): an orthographic globe
+   * that reuses the country outlines, the market points, the shared-topic arcs
+   * (thickness, direction arrow, topic tooltip) and the same theme palette. The flat
+   * map stays the default; the dashboard only swaps which canvas is visible. */
+  const MAP_LON = (x) => (x - 20) / 960 * 360 - 180;
+  const MAP_LAT = (y) => 90 - (y - 18) / 464 * 180;
+  const LON_X = (lon) => 20 + (lon + 180) / 360 * 960;
+  const LAT_Y = (lat) => 18 + (90 - lat) / 180 * 464;
+  const DEG = Math.PI / 180;
+  function mapPointToLonLat(point) { return point ? { lon: MAP_LON(point.x), lat: MAP_LAT(point.y) } : null; }
+  function lonLatToMapPoint(lon, lat) { return { x: LON_X(lon), y: LAT_Y(lat) }; }
+  function unitVector(lon, lat) {
+    const l = lon * DEG, p = lat * DEG;
+    return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
+  }
+  /* Great-circle samples between two lon/lat points (slerp on the unit sphere). */
+  function greatCircle(a, b, steps = 32) {
+    const u = unitVector(a.lon, a.lat), v = unitVector(b.lon, b.lat);
+    const dot = Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2]));
+    const omega = Math.acos(dot);
+    const out = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      let w1 = 1 - t, w2 = t;
+      if (omega > 1e-6) { w1 = Math.sin((1 - t) * omega) / Math.sin(omega); w2 = Math.sin(t * omega) / Math.sin(omega); }
+      const x = w1 * u[0] + w2 * v[0], y = w1 * u[1] + w2 * v[1], z = w1 * u[2] + w2 * v[2];
+      const n = Math.hypot(x, y, z) || 1;
+      out.push({ t, v: [x / n, y / n, z / n] });
+    }
+    return { points: out, angle: omega };
+  }
+  /* Rotation + orthographic projection. Returns screen x/y and depth (z > 0 faces
+     the viewer). `r` lifts a point above the surface (arcs fly over the globe). */
+  function globeProject(vec, center, radius, cx, cy, r = 1) {
+    const l0 = center.lon * DEG, p0 = center.lat * DEG;
+    const cl = Math.cos(-l0), sl = Math.sin(-l0);
+    const x1 = vec[0] * cl - vec[1] * sl, y1 = vec[0] * sl + vec[1] * cl, z1 = vec[2];
+    const cp = Math.cos(p0), sp = Math.sin(p0);
+    const depth = x1 * cp + z1 * sp;
+    const up = -x1 * sp + z1 * cp;
+    return { x: cx + y1 * radius * r, y: cy - up * radius * r, z: depth, r };
+  }
+  function globeInvert(px, py, center, radius, cx, cy) {
+    const x = (px - cx) / radius, y = (cy - py) / radius;
+    const rho = Math.hypot(x, y);
+    if (rho > 1) return null;
+    const c = Math.asin(rho);
+    const p0 = center.lat * DEG;
+    const lat = rho < 1e-9 ? p0 : Math.asin(Math.cos(c) * Math.sin(p0) + (y * Math.sin(c) * Math.cos(p0)) / rho);
+    const lon = center.lon * DEG + Math.atan2(x * Math.sin(c), rho * Math.cos(p0) * Math.cos(c) - y * Math.sin(p0) * Math.sin(c));
+    let lonDeg = lon / DEG;
+    while (lonDeg > 180) lonDeg -= 360;
+    while (lonDeg < -180) lonDeg += 360;
+    return { lon: lonDeg, lat: lat / DEG };
+  }
+  /* View memory survives dashboard re-renders (a country click repaints the map). */
+  const GLOBE_MEMORY = { lon: 127, lat: 24, k: 1, selected: "" };
+  let globeDotsCache = null;
+  function globeLandDots(countries) {
+    const list = Array.isArray(countries) ? countries : [];
+    if (globeDotsCache && globeDotsCache.count === list.length) return globeDotsCache.dots;
+    const raw = landDots(list, 2.2);
+    const dots = [];
+    raw.forEach((dot, index) => {
+      const lat = MAP_LAT(dot.y);
+      // Equirectangular rows crowd the poles: thin them by cos(lat) so the globe
+      // keeps an even particle density.
+      if ((hashString(String(index)) % 1000) / 1000 > Math.cos(lat * DEG) + 0.08) return;
+      dots.push({ x: dot.x, y: dot.y, v: unitVector(MAP_LON(dot.x), lat), code: "" });
+    });
+    globeDotsCache = { count: list.length, dots };
+    return dots;
+  }
+
+  function mountGlobe(canvas, options = {}) {
+    if (!canvas || typeof canvas.getContext !== "function") return null;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    if (canvas.__nexusGlobeHandle && typeof canvas.__nexusGlobeHandle.dispose === "function") canvas.__nexusGlobeHandle.dispose();
+    const state = {
+      countries: options.countries || [],
+      points: Array.isArray(options.points) ? options.points : [],
+      extraPoints: options.extraPoints || {},
+      arcs: options.arcs || { ambient: [], focus: [] },
+      selectedRegion: String(options.selectedRegion || "").toUpperCase(),
+      activeTopic: options.activeTopic || ""
+    };
+    const shapes = countryShapes(state.countries);
+    const pointByCode = new Map(state.points.map((point) => [String(point.code).toUpperCase(), point]));
+    const resolvePoint = (code) => {
+      const key = String(code || "").toUpperCase();
+      return pointByCode.get(key) || state.extraPoints[key] || null;
+    };
+    const tr = typeof options.tr === "function" ? options.tr : (value) => value;
+    const nameOf = (code) => (typeof options.nameOf === "function" ? options.nameOf(code) : "") || code;
+    const readVar = (name) => {
+      try { return window.getComputedStyle(canvas).getPropertyValue(name); } catch (_) { return ""; }
+    };
+    let palette = readPalette(readVar, currentThemeId(typeof document !== "undefined" ? document : null));
+    const dots = globeLandDots(state.countries);
+    // Countries with collected data glow in the hub colour, like the flat map.
+    function markLitDots() {
+      const lit = new Set();
+      state.points.forEach((point) => { if (["observed", "stale_only", "source_failed", "scanned_no_signals"].includes(point.status)) lit.add(String(point.code).toUpperCase()); });
+      if (state.selectedRegion) lit.add(state.selectedRegion);
+      const litShapes = shapes.filter((shape) => lit.has(shape.code));
+      dots.forEach((dot) => {
+        dot.code = "";
+        for (let i = 0; i < litShapes.length; i += 1) {
+          const b = litShapes[i].bbox;
+          if (dot.x < b[0] || dot.x > b[2] || dot.y < b[1] || dot.y > b[3]) continue;
+          if (pointInRings(dot.x, dot.y, litShapes[i].rings)) { dot.code = litShapes[i].code; break; }
+        }
+      });
+    }
+    markLitDots();
+
+    const view = { lon: GLOBE_MEMORY.lon, lat: GLOBE_MEMORY.lat, k: GLOBE_MEMORY.k };
+    let target = null;
+    // A newly selected market that sits away from the centre turns to the front.
+    if (state.selectedRegion && state.selectedRegion !== GLOBE_MEMORY.selected) {
+      const ll = mapPointToLonLat(resolvePoint(state.selectedRegion));
+      if (ll) target = { lon: ll.lon, lat: Math.max(-60, Math.min(60, ll.lat)) };
+    }
+    GLOBE_MEMORY.selected = state.selectedRegion;
+    let width = 0, height = 0, dpr = 1, radius = 1, cx = 0, cy = 0;
+    let active = false, raf = 0, disposed = false;
+    const started = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const remember = () => { GLOBE_MEMORY.lon = view.lon; GLOBE_MEMORY.lat = view.lat; GLOBE_MEMORY.k = view.k; };
+
+    function ensureSize() {
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.round(rect.width || 0)), h = Math.max(1, Math.round(rect.height || 0));
+      const nextDpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+      if (w !== width || h !== height || nextDpr !== dpr) {
+        width = w; height = h; dpr = nextDpr;
+        canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+      }
+      radius = Math.min(width, height) * 0.46 * view.k;
+      cx = width / 2; cy = height / 2;
+    }
+    const project = (vec, r = 1) => globeProject(vec, view, radius, cx, cy, r);
+    const visible = (p) => p.z > 0 || ((p.x - cx) ** 2 + (p.y - cy) ** 2) > (radius * radius);
+
+    function arcPath(arc) {
+      const a = mapPointToLonLat(resolvePoint(arc.from)), b = mapPointToLonLat(resolvePoint(arc.to));
+      if (!a || !b) return null;
+      const gc = greatCircle(a, b, 40);
+      const lift = 0.03 + Math.min(0.1, gc.angle * 0.07);
+      return gc.points.map((sample) => project(sample.v, 1 + lift * Math.sin(Math.PI * sample.t)));
+    }
+
+    function drawGlobeBase() {
+      ctx.fillStyle = palette.ocean3;
+      ctx.fillRect(0, 0, width, height);
+      const halo = ctx.createRadialGradient(cx, cy, radius * 0.92, cx, cy, radius * 1.16);
+      halo.addColorStop(0, hexToRgba(palette.arcA, palette.isLight ? 0.18 : 0.26));
+      halo.addColorStop(1, hexToRgba(palette.arcA, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(cx, cy, radius * 1.16, 0, Math.PI * 2); ctx.fill();
+      const ocean = ctx.createRadialGradient(cx - radius * 0.35, cy - radius * 0.35, radius * 0.1, cx, cy, radius);
+      ocean.addColorStop(0, palette.ocean1);
+      ocean.addColorStop(0.7, palette.ocean2);
+      ocean.addColorStop(1, palette.ocean3);
+      ctx.fillStyle = ocean;
+      ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.fill();
+      // Graticule every 30°: a quiet cue that the sphere turns.
+      ctx.strokeStyle = hexToRgba(palette.coast, palette.isLight ? 0.14 : 0.08);
+      ctx.lineWidth = 1;
+      const line = (samples) => {
+        let drawing = false;
+        ctx.beginPath();
+        samples.forEach((ll) => {
+          const p = project(unitVector(ll[0], ll[1]));
+          if (p.z <= 0) { drawing = false; return; }
+          if (drawing) ctx.lineTo(p.x, p.y); else { ctx.moveTo(p.x, p.y); drawing = true; }
+        });
+        ctx.stroke();
+      };
+      for (let lon = -180; lon < 180; lon += 30) line(Array.from({ length: 37 }, (_, i) => [lon, -90 + i * 5]));
+      for (let lat = -60; lat <= 60; lat += 30) line(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat]));
+      // Land particles, shaded towards the limb; countries with data glow.
+      const size = Math.max(1.1, Math.min(2.6, radius / 170));
+      const buckets = [[], [], [], []], litBucket = [], selBucket = [];
+      dots.forEach((dot) => {
+        const p = project(dot.v);
+        if (p.z <= 0.02) return;
+        if (dot.code && dot.code === state.selectedRegion) selBucket.push(p);
+        else if (dot.code) litBucket.push(p);
+        else buckets[Math.min(3, Math.floor(p.z * 4))].push(p);
+      });
+      const fillDots = (list, color, alpha) => {
+        if (!list.length) return;
+        ctx.fillStyle = hexToRgba(color, alpha);
+        ctx.beginPath();
+        list.forEach((p) => ctx.rect(p.x - size / 2, p.y - size / 2, size * (0.6 + 0.4 * p.z), size));
+        ctx.fill();
+      };
+      buckets.forEach((list, i) => fillDots(list, palette.land1, (0.22 + i * 0.16) * Math.max(0.6, palette.landAlpha * 1.6)));
+      fillDots(litBucket, palette.hub, 0.82);
+      fillDots(selBucket, palette.arcFocus, 0.95);
+      // Rim light.
+      ctx.strokeStyle = hexToRgba(palette.arcA, palette.isLight ? 0.35 : 0.42);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    function strokeGlobeArc(arc, time, focus) {
+      const path = arcPath(arc);
+      if (!path) return;
+      const dimmed = Boolean(state.activeTopic) && !focus && !(arc.topics && typeof arc.topics.has === "function" && arc.topics.has(state.activeTopic));
+      const thick = 1 + Math.min(3, Math.max(0, (Number(arc.topicCount) || 1) - 1)) * 0.45;
+      const color = focus ? palette.arcFocus : (arc.platform && arc.platform.color) || palette.arcA;
+      ctx.save();
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      if (dimmed) ctx.globalAlpha = 0.14;
+      const trace = () => {
+        ctx.beginPath();
+        let drawing = false;
+        path.forEach((p) => {
+          if (!visible(p)) { drawing = false; return; }
+          if (drawing) ctx.lineTo(p.x, p.y); else { ctx.moveTo(p.x, p.y); drawing = true; }
+        });
+      };
+      trace();
+      ctx.strokeStyle = hexToRgba(color, 0.28);
+      ctx.lineWidth = (focus ? 7 : 4.5) * thick;
+      ctx.stroke();
+      ctx.strokeStyle = hexToRgba(color, 0.95);
+      ctx.lineWidth = (focus ? 2.2 : 1.6) * thick;
+      ctx.shadowColor = hexToRgba(color, 0.9);
+      ctx.shadowBlur = focus ? 16 : 9;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      if (arc.directed) {
+        const tip = path[Math.round(path.length * 0.96) - 1], back = path[Math.round(path.length * 0.88) - 1];
+        if (tip && back && visible(tip)) {
+          const angle = Math.atan2(tip.y - back.y, tip.x - back.x);
+          const size = 8 * Math.min(1.4, thick);
+          ctx.fillStyle = hexToRgba(focus ? palette.arcFocus2 : palette.arcA, 1);
+          ctx.beginPath();
+          ctx.moveTo(tip.x, tip.y);
+          ctx.lineTo(tip.x - size * Math.cos(angle - 0.45), tip.y - size * Math.sin(angle - 0.45));
+          ctx.lineTo(tip.x - size * Math.cos(angle + 0.45), tip.y - size * Math.sin(angle + 0.45));
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      if (!dimmed) {
+        const speed = focus ? 0.46 : 0.26;
+        const offset = (hashString(arc.id || arc.from + arc.to) % 1000) / 1000;
+        for (let n = 0; n < 3; n += 1) {
+          const t = ((time * speed + offset + n / 3) % 1 + 1) % 1;
+          const p = path[Math.min(path.length - 1, Math.round(t * (path.length - 1)))];
+          if (!p || !visible(p)) continue;
+          ctx.fillStyle = hexToRgba(focus ? palette.arcFocus2 : palette.arcA, 1);
+          ctx.beginPath(); ctx.arc(p.x, p.y, focus ? 3 : 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawGlobeHub(point, time) {
+      const ll = mapPointToLonLat(point);
+      const p = project(unitVector(ll.lon, ll.lat));
+      if (p.z <= 0.05) return;
+      const code = String(point.code).toUpperCase();
+      const selected = code === state.selectedRegion;
+      const status = String(point.status || "");
+      const live = status === "observed";
+      const color = selected ? palette.arcFocus : live ? palette.hub : palette.arcB;
+      const pulse = selected ? 6 + Math.sin(time * 3) * 2 : 0;
+      ctx.save();
+      ctx.globalAlpha = 0.4 + 0.6 * p.z;
+      if (selected) {
+        ctx.strokeStyle = hexToRgba(palette.arcFocus2, 0.9);
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 7 + pulse, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = hexToRgba(color, live || selected ? 1 : 0.7);
+      ctx.shadowColor = hexToRgba(color, 1);
+      ctx.shadowBlur = live || selected ? 10 : 0;
+      ctx.beginPath(); ctx.arc(p.x, p.y, selected ? 4.6 : live ? 3.6 : 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      if (selected || (live && p.z > 0.35)) {
+        ctx.font = `${selected ? 700 : 600} ${selected ? 12 : 10}px Inter, system-ui, sans-serif`;
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        const label = selected ? nameOf(code) : code;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = hexToRgba(palette.ocean3, 0.85);
+        ctx.strokeText(label, p.x + 7, p.y - 7);
+        ctx.fillStyle = selected ? hexToRgba(palette.arcFocus2, 1) : hexToRgba(palette.coast, 0.92);
+        ctx.fillText(label, p.x + 7, p.y - 7);
+      }
+      ctx.restore();
+    }
+
+    function paint(time) {
+      ensureSize();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawGlobeBase();
+      (state.arcs.ambient || []).forEach((arc) => strokeGlobeArc(arc, time, false));
+      (state.arcs.focus || []).forEach((arc) => strokeGlobeArc(arc, time, true));
+      state.points.forEach((point) => drawGlobeHub(point, time));
+      if (state.selectedRegion && !pointByCode.has(state.selectedRegion) && state.extraPoints[state.selectedRegion]) {
+        const c = state.extraPoints[state.selectedRegion];
+        drawGlobeHub({ code: state.selectedRegion, x: c.x, y: c.y, status: "observed" }, time);
+      }
+    }
+    function step() {
+      if (target) {
+        let dLon = target.lon - view.lon;
+        while (dLon > 180) dLon -= 360;
+        while (dLon < -180) dLon += 360;
+        const dLat = target.lat - view.lat;
+        view.lon += dLon * 0.12; view.lat += dLat * 0.12;
+        if (Math.abs(dLon) < 0.05 && Math.abs(dLat) < 0.05) { view.lon = target.lon; view.lat = target.lat; target = null; }
+        remember();
+      }
+    }
+    function frame(now) {
+      if (disposed || !canvas.isConnected) { stopLoop(); return; }
+      if (!active) { raf = 0; return; }
+      step();
+      paint((now - started) / 1000);
+      raf = window.requestAnimationFrame(frame);
+    }
+    function stopLoop() { if (raf) window.cancelAnimationFrame(raf); raf = 0; }
+    function startLoop() { if (!raf && active && !disposed) raf = window.requestAnimationFrame(frame); }
+
+    /* Hit testing: market point → arc → country under the cursor. */
+    function hubAt(x, y) {
+      let best = null;
+      const list = state.points.slice();
+      if (state.selectedRegion && !pointByCode.has(state.selectedRegion) && state.extraPoints[state.selectedRegion]) {
+        list.push({ code: state.selectedRegion, ...state.extraPoints[state.selectedRegion] });
+      }
+      list.forEach((point) => {
+        const ll = mapPointToLonLat(point);
+        if (!ll) return;
+        const p = project(unitVector(ll.lon, ll.lat));
+        if (p.z <= 0.05) return;
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d <= 12 && (!best || d < best.distance)) best = { kind: "hub", distance: d, code: String(point.code).toUpperCase() };
+      });
+      return best;
+    }
+    function arcAt(x, y) {
+      let best = null;
+      [state.arcs.focus || [], state.arcs.ambient || []].forEach((list) => list.forEach((arc) => {
+        const path = arcPath(arc);
+        if (!path) return;
+        path.forEach((p) => {
+          if (!visible(p)) return;
+          const d = Math.hypot(p.x - x, p.y - y);
+          if (d <= 8 && (!best || d < best.distance)) {
+            const topics = arc.topics && typeof arc.topics.values === "function" ? [...arc.topics.values()] : (arc.topic ? [arc.topic] : []);
+            best = { kind: "arc", distance: d, from: String(arc.from || "").toUpperCase(), to: String(arc.to || "").toUpperCase(),
+              topic: topics[0] || "", topics, directed: Boolean(arc.directed), leadMs: Number(arc.leadMs) || 0,
+              arcKind: arc.kind || "shared", platform: arc.platform?.label || "" };
+          }
+        });
+      }));
+      return best;
+    }
+    function countryAt(x, y) {
+      const ll = globeInvert(x, y, view, radius, cx, cy);
+      if (!ll) return "";
+      const m = lonLatToMapPoint(ll.lon, ll.lat);
+      for (let i = 0; i < shapes.length; i += 1) {
+        const b = shapes[i].bbox;
+        if (m.x < b[0] || m.x > b[2] || m.y < b[1] || m.y > b[3]) continue;
+        if (pointInRings(m.x, m.y, shapes[i].rings)) return shapes[i].code;
+      }
+      return "";
+    }
+    function hitTest(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left, y = clientY - rect.top;
+      ensureSize();
+      const hit = hubAt(x, y) || arcAt(x, y);
+      if (hit) return hit;
+      const code = countryAt(x, y);
+      return code ? { kind: "country", code } : null;
+    }
+
+    const stage = canvas.parentElement;
+    let tip = null;
+    const hideTip = () => { if (tip) tip.hidden = true; };
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    function showTip(hit, clientX, clientY) {
+      if (!stage || !hit || hit.kind !== "arc") { hideTip(); return; }
+      if (!tip) {
+        tip = document.createElement("div");
+        tip.className = "ngi-arc-tip ngi-globe-tip";
+        tip.setAttribute("role", "tooltip");
+        stage.appendChild(tip);
+      }
+      const topics = (hit.topics || []).filter(Boolean);
+      const hours = hit.leadMs ? Math.max(1, Math.round(hit.leadMs / 3600000)) : 0;
+      const lead = hit.directed
+        ? `${esc(nameOf(hit.from))}${esc(tr("에서 먼저 관측"))} (${hours}${esc(tr("시간 앞섬"))})`
+        : esc(tr("관측 시각 차이 없음 · 방향 없음"));
+      tip.innerHTML = `<strong>${esc(nameOf(hit.from))} ${hit.directed ? "→" : "↔"} ${esc(nameOf(hit.to))}</strong>`
+        + `<span>${esc(tr("공유 주제"))} ${topics.length}${esc(tr("개"))}</span>`
+        + `<ul>${topics.slice(0, 5).map((topic) => `<li>${esc(topic)}</li>`).join("")}${topics.length > 5 ? `<li>+${topics.length - 5}</li>` : ""}</ul>`
+        + `<small>${lead}</small>`;
+      tip.hidden = false;
+      const box = stage.getBoundingClientRect();
+      tip.style.left = Math.min(Math.max(8, clientX - box.left + 14), Math.max(8, box.width - 280)) + "px";
+      tip.style.top = Math.min(Math.max(8, clientY - box.top + 14), Math.max(8, box.height - 160)) + "px";
+    }
+
+    let drag = null;
+    const onDown = (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      target = null;
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, lon: view.lon, lat: view.lat, moved: false };
+      try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+      canvas.classList.add("is-dragging");
+      // The flat map pans from the same stage: keep its gesture handlers out.
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    const onMove = (event) => {
+      event.stopPropagation();
+      if (drag && event.pointerId === drag.id) {
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (Math.hypot(dx, dy) > 4) drag.moved = true;
+        const perPx = 180 / Math.PI / Math.max(40, radius);
+        view.lon = drag.lon - dx * perPx;
+        view.lat = Math.max(-80, Math.min(80, drag.lat + dy * perPx));
+        remember();
+        hideTip();
+        if (!active || !raf) paint(0);
+        return;
+      }
+      if (event.pointerType === "touch") return;
+      const hit = hitTest(event.clientX, event.clientY);
+      showTip(hit && hit.kind === "arc" ? hit : null, event.clientX, event.clientY);
+      canvas.style.cursor = hit ? "pointer" : "grab";
+    };
+    const onUp = (event) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const wasDrag = drag.moved;
+      drag = null;
+      canvas.classList.remove("is-dragging");
+      try { canvas.releasePointerCapture(event.pointerId); } catch (_) {}
+      if (wasDrag || event.type === "pointercancel") return;
+      const hit = hitTest(event.clientX, event.clientY);
+      if (!hit) return;
+      if (hit.kind === "arc") { showTip(hit, event.clientX, event.clientY); options.onHit?.(hit); return; }
+      options.onSelect?.(hit.code);
+    };
+    const onWheel = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      view.k = Math.max(0.7, Math.min(3.2, view.k * Math.exp(-event.deltaY * 0.0015)));
+      remember();
+      if (!raf) paint(0);
+    };
+    const onLeave = () => { if (!drag) hideTip(); };
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
+    canvas.addEventListener("pointerleave", onLeave);
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    const refreshTheme = () => { palette = readPalette(readVar, currentThemeId(document)); if (active) paint(0); };
+    try { document.addEventListener("nexus:theme-change", refreshTheme); } catch (_) {}
+
+    const zoomBy = (factor) => { view.k = Math.max(0.7, Math.min(3.2, view.k * factor)); remember(); if (!raf) paint(0); };
+    const handle = {
+      setActive(on) {
+        active = Boolean(on);
+        if (active) { palette = readPalette(readVar, currentThemeId(document)); paint(0); startLoop(); } else { stopLoop(); hideTip(); }
+      },
+      zoomIn() { zoomBy(1.3); },
+      zoomOut() { zoomBy(1 / 1.3); },
+      zoomReset() { view.k = 1; remember(); if (!raf) paint(0); },
+      select(code) {
+        state.selectedRegion = String(code || "").toUpperCase();
+        if (Array.isArray(options.crossMarket) || Array.isArray(options.trends)) {
+          state.arcs = buildArcs({ points: state.points, crossMarket: options.crossMarket || [], trends: options.trends || [], selectedRegion: state.selectedRegion, extraPoints: state.extraPoints, platformByTopic: options.platformByTopic || {} });
+        }
+        markLitDots();
+        GLOBE_MEMORY.selected = state.selectedRegion;
+        const ll = mapPointToLonLat(resolvePoint(state.selectedRegion));
+        if (ll) handle.rotateTo(ll.lon, Math.max(-60, Math.min(60, ll.lat)));
+        else if (active) paint(0);
+      },
+      setTopic(topicKey) { state.activeTopic = String(topicKey || ""); if (active && !raf) paint(0); },
+      rotateTo(lon, lat) { target = { lon: Number(lon) || 0, lat: Math.max(-80, Math.min(80, Number(lat) || 0)) }; startLoop(); },
+      hitTest,
+      refreshTheme,
+      getState() {
+        return { active, lon: view.lon, lat: view.lat, zoom: view.k, radius, width, height, dotCount: dots.length,
+          selectedRegion: state.selectedRegion, ambientArcs: (state.arcs.ambient || []).length, focusArcs: (state.arcs.focus || []).length };
+      },
+      project(code) {
+        const ll = mapPointToLonLat(resolvePoint(code));
+        if (!ll) return null;
+        ensureSize();
+        const rect = canvas.getBoundingClientRect();
+        const p = project(unitVector(ll.lon, ll.lat));
+        return { x: rect.left + p.x, y: rect.top + p.y, visible: p.z > 0 };
+      },
+      dispose() {
+        disposed = true;
+        stopLoop();
+        canvas.removeEventListener("pointerdown", onDown);
+        canvas.removeEventListener("pointermove", onMove);
+        canvas.removeEventListener("pointerup", onUp);
+        canvas.removeEventListener("pointercancel", onUp);
+        canvas.removeEventListener("pointerleave", onLeave);
+        canvas.removeEventListener("wheel", onWheel);
+        try { document.removeEventListener("nexus:theme-change", refreshTheme); } catch (_) {}
+        try { tip?.remove(); } catch (_) {}
+      }
+    };
+    canvas.__nexusGlobeHandle = handle;
+    return handle;
+  }
+
   const api = {
     VIEW_WIDTH, VIEW_HEIGHT, DOT_STEP,
     THEME_PALETTE_VARS, DEFAULT_PALETTE, readPalette, currentThemeId, landTint,
     parsePathRings, pointInRing, pointInRings, ringsBBox, countryShapes, countryCenters, countryAnchors,
     buildLandDots, rasterLandDots, quadraticArc, pointOnQuadratic, buildArcs,
-    sparkline, waveformPeaks, mountCanvas
+    sparkline, waveformPeaks, mountCanvas,
+    mountGlobe, greatCircle, globeProject, globeInvert, mapPointToLonLat, lonLatToMapPoint
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (global) global.NEXUS_COMMAND_MAP = api;
