@@ -1,0 +1,330 @@
+/* NEXUS production board (02 제작).
+   Every production request -- a trend saved to the topic queue, a video job or a blog
+   draft -- gets a stable number 1..N in arrival order. The number's colour shows how far
+   the request has come (new -> checked -> making -> editing -> waiting approval ->
+   published), a request can be excluded and restored, and shorts and blog requests run
+   on their own lanes: shorts go script -> video -> video edit, blogs go outline ->
+   draft -> text edit, both then approval and publishing.
+   Checked / excluded / kind choices are kept per workspace in this browser. */
+(function () {
+  "use strict";
+
+  var bridge = null;
+  var ui = { view: "list", kind: "all", filter: "all", selected: "", picked: {} };
+  var STAGES = {
+    shorts: ["의뢰", "대본", "영상 제작", "영상 편집", "승인 대기", "배포"],
+    blog: ["의뢰", "개요", "원고", "글 편집", "승인 대기", "발행"]
+  };
+  var TONES = ["new", "seen", "make", "edit", "wait", "done"];
+
+  function st() { return bridge && typeof bridge.state === "function" ? bridge.state() || {} : {}; }
+  function $(id) { return document.getElementById(id); }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function norm(v) { return String(v || "").trim().toLocaleLowerCase(); }
+  function time(v) { var t = Date.parse(v || ""); return isNaN(t) ? 0 : t; }
+
+  function storeKey() {
+    var s = st();
+    var ws = s.active && s.active.workspace_id ? s.active.workspace_id : "demo";
+    return "nexus-production-board:" + ws;
+  }
+  function loadMarks() {
+    try {
+      var raw = JSON.parse(window.localStorage.getItem(storeKey()) || "{}");
+      return { seen: raw.seen || {}, excluded: raw.excluded || {}, kind: raw.kind || {}, first: raw.first || {} };
+    } catch (_) { return { seen: {}, excluded: {}, kind: {}, first: {} }; }
+  }
+  function saveMarks(marks) {
+    try { window.localStorage.setItem(storeKey(), JSON.stringify(marks)); } catch (_) {}
+  }
+
+  function guessKind(text) {
+    return /blog|naver|tistory|블로그|티스토리|네이버/i.test(String(text || "")) ? "blog" : "shorts";
+  }
+
+  /* Stage 1..6 and a short label for a video job. */
+  function jobStage(job) {
+    var s = norm(job.stage), a = norm(job.approval_status);
+    if (s === "published") return { step: 6, label: "배포됨", tone: "done" };
+    if (s === "approved" || s === "uploading" || a === "approved") return { step: 6, label: "배포 중", tone: "done" };
+    if (s === "review_pending") return { step: 5, label: "승인 대기", tone: "wait" };
+    if (s === "cancelled" || s === "rejected" || a === "rejected") return { step: 4, label: "수정 필요", tone: "edit", alert: true };
+    if (s === "rendered") return { step: 4, label: "편집·검수", tone: "edit" };
+    if (s === "failed") return { step: 3, label: "제작 실패", tone: "make", alert: true };
+    if (s === "rendering") return { step: 3, label: "렌더 중", tone: "make" };
+    return { step: 3, label: "제작 대기", tone: "make" };
+  }
+  function blogStage(item) {
+    var s = norm(item.status);
+    if (s === "published") return { step: 6, label: "발행됨", tone: "done" };
+    if (s === "approved") return { step: 6, label: "발행 대기", tone: "done" };
+    if (s === "rejected") return { step: 4, label: "수정 필요", tone: "edit", alert: true };
+    if (s === "pending" || s === "queued" || s === "ready" || s === "approved_local") return { step: 5, label: "승인 대기", tone: "wait" };
+    return { step: 4, label: "글 편집", tone: "edit" };
+  }
+
+  /* Builds the numbered request list from the workspace data. A topic that already has
+     a job or a blog draft with the same title shows that later stage instead. */
+  function collect() {
+    var s = st(), data = s.data || {}, marks = loadMarks();
+    var byTopic = {};
+    var items = [];
+    function add(item) {
+      var key = norm(item.title);
+      if (key && byTopic[key]) {
+        var prev = byTopic[key];
+        if (item.step > prev.step) {
+          prev.step = item.step; prev.label = item.label; prev.tone = item.tone; prev.alert = item.alert;
+          prev.jobId = item.jobId || prev.jobId; prev.blogId = item.blogId || prev.blogId;
+          if (item.kindFixed) prev.kind = item.kind;
+        }
+        prev.created = Math.min(prev.created || item.created, item.created || prev.created);
+        return;
+      }
+      items.push(item);
+      if (key) byTopic[key] = item;
+    }
+    (Array.isArray(data.topics) ? data.topics : []).forEach(function (t) {
+      var id = "t:" + (t.topic_id || t.topic);
+      add({ id: id, title: String(t.topic || "").trim(), region: t.region || "GLOBAL", source: t.source_name || t.source || "",
+        created: time(t.created_at), step: 1, label: "새 의뢰", tone: "new", kind: guessKind([t.category, t.source_name, t.source].join(" ")) });
+    });
+    (Array.isArray(data.jobs) ? data.jobs : []).forEach(function (j) {
+      var stage = jobStage(j);
+      add({ id: "j:" + j.job_id, jobId: j.job_id, jobStage: j.stage, title: String(j.topic || j.title || "").trim(), region: j.region || "",
+        source: j.platform || "", created: time(j.created_at), step: stage.step, label: stage.label, tone: stage.tone, alert: stage.alert,
+        kind: "shorts", kindFixed: true });
+    });
+    (Array.isArray(s.reviewBlogItems) ? s.reviewBlogItems : []).forEach(function (b) {
+      var stage = blogStage(b);
+      add({ id: "b:" + (b.draft_id || b.id || b.title), blogId: b.draft_id || b.id, title: String(b.topic || b.title || "").trim(), region: b.region || "",
+        source: b.platform || "블로그", created: time(b.created_at), step: stage.step, label: stage.label, tone: stage.tone, alert: stage.alert,
+        kind: "blog", kindFixed: true });
+    });
+    var current = norm($("topic") && $("topic").value);
+    items = items.filter(function (it) { return it.title; });
+    /* Requests that show up after the board was first filled go to the end, so the
+       numbers people already know never move. */
+    var known = Object.keys(marks.first).map(function (k) { return marks.first[k]; });
+    var tail = known.length ? Math.max.apply(null, known) : 0;
+    items.sort(function (a, b) { return (a.created - b.created) || a.title.localeCompare(b.title); });
+    items.forEach(function (it) {
+      if (!it.kindFixed && marks.kind[it.id]) it.kind = marks.kind[it.id];
+      if (it.step === 1 && current && norm(it.title) === current) { it.step = 2; it.label = it.kind === "blog" ? "개요 작성" : "대본 작성"; it.tone = "seen"; }
+      if (it.step === 1 && marks.seen[it.id]) { it.tone = "seen"; it.label = "확인함"; }
+      it.excluded = !!marks.excluded[it.id];
+      if (!marks.first[it.id]) {
+        var at = it.created || Date.now();
+        if (known.length) { tail += 1; at = Math.max(at, tail); }
+        marks.first[it.id] = at;
+      }
+      it.order = marks.first[it.id];
+    });
+    saveMarks(marks);
+    items.sort(function (a, b) { return (a.order - b.order) || a.title.localeCompare(b.title); });
+    items.forEach(function (it, i) { it.no = i + 1; });
+    return items;
+  }
+
+  function visible(items) {
+    return items.filter(function (it) {
+      if (ui.kind !== "all" && it.kind !== ui.kind) return false;
+      if (ui.filter === "excluded") return it.excluded;
+      if (it.excluded) return ui.filter === "all";
+      if (ui.filter === "new") return it.step === 1 && it.tone === "new";
+      if (ui.filter === "doing") return it.step >= 1 && it.step <= 4 && !(it.step === 1 && it.tone === "new");
+      if (ui.filter === "wait") return it.step === 5;
+      if (ui.filter === "done") return it.step === 6;
+      if (/^s\d$/.test(ui.filter)) return it.step === Number(ui.filter.slice(1));
+      return true;
+    });
+  }
+
+  function typeBadge(kind) {
+    return kind === "blog" ? '<span class="pb-type is-blog">블로그</span>' : '<span class="pb-type is-shorts">쇼츠</span>';
+  }
+  function dots(it) {
+    var html = "";
+    for (var k = 1; k <= 6; k += 1) html += '<i class="' + (k < it.step || it.step === 6 ? "is-done" : k === it.step ? "is-now" : "") + '"></i>';
+    return '<span class="pb-dots" aria-hidden="true">' + html + "</span>";
+  }
+  function rowHtml(it) {
+    var tone = it.excluded ? "x" : it.tone;
+    return '<div class="pb-row' + (it.id === ui.selected ? " is-selected" : "") + (it.excluded ? " is-excluded" : "") + '" data-pb-item="' + esc(it.id) + '" role="button" tabindex="0">' +
+      '<input type="checkbox" data-pb-pick="' + esc(it.id) + '"' + (ui.picked[it.id] ? " checked" : "") + ' aria-label="' + it.no + '번 선택">' +
+      '<span class="pb-no is-' + tone + '">' + it.no + "</span>" +
+      '<span class="pb-main"><span class="pb-title">' + typeBadge(it.kind) + esc(it.title) + '</span><span class="pb-meta">' + esc([it.region, it.source].filter(Boolean).join(" · ")) + dots(it) + "</span></span>" +
+      '<span class="pb-state is-' + tone + (it.alert ? " is-alert" : "") + '">' + esc(it.excluded ? "제외됨" : it.label) + "</span></div>";
+  }
+
+  function lanesHtml(items) {
+    var live = items.filter(function (it) { return !it.excluded; });
+    var head = '<span class="pb-lane-head"></span>' + STAGES.shorts.map(function (_, i) { return '<span class="pb-lane-head">' + (i + 1) + "</span>"; }).join("") + '<span class="pb-lane-head">제외</span>';
+    var rows = ["shorts", "blog"].map(function (kind) {
+      var cells = STAGES[kind].map(function (name, i) {
+        var n = live.filter(function (it) { return it.kind === kind && it.step === i + 1; }).length;
+        var on = ui.kind === kind && ui.filter === "s" + (i + 1);
+        return '<button type="button" class="pb-lane-cell' + (on ? " is-on" : "") + (n ? "" : " is-zero") + '" data-pb-lane="' + kind + '" data-pb-step="' + (i + 1) + '"><span>' + name + "</span><b>" + n + "</b></button>";
+      }).join("");
+      var x = items.filter(function (it) { return it.kind === kind && it.excluded; }).length;
+      return '<span class="pb-lane-name">' + typeBadge(kind) + "</span>" + cells + '<button type="button" class="pb-lane-cell is-excluded" data-pb-lane="' + kind + '" data-pb-step="x"><span>제외</span><b>' + x + "</b></button>";
+    }).join("");
+    return '<div class="pb-lanes">' + head + rows + "</div>";
+  }
+
+  function boardHtml(items) {
+    var cols = [1, 2, 3, 4, 5, 6].map(function (step) {
+      var list = items.filter(function (it) { return !it.excluded && it.step === step; });
+      return '<div class="pb-col"><div class="pb-col-head"><span>' + step + ". " + STAGES.shorts[step - 1] + (step >= 2 && step <= 4 ? " / " + STAGES.blog[step - 1] : "") + "</span><b>" + list.length + "</b></div>" +
+        list.map(function (it) {
+          return '<div class="pb-card' + (it.id === ui.selected ? " is-selected" : "") + '" data-pb-item="' + esc(it.id) + '" role="button" tabindex="0"><span class="pb-no is-' + it.tone + '">' + it.no + '</span><span class="pb-title">' + typeBadge(it.kind) + esc(it.title) + '</span><span class="pb-state is-' + it.tone + (it.alert ? " is-alert" : "") + '">' + esc(it.label) + "</span></div>";
+        }).join("") + "</div>";
+    }).join("");
+    return '<div class="pb-kanban">' + cols + "</div>";
+  }
+
+  function focusHtml(it) {
+    if (!it) return '<div class="pb-focus is-empty">번호를 누르면 그 의뢰를 확인 처리하고 바로 다음 작업 화면으로 이어집니다.</div>';
+    var names = STAGES[it.kind] || STAGES.shorts;
+    var steps = names.map(function (n, i) {
+      var k = i + 1, cls = k < it.step || it.step === 6 ? "is-done" : k === it.step ? "is-now" : "";
+      return '<span class="pb-step ' + cls + '"><i>' + (cls === "is-done" ? "✓" : k) + "</i>" + n + "</span>";
+    }).join("");
+    var next = it.step <= 2 ? (it.kind === "blog" ? "글 개요 작성 열기" : "대본 작성 열기") : it.step <= 4 ? (it.kind === "blog" ? "글 편집 열기" : "영상 편집 열기") : it.step === 5 ? "03 검토·승인에서 보기" : "04 게시에서 보기";
+    return '<div class="pb-focus"><span class="pb-no is-' + (it.excluded ? "x" : it.tone) + '">' + it.no + '</span><span class="pb-focus-title">' + typeBadge(it.kind) + esc(it.title) + "</span>" +
+      '<span class="pb-steps">' + steps + "</span>" +
+      '<span class="pb-focus-actions">' + (it.kindFixed ? "" : '<button type="button" class="pb-btn" data-pb-kind="' + esc(it.id) + '">' + (it.kind === "blog" ? "쇼츠로 바꾸기" : "블로그로 바꾸기") + "</button>") +
+      '<button type="button" class="pb-btn" data-pb-exclude="' + esc(it.id) + '">' + (it.excluded ? "복원" : "제외") + "</button>" +
+      (it.excluded ? "" : '<button type="button" class="pb-btn is-primary" data-pb-open="' + esc(it.id) + '">' + next + " →</button>") + "</span></div>";
+  }
+
+  var lastItems = [];
+  function render() {
+    var host = $("production-board");
+    if (!host) return;
+    var items = collect();
+    lastItems = items;
+    var list = visible(items);
+    var picked = Object.keys(ui.picked).filter(function (id) { return ui.picked[id]; });
+    var counts = {
+      all: items.length,
+      shorts: items.filter(function (it) { return it.kind === "shorts"; }).length,
+      blog: items.filter(function (it) { return it.kind === "blog"; }).length,
+      fresh: items.filter(function (it) { return !it.excluded && it.step === 1 && it.tone === "new"; }).length,
+      wait: items.filter(function (it) { return !it.excluded && it.step === 5; }).length,
+      done: items.filter(function (it) { return !it.excluded && it.step === 6; }).length,
+      excluded: items.filter(function (it) { return it.excluded; }).length
+    };
+    counts.doing = items.length - counts.fresh - counts.wait - counts.done - counts.excluded;
+    var tab = function (key, label, n, group) {
+      var on = group === "kind" ? ui.kind === key : ui.filter === key;
+      return '<button type="button" class="pb-tab' + (on ? " is-on" : "") + '" data-pb-' + group + '="' + key + '">' + label + " " + n + "</button>";
+    };
+    var selected = items.filter(function (it) { return it.id === ui.selected; })[0] || null;
+    host.innerHTML =
+      '<div class="pb-head"><div><span class="pb-kicker">02 제작 · 의뢰 보드</span><h3>제작 의뢰 ' + counts.all + "건</h3>" +
+      '<p>번호 순서대로 눌러 확인하고, 쇼츠는 대본 → 영상 제작 → 영상 편집, 블로그는 개요 → 원고 → 글 편집으로 진행한 뒤 승인·배포합니다.</p></div>' +
+      '<div class="pb-seg" role="group" aria-label="보기 방식"><button type="button" data-pb-view="list" class="' + (ui.view === "list" ? "is-on" : "") + '">목록</button><button type="button" data-pb-view="board" class="' + (ui.view === "board" ? "is-on" : "") + '">보드</button></div></div>' +
+      lanesHtml(items) +
+      '<div class="pb-tabs">' + tab("all", "전체", counts.all, "kind") + tab("shorts", "쇼츠", counts.shorts, "kind") + tab("blog", "블로그", counts.blog, "kind") + '<span class="pb-sep"></span>' +
+      tab("all", "모두", counts.all - counts.excluded, "filter") + tab("new", "확인 전", counts.fresh, "filter") + tab("doing", "진행 중", Math.max(0, counts.doing), "filter") + tab("wait", "승인 대기", counts.wait, "filter") + tab("done", "배포됨", counts.done, "filter") + tab("excluded", "제외", counts.excluded, "filter") +
+      '<span class="pb-legend"><i class="is-new"></i>새 의뢰<i class="is-seen"></i>확인함<i class="is-make"></i>제작 중<i class="is-edit"></i>편집<i class="is-wait"></i>승인 대기<i class="is-done"></i>배포됨</span></div>' +
+      (items.length ? (ui.view === "board" ? boardHtml(items.filter(function (it) { return ui.kind === "all" || it.kind === ui.kind; })) : '<div class="pb-list">' + (list.map(rowHtml).join("") || '<div class="pb-empty">이 조건에 맞는 의뢰가 없습니다.</div>') + "</div>")
+        : '<div class="pb-empty">아직 제작 의뢰가 없습니다. 01 발견에서 트렌드를 골라 넘기면 여기에 번호 순서대로 쌓입니다.</div>') +
+      (picked.length ? '<div class="pb-bulk"><span>' + picked.length + '건 선택</span><button type="button" class="pb-btn" data-pb-bulk="exclude">제외</button><button type="button" class="pb-btn" data-pb-bulk="restore">복원</button><button type="button" class="pb-btn" data-pb-bulk="shorts">쇼츠로</button><button type="button" class="pb-btn" data-pb-bulk="blog">블로그로</button><button type="button" class="pb-btn" data-pb-bulk="clear">선택 해제</button></div>' : "") +
+      focusHtml(selected);
+  }
+
+  function find(id) { return lastItems.filter(function (it) { return it.id === id; })[0] || null; }
+
+  function markSeen(it) {
+    var marks = loadMarks();
+    if (!marks.seen[it.id]) { marks.seen[it.id] = Date.now(); saveMarks(marks); }
+  }
+
+  function openItem(it) {
+    if (!it || it.excluded) return;
+    var s = st();
+    if (it.step >= 5) { if (bridge && bridge.go) bridge.go(it.step === 5 ? "review" : "publishing"); return; }
+    if (it.jobId) {
+      var btn = document.querySelector('[data-studio-project="' + (window.CSS && CSS.escape ? CSS.escape(it.jobId) : it.jobId) + '"]');
+      if (btn) { btn.click(); return; }
+    }
+    document.dispatchEvent(new CustomEvent("nexus:studio-draft", { detail: { topic: it.title, platform: it.source || "", region: it.region || "", evidence: it.source || "", format: it.kind === "blog" ? "blog" : "" } }));
+    try { if (window.NexusConsoleV3 && window.NexusConsoleV3.setStudioMode) window.NexusConsoleV3.setStudioMode(it.kind === "blog" ? "blog" : "shorts", { scroll: true, announce: false }); } catch (_) {}
+    if (bridge && typeof bridge.say === "function") bridge.say(it.no + "번 의뢰를 " + (it.kind === "blog" ? "블로그 글" : "쇼츠") + " 작업으로 불러왔습니다.");
+  }
+
+  function onClick(event) {
+    var node = event.target instanceof Element ? event.target : null;
+    if (!node || !node.closest("#production-board")) return;
+    var el;
+    if ((el = node.closest("[data-pb-pick]"))) { ui.picked[el.dataset.pbPick] = el.checked; render(); return; }
+    if ((el = node.closest("[data-pb-view]"))) { ui.view = el.dataset.pbView; render(); return; }
+    if ((el = node.closest("[data-pb-kind]")) && el.tagName === "BUTTON" && el.closest(".pb-tabs")) { ui.kind = el.dataset.pbKind; render(); return; }
+    if ((el = node.closest("[data-pb-filter]"))) { ui.filter = el.dataset.pbFilter; render(); return; }
+    if ((el = node.closest("[data-pb-lane]"))) {
+      var step = el.dataset.pbStep;
+      var same = ui.kind === el.dataset.pbLane && ui.filter === (step === "x" ? "excluded" : "s" + step);
+      ui.kind = same ? "all" : el.dataset.pbLane;
+      ui.filter = same ? "all" : step === "x" ? "excluded" : "s" + step;
+      render(); return;
+    }
+    var marks;
+    if ((el = node.closest("[data-pb-kind]"))) {
+      marks = loadMarks(); var cur = find(el.dataset.pbKind);
+      marks.kind[el.dataset.pbKind] = cur && cur.kind === "blog" ? "shorts" : "blog"; saveMarks(marks); render(); return;
+    }
+    if ((el = node.closest("[data-pb-exclude]"))) {
+      marks = loadMarks(); var id = el.dataset.pbExclude;
+      if (marks.excluded[id]) delete marks.excluded[id]; else marks.excluded[id] = Date.now();
+      saveMarks(marks); render(); return;
+    }
+    if ((el = node.closest("[data-pb-bulk]"))) {
+      marks = loadMarks(); var action = el.dataset.pbBulk;
+      Object.keys(ui.picked).forEach(function (pid) {
+        if (!ui.picked[pid]) return;
+        if (action === "exclude") marks.excluded[pid] = Date.now();
+        if (action === "restore") delete marks.excluded[pid];
+        if (action === "shorts" || action === "blog") { var it = find(pid); if (it && !it.kindFixed) marks.kind[pid] = action; }
+      });
+      saveMarks(marks); ui.picked = {}; render(); return;
+    }
+    if ((el = node.closest("[data-pb-open]"))) { openItem(find(el.dataset.pbOpen)); return; }
+    if ((el = node.closest("[data-pb-item]"))) {
+      var item = find(el.dataset.pbItem);
+      if (!item) return;
+      ui.selected = item.id;
+      markSeen(item);
+      render();
+    }
+  }
+
+  function onKey(event) {
+    var node = event.target instanceof Element ? event.target : null;
+    if (!node || !node.matches("#production-board [data-pb-item]")) return;
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); node.click(); }
+  }
+
+  var bound = false;
+  function init(nextBridge) {
+    bridge = nextBridge || bridge;
+    if (!bound) {
+      bound = true;
+      document.addEventListener("click", onClick);
+      document.addEventListener("keydown", onKey);
+      ["nexus:studio-draft", "nexus:studio-queue"].forEach(function (name) {
+        document.addEventListener(name, function () { window.setTimeout(render, 80); });
+      });
+      var topic = $("topic");
+      if (topic) topic.addEventListener("change", function () { render(); });
+    }
+    render();
+  }
+
+  window.NexusProductionBoard = { init: init, render: render, _collect: collect, _jobStage: jobStage, _blogStage: blogStage };
+})();
