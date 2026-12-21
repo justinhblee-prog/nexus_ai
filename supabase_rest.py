@@ -46,6 +46,11 @@ class SupabaseRestError(RuntimeError):
 _ALLOWED_RPCS = {"transfer_workspace_ownership", "is_account_deletion_tombstoned", "create_hosted_shorts_job", "create_hosted_shorts_job_batch", "create_hosted_shorts_job_with_studio_settings", "review_hosted_shorts_job", "save_hosted_shorts_job_studio_settings", "load_hosted_studio_project", "save_hosted_studio_project", "register_hosted_studio_asset", "delete_hosted_studio_asset", "review_workspace_trend_approval", "review_workspace_production_approval", "revoke_workspace_approval_delegation", "create_hosted_shorts_job_revision", "retry_failed_shorts_job_platform_variant"}
 
 
+# RPCs callable without a user session. Each one authenticates the caller itself
+# (a hashed workspace API key) and is limited to one narrow workspace operation.
+_ANON_RPCS = {"coupang_targets_by_api_key", "coupang_link_report_by_api_key"}
+
+
 _ALLOWED_TABLES = {
     "workspaces",
     "workspace_members",
@@ -73,6 +78,8 @@ _ALLOWED_TABLES = {
     "naver_blog_drafts",
     "publish_reports",
     "blog_editor_docs",
+    "coupang_link_requests",
+    "workspace_api_keys",
 }
 
 
@@ -181,8 +188,8 @@ class SupabaseRestClient:
             raise SupabaseRestError(502, "Supabase did not return an exact row count")
         return int(match.group(1))
 
-    def insert(self, table: str, payload: dict):
-        return self._request("POST", table, payload=payload)
+    def insert(self, table: str, payload: dict, params: dict | None = None):
+        return self._request("POST", table, params=params, payload=payload)
 
     def delete(self, table: str, params: dict):
         return self._request("DELETE", table, params=params)
@@ -191,16 +198,22 @@ class SupabaseRestClient:
         return self._request("PATCH", table, params=params, payload=payload)
 
 
-    def rpc(self, name: str, payload: dict):
-        if name not in _ALLOWED_RPCS:
-            raise ValueError("Unsupported Supabase RPC")
-        url = f"{self.base_url}/rest/v1/rpc/{quote(name, safe='')}"
-        headers = {
+    def _rpc_headers(self) -> dict:
+        return {
             "apikey": self.publishable_key,
             "Authorization": f"Bearer {self.access_token}",
             "Accept": "application/json",
             "Content-Type": "application/json",
         }
+
+    def rpc(self, name: str, payload: dict):
+        if name not in _ALLOWED_RPCS:
+            raise ValueError("Unsupported Supabase RPC")
+        return self._post_rpc(name, payload)
+
+    def _post_rpc(self, name: str, payload: dict):
+        url = f"{self.base_url}/rest/v1/rpc/{quote(name, safe='')}"
+        headers = self._rpc_headers()
         try:
             response = self.http_request(
                 "POST",
@@ -231,3 +244,38 @@ class SupabaseRestClient:
             return response.json()
         except ValueError:
             return None
+
+
+class SupabaseAnonRpcClient(SupabaseRestClient):
+    """Publishable-key-only client for the API-key RPCs (no user session, no tables).
+
+    The hosted API never holds a service-role key; requests from external watchers
+    that present a workspace API key reach the data only through _ANON_RPCS, which
+    verify the key inside Postgres (SECURITY DEFINER) and scope to its workspace.
+    """
+
+    def __init__(self, env: Mapping[str, str] | None = None, http_request=None):
+        values = os.environ if env is None else env
+        config = public_auth_config(values)
+        self.base_url = config["supabase_url"].rstrip("/")
+        self.publishable_key = config["publishable_key"]
+        self.access_token = ""
+        self.http_request = http_request or requests.request
+
+    def rpc(self, name: str, payload: dict):
+        if name not in _ANON_RPCS:
+            raise ValueError("Unsupported Supabase RPC")
+        return self._post_rpc(name, payload)
+
+    def _rpc_headers(self) -> dict:
+        return {
+            "apikey": self.publishable_key,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+        }
+
+    def _request(self, method: str, table: str, params=None, payload=None):
+        raise ValueError("Table access requires a verified user session")
+
+    def count(self, table: str, params: dict) -> int:
+        raise ValueError("Table access requires a verified user session")
