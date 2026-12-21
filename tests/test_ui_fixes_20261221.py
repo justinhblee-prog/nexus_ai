@@ -1,0 +1,51 @@
+"""Regression checks for the 2026-12-21 UI fixes (KPI panel, i18n, translate, contrast, full-list batch)."""
+from pathlib import Path
+
+import hosted_translation
+
+ROOT = Path(__file__).resolve().parents[1]
+GI = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+I18N = (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
+HTML = (ROOT / "workspace.html").read_text(encoding="utf-8")
+
+
+def test_kpi_panel_clicks_do_not_match_the_root():
+    # root.dataset.kpiDetail is set while a panel is open; a bare selector closed it on every inner click.
+    assert 'event.target.closest("button.ngi-kpi-card[data-kpi-detail]")' in GI
+    assert 'event.target.closest("[data-kpi-detail]")' not in GI
+    assert '.ngi-kpi-summary-grid > div")' in GI
+
+
+def test_review_filter_is_scoped_to_buttons():
+    console = (ROOT / "frontend" / "nexus-console-v3.js").read_text(encoding="utf-8")
+    assert 'node.closest("button[data-review-filter]")' in console
+
+
+def test_i18n_maps_stale_locale_text_back_to_korean():
+    assert "function toSource(text)" in I18N
+    assert "source:toSource(node.nodeValue)" in I18N
+    assert "function translateCore(core,depth)" in I18N
+    for key in ("콘텐츠 번역", "지표 상세", "검토·승인", "번역 숨기기"):
+        assert f'dictionaries.en["{key}"]' in I18N and f'dictionaries.ja["{key}"]' in I18N
+
+
+def test_translate_and_contrast_modules_are_wired():
+    assert '<script src="/frontend/nexus-content-translate.js"></script>' in HTML
+    assert '<script src="/frontend/nexus-contrast-guard.js"></script>' in HTML
+    assert "window.NexusContentTranslate?.init(" in HTML
+    assert 'id="header-content-translate"' in HTML
+    js = (ROOT / "frontend" / "nexus-content-translate.js").read_text(encoding="utf-8")
+    assert "/translate?" in js and "button[data-nx-translate]" in js
+
+
+def test_full_list_rows_feed_the_batch_hand_off():
+    assert 'data-trend-select="feed-${index}"' in GI
+    assert "ngi-collected-batch-row" in GI
+    assert "seenPicks" in GI
+
+
+def test_translation_targets_other_than_korean():
+    assert hosted_translation.needs_translation("대한민국 트렌드", "en") is True
+    assert hosted_translation.needs_translation("nochebuena", "ko") is True
+    assert hosted_translation.needs_translation("大韓民国のトレンド", "ja") is False
+    assert hosted_translation.needs_translation("12345", "en") is False

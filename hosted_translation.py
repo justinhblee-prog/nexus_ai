@@ -60,6 +60,26 @@ def needs_korean_translation(value: Any) -> bool:
     return bool(re.search(r"[^\W\d_]", text, re.UNICODE))
 
 
+KANA = re.compile(r"[\u3040-\u30ff]")
+
+
+def needs_translation(value: Any, target: str = "ko") -> bool:
+    """True when ``value`` is natural-language text that may not be in ``target``.
+
+    Korean keeps the original Hangul rule. For English/Japanese any lettered
+    text is sent (the provider auto-detects and returns it unchanged when it is
+    already in the target language), except Japanese text that already has kana.
+    """
+    if target == "ko":
+        return needs_korean_translation(value)
+    text = str(value or "").strip()
+    if not text or not re.search(r"[^\W\d_]", text, re.UNICODE):
+        return False
+    if target == "ja" and KANA.search(text):
+        return False
+    return True
+
+
 def _cache_get(target: str, text: str) -> tuple[bool, str | None]:
     key = (target, text.casefold())
     now = time.monotonic()
@@ -172,7 +192,7 @@ def translate_texts(
     pending: list[tuple[int, str]] = []
     enabled = translation_enabled()
     for index, source in enumerate(sources):
-        if not needs_korean_translation(source):
+        if not needs_translation(source, target):
             results[index] = {"source": source, "text": source, "translated": False, "reason": "already_localized"}
             continue
         cached, value = _cache_get(target, source)

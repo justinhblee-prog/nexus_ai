@@ -427,3 +427,64 @@
 :root[data-layout] .studio-batch-pick.is-active{border-color:var(--accent);background:var(--accent);color:#ffffff}
 :root[data-layout] .studio-batch-pick.is-active i{background:#ffffff;color:var(--accent)}
 :root[data-layout] .studio-batch-pick.is-active small{color:#ffffffcc}
+
+/* 10. C · Global Analytics icon rail (2026-12-21) -------------------------------
+   The rail is too narrow for the full sidebar: labels stacked one letter per line
+   and the 01–05 step numbers overlapped the icons. In this layout every step is an
+   icon with a short label under it; sub-screens and admin links become icon-only
+   buttons (their name stays in the title tooltip). */
+@media (min-width:1051px){
+html:root[data-layout="global"][data-nexus-theme] .app{grid-template-columns:84px minmax(0,1fr)!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar{width:84px!important;min-width:84px!important;padding:14px 6px!important;align-items:center!important;overflow-x:hidden!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .brand{justify-content:center!important;padding:4px 0 10px!important;gap:0!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .brand-copy,
+html:root[data-layout="global"][data-nexus-theme] .sidebar .sidebar-toggle,
+html:root[data-layout="global"][data-nexus-theme] .sidebar .sidefoot,
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-flow-label,
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-sub-label{display:none!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav{width:100%!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:4px!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu]{
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  width:72px!important;min-width:0!important;height:auto!important;min-height:56px!important;padding:7px 2px!important;gap:4px!important;
+  font-size:10.5px!important;text-align:center!important;border-radius:12px!important;margin:0!important;
+}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu]::after,
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-step{display:none!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-icon{width:20px!important;height:20px!important;margin:0!important;flex:0 0 auto!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-label{
+  display:block!important;flex:0 0 auto!important;max-width:68px!important;font-size:10.5px!important;line-height:1.2!important;
+  white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:center!important;
+  letter-spacing:-.03em!important;writing-mode:horizontal-tb!important;word-break:keep-all!important;
+}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-badge{position:absolute;top:4px;right:8px;margin:0!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-sub{width:100%!important;display:flex!important;justify-content:center!important;margin:0!important;padding:0!important;border:0!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-sub-admin{flex-direction:column!important;align-items:center!important;gap:4px!important;margin-top:8px!important;padding-top:8px!important;border-top:1px solid var(--line)!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item{
+  width:40px!important;height:36px!important;min-height:36px!important;padding:0!important;margin:0!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:0!important;border-radius:10px!important;
+}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item > span[aria-hidden]{display:none!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item .nx-icon{display:inline-block!important;width:16px!important;height:16px!important;flex:0 0 16px!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item.is-active{background:var(--ds-accent-soft)!important;box-shadow:inset 0 0 0 1px var(--accent)!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .brand-mark{margin:0!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item{border-left:0!important;color:var(--muted)!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu]{color:var(--muted)!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-label{color:inherit!important}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active{color:var(--text)!important}
+}
+html:root[data-layout="global"][data-nexus-theme] .sidebar .brand::before{content:none!important;display:none!important}
+/* Selected step: never a dark image behind dark text, in any theme or layout. */
+:root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active{background-image:none!important}
+:root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active .nav-label{color:var(--text)!important}
+
+/* 11. Content translation (2026-12-21): button on every trend card + translated line. */
+.nx-tr-btn{white-space:nowrap}
+.nx-tr-btn[data-state="busy"]{opacity:.7;cursor:progress}
+.nx-tr-btn[data-state="done"]{border-color:var(--accent)!important;color:var(--accent)!important}
+.nx-tr-btn[data-state="failed"]{border-color:#d97706!important;color:#b45309!important}
+.nx-tr-btn[data-state="same"]{opacity:.65}
+.nx-tr-line{margin:3px 0 4px;font-size:12px;line-height:1.45;color:var(--accent);font-weight:600;word-break:keep-all}
+.ngi-collected-row .nx-tr-btn,.ngi-trending-item .nx-tr-btn{min-height:28px;padding:3px 10px;font-size:11px;border-radius:8px;align-self:center}
+.ngi-collected-row .nx-tr-line,.ngi-trending-item .nx-tr-line{font-size:11px}
+/* Discovery sub-tabs: the selected tab must read as selected in every theme. */
+/* Full list (전체 목록): checkbox per row + batch hand-off, same as Top10. */

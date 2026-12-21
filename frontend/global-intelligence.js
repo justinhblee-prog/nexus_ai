@@ -2591,8 +2591,9 @@
       const evidence = trendEvidenceLine(trend);
       const opportunity = opportunityOf(trend);
       const monetizable = Boolean(opportunity.affiliate_fit || opportunity.shorts_fit);
+      const feedCheck = `<label class="ngi-trend-check ngi-collected-check" title="${esc(tr("이 트렌드 선택"))}"><input type="checkbox" data-trend-select="feed-${index}" data-trend-topic="${esc(trend.topic || "")}" data-trend-platform="${esc(platform.label)}" data-trend-region="${esc(code)}" data-trend-category="${esc(trend.content_category || trend.category || "")}" data-trend-source="${esc(trend.source_name || trend.source || "")}" data-trend-url="${esc(trend.source_url || "")}" data-trend-format="${esc(studioFormatOf(trend))}" aria-label="${esc(tr("이 트렌드 선택"))}"><span aria-hidden="true"></span></label>`;
       return `<li class="ngi-collected-row" data-collected-row data-collected-source="${esc(bucket.id)}" data-channel-purpose="${esc(purpose)}" data-opportunity="${monetizable ? esc(opportunity.recommended_format) : "general"}" data-trend-topic="${esc(trend.topic || "")}" data-trend-region="${esc(code)}" data-trend-platform="${esc(platform.label)}" data-trend-source="${esc(trend.source_name || trend.source || "")}">
-        <span class="ngi-collected-rank" aria-hidden="true">${index + 1}</span>
+        ${feedCheck}<span class="ngi-collected-rank" aria-hidden="true">${index + 1}</span>
         <div class="ngi-collected-main">
           <div class="ngi-collected-title">${trendTitleMarkup(trend)}${compactTrendChipsMarkup(trend, platform)}</div>
           <div class="ngi-collected-meta"><span class="ngi-collected-country">${flagEmoji(code)} ${esc(code ? marketNameOf(code) || code : tr("글로벌"))}</span><span class="ngi-collected-source">${esc(trend.source_name || trend.source || tr("출처 미확인"))}</span><span class="ngi-collected-time">${esc(recordedTimeLabel(trend.observed_at || trend.created_at))}</span></div>
@@ -2601,7 +2602,7 @@
       </li>`;
     };
     const collectedListMarkup = collectedRows.length
-      ? `<ol class="ngi-collected-list">${collectedRows.map(({ trend, index }) => collectedRowMarkup(trend, index)).join("")}</ol>`
+      ? `<div class="ngi-trend-batch-row ngi-collected-batch-row"><span class="ngi-collected-batch-hint">${esc(tr("체크한 트렌드를 한 번에 제작으로 넘길 수 있어요."))}</span><button type="button" class="ngi-trend-batch" data-trend-batch hidden>${esc(tr("선택한"))} <b>0</b>${esc(tr("건 스튜디오 제작"))} →</button></div><ol class="ngi-collected-list">${collectedRows.map(({ trend, index }) => collectedRowMarkup(trend, index)).join("")}</ol>`
       : `<p class="ngi-collected-empty" data-collected-empty>${esc(tr("현재 조건에서 취합된 트렌드가 없습니다. 소스별 수집 현황은 위 칩에서 확인할 수 있습니다."))}</p>`;
     const collectedFeedMarkup = `<section class="ngi-section ngi-collected" data-collected-feed aria-label="${esc(tr("수집 현황과 취합된 트렌드 전체 보기"))}">
       <div class="ngi-collected-head">
@@ -2890,7 +2891,15 @@
        (Trending Opportunities and the selected-market rows) feeds one batch action;
        the queue write itself happens in the workspace, next to the studio form. */
     const syncTrendBatch = () => {
-      const checked = [...root.querySelectorAll("[data-trend-select]")].filter((input) => input.checked && input.dataset.trendTopic);
+      /* The same trend can be ticked in Top10 and in the full list: count it once. */
+      const seenPicks = new Set();
+      const checked = [...root.querySelectorAll("[data-trend-select]")].filter((input) => {
+        if (!input.checked || !input.dataset.trendTopic) return false;
+        const pickKey = `${input.dataset.trendTopic}|${input.dataset.trendRegion || ""}`;
+        if (seenPicks.has(pickKey)) return false;
+        seenPicks.add(pickKey);
+        return true;
+      });
       root.querySelectorAll("[data-trend-batch]").forEach((button) => {
         button.hidden = checked.length === 0;
         const count = button.querySelector("b");
@@ -3139,7 +3148,10 @@
           root.__nexusSetTab?.(String(ngiTabButton.dataset.ngiTab || "map"));
           return;
         }
-        const kpiChip = event.target.closest("[data-kpi-detail]");
+        /* The root itself carries data-kpi-detail while a panel is open, so a bare
+           [data-kpi-detail] lookup matched the root for every click inside the
+           panel and toggled it closed. Only the KPI card buttons may toggle. */
+        const kpiChip = event.target.closest("button.ngi-kpi-card[data-kpi-detail]");
         if (kpiChip) {
           event.preventDefault();
           root.__nexusKpiToggle?.(String(kpiChip.dataset.kpiDetail || ""));
@@ -3147,6 +3159,21 @@
         }
         if (event.target.closest("[data-kpi-close]")) {
           root.__nexusKpiClose?.();
+          return;
+        }
+        const kpiSummaryCell = event.target.closest("[data-kpi-panel] .ngi-kpi-summary-grid > div");
+        if (kpiSummaryCell) {
+          /* Clicking a summary figure jumps to the breakdown below it. */
+          const panelBody = kpiSummaryCell.closest(".ngi-kpi-panel-body");
+          const section = panelBody?.querySelector(".ngi-kpi-section");
+          panelBody?.querySelectorAll(".ngi-kpi-summary-grid > div.is-focus").forEach((cell) => cell.classList.remove("is-focus"));
+          kpiSummaryCell.classList.add("is-focus");
+          if (section) {
+            section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            section.classList.remove("is-flash");
+            void section.offsetWidth;
+            section.classList.add("is-flash");
+          }
           return;
         }
         const kpiTrendingJump = event.target.closest("[data-kpi-trending-jump]");

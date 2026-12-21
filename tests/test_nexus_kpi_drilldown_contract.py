@@ -52,7 +52,7 @@ class KpiDrilldownContractTests(unittest.TestCase):
         self.assertIn('const kpiMarketRows = mapPoints.map((point) => ({', self.js)
 
     def test_kpi_click_wiring_and_close_restore(self):
-        self.assertIn('const kpiChip = event.target.closest("[data-kpi-detail]");', self.js)
+        self.assertIn('const kpiChip = event.target.closest("button.ngi-kpi-card[data-kpi-detail]");', self.js)
         self.assertIn('root.__nexusKpiToggle?.(String(kpiChip.dataset.kpiDetail || ""));', self.js)
         self.assertIn('if (event.target.closest("[data-kpi-close]")) {', self.js)
         self.assertIn("const toggleKpiDetailView = (kind) => {", self.js)
