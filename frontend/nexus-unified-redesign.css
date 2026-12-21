@@ -589,7 +589,7 @@ button:disabled,.btn:disabled{cursor:not-allowed;opacity:.58;filter:saturate(.7)
 #view-operations>.view-head{align-items:flex-end;padding-bottom:14px;border-bottom:1px solid var(--nx-edge)}
 #view-operations>#operations-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
 #view-operations>.two.section{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:14px;margin:0 0 14px}
-#view-operations>.two.section:nth-of-type(4){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#view-operations>.two.section:nth-child(4){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 #view-operations>.two.section>.card{min-width:0;padding:18px;border-radius:14px}
 #view-operations #pipeline{display:grid;gap:8px}
 #view-operations #operations-jobs,
@@ -665,4 +665,27 @@ button:disabled,.btn:disabled{cursor:not-allowed;opacity:.58;filter:saturate(.7)
  #view-settings>.setting,
  #view-settings>.toolbar.section,
  #view-settings>.muted{grid-column:1}
+}
+
+
+/* Final menu hierarchy corrections: prevent accidental page-level grid changes. */
+#view-settings.active{display:grid!important}
+#view-settings>.view-head{grid-column:1/-1}
+#view-settings>.card.section{grid-column:1/-1}
+#view-settings>#ai-studio-settings{grid-column:1}
+#view-settings>.settings-grid{grid-column:2}
+#view-settings>.toolbar.section{grid-column:1/-1}
+#view-operations>.two.section:nth-child(3){grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr)}
+#view-operations>.two.section:nth-child(4){grid-template-columns:repeat(2,minmax(0,1fr))}
+#view-operations>.approval-governance{grid-column:1/-1}
+#view-publishing>#naver-blog-export{display:block;min-width:0}
+#view-analytics>.two.section{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:1080px){
+ #view-settings.active{grid-template-columns:minmax(0,1fr)}
+ #view-settings>#ai-studio-settings,
+ #view-settings>.settings-grid{grid-column:1}
+}
+@media(max-width:720px){
+ #view-analytics>.two.section{grid-template-columns:1fr}
+ #view-operations>.two.section:nth-child(4){grid-template-columns:1fr}
 }
