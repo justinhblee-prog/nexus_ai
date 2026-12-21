@@ -83,3 +83,20 @@ def test_menu_tabs_and_theme_picker_fixes():
     assert 'root.querySelector(".ngi-trending")?.scrollIntoView?.({ block: "nearest" })' not in gi
     # clean-light: nested card heads (blog package etc.) are light panels
     assert ':root[data-layout][data-nexus-theme="clean-light"] .card .view-head,' in css
+
+
+def test_map_keyword_chips_lines_and_unconfigured_country():
+    gi = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
+    gicss = (ROOT / "frontend" / "global-intelligence.css").read_text(encoding="utf-8")
+    cmap = (ROOT / "frontend" / "nexus-command-map.js").read_text(encoding="utf-8")
+    # keyword chips receive clicks (their layer is pointer-events:none) and answer on the map
+    assert ".ngi-map-bubbles .ngi-map-bubble{pointer-events:auto" in gicss
+    assert 'result.className = "ngi-word-result"' in gi and "is-word-match" in gicss
+    # lines: shared topic names, thickness by topic count, arrow from first-seen market
+    assert "pair.topicCount = Math.max(1, pair.topics.size)" in cmap
+    assert "pair.directed = true" in cmap and "if (arc.directed)" in cmap
+    assert 'arcTip.className = "ngi-arc-tip"' in cmap
+    assert 'tr("굵기 = 공유 주제 수")' in gi
+    # an uncollected country clears the previous market's brief, KPIs and trend list
+    assert 'detail.querySelectorAll("[data-market-brief], .ngi-detail-kpis' in gi
+    assert "이 나라는 수집된 트렌드가 없어요." in gi
