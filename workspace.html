@@ -3784,7 +3784,7 @@ function render(){
  void loadTikTokInboxVariants();
  void loadInstagramPublishVariants();
  $('ops-summary').innerHTML=[['작업 전체',o.job_count||0],['제작 대기',o.queued_count||0],['검수 대기',o.review_pending_count||0],['게시 완료',o.published_count||0]].map(x=>'<div class="statline"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');
- $('pipeline').innerHTML=[['Discovery','트렌드 탐색 및 주제 큐'],['Production',(o.queued_count||0)+'개 대기'],['Review',(o.review_pending_count||0)+'개 승인 대기'],['Publishing',(o.published_count||0)+'개 게시 완료'],['Analytics','실제 성과 API 연동 대기']].map(x=>'<div class="statline"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');
+ $('pipeline').innerHTML=[['발견','트렌드 탐색 및 주제 큐'],['제작',(o.queued_count||0)+'개 대기'],['검토',(o.review_pending_count||0)+'개 승인 대기'],['게시',(o.published_count||0)+'개 게시 완료'],['분석','실제 성과 API 연동 대기']].map(x=>'<div class="statline"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');
  const worker=o.worker_activation||{},workerRows=[['콘텐츠 렌더 워커',worker.render],['YouTube 업로드 워커',worker.upload],['트렌드 수집 워커',worker.trends],['계정 삭제 워커',worker.account_deletion]];
  const workerHealth=o.worker_health||'not_observed',healthLabel=workerHealth==='healthy'?'정상':workerHealth==='unhealthy'?'오류':'관측 불가',healthClass=workerHealth==='healthy'?'green':workerHealth==='unhealthy'?'rose':'amber';
  $('worker-status').innerHTML=workerRows.map(([label,enabled])=>'<div class="statline"><span>'+label+'</span><b class="pill '+(enabled?'amber':'')+'">'+(enabled?'설정 ON · 프로세스 미확인':'비활성')+'</b></div>').join('')+'<div class="statline"><span>실제 프로세스 상태</span><b class="pill '+healthClass+'">'+healthLabel+'</b></div>';
