@@ -548,17 +548,22 @@ html:root[data-layout="global"][data-nexus-theme] .sidebar .brand::before{conten
 :root[data-layout][data-nexus-theme] .nav button:hover .nx-icon,
 :root[data-layout][data-nexus-theme] .nav-sub .nav-sub-item:hover .nx-icon{color:var(--text)!important}
 
-/* Collapsed sidebar: icons only, centred. The workflow label, step numbers and
-   sub-menu stayed visible and were squeezed into a 49 px column. */
+/* Sidebar hide / show (2026-12-21): the menu keeps its normal look. The toggle is
+   a labelled button ("« 메뉴 숨기기"); when hidden, the whole menu column goes
+   away and the same button floats at the screen edge as "☰ 메뉴 펼치기". */
 @media (min-width:981px){
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-flow-label,
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-sub,
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-step,
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-label,
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-group-label,
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .sidefoot{display:none!important}
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav button{display:flex!important;justify-content:center!important;align-items:center!important;padding:0!important;min-height:42px!important;grid-template-columns:none!important;gap:0!important}
-  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-icon{position:static!important;margin:0!important;width:20px!important;height:20px!important;display:inline-grid!important;place-items:center!important}
+  :root[data-layout][data-nexus-theme]:not([data-layout="creator"]) .sidebar .sidebar-toggle{display:inline-flex!important;align-self:stretch!important;width:auto!important;height:32px!important;flex:0 0 32px!important;margin:0 0 6px!important;padding:0 12px!important;gap:6px!important;justify-content:flex-start!important;font-size:12.5px!important;font-weight:700!important;color:var(--text)!important;background:color-mix(in srgb,var(--accent) 8%,var(--panel))!important;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line))!important;border-radius:9px!important}
+  :root[data-layout][data-nexus-theme]:not([data-layout="creator"]) .sidebar .sidebar-toggle:hover{background:color-mix(in srgb,var(--accent) 16%,var(--panel))!important;border-color:var(--accent)!important}
+  :root[data-layout="global"][data-nexus-theme] .sidebar .sidebar-toggle{padding:0!important;justify-content:center!important;width:72px!important;align-self:center!important}
+  :root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .sidebar-toggle-text{display:none!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .app{grid-template-columns:minmax(0,1fr)!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar{position:fixed!important;top:0!important;left:0!important;width:0!important;min-width:0!important;padding:0!important;border:0!important;overflow:visible!important;background:none!important;box-shadow:none!important;transform:none!important;filter:none!important;z-index:60!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar > :not(.sidebar-toggle){display:none!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .sidebar-toggle{position:fixed!important;top:12px!important;left:12px!important;width:auto!important;height:36px!important;padding:0 14px!important;margin:0!important;z-index:60!important;color:var(--text)!important;background:var(--panel)!important;border:2px solid var(--accent)!important;box-shadow:0 6px 18px rgba(15,23,42,.28)!important}
+  :root[data-layout="operations"][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .sidebar-toggle{left:auto!important;right:12px!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]):not([data-layout="operations"]) .main > .top{padding-left:140px!important}
+  :root[data-layout="operations"][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .main > .top{padding-right:140px!important}
+  :root[data-layout][data-nexus-theme][data-sidebar="collapsed"]:not([data-layout="creator"]) .main{max-width:none!important}
 }
 
 /* Theme picker: a 13 px dot did not show what a theme looks like. Each button

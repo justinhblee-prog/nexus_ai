@@ -2093,6 +2093,8 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["틱톡 숏폼"] = "TikTok short-form"; dictionaries.ja["틱톡 숏폼"] = "TikTokショート";
   dictionaries.en["사이드바 접기"] = "Collapse sidebar"; dictionaries.ja["사이드바 접기"] = "サイドバーを折りたたむ";
   dictionaries.en["사이드바 펼치기"] = "Expand sidebar"; dictionaries.ja["사이드바 펼치기"] = "サイドバーを展開";
+  dictionaries.en["메뉴 숨기기"] = "Hide menu"; dictionaries.ja["메뉴 숨기기"] = "メニューを隠す";
+  dictionaries.en["메뉴 펼치기"] = "Show menu"; dictionaries.ja["메뉴 펼치기"] = "メニューを表示";
   dictionaries.en["글로벌"] = "Global"; dictionaries.ja["글로벌"] = "グローバル";
   dictionaries.en["미연결"] = "Not connected"; dictionaries.ja["미연결"] = "未連携";
   dictionaries.en["소스별 건수"] = "count by source"; dictionaries.ja["소스별 건수"] = "ソース別件数";
