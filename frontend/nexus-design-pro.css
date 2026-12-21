@@ -432,49 +432,73 @@
    The rail is too narrow for the full sidebar: labels stacked one letter per line
    and the 01–05 step numbers overlapped the icons. In this layout every step is an
    icon with a short label under it; sub-screens and admin links become icon-only
-   buttons (their name stays in the title tooltip). */
+   buttons (their name stays in the title tooltip).
+   2026-12-21: the rail applies only when the sidebar is COLLAPSED (»). Expanded («)
+   shows the normal full menu, so the toggle really opens and closes the menu here
+   too (before, both states were the same 84px rail and « appeared to do nothing). */
 @media (min-width:1051px){
-html:root[data-layout="global"][data-nexus-theme] .app{grid-template-columns:84px minmax(0,1fr)!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar{width:84px!important;min-width:84px!important;padding:14px 6px!important;align-items:center!important;overflow-x:hidden!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .brand{justify-content:center!important;padding:4px 0 10px!important;gap:0!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .brand-copy,
-html:root[data-layout="global"][data-nexus-theme] .sidebar .sidefoot,
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-flow-label,
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-sub-label{display:none!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .app{grid-template-columns:84px minmax(0,1fr)!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar{width:84px!important;min-width:84px!important;padding:14px 6px!important;align-items:center!important;overflow-x:hidden!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .brand{justify-content:center!important;padding:4px 0 10px!important;gap:0!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .brand-copy,
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .sidefoot,
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav-flow-label,
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav-sub-label{display:none!important}
 /* The « / » toggle stays visible in this layout too, centred under the logo
    (it was hidden here, so a collapsed rail could not be expanded again). */
 html:root[data-layout="global"][data-nexus-theme] .sidebar .sidebar-toggle{display:inline-flex!important;align-self:center!important;margin:0 0 6px!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav{width:100%!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:4px!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu]{
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav{width:100%!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:4px!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu]{
   display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
   width:72px!important;min-width:0!important;height:auto!important;min-height:56px!important;padding:7px 2px!important;gap:4px!important;
   font-size:10.5px!important;text-align:center!important;border-radius:12px!important;margin:0!important;
 }
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu]::after,
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-step{display:none!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-icon{width:20px!important;height:20px!important;margin:0!important;flex:0 0 auto!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-label{
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu]::after,
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu] .nav-step{display:none!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu] .nav-icon{width:20px!important;height:20px!important;margin:0!important;flex:0 0 auto!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu] .nav-label{
   display:block!important;flex:0 0 auto!important;max-width:68px!important;font-size:10.5px!important;line-height:1.2!important;
   white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;text-align:center!important;
   letter-spacing:-.03em!important;writing-mode:horizontal-tb!important;word-break:keep-all!important;
 }
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-badge{position:absolute;top:4px;right:8px;margin:0!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-sub{width:100%!important;display:flex!important;justify-content:center!important;margin:0!important;padding:0!important;border:0!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav-sub-admin{flex-direction:column!important;align-items:center!important;gap:4px!important;margin-top:8px!important;padding-top:8px!important;border-top:1px solid var(--line)!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item{
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu] .nav-badge{position:absolute;top:4px;right:8px;margin:0!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav-sub{width:100%!important;display:flex!important;justify-content:center!important;margin:0!important;padding:0!important;border:0!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav-sub-admin{flex-direction:column!important;align-items:center!important;gap:4px!important;margin-top:8px!important;padding-top:8px!important;border-top:1px solid var(--line)!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub-item{
   width:40px!important;height:36px!important;min-height:36px!important;padding:0!important;margin:0!important;
   display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:0!important;border-radius:10px!important;
 }
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item > span[aria-hidden]{display:none!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item .nx-icon{display:inline-block!important;width:16px!important;height:16px!important;flex:0 0 16px!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item.is-active{background:var(--ds-accent-soft)!important;box-shadow:inset 0 0 0 1px var(--accent)!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .brand-mark{margin:0!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav .nav-sub-item{border-left:0!important;color:var(--muted)!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu]{color:var(--muted)!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu] .nav-label{color:inherit!important}
-html:root[data-layout="global"][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active{color:var(--text)!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub-item > span[aria-hidden]{display:none!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub-item .nx-icon{display:inline-block!important;width:16px!important;height:16px!important;flex:0 0 16px!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub-item.is-active{background:var(--ds-accent-soft)!important;box-shadow:inset 0 0 0 1px var(--accent)!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .brand-mark{margin:0!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub-item{border-left:0!important;color:var(--muted)!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu]{color:var(--muted)!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu] .nav-label{color:inherit!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav > button[data-menu].is-group-active{color:var(--text)!important}
 }
 html:root[data-layout="global"][data-nexus-theme] .sidebar .brand::before{content:none!important;display:none!important}
+/* C · Global Analytics, menu EXPANDED («): the same full menu as the other layouts
+   (workspace.html styles this layout as a permanent 76px icon rail, so « used to
+   change nothing). Collapsed (») keeps the compact icon rail above. */
+@media (min-width:1051px){
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .app{grid-template-columns:236px minmax(0,1fr)!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar{width:236px!important;min-width:236px!important;padding:18px 12px!important;align-items:stretch!important;gap:14px!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar{overflow-x:hidden!important;overflow-y:auto!important;min-height:0!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .brand{padding:2px 6px 10px!important;margin:0 0 4px!important;border-bottom:1px solid var(--line)}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .sidebar-toggle{align-self:flex-end!important;margin:-17px 3px -15px 0!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav{display:grid!important;width:auto!important;align-items:stretch!important;gap:3px!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-flow-label{display:block!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav > button[data-menu]{display:flex!important;width:auto!important;min-width:0!important;height:44px!important;padding:9px 11px!important;font-size:inherit!important;text-align:left!important;justify-content:flex-start!important;white-space:nowrap!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-icon{width:18px!important;text-align:left!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-label{width:auto!important;white-space:nowrap!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav > button[data-menu] .nav-step{display:inline-block!important;order:-1;margin:0 2px 0 0!important;min-width:18px!important;font-size:9.5px!important;font-weight:800;opacity:.75!important;white-space:nowrap!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav > button[data-menu]:not(:last-of-type)::after{content:""!important;display:block!important;position:absolute;left:22px;bottom:-6px;width:1px;height:6px;background:color-mix(in srgb,var(--accent) 35%,var(--line))}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-sub.nav-sub-step{padding:0 0 0 18px!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-sub .nav-sub-item{width:auto!important;height:36px!important;font-size:11.5px!important;line-height:1.25!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-sub.nav-sub-admin .nav-sub-item{font-size:12.5px!important}
+html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-sub.nav-sub-admin .nav-sub-label{display:block!important;font-size:11px!important;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--accent) 55%,var(--muted))!important;opacity:.9!important;padding:2px 10px 5px!important}
+}
 /* Selected step: never a dark image behind dark text, in any theme or layout. */
 :root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active{background-image:none!important}
 :root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active .nav-label{color:var(--text)!important}

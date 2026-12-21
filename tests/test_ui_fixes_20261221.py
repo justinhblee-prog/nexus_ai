@@ -100,3 +100,13 @@ def test_map_keyword_chips_lines_and_unconfigured_country():
     # an uncollected country clears the previous market's brief, KPIs and trend list
     assert 'detail.querySelectorAll("[data-market-brief], .ngi-detail-kpis' in gi
     assert "이 나라는 수집된 트렌드가 없어요." in gi
+
+
+def test_global_layout_toggle_really_expands_and_collapses():
+    css = (ROOT / "frontend" / "nexus-design-pro.css").read_text(encoding="utf-8")
+    # the compact icon rail is the COLLAPSED state only
+    assert 'html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .app{grid-template-columns:84px minmax(0,1fr)!important}' in css
+    assert 'html:root[data-layout="global"][data-nexus-theme] .app{grid-template-columns:84px' not in css
+    # expanded shows the full menu like the other layouts
+    assert 'html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .app{grid-template-columns:236px minmax(0,1fr)!important}' in css
+    assert 'html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-flow-label{display:block!important}' in css
