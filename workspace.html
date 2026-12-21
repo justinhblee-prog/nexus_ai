@@ -3250,9 +3250,11 @@ body.ap-modal-open{overflow:hidden}
 .header-tools-actions #logout{margin-left:auto}
 .header-tools .user{display:none}
 #header-more.is-open{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--inset))}
-/* KPI mini chips: one slim line, no delta % noise */
-#global-intelligence-root .ngi-kpis{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;margin:0!important;width:100%}
-#global-intelligence-root .ngi-kpis>.ngi-kpi-card{flex:0 0 auto!important;width:auto!important;height:26px!important;min-height:0!important;padding:2px 20px 2px 4px!important;gap:5px!important;border-radius:999px!important}
+/* KPI mini chips: one slim line, no delta % noise.
+   "body " matches the dashboard-v4 stylesheet specificity so the flex row and
+   auto-width chips win over its 4-column grid override. */
+body #global-intelligence-root .ngi-kpis{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;margin:0!important;width:100%}
+body #global-intelligence-root .ngi-kpis>.ngi-kpi-card{flex:0 0 auto!important;width:auto!important;height:26px!important;min-height:0!important;padding:2px 20px 2px 4px!important;gap:5px!important;border-radius:999px!important}
 #global-intelligence-root .ngi-kpi-card .ngi-kpi-delta{display:none!important}
 #global-intelligence-root .ngi-kpi-card .ngi-kpi-detail,#global-intelligence-root .ngi-kpi-card .ngi-kpi-sparkline{display:none!important}
 #global-intelligence-root .ngi-kpi-card .ngi-kpi-icon{flex:0 0 18px!important;width:18px!important;height:18px!important;font-size:9px!important}
@@ -3270,8 +3272,9 @@ body.ap-modal-open{overflow:hidden}
 #global-intelligence-root .ngi-subtabs>.ngi-subtab.is-active{color:var(--text);background:color-mix(in srgb,var(--accent) 14%,var(--panel));border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
 #global-intelligence-root .ngi-subtabs>.ngi-subtab b{font-size:10px;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
 #global-intelligence-root [data-ngi-pane][hidden]{display:none!important}
-#global-intelligence-root .ngi-ops-row{display:block!important}
+body #global-intelligence-root .ngi-ops-row{display:block!important}
 #global-intelligence-root .ngi-ops-pane{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#global-intelligence-root .ngi-ops-pane>.ngi-activity{grid-column:1/-1!important}
 #global-intelligence-root .ngi-trend-pane{display:grid;gap:10px;min-width:0}
 #global-intelligence-root .ngi-trend-pane .ngi-trending-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
 #global-intelligence-root .ngi-trend-pane>.ngi-quick{padding:6px 10px}

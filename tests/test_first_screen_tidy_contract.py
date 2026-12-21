@@ -62,6 +62,8 @@ class FirstScreenTidyContractTests(unittest.TestCase):
         self.assertIn("#global-intelligence-root .ngi-kpi-card .ngi-kpi-delta{display:none!important}", self.html)
         self.assertIn("height:26px!important", self.html)
         self.assertIn("flex:0 0 auto!important;width:auto!important;height:26px!important", self.html)
+        # "body " matches dashboard-v4 specificity so the compact flex row wins
+        self.assertIn("body #global-intelligence-root .ngi-kpis{display:flex!important", self.html)
 
     def test_sub_tabs_hold_feed_monetisation_and_ops_below_the_map(self):
         for marker in (
@@ -76,10 +78,11 @@ class FirstScreenTidyContractTests(unittest.TestCase):
             'ngiPaneAttrs("trending")',
             'ngiPaneAttrs("ops")',
             "root.__nexusSetTab = (tab) => {",
-            "const ngiTabButton = event.target.closest(\"[data-ngi-tab]\");",
+            "const ngiTabButton = event.target.closest(\"button[data-ngi-tab]\");",
         ):
             self.assertIn(marker, self.js)
         self.assertIn("#global-intelligence-root [data-ngi-pane][hidden]{display:none!important}", self.html)
+        self.assertIn("body #global-intelligence-root .ngi-ops-row{display:block!important}", self.html)
         self.assertIn("root.__nexusSetTab?.(\"trending\");", self.js)
         # pipeline overview bar is off the 01 map rail; the full pipeline sits in 작업·활동
         self.assertIn("#global-intelligence-root .ngi-market-map .ngi-map-side>[data-pipeline-overview]{display:none!important}", self.html)

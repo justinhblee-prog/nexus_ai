@@ -3133,7 +3133,7 @@
     if (!root.dataset.ngiDesignControlsBound) {
       root.dataset.ngiDesignControlsBound = "true";
       root.addEventListener("click", (event) => {
-        const ngiTabButton = event.target.closest("[data-ngi-tab]");
+        const ngiTabButton = event.target.closest("button[data-ngi-tab]");
         if (ngiTabButton) {
           event.preventDefault();
           root.__nexusSetTab?.(String(ngiTabButton.dataset.ngiTab || "map"));
