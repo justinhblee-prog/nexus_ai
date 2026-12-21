@@ -39,7 +39,7 @@ from platform_delivery_store import (
     update_delivery_session,
 )
 from platform_delivery_state import advance_delivery_session, new_delivery_session
-from supabase_rest import SupabaseRestClient, SupabaseRestError
+from supabase_rest import SupabaseAnonRpcClient, SupabaseRestClient, SupabaseRestError
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import read_shared_trends
@@ -122,6 +122,7 @@ class NaverBlogDraftReq(BaseModel):
     images: list[dict] = Field(default_factory=list, max_length=100)
     tags: list[str] = Field(default_factory=list, max_length=100)
     status: str = Field(default="pending", max_length=40)
+    html: str = Field(default="", max_length=300000)
 
 
 class BlogEditorDocReq(BaseModel):
@@ -129,6 +130,34 @@ class BlogEditorDocReq(BaseModel):
     title: str = Field(default="", max_length=300)
     template: str = Field(default="compare", max_length=20)
     blocks: list[dict] = Field(default_factory=list, max_length=120)
+
+
+class CoupangLinkRequestItem(BaseModel):
+    slot_index: int = Field(ge=1, le=50)
+    keyword: str = Field(min_length=1, max_length=120)
+    product_name: str = Field(default="", max_length=200)
+
+
+class CoupangLinkRequestsReq(BaseModel):
+    """Queue product search keywords for the home-PC Coupang bot ({{LINK_n}} slots of one draft)."""
+    draft_id: str = Field(min_length=1, max_length=200)
+    items: list[CoupangLinkRequestItem] = Field(default_factory=list, max_length=50)
+
+
+class WorkspaceApiKeyReq(BaseModel):
+    """Name of a watcher/assistant API key (Settings > 외부 워처 API 키)."""
+    name: str = Field(default="", max_length=60)
+
+
+class CoupangLinkReportReq(BaseModel):
+    """The home-PC Coupang bot's result for one request."""
+    id: str = Field(default="", max_length=64)
+    draft_id: str = Field(default="", max_length=200)
+    slot_index: int = Field(default=0, ge=0, le=50)
+    short_url: str = Field(default="", max_length=2048)
+    product_name: str = Field(default="", max_length=200)
+    status: str = Field(default="done", max_length=20)
+    error: str = Field(default="", max_length=500)
 
 
 class ManualSocialChannelReq(BaseModel):
@@ -349,6 +378,14 @@ async def enforce_local_origin_and_session(request, call_next):
         # The home-PC Naver/Tistory watcher uses these two stable paths with a
         # verified Supabase bearer token (the same JWT the workspace uses).
         hosted_watcher_api = path in {"/api/naver-blog/manifest", "/api/publish/report"}
+        # The home-PC Coupang bot uses the same verified bearer token.
+        hosted_watcher_api = hosted_watcher_api or path in COUPANG_API_KEY_PATHS
+        # External watchers/assistants may send a workspace API key (X-Api-Key)
+        # instead of a user session on the Coupang paths only. The key is checked
+        # inside Postgres by the API-key RPCs, which are scoped to its workspace.
+        if path in COUPANG_API_KEY_PATHS and request.headers.get("x-api-key"):
+            request.state.watcher_api_key = request.headers.get("x-api-key", "").strip()
+            return await call_next(request)
         if path.startswith("/api/hosted/") or hosted_watcher_api:
             try:
                 token = extract_bearer_token(request.headers.get("authorization"))
@@ -382,6 +419,11 @@ async def enforce_local_origin_and_session(request, call_next):
         "/api/hosted/auth-config",
     }
     protected = (path.startswith("/api/") and path not in public_paths) or path.startswith("/output/")
+    if path in COUPANG_API_KEY_PATHS and request.headers.get("x-api-key"):
+        if not _local_watcher_api_key_ok(request.headers.get("x-api-key")):
+            return JSONResponse(status_code=401, content={"detail": "Valid X-Api-Key required"})
+        request.state.watcher_api_key = request.headers.get("x-api-key", "").strip()
+        return await call_next(request)
     if protected and auth_is_required():
         if not auth_is_configured():
             return JSONResponse(status_code=503, content={"detail": "Set NEXUS_API_PASSWORD and NEXUS_SESSION_SECRET to enable API authentication."})
@@ -7382,7 +7424,8 @@ def init_publish_tables(db):
             tags_json TEXT NOT NULL DEFAULT '[]',
             status TEXT NOT NULL DEFAULT 'pending',
             created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
+            updated_at TEXT NOT NULL,
+            html TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_naver_blog_drafts_status
             ON naver_blog_drafts (channel, status, created_at);
@@ -7400,7 +7443,24 @@ def init_publish_tables(db):
         );
         CREATE INDEX IF NOT EXISTS idx_publish_reports_recent
             ON publish_reports (saved_at DESC, id DESC);
+        CREATE TABLE IF NOT EXISTS coupang_link_requests (
+            id TEXT PRIMARY KEY,
+            workspace_id TEXT NOT NULL DEFAULT '',
+            draft_id TEXT NOT NULL,
+            slot_index INTEGER NOT NULL,
+            keyword TEXT NOT NULL,
+            product_name TEXT NOT NULL DEFAULT '',
+            short_url TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending',
+            error TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (draft_id, slot_index)
+        );
     """)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(naver_blog_drafts)").fetchall()}
+    if "html" not in columns:
+        db.execute("ALTER TABLE naver_blog_drafts ADD COLUMN html TEXT NOT NULL DEFAULT ''")
 
 
 def _local_publish_db():
@@ -7476,7 +7536,32 @@ def _manifest_item_from_row(row: dict) -> dict:
         "status": str(row.get("status") or "pending"),
         "created_at": row.get("created_at"),
         "updated_at": row.get("updated_at"),
+        "html": str(row.get("html") or ""),
+        "unresolved_links": _unresolved_link_tokens(row),
     }
+
+
+_LINK_TOKEN_PATTERN = re.compile(r"\{\{\s*LINK_(\d{1,2})\s*\}\}")
+
+
+def _unresolved_link_tokens(row: dict) -> list[str]:
+    """{{LINK_n}} placeholders still waiting for a link, so the watcher can hold the post."""
+    lines = row.get("body_lines") if "body_lines" in row else row.get("body_lines_json")
+    text = "\n".join([str(row.get("markdown") or ""), str(row.get("html") or "")] + [str(x) for x in _json_list(lines)])
+    return sorted({f"LINK_{n}" for n in _LINK_TOKEN_PATTERN.findall(text)}, key=lambda v: int(v[5:]))
+
+
+_BLOG_DRAFT_SELECT = "post_id,channel,title,body_lines,markdown,images,tags,status,created_at,updated_at"
+
+
+def _select_blog_draft_rows(client, params: dict) -> list:
+    """Read drafts with the html column, staying compatible before its additive migration."""
+    try:
+        return client.select("naver_blog_drafts", {**params, "select": _BLOG_DRAFT_SELECT + ",html"}) or []
+    except SupabaseRestError as exc:
+        if exc.provider_code not in {"42703", "PGRST204"}:
+            raise
+        return client.select("naver_blog_drafts", {**params, "select": _BLOG_DRAFT_SELECT}) or []
 
 
 def _manifest_response(channel: str, items: list[dict], workspace_id: str | None = None) -> dict:
@@ -7647,14 +7732,13 @@ def _resolve_hosted_watcher_workspace(request: Request, workspace_id: str = ""):
 
 
 def _hosted_naver_blog_manifest(client, workspace_id: str, channel: str, limit: int) -> dict:
-    rows = client.select("naver_blog_drafts", {
-        "select": "post_id,channel,title,body_lines,markdown,images,tags,status,created_at,updated_at",
+    rows = _select_blog_draft_rows(client, {
         "workspace_id": f"eq.{workspace_id}",
         "channel": f"eq.{channel}",
         "status": "in.(" + ",".join(NAVER_BLOG_PENDING_STATUSES) + ")",
         "order": "created_at.asc,post_id.asc",
         "limit": str(limit),
-    }) or []
+    })
     items = [_manifest_item_from_row(row) for row in rows if isinstance(row, dict)]
     return _manifest_response(channel, items, workspace_id=workspace_id)
 
@@ -7690,12 +7774,11 @@ def hosted_naver_blog_drafts_list(workspace_id: str, request: Request, limit: in
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        rows = client.select("naver_blog_drafts", {
-            "select": "post_id,channel,title,body_lines,markdown,images,tags,status,created_at,updated_at",
+        rows = _select_blog_draft_rows(client, {
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc,post_id.desc",
             "limit": str(limit),
-        }) or []
+        })
         items = [_manifest_item_from_row(row) for row in rows if isinstance(row, dict)]
         return {"items": items, "count": len(items), "storage": "server"}
     except HTTPException:
@@ -7745,6 +7828,8 @@ def _save_hosted_blog_draft(client, workspace_id: str, user_id: str, req: NaverB
             "status": status,
             "updated_at": now,
         }
+        if req.html:
+            payload["html"] = str(req.html)[:300000]
         existing = client.select("naver_blog_drafts", {
             "select": "post_id",
             "workspace_id": f"eq.{workspace_id}",
@@ -7831,7 +7916,7 @@ BLOG_EDITOR_BLOCK_TYPES = (
 )
 BLOG_EDITOR_BLOCK_FIELDS = (
     "src", "alt", "caption", "text", "items", "heading", "columns", "rows", "name", "spec",
-    "points", "cons", "verdict", "quote", "title", "product", "url", "note",
+    "points", "cons", "verdict", "quote", "title", "product", "url", "note", "slot", "keyword",
 )
 _BLOG_EDITOR_DOC_KEY = re.compile(r"[A-Za-z0-9._:-]{1,200}")
 _BLOG_EDITOR_MIGRATION_DETAIL = "블로그 에디터 초안 저장소 마이그레이션이 아직 적용되지 않았습니다."
@@ -8094,18 +8179,19 @@ def naver_blog_draft_save(req: NaverBlogDraftReq, request: Request, workspace_id
         if existing:
             db.execute(
                 "UPDATE naver_blog_drafts SET channel=?, title=?, body_lines_json=?, markdown=?, "
-                "images_json=?, tags_json=?, status=?, updated_at=? WHERE post_id=?",
+                "images_json=?, tags_json=?, status=?, updated_at=?, html=? WHERE post_id=?",
                 (channel, title, json.dumps(body_lines, ensure_ascii=False), str(req.markdown or "")[:200000],
-                 json.dumps(images, ensure_ascii=False), json.dumps(tags, ensure_ascii=False), status, now, post_id),
+                 json.dumps(images, ensure_ascii=False), json.dumps(tags, ensure_ascii=False), status, now,
+                 str(req.html or "")[:300000], post_id),
             )
         else:
             db.execute(
                 "INSERT INTO naver_blog_drafts (post_id, workspace_id, channel, title, body_lines_json, "
-                "markdown, images_json, tags_json, status, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "markdown, images_json, tags_json, status, created_at, updated_at, html) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (post_id, "", channel, title, json.dumps(body_lines, ensure_ascii=False),
                  str(req.markdown or "")[:200000], json.dumps(images, ensure_ascii=False),
-                 json.dumps(tags, ensure_ascii=False), status, now, now),
+                 json.dumps(tags, ensure_ascii=False), status, now, now, str(req.html or "")[:300000]),
             )
         db.commit()
         row = db.execute("SELECT * FROM naver_blog_drafts WHERE post_id=?", (post_id,)).fetchone()
@@ -8135,6 +8221,502 @@ def naver_blog_manifest(request: Request, workspace_id: str = "", channel: str =
             _hosted_rest_error(exc)
     return _local_naver_blog_manifest(normalized_channel, limit)
 
+
+# ---------------------------------------------------------------------------
+# Coupang Partners link auto-fill. Editors queue a product keyword per {{LINK_n}}
+# slot of a draft; the home-PC Coupang bot (same verified bearer token as the
+# Naver/Tistory watcher) reads pending keywords and posts back link.coupang.com
+# short URLs, which are written into the linked editor draft and queue drafts.
+# ---------------------------------------------------------------------------
+COUPANG_LINK_STATUSES = ("pending", "done", "failed")
+COUPANG_API_KEY_PATHS = frozenset({"/api/coupang-targets", "/api/coupang-links"})
+_WORKSPACE_API_KEY = re.compile(r"^nxk_[A-Za-z0-9_-]{20,100}$")
+_COUPANG_SHORT_URL = re.compile(r"^https://link\.coupang\.com/[A-Za-z0-9/_?=&.%-]{1,2000}$")
+_COUPANG_MIGRATION_DETAIL = "쿠팡 링크 요청 저장소 마이그레이션이 아직 적용되지 않았습니다."
+_COUPANG_REQUEST_SELECT = "id,draft_id,slot_index,keyword,product_name,short_url,status,error,created_at,updated_at"
+
+
+def _local_watcher_api_key_ok(value) -> bool:
+    """Local mode: X-Api-Key must equal NEXUS_WATCHER_API_KEY (24+ chars) when sent."""
+    expected = os.getenv("NEXUS_WATCHER_API_KEY", "").strip()
+    supplied = str(value or "").strip()
+    return len(expected) >= 24 and bool(supplied) and hmac.compare_digest(supplied, expected)
+
+
+def _workspace_api_key(value) -> str:
+    key = str(value or "").strip()
+    if not _WORKSPACE_API_KEY.fullmatch(key):
+        raise HTTPException(status_code=401, detail="Valid X-Api-Key required")
+    return key
+
+
+def _coupang_api_key_rpc(name: str, payload: dict):
+    try:
+        return SupabaseAnonRpcClient().rpc(name, payload)
+    except HostedAuthConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except SupabaseRestError as exc:
+        code = str(exc.provider_code or "")
+        if code == "28000" or exc.status_code in (401, 403):
+            raise HTTPException(status_code=401, detail="Valid X-Api-Key required") from exc
+        if code == "P0002":
+            raise HTTPException(status_code=404, detail="Coupang link request not found") from exc
+        if code == "22023":
+            raise HTTPException(status_code=422, detail="Coupang link request is invalid") from exc
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail=_COUPANG_MIGRATION_DETAIL) from exc
+        _hosted_rest_error(exc)
+
+
+def _coupang_draft_id(value) -> str:
+    draft_id = str(value or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{1,200}", draft_id):
+        raise HTTPException(status_code=422, detail="draft_id is invalid")
+    return draft_id
+
+
+def _coupang_short_url(value) -> str:
+    url = str(value or "").strip()
+    if not _COUPANG_SHORT_URL.fullmatch(url):
+        raise HTTPException(status_code=422, detail="short_url must be a https://link.coupang.com/ link")
+    return url
+
+
+def _coupang_status(value, allow_all: bool = False) -> str:
+    status = str(value or "pending").strip().lower()
+    if status in COUPANG_LINK_STATUSES or (allow_all and status == "all"):
+        return status
+    raise HTTPException(status_code=422, detail="status must be pending, done or failed")
+
+
+def _coupang_item(row: dict) -> dict:
+    slot = int(row.get("slot_index") or 0)
+    return {
+        "id": str(row.get("id") or ""),
+        "draft_id": str(row.get("draft_id") or ""),
+        "slot_index": slot,
+        "link_variable": f"LINK_{slot}",
+        "keyword": str(row.get("keyword") or ""),
+        "product_name": str(row.get("product_name") or ""),
+        "short_url": str(row.get("short_url") or ""),
+        "status": str(row.get("status") or "pending"),
+        "error": str(row.get("error") or ""),
+        "created_at": row.get("created_at"),
+        "updated_at": row.get("updated_at"),
+    }
+
+
+def _publish_draft_ids(draft_id: str) -> list[str]:
+    """Queue drafts sent from the block editor use <draft_id>:<channel> as post_id."""
+    return [draft_id, f"{draft_id}:naver_blog", f"{draft_id}:tistory"]
+
+
+def _fill_link_token(text: str, slot: int, url: str) -> str:
+    return re.sub(r"\{\{\s*LINK_%d\s*\}\}" % slot, url, str(text or ""))
+
+
+def _apply_coupang_link_hosted(client, workspace_id: str, user_id: str, draft_id: str, slot: int, url: str) -> dict:
+    applied = {"editor_docs": 0, "publish_drafts": 0}
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        docs = client.select("blog_editor_docs", {
+            "select": "doc_key,blocks",
+            "workspace_id": f"eq.{workspace_id}",
+            "doc_key": f"eq.{draft_id}",
+            "limit": "1",
+        }) or []
+        if docs and isinstance(docs[0].get("blocks"), list):
+            blocks = _clean_blog_editor_blocks(docs[0]["blocks"])
+            changed = False
+            for block in blocks:
+                if block.get("type") == "cta" and str(block.get("slot") or "").strip() == str(slot):
+                    block["url"] = url
+                    changed = True
+            if changed:
+                client.update(
+                    "blog_editor_docs",
+                    {"workspace_id": f"eq.{workspace_id}", "doc_key": f"eq.{draft_id}"},
+                    {"blocks": blocks, "updated_by": user_id, "updated_at": now},
+                )
+                applied["editor_docs"] += 1
+    except SupabaseRestError:
+        pass
+    try:
+        ids = ",".join('"%s"' % value for value in _publish_draft_ids(draft_id))
+        rows = _select_blog_draft_rows(client, {"workspace_id": f"eq.{workspace_id}", "post_id": f"in.({ids})"})
+        for row in rows:
+            patch_payload = {}
+            markdown = _fill_link_token(row.get("markdown"), slot, url)
+            if markdown != str(row.get("markdown") or ""):
+                patch_payload["markdown"] = markdown
+            lines = [str(line) for line in _json_list(row.get("body_lines"))]
+            filled = [_fill_link_token(line, slot, url) for line in lines]
+            if filled != lines:
+                patch_payload["body_lines"] = filled
+            if "html" in row:
+                html = _fill_link_token(row.get("html"), slot, url)
+                if html != str(row.get("html") or ""):
+                    patch_payload["html"] = html
+            if patch_payload:
+                patch_payload["updated_at"] = now
+                client.update(
+                    "naver_blog_drafts",
+                    {"workspace_id": f"eq.{workspace_id}", "post_id": f"eq.{row.get('post_id')}"},
+                    patch_payload,
+                )
+                applied["publish_drafts"] += 1
+    except SupabaseRestError:
+        pass
+    return applied
+
+
+def _apply_coupang_link_local(db, draft_id: str, slot: int, url: str) -> dict:
+    applied = {"editor_docs": 0, "publish_drafts": 0}
+    ids = _publish_draft_ids(draft_id)
+    rows = db.execute(
+        "SELECT post_id, markdown, body_lines_json, html FROM naver_blog_drafts WHERE post_id IN (?, ?, ?)", ids
+    ).fetchall()
+    for row in rows:
+        row = dict(row)
+        lines = [str(line) for line in _json_list(row.get("body_lines_json"))]
+        markdown = _fill_link_token(row.get("markdown"), slot, url)
+        html = _fill_link_token(row.get("html"), slot, url)
+        filled = [_fill_link_token(line, slot, url) for line in lines]
+        if markdown != (row.get("markdown") or "") or html != (row.get("html") or "") or filled != lines:
+            db.execute(
+                "UPDATE naver_blog_drafts SET markdown=?, html=?, body_lines_json=?, updated_at=? WHERE post_id=?",
+                (markdown, html, json.dumps(filled, ensure_ascii=False),
+                 datetime.now(timezone.utc).isoformat(timespec="seconds"), row["post_id"]),
+            )
+            applied["publish_drafts"] += 1
+    return applied
+
+
+def _queue_coupang_requests_hosted(client, workspace_id: str, user_id: str, req: CoupangLinkRequestsReq) -> list[dict]:
+    draft_id = _coupang_draft_id(req.draft_id)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    seen = set()
+    for item in req.items:
+        if item.slot_index in seen:
+            continue
+        seen.add(item.slot_index)
+        keyword = " ".join(item.keyword.split())[:120]
+        if not keyword:
+            continue
+        name = " ".join(item.product_name.split())[:200]
+        existing = client.select("coupang_link_requests", {
+            "select": "id,keyword,status",
+            "workspace_id": f"eq.{workspace_id}",
+            "draft_id": f"eq.{draft_id}",
+            "slot_index": f"eq.{item.slot_index}",
+            "limit": "1",
+        }) or []
+        if existing:
+            row = existing[0]
+            # A finished link stays unless the keyword changed; a failed one is retried.
+            if row.get("keyword") != keyword or row.get("status") == "failed":
+                client.update(
+                    "coupang_link_requests",
+                    {"workspace_id": f"eq.{workspace_id}", "id": f"eq.{row.get('id')}"},
+                    {"keyword": keyword, "product_name": name, "short_url": "", "status": "pending", "error": "", "updated_at": now},
+                )
+        else:
+            client.insert("coupang_link_requests", {
+                "workspace_id": workspace_id, "user_id": user_id, "draft_id": draft_id,
+                "slot_index": item.slot_index, "keyword": keyword, "product_name": name,
+                "status": "pending", "created_at": now, "updated_at": now,
+            })
+    rows = client.select("coupang_link_requests", {
+        "select": _COUPANG_REQUEST_SELECT,
+        "workspace_id": f"eq.{workspace_id}",
+        "draft_id": f"eq.{draft_id}",
+        "order": "slot_index.asc",
+    }) or []
+    return [_coupang_item(row) for row in rows if isinstance(row, dict)]
+
+
+def _coupang_rest_error(exc: SupabaseRestError):
+    if exc.status_code == 404:
+        raise HTTPException(status_code=503, detail=_COUPANG_MIGRATION_DETAIL) from exc
+    _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/coupang-link-requests")
+def hosted_coupang_link_requests_list(workspace_id: str, request: Request, draft_id: str = ""):
+    _validate_workspace_id(workspace_id)
+    key = _coupang_draft_id(draft_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("coupang_link_requests", {
+            "select": _COUPANG_REQUEST_SELECT,
+            "workspace_id": f"eq.{workspace_id}",
+            "draft_id": f"eq.{key}",
+            "order": "slot_index.asc",
+        }) or []
+        items = [_coupang_item(row) for row in rows if isinstance(row, dict)]
+        return {"items": items, "count": len(items), "storage": "server"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _coupang_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/coupang-link-requests")
+def hosted_coupang_link_requests_queue(workspace_id: str, req: CoupangLinkRequestsReq, request: Request):
+    _validate_workspace_id(workspace_id)
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        role = _hosted_workspace_role(client, workspace_id, user_id)
+        _require_publish_editor_role(role)
+        items = _queue_coupang_requests_hosted(client, workspace_id, user_id, req)
+        return {"items": items, "count": len(items), "storage": "server"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _coupang_rest_error(exc)
+
+
+_API_KEY_SELECT = "id,name,key_prefix,scopes,created_at,last_used_at,revoked_at"
+
+
+def _require_workspace_admin(client, workspace_id: str, user_id: str) -> str:
+    role = _require_workspace_member(client, workspace_id, user_id)
+    if str(role or "").lower() not in {"owner", "admin"}:
+        raise HTTPException(status_code=403, detail="Workspace owner or admin permission is required")
+    return role
+
+
+def _api_key_item(row: dict) -> dict:
+    return {key: row.get(key) for key in ("id", "name", "key_prefix", "scopes", "created_at", "last_used_at", "revoked_at")}
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/api-keys")
+def hosted_workspace_api_keys(workspace_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_admin(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.select("workspace_api_keys", {
+            "select": _API_KEY_SELECT, "workspace_id": f"eq.{workspace_id}", "order": "created_at.desc", "limit": "50",
+        }) or []
+        return {"items": [_api_key_item(row) for row in rows if isinstance(row, dict)]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _coupang_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/api-keys")
+def hosted_workspace_api_key_create(workspace_id: str, req: WorkspaceApiKeyReq, request: Request):
+    """Issue a watcher API key. The plain key is returned once; only its hash is stored."""
+    _validate_workspace_id(workspace_id)
+    name = " ".join(req.name.split())[:60]
+    if not name:
+        raise HTTPException(status_code=422, detail="name is required")
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_admin(client, workspace_id, user_id)
+        key = "nxk_" + secrets.token_urlsafe(32)
+        rows = client.insert("workspace_api_keys", {
+            "workspace_id": workspace_id,
+            "name": name,
+            "key_prefix": key[:12],
+            "key_hash": hashlib.sha256(key.encode("utf-8")).hexdigest(),
+            "scopes": ["coupang"],
+            "created_by": user_id,
+        }, params={"select": _API_KEY_SELECT}) or []
+        item = _api_key_item(rows[0]) if rows and isinstance(rows[0], dict) else {"name": name, "key_prefix": key[:12]}
+        return {"key": key, "item": item, "header": "X-Api-Key"}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _coupang_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/api-keys/{key_id}/revoke")
+def hosted_workspace_api_key_revoke(workspace_id: str, key_id: str, request: Request):
+    _validate_workspace_id(workspace_id)
+    if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", str(key_id or "")):
+        raise HTTPException(status_code=422, detail="key id is invalid")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_admin(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.update(
+            "workspace_api_keys",
+            {"workspace_id": f"eq.{workspace_id}", "id": f"eq.{key_id}", "select": _API_KEY_SELECT},
+            {"revoked_at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+        ) or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="API key not found")
+        return {"item": _api_key_item(rows[0])}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _coupang_rest_error(exc)
+
+
+@app.get("/api/coupang-targets")
+def coupang_targets(request: Request, status: str = "pending", workspace_id: str = "", limit: int = 50):
+    """Pending product keywords for the home-PC Coupang bot."""
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    wanted = _coupang_status(status, allow_all=True)
+    api_key = getattr(request.state, "watcher_api_key", "")
+    if api_key and is_hosted_auth_enabled():
+        result = _coupang_api_key_rpc("coupang_targets_by_api_key", {
+            "p_key": _workspace_api_key(api_key), "p_status": wanted, "p_limit": limit,
+        }) or {}
+        items = [_coupang_item(row) for row in (result.get("items") or []) if isinstance(row, dict)]
+        return {"items": items, "count": len(items), "status": wanted, "workspace_id": result.get("workspace_id"), "auth": "api_key"}
+    if is_hosted_auth_enabled():
+        try:
+            resolved_workspace, client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
+            params = {
+                "select": _COUPANG_REQUEST_SELECT,
+                "workspace_id": f"eq.{resolved_workspace}",
+                "order": "created_at.asc,slot_index.asc",
+                "limit": str(limit),
+            }
+            if wanted != "all":
+                params["status"] = f"eq.{wanted}"
+            rows = client.select("coupang_link_requests", params) or []
+            items = [_coupang_item(row) for row in rows if isinstance(row, dict)]
+            return {"items": items, "count": len(items), "status": wanted, "workspace_id": resolved_workspace}
+        except HTTPException:
+            raise
+        except SupabaseRestError as exc:
+            _coupang_rest_error(exc)
+    db = _local_publish_db()
+    try:
+        sql = "SELECT * FROM coupang_link_requests"
+        args: list = []
+        if wanted != "all":
+            sql += " WHERE status=?"
+            args.append(wanted)
+        rows = db.execute(sql + " ORDER BY created_at ASC, slot_index ASC LIMIT ?", (*args, limit)).fetchall()
+        items = [_coupang_item(dict(row)) for row in rows]
+        return {"items": items, "count": len(items), "status": wanted}
+    finally:
+        db.close()
+
+
+@app.post("/api/coupang-links")
+def coupang_link_report(req: CoupangLinkReportReq, request: Request, workspace_id: str = ""):
+    """Store the bot's short URL and fill {{LINK_n}} in the linked drafts."""
+    status = _coupang_status(req.status)
+    if status == "pending":
+        raise HTTPException(status_code=422, detail="status must be done or failed")
+    short_url = _coupang_short_url(req.short_url) if status == "done" else ""
+    error = str(req.error or "").strip()[:500] if status == "failed" else ""
+    request_id = str(req.id or "").strip()
+    if request_id and not re.fullmatch(r"[0-9a-fA-F-]{8,64}", request_id):
+        raise HTTPException(status_code=422, detail="id is invalid")
+    if not request_id and (not req.draft_id or req.slot_index < 1):
+        raise HTTPException(status_code=422, detail="id or draft_id + slot_index is required")
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    payload = {"short_url": short_url, "status": status, "error": error, "updated_at": now}
+    name = " ".join(str(req.product_name or "").split())[:200]
+    if name:
+        payload["product_name"] = name
+    api_key = getattr(request.state, "watcher_api_key", "")
+    if api_key and is_hosted_auth_enabled():
+        result = _coupang_api_key_rpc("coupang_link_report_by_api_key", {
+            "p_key": _workspace_api_key(api_key),
+            "p_id": request_id or None,
+            "p_draft_id": "" if request_id else _coupang_draft_id(req.draft_id),
+            "p_slot_index": 0 if request_id else req.slot_index,
+            "p_status": status,
+            "p_short_url": short_url,
+            "p_product_name": name,
+            "p_error": error,
+        }) or {}
+        item = _coupang_item(result.get("item") or {})
+        applied = result.get("applied") or {"editor_docs": 0, "publish_drafts": 0}
+        return {"item": item, "applied": applied, "storage": "server", "workspace_id": result.get("workspace_id"), "auth": "api_key"}
+    if is_hosted_auth_enabled():
+        try:
+            resolved_workspace, client, role = _resolve_hosted_watcher_workspace(request, workspace_id)
+            _require_publish_editor_role(role)
+            user_id = request.state.hosted_user["user_id"]
+            filters = {"workspace_id": f"eq.{resolved_workspace}"}
+            if request_id:
+                filters["id"] = f"eq.{request_id}"
+            else:
+                filters["draft_id"] = f"eq.{_coupang_draft_id(req.draft_id)}"
+                filters["slot_index"] = f"eq.{req.slot_index}"
+            rows = client.update("coupang_link_requests", filters, payload) or []
+            if not rows:
+                raise HTTPException(status_code=404, detail="Coupang link request not found")
+            item = _coupang_item(rows[0])
+            applied = {"editor_docs": 0, "publish_drafts": 0}
+            if status == "done":
+                applied = _apply_coupang_link_hosted(client, resolved_workspace, user_id, item["draft_id"], item["slot_index"], short_url)
+            return {"item": item, "applied": applied, "storage": "server", "workspace_id": resolved_workspace}
+        except HTTPException:
+            raise
+        except SupabaseRestError as exc:
+            _coupang_rest_error(exc)
+    db = _local_publish_db()
+    try:
+        if request_id:
+            where, args = "id=?", (request_id,)
+        else:
+            where, args = "draft_id=? AND slot_index=?", (_coupang_draft_id(req.draft_id), req.slot_index)
+        row = db.execute(f"SELECT * FROM coupang_link_requests WHERE {where}", args).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Coupang link request not found")
+        sets = ", ".join(f"{key}=?" for key in payload)
+        db.execute(f"UPDATE coupang_link_requests SET {sets} WHERE id=?", (*payload.values(), row["id"]))
+        item = _coupang_item(dict(db.execute("SELECT * FROM coupang_link_requests WHERE id=?", (row["id"],)).fetchone()))
+        applied = _apply_coupang_link_local(db, item["draft_id"], item["slot_index"], short_url) if status == "done" else {"editor_docs": 0, "publish_drafts": 0}
+        db.commit()
+        return {"item": item, "applied": applied, "storage": "local"}
+    finally:
+        db.close()
+
+
+@app.post("/api/coupang-link-requests")
+def coupang_link_requests_queue_local(req: CoupangLinkRequestsReq):
+    """Local-mode queue (hosted mode uses /api/hosted/workspaces/{workspace_id}/coupang-link-requests)."""
+    if is_hosted_auth_enabled():
+        raise HTTPException(status_code=404, detail="Use the workspace coupang-link-requests route")
+    draft_id = _coupang_draft_id(req.draft_id)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    db = _local_publish_db()
+    try:
+        for item in req.items:
+            keyword = " ".join(item.keyword.split())[:120]
+            if not keyword:
+                continue
+            name = " ".join(item.product_name.split())[:200]
+            row = db.execute(
+                "SELECT id, keyword, status FROM coupang_link_requests WHERE draft_id=? AND slot_index=?",
+                (draft_id, item.slot_index),
+            ).fetchone()
+            if row is None:
+                db.execute(
+                    "INSERT INTO coupang_link_requests (id, workspace_id, draft_id, slot_index, keyword, product_name, "
+                    "status, created_at, updated_at) VALUES (?, '', ?, ?, ?, ?, 'pending', ?, ?)",
+                    (str(uuid4()), draft_id, item.slot_index, keyword, name, now, now),
+                )
+            elif row["keyword"] != keyword or row["status"] == "failed":
+                db.execute(
+                    "UPDATE coupang_link_requests SET keyword=?, product_name=?, short_url='', status='pending', "
+                    "error='', updated_at=? WHERE id=?",
+                    (keyword, name, now, row["id"]),
+                )
+        db.commit()
+        rows = db.execute(
+            "SELECT * FROM coupang_link_requests WHERE draft_id=? ORDER BY slot_index ASC", (draft_id,)
+        ).fetchall()
+        items = [_coupang_item(dict(row)) for row in rows]
+        return {"items": items, "count": len(items), "storage": "local"}
+    finally:
+        db.close()
 
 @app.post("/api/publish/report")
 def publish_report_create(req: PublishReportReq, request: Request, workspace_id: str = ""):
