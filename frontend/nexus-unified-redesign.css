@@ -362,3 +362,92 @@ button:disabled,.btn:disabled{cursor:not-allowed;opacity:.58;filter:saturate(.7)
  #view-analytics #analytics-kpis{grid-template-columns:1fr}
  #view-review #review-list>.item{padding:16px}
 }
+
+
+/* ── Focused composition correction: map-first dashboard + task-specific workspaces ── */
+/* Dashboard: the live diffusion intelligence surface is the hero, not the marketing banner. */
+#view-dashboard{--nx-dashboard-gap:16px}
+#view-dashboard>.view-head{margin-bottom:12px}
+#view-dashboard>.view-head h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#view-dashboard>.view-head p{max-width:760px;font-size:11px}
+#global-intelligence-root{min-width:0;margin:0 0 16px}
+#global-intelligence-root .ngi-shell{gap:12px}
+#global-intelligence-root .ngi-header{min-height:0;padding:16px 20px;border-radius:13px}
+#global-intelligence-root .ngi-header h2{font-size:clamp(20px,2vw,28px)}
+#global-intelligence-root .ngi-kpis{gap:9px}
+#global-intelligence-root .ngi-kpis>div{padding:12px 15px}
+#global-intelligence-root .ngi-market-map{min-height:520px;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.34fr);gap:14px;align-items:stretch}
+#global-intelligence-root .ngi-market-map .ngi-map-stage{min-height:480px}
+#global-intelligence-root .ngi-market-map .ngi-world-map{min-height:480px}
+#global-intelligence-root .ngi-market-map .ngi-map-detail{align-self:stretch;min-width:0;padding:18px;border-radius:14px}
+#view-dashboard .nexus-global-banner{grid-template-columns:minmax(0,1fr);gap:0;padding:12px 16px;margin:12px 0 0;border-radius:12px;background:linear-gradient(100deg,#0b1725,#0a121d)}
+#view-dashboard .nexus-global-banner .ngb-copy{display:flex;align-items:center;gap:14px;max-width:none;min-width:0}
+#view-dashboard .nexus-global-banner .ngb-kicker{white-space:nowrap;font-size:9px}
+#view-dashboard .nexus-global-banner .ngb-copy h2,
+#view-dashboard .nexus-global-banner .ngb-copy p,
+#view-dashboard .nexus-global-banner .ngb-visual{display:none}
+#view-dashboard .nexus-global-banner .ngb-stats{margin-left:auto;gap:18px;flex-wrap:nowrap}
+#view-dashboard .nexus-global-banner .ngb-stats>div{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+#view-dashboard .nexus-global-banner .ngb-stats b{font-size:15px}
+#view-dashboard .nexus-global-banner .ngb-stats small{font-size:9px}
+#view-dashboard .nexus-global-banner #ngb-discover{padding:7px 10px;min-height:32px;font-size:10px;white-space:nowrap}
+
+/* Discovery: keep search controls in one deliberate command row; results own the canvas. */
+#view-discovery .market-filter{grid-template-columns:minmax(130px,.7fr) minmax(220px,1.5fr) repeat(2,minmax(140px,.7fr));padding:12px 14px;border-radius:12px}
+#view-discovery .two{grid-template-columns:minmax(0,1.65fr) minmax(280px,.7fr);gap:16px}
+#view-discovery .two>article:first-child{min-height:440px}
+#view-discovery #trends>.item{position:relative;padding:15px 16px 15px 19px;border-radius:11px}
+#view-discovery #trends>.item:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:4px;background:var(--accent)}
+#view-discovery .nx-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Review: turn the queue into a focused decision workspace. */
+#view-review #review-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}
+#view-review #review-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+#view-review #review-list>.item{min-height:150px;padding:18px;border-radius:13px;border-left:3px solid var(--amber)}
+
+/* Publishing: separate readiness from scheduling; keep policy visible but subordinate. */
+#view-publishing #publishing-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 16px}
+#view-publishing>.two{grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:16px}
+#view-publishing>#tiktok-inbox-panel,#view-publishing>#naver-blog-export{margin-top:16px}
+#view-publishing>#naver-blog-export .view-head{align-items:center}
+
+/* Analytics: distinct KPI band and broad analysis canvases. */
+#view-analytics #analytics-kpis{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}
+#view-analytics>.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+#view-analytics>.two>.card{min-height:300px}
+
+/* Operations: compact control-room status rail with clear governance separation. */
+#view-operations #operations-kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+#view-operations>.two{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:14px}
+#view-operations .approval-governance{margin-top:16px}
+#view-operations .approval-governance>.view-head{align-items:center}
+
+/* Settings: long-form configuration becomes a navigable, calm two-column system. */
+#view-settings>.card:first-of-type{padding:22px}
+#view-settings #ai-studio-settings,#view-settings>.card.section{border-radius:14px}
+#view-settings .settings-grid{align-items:stretch}
+#view-settings .setting{padding:17px;border-radius:11px}
+#view-settings .setting label{font-weight:700;letter-spacing:.015em}
+
+@media(max-width:1100px){
+ #global-intelligence-root .ngi-market-map{grid-template-columns:minmax(0,1fr)}
+ #global-intelligence-root .ngi-market-map .ngi-map-stage,
+ #global-intelligence-root .ngi-market-map .ngi-world-map{min-height:390px}
+ #view-discovery .two{grid-template-columns:minmax(0,1fr)}
+ #view-review #review-list{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+ #global-intelligence-root .ngi-market-map .ngi-map-stage,
+ #global-intelligence-root .ngi-market-map .ngi-world-map{min-height:300px}
+ #view-dashboard .nexus-global-banner .ngb-copy{flex-wrap:wrap}
+ #view-dashboard .nexus-global-banner .ngb-stats{margin-left:0;flex-wrap:wrap}
+ #view-discovery .market-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-publishing #publishing-metrics,#view-operations #operations-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-analytics>.two,#view-publishing>.two,#view-operations>.two{grid-template-columns:1fr}
+}
+@media(max-width:520px){
+ #view-dashboard .nexus-global-banner .ngb-copy{align-items:flex-start}
+ #view-dashboard .nexus-global-banner .ngb-stats{width:100%;justify-content:space-between}
+ #view-review #review-summary,#view-analytics #analytics-kpis{grid-template-columns:1fr}
+ #view-discovery .market-filter{grid-template-columns:1fr}
+}
