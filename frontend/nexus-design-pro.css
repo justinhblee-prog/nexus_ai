@@ -476,3 +476,15 @@ html:root[data-layout="global"][data-nexus-theme] .sidebar .brand::before{conten
 /* Selected step: never a dark image behind dark text, in any theme or layout. */
 :root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active{background-image:none!important}
 :root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active .nav-label{color:var(--text)!important}
+
+/* 11. Content translation (2026-12-21): button on every trend card + translated line. */
+.nx-tr-btn{white-space:nowrap}
+.nx-tr-btn[data-state="busy"]{opacity:.7;cursor:progress}
+.nx-tr-btn[data-state="done"]{border-color:var(--accent)!important;color:var(--accent)!important}
+.nx-tr-btn[data-state="failed"]{border-color:#d97706!important;color:#b45309!important}
+.nx-tr-btn[data-state="same"]{opacity:.65}
+.nx-tr-line{margin:3px 0 4px;font-size:12px;line-height:1.45;color:var(--accent);font-weight:600;word-break:keep-all}
+.ngi-collected-row .nx-tr-btn,.ngi-trending-item .nx-tr-btn{min-height:28px;padding:3px 10px;font-size:11px;border-radius:8px;align-self:center}
+.ngi-collected-row .nx-tr-line,.ngi-trending-item .nx-tr-line{font-size:11px}
+/* Discovery sub-tabs: the selected tab must read as selected in every theme. */
+/* Full list (전체 목록): checkbox per row + batch hand-off, same as Top10. */

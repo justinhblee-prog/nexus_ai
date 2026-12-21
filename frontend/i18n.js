@@ -265,25 +265,101 @@
  dictionaries.en["시간순 재생은 전파 경로를 뜻하지 않습니다."]="Chronological playback does not represent a propagation path."; dictionaries.ja["시간순 재생은 전파 경로를 뜻하지 않습니다."]="時系列再生は伝播経路を意味しません。";
  function translateText(core){
   if(activeLocale==='ko')return core;
+  return translateCore(core,0);
+ }
+ /* Generic fallbacks (2026-12-21): many labels are composed at render time
+    ("미국 · 관찰 중 · 0개 신호", "🎬 영상(유튜브·틱톡)", "전체 0", "05 성과 확인 →").
+    Translate the known pieces instead of leaving the whole string in Korean. */
+ const KO=/[\uac00-\ud7a3]/;
+ const unitRender={
+  en:{"건":n=>n,"개":n=>n,"개국":n=>n+" markets","일":n=>n+" days","초":n=>n+"s","분":n=>n+" min","시간":n=>n+" h"},
+  ja:{"건":n=>n+"件","개":n=>n+"件","개국":n=>n+"か国","일":n=>n+"日","초":n=>n+"秒","분":n=>n+"分","시간":n=>n+"時間"}
+ };
+ function translateCore(core,depth){
   const exact=dictionaries[activeLocale]?.[core];
   if(exact)return exact;
   for(const [pattern,render] of (dynamicPatterns[activeLocale]||[])){
    const match=core.match(pattern);
    if(match)return render(...match.slice(1));
   }
+  if(depth>4||!KO.test(core))return core;
+  const next=(text)=>translateCore(text,depth+1);
+  for(const sep of [' · ',' — ',' → ',' / ',' › ',' | ']){
+   if(core.includes(sep)){
+    const parts=core.split(sep);const out=parts.map(part=>next(part));
+    if(out.some((part,i)=>part!==parts[i]))return out.join(sep);
+   }
+  }
+  let m=core.match(/^([^\p{L}\p{N}]+?)\s*(\S.*)$/u);
+  if(m&&m[1].trim()){const rest=next(m[2]);if(rest!==m[2])return m[1]+(core.slice(m[1].length).match(/^\s*/)[0])+rest}
+  m=core.match(/^(.*\S)\s*([→›✓]+)$/u);
+  if(m){const rest=next(m[1]);if(rest!==m[1])return rest+' '+m[2]}
+  m=core.match(/^([\d,.]+)\s*(건|개국|개|일|초|분|시간)(?:\s+(.+))?$/);
+  if(m){const unit=unitRender[activeLocale]?.[m[2]];if(unit){const tail=m[3]?next(m[3]):'';if(!m[3])return unit(m[1]);if(tail!==m[3])return activeLocale==='ja'?tail+' '+unit(m[1]):m[1]+' '+tail}}
+  m=core.match(/^(.*\S)\s+([\d,.]+%?)(건|개)?$/);
+  if(m){const label=next(m[1]);if(label!==m[1])return label+' '+m[2]+(m[3]&&activeLocale==='ja'?'件':'')}
+  m=core.match(/^(.*\S)\s+([\d,.]+)\s*\/\s*([\d,.]+)(건|개)?$/);
+  if(m){const label=next(m[1]);if(label!==m[1])return label+' '+m[2]+' / '+m[3]}
+  m=core.match(/^(.+?)\s*\(([^()]+)\)$/);
+  if(m){const a=next(m[1]),b=next(m[2]);if(a!==m[1]||b!==m[2])return a+' ('+b+')'}
   return core;
  }
  const localeNames={ko:'한국어',en:'English',ja:'日本語'};
  const translatedNodes=new WeakMap();
  const translatedAttributes=new WeakMap();
  let activeLocale='ko',observer=null,applying=false;
+ /* A node rendered while another locale was active (tr() at render time) keeps
+    that locale's text as its "source", so switching back left it stuck in
+    Japanese/English. Map known translations back to their Korean key. */
+ let reverseIndex=null,reverseSize=-1;
+ function buildReverse(){
+  const size=Object.keys(dictionaries.en||{}).length+Object.keys(dictionaries.ja||{}).length;
+  if(reverseIndex&&size===reverseSize)return;
+  reverseIndex={exact:new Map(),templates:[]};reverseSize=size;
+  ['en','ja'].forEach(locale=>{
+   const dict=dictionaries[locale]||{};
+   for(const key of Object.keys(dict)){const value=dict[key];if(typeof value==='string'&&value&&value!==key&&!reverseIndex.exact.has(value))reverseIndex.exact.set(value,key)}
+   for(const [pattern,render] of (dynamicPatterns[locale]||[])){
+    const src=pattern.source;
+    if(!/^\^.*\$$/.test(src))continue;
+    const body=src.slice(1,-1);
+    const groups=(body.match(/\(\\d\+\)/g)||[]).length;
+    const plain=body.replace(/\(\\d\+\)/g,'\u0000');
+    if(!groups||/[()\[\]{}*+?|\\.^$]/.test(plain.replace(/\u0000/g,'')))continue;
+    const markers=Array.from({length:groups},(_,i)=>'\u0001'+i+'\u0001');
+    let rendered;try{rendered=render(...markers)}catch(e){continue}
+    if(typeof rendered!=='string')continue;
+    const order=[];const parts=rendered.split(/\u0001(\d+)\u0001/);
+    let rx='^';parts.forEach((part,i)=>{if(i%2){order.push(Number(part));rx+='([\\d,.]+)'}else rx+=part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')});
+    rx+='$';
+    reverseIndex.templates.push({rx:new RegExp(rx),order,ko:plain.split('\u0000')});
+   }
+  });
+ }
+ function toSource(text){
+  if(!text||/[\uac00-\ud7a3]/.test(text))return text;
+  buildReverse();
+  const leading=text.match(/^\s*/)?.[0]||'';
+  const trailing=text.match(/\s*$/)?.[0]||'';
+  const core=text.slice(leading.length,text.length-trailing.length);
+  if(!core)return text;
+  const exact=reverseIndex.exact.get(core);
+  if(exact)return leading+exact+trailing;
+  for(const t of reverseIndex.templates){
+   const m=core.match(t.rx);if(!m)continue;
+   const values=[];t.order.forEach((argIndex,i)=>{values[argIndex]=m[i+1]});
+   let out=t.ko[0];for(let i=1;i<t.ko.length;i++)out+=values[i-1]+t.ko[i];
+   return leading+out+trailing;
+  }
+  return text;
+ }
  function translateNode(node){
   if(!node||node.nodeType!==Node.TEXT_NODE)return;
   const parent=node.parentElement;
   if(!parent||/^(SCRIPT|STYLE|TEXTAREA|INPUT)$/i.test(parent.tagName)||parent.closest('[data-no-translate]'))return;
   let state=translatedNodes.get(node);
-  if(!state){state={source:node.nodeValue,last:node.nodeValue};translatedNodes.set(node,state)}
-  else if(node.nodeValue!==state.last){state.source=node.nodeValue}
+  if(!state){state={source:toSource(node.nodeValue),last:node.nodeValue};translatedNodes.set(node,state)}
+  else if(node.nodeValue!==state.last){state.source=toSource(node.nodeValue)}
   const leading=state.source.match(/^\s*/)?.[0]||'';
   const trailing=state.source.match(/\s*$/)?.[0]||'';
   const core=state.source.slice(leading.length,state.source.length-trailing.length);
@@ -297,8 +373,8 @@
   let states=translatedAttributes.get(element);
   if(!states){states={};translatedAttributes.set(element,states)}
   let state=states[attribute];
-  if(!state){state={source:current,last:current};states[attribute]=state}
-  else if(current!==state.last){state.source=current}
+  if(!state){state={source:toSource(current),last:current};states[attribute]=state}
+  else if(current!==state.last){state.source=toSource(current)}
   const next=translateText(state.source);
   if(current!==next)element.setAttribute(attribute,next);
   state.last=next;
@@ -2150,4 +2226,381 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["전체 목록"] = "Full list"; dictionaries.ja["전체 목록"] = "全リスト";
   dictionaries.en["작업·활동"] = "Jobs & activity"; dictionaries.ja["작업·활동"] = "作業・活動";
   dictionaries.en["01 발견 보기 전환"] = "Switch discovery view"; dictionaries.ja["01 발견 보기 전환"] = "01 発見ビューの切替";
+
+  /* 2026-12-21 sweep: copy that stayed Korean in English/Japanese (all views). */
+  dictionaries.en["업무 흐름"] = "Workflow"; dictionaries.ja["업무 흐름"] = "ワークフロー";
+  dictionaries.en["검토·승인"] = "Review & approval"; dictionaries.ja["검토·승인"] = "レビュー・承認";
+  dictionaries.en["성과"] = "Performance"; dictionaries.ja["성과"] = "成果";
+  dictionaries.en["관리"] = "Admin"; dictionaries.ja["관리"] = "管理";
+  dictionaries.en["운영·자동화"] = "Operations & automation"; dictionaries.ja["운영·자동화"] = "運用・自動化";
+  dictionaries.en["🎬 영상(유튜브·틱톡)"] = "🎬 Video (YouTube·TikTok)"; dictionaries.ja["🎬 영상(유튜브·틱톡)"] = "🎬 動画(YouTube・TikTok)";
+  dictionaries.en["📝 블로그(검색·쇼핑)"] = "📝 Blog (search·shopping)"; dictionaries.ja["📝 블로그(검색·쇼핑)"] = "📝 ブログ(検索・ショッピング)";
+  dictionaries.en["💰 수익형만"] = "💰 Monetizable only"; dictionaries.ja["💰 수익형만"] = "💰 収益型のみ";
+  dictionaries.en["영상(유튜브·틱톡)"] = "Video (YouTube·TikTok)"; dictionaries.ja["영상(유튜브·틱톡)"] = "動画(YouTube・TikTok)";
+  dictionaries.en["블로그(검색·쇼핑)"] = "Blog (search·shopping)"; dictionaries.ja["블로그(검색·쇼핑)"] = "ブログ(検索・ショッピング)";
+  dictionaries.en["수익형만"] = "Monetizable only"; dictionaries.ja["수익형만"] = "収益型のみ";
+  dictionaries.en["키워드"] = "keywords"; dictionaries.ja["키워드"] = "キーワード";
+  dictionaries.en["콘텐츠"] = "Content"; dictionaries.ja["콘텐츠"] = "コンテンツ";
+  dictionaries.en["개인"] = "Personal"; dictionaries.ja["개인"] = "個人";
+  dictionaries.en["게임"] = "Gaming"; dictionaries.ja["게임"] = "ゲーム";
+  dictionaries.en["금융"] = "Finance"; dictionaries.ja["금융"] = "金融";
+  dictionaries.en["라이브"] = "Live"; dictionaries.ja["라이브"] = "ライブ";
+  dictionaries.en["조회된"] = "Loaded"; dictionaries.ja["조회된"] = "取得";
+  dictionaries.en["전체 관측"] = "Total observed"; dictionaries.ja["전체 관측"] = "全観測";
+  dictionaries.en["순위"] = "Rank"; dictionaries.ja["순위"] = "順位";
+  dictionaries.en["블로그 제휴 + 쇼츠 바이럴 모두 적합"] = "Fits both blog affiliate and viral Shorts"; dictionaries.ja["블로그 제휴 + 쇼츠 바이럴 모두 적합"] = "ブログアフィリエイトとショート動画の両方に適合";
+  dictionaries.en["블로그 제휴 비교·추천에 적합"] = "Fits a blog affiliate comparison/recommendation"; dictionaries.ja["블로그 제휴 비교·추천에 적합"] = "ブログのアフィリエイト比較・おすすめ記事に適合";
+  dictionaries.en["블로그 제휴 비교·추천 글에 적합"] = "Fits a blog affiliate comparison/recommendation post"; dictionaries.ja["블로그 제휴 비교·추천 글에 적합"] = "ブログのアフィリエイト比較・おすすめ記事に適合";
+  dictionaries.en["첫 2초 후킹 쇼츠에 적합"] = "Suited to a first-2-second hook Short"; dictionaries.ja["첫 2초 후킹 쇼츠에 적합"] = "最初の2秒でつかむショート動画に適合";
+  dictionaries.en["14일 관측 이력"] = "14-day observation history"; dictionaries.ja["14일 관측 이력"] = "14日間の観測履歴";
+  dictionaries.en["발견 하위 화면"] = "Discovery sub-screens"; dictionaries.ja["발견 하위 화면"] = "発見のサブ画面";
+  dictionaries.en["관리 메뉴"] = "Admin menu"; dictionaries.ja["관리 메뉴"] = "管理メニュー";
+  dictionaries.en["화면 · 테마 설정"] = "Display · theme settings"; dictionaries.ja["화면 · 테마 설정"] = "画面・テーマ設定";
+  dictionaries.en["observations"] = "observations"; dictionaries.ja["observations"] = "件の観測";
+  dictionaries.en["오스트레일리아"] = "Australia"; dictionaries.ja["오스트레일리아"] = "オーストラリア";
+  dictionaries.en["남아프리카"] = "South Africa"; dictionaries.ja["남아프리카"] = "南アフリカ";
+  dictionaries.en["YouTube Data API 키 미설정"] = "YouTube Data API key not set"; dictionaries.ja["YouTube Data API 키 미설정"] = "YouTube Data APIキー未設定";
+  dictionaries.en["수집 소스 미연결"] = "Collection source not connected"; dictionaries.ja["수집 소스 미연결"] = "収集ソース未接続";
+  dictionaries.en["쇼핑 트렌드 뉴스"] = "Shopping trend news"; dictionaries.ja["쇼핑 트렌드 뉴스"] = "ショッピングトレンドニュース";
+  dictionaries.en["NEXUS 큐레이션"] = "NEXUS curation"; dictionaries.ja["NEXUS 큐레이션"] = "NEXUSキュレーション";
+  dictionaries.en["공개 뉴스 피드"] = "Public news feeds"; dictionaries.ja["공개 뉴스 피드"] = "公開ニュースフィード";
+  dictionaries.en["시장 관측"] = "markets observed"; dictionaries.ja["시장 관측"] = "市場を観測";
+  dictionaries.en["시장"] = "markets"; dictionaries.ja["시장"] = "市場";
+  dictionaries.en["자세히"] = "Details"; dictionaries.ja["자세히"] = "詳細";
+  dictionaries.en["선택"] = "Select"; dictionaries.ja["선택"] = "選択";
+  dictionaries.en["트렌드 선택"] = "Pick a trend"; dictionaries.ja["트렌드 선택"] = "トレンド選択";
+  dictionaries.en["내용 작성"] = "Write content"; dictionaries.ja["내용 작성"] = "内容作成";
+  dictionaries.en["채널 등록"] = "Register channels"; dictionaries.ja["채널 등록"] = "チャンネル登録";
+  dictionaries.en["결과 → 다음 발견"] = "Results → next discovery"; dictionaries.ja["결과 → 다음 발견"] = "結果 → 次の発見";
+  dictionaries.en["시안 확인을 위한 예시 주제입니다. 실제 수집·순위 데이터가 아닙니다."] = "Sample topics for previewing the design. Not real collected or ranking data."; dictionaries.ja["시안 확인을 위한 예시 주제입니다. 실제 수집·순위 데이터가 아닙니다."] = "デザイン確認用のサンプルトピックです。実際の収集・順位データではありません。";
+  dictionaries.en["작업 흐름"] = "Workflow"; dictionaries.ja["작업 흐름"] = "作業フロー";
+  dictionaries.en["수익형 트렌드 필터"] = "Monetizable trend filter"; dictionaries.ja["수익형 트렌드 필터"] = "収益型トレンドフィルター";
+  dictionaries.en["검토·승인에서 확인 →"] = "Check in Review & approval →"; dictionaries.ja["검토·승인에서 확인 →"] = "レビュー・承認で確認 →";
+  dictionaries.en["02 제작 · 의뢰 보드"] = "02 Production · request board"; dictionaries.ja["02 제작 · 의뢰 보드"] = "02 制作・依頼ボード";
+  dictionaries.en["제작 의뢰"] = "Production requests"; dictionaries.ja["제작 의뢰"] = "制作依頼";
+  dictionaries.en["단계 원을 누르면 아래 목록이 그 단계만 보여요. 번호를 누르면 확인 처리되고 다음 작업으로 이어집니다."] = "Click a stage circle to filter the list to that stage. Click a number to mark it checked and continue to the next step."; dictionaries.ja["단계 원을 누르면 아래 목록이 그 단계만 보여요. 번호를 누르면 확인 처리되고 다음 작업으로 이어집니다."] = "段階の丸を押すと下のリストがその段階だけになります。番号を押すと確認済みになり次の作業へ進みます。";
+  dictionaries.en["블로그"] = "Blog"; dictionaries.ja["블로그"] = "ブログ";
+  dictionaries.en["쇼츠"] = "Shorts"; dictionaries.ja["쇼츠"] = "ショート";
+  dictionaries.en["착수"] = "Started"; dictionaries.ja["착수"] = "着手";
+  dictionaries.en["의뢰"] = "Request"; dictionaries.ja["의뢰"] = "依頼";
+  dictionaries.en["확인 전"] = "Unchecked"; dictionaries.ja["확인 전"] = "未確認";
+  dictionaries.en["대본·개요"] = "Script & outline"; dictionaries.ja["대본·개요"] = "台本・概要";
+  dictionaries.en["제작·원고"] = "Production & draft"; dictionaries.ja["제작·원고"] = "制作・原稿";
+  dictionaries.en["편집"] = "Edit"; dictionaries.ja["편집"] = "編集";
+  dictionaries.en["03 검토"] = "03 Review"; dictionaries.ja["03 검토"] = "03 レビュー";
+  dictionaries.en["배포"] = "Distribute"; dictionaries.ja["배포"] = "配信";
+  dictionaries.en["04 게시"] = "04 Publish"; dictionaries.ja["04 게시"] = "04 公開";
+  dictionaries.en["지금 할 일"] = "To do now"; dictionaries.ja["지금 할 일"] = "今やること";
+  dictionaries.en["01 발견에서 트렌드 가져오기 →"] = "Bring trends from 01 Discovery →"; dictionaries.ja["01 발견에서 트렌드 가져오기 →"] = "01 発見からトレンドを取り込む →";
+  dictionaries.en["막힌 곳"] = "Blocked"; dictionaries.ja["막힌 곳"] = "詰まり";
+  dictionaries.en["막힌 곳 없음"] = "Nothing blocked"; dictionaries.ja["막힌 곳 없음"] = "詰まりなし";
+  dictionaries.en["3일 넘게 머문 의뢰"] = "Requests waiting over 3 days"; dictionaries.ja["3일 넘게 머문 의뢰"] = "3日以上滞留した依頼";
+  dictionaries.en["모두 3일 이내 의뢰"] = "All requests under 3 days"; dictionaries.ja["모두 3일 이내 의뢰"] = "すべて3日以内の依頼";
+  dictionaries.en["제외"] = "Excluded"; dictionaries.ja["제외"] = "除外";
+  dictionaries.en["새 의뢰"] = "New requests"; dictionaries.ja["새 의뢰"] = "新しい依頼";
+  dictionaries.en["확인함"] = "Checked"; dictionaries.ja["확인함"] = "確認済み";
+  dictionaries.en["목록"] = "List"; dictionaries.ja["목록"] = "リスト";
+  dictionaries.en["보드"] = "Board"; dictionaries.ja["보드"] = "ボード";
+  dictionaries.en["아직 제작 의뢰가 없습니다. 01 발견에서 트렌드를 골라 넘기면 여기에 번호 순서대로 쌓입니다."] = "No production requests yet. Pick trends in 01 Discovery and they stack up here in numbered order."; dictionaries.ja["아직 제작 의뢰가 없습니다. 01 발견에서 트렌드를 골라 넘기면 여기에 번호 순서대로 쌓입니다."] = "まだ制作依頼がありません。01 発見でトレンドを選んで渡すと、ここに番号順に並びます。";
+  dictionaries.en["번호를 누르면 그 의뢰를 확인 처리하고 바로 다음 작업 화면으로 이어집니다."] = "Click a number to mark the request checked and jump to its next step."; dictionaries.ja["번호를 누르면 그 의뢰를 확인 처리하고 바로 다음 작업 화면으로 이어집니다."] = "番号を押すとその依頼を確認済みにし、次の作業画面へ進みます。";
+  dictionaries.en["제작 워크스페이스"] = "Production workspace"; dictionaries.ja["제작 워크스페이스"] = "制作ワークスペース";
+  dictionaries.en["무엇을 만들까요?"] = "What do you want to make?"; dictionaries.ja["무엇을 만들까요?"] = "何を作りますか?";
+  dictionaries.en["트렌드를"] = "Pick a trend as"; dictionaries.ja["트렌드를"] = "トレンドを";
+  dictionaries.en["블로그 글"] = "a blog post"; dictionaries.ja["블로그 글"] = "ブログ記事";
+  dictionaries.en["이나"] = "or"; dictionaries.ja["이나"] = "や";
+  dictionaries.en["로 골라 바로 작성하고, 완성하면 03 검토·승인으로 넘깁니다."] = "and write it right away; when done, send it to 03 Review & approval."; dictionaries.ja["로 골라 바로 작성하고, 완성하면 03 검토·승인으로 넘깁니다."] = "で選んですぐ作成し、完成したら03 レビュー・承認へ送ります。";
+  dictionaries.en["아직 주제가 없습니다. 아래 1번 원고 입력칸에 트렌드 주제를 입력하거나"] = "No topic yet. Type a trend topic in the draft box (step 1) below, or"; dictionaries.ja["아직 주제가 없습니다. 아래 1번 원고 입력칸에 트렌드 주제를 입력하거나"] = "まだトピックがありません。下の1番の原稿欄にトレンドを入力するか";
+  dictionaries.en["01 발견에서 트렌드 선택"] = "Pick a trend in 01 Discovery"; dictionaries.ja["01 발견에서 트렌드 선택"] = "01 発見でトレンドを選択";
+  dictionaries.en["03 검토·승인으로 넘기기 →"] = "Send to 03 Review & approval →"; dictionaries.ja["03 검토·승인으로 넘기기 →"] = "03 レビュー・承認へ送る →";
+  dictionaries.en["제휴 상품 링크"] = "Affiliate product links"; dictionaries.ja["제휴 상품 링크"] = "アフィリエイト商品リンク";
+  dictionaries.en["선택됨"] = "Selected"; dictionaries.ja["선택됨"] = "選択中";
+  dictionaries.en["주제·제목 입력"] = "Enter topic & title"; dictionaries.ja["주제·제목 입력"] = "トピック・タイトル入力";
+  dictionaries.en["본문·장면 메모 작성"] = "Write body & scene notes"; dictionaries.ja["본문·장면 메모 작성"] = "本文・シーンメモ作成";
+  dictionaries.en["상품 링크·제휴 설정"] = "Product links & affiliate"; dictionaries.ja["상품 링크·제휴 설정"] = "商品リンク・アフィリエイト設定";
+  dictionaries.en["1. 주제와 원고"] = "1. Topic and draft"; dictionaries.ja["1. 주제와 원고"] = "1. トピックと原稿";
+  dictionaries.en["트렌드 주제·제목·대본을 입력하면 블로그 패키지와 쇼츠 작업대에 바로 연결됩니다. 아래에서 내용을 작성한 뒤 만들 형식의 작업대로 이어가세요."] = "Enter the trend topic, title and script and they flow into the blog package and the Shorts bench. Write below, then continue in the bench for your format."; dictionaries.ja["트렌드 주제·제목·대본을 입력하면 블로그 패키지와 쇼츠 작업대에 바로 연결됩니다. 아래에서 내용을 작성한 뒤 만들 형식의 작업대로 이어가세요."] = "トレンドのトピック・タイトル・台本を入力するとブログパッケージとショート作業台にすぐ連携されます。下で作成してから形式の作業台へ進んでください。";
+  dictionaries.en["주제"] = "Topic"; dictionaries.ja["주제"] = "トピック";
+  dictionaries.en["02 · 블로그 작업대"] = "02 · Blog bench"; dictionaries.ja["02 · 블로그 작업대"] = "02 · ブログ作業台";
+  dictionaries.en["2. 네이버·티스토리 블로그 패키지"] = "2. Naver·Tistory blog package"; dictionaries.ja["2. 네이버·티스토리 블로그 패키지"] = "2. NAVER・Tistoryブログパッケージ";
+  dictionaries.en["입력한 주제·대본·이미지로 검색 최적화 제목 3안, 소제목·본문, 해시태그, 비교표, 제휴 고지를 한 번에 만듭니다."] = "Builds 3 SEO titles, headings & body, hashtags, a comparison table and the affiliate notice from your topic, script and images."; dictionaries.ja["입력한 주제·대본·이미지로 검색 최적화 제목 3안, 소제목·본문, 해시태그, 비교표, 제휴 고지를 한 번에 만듭니다."] = "入力したトピック・台本・画像から、SEOタイトル3案、見出し・本文、ハッシュタグ、比較表、アフィリエイト表記を一度に作成します。";
+  dictionaries.en["생성 전"] = "Not generated"; dictionaries.ja["생성 전"] = "生成前";
+  dictionaries.en["SEO 패키지 생성"] = "Generate SEO package"; dictionaries.ja["SEO 패키지 생성"] = "SEOパッケージ生成";
+  dictionaries.en["🔁 제목 3안 다시 뽑기"] = "🔁 Regenerate 3 titles"; dictionaries.ja["🔁 제목 3안 다시 뽑기"] = "🔁 タイトル3案を再生成";
+  dictionaries.en["톤: 담백한 리뷰"] = "Tone: plain review"; dictionaries.ja["톤: 담백한 리뷰"] = "トーン: 淡々としたレビュー";
+  dictionaries.en["비교표 포함"] = "Include comparison table"; dictionaries.ja["비교표 포함"] = "比較表を含める";
+  dictionaries.en["전체 복사"] = "Copy all"; dictionaries.ja["전체 복사"] = "すべてコピー";
+  dictionaries.en["마크다운 저장"] = "Save Markdown"; dictionaries.ja["마크다운 저장"] = "Markdown保存";
+  dictionaries.en["HTML 저장"] = "Save HTML"; dictionaries.ja["HTML 저장"] = "HTML保存";
+  dictionaries.en["고지 문구 복사"] = "Copy disclosure"; dictionaries.ja["고지 문구 복사"] = "表記文をコピー";
+  dictionaries.en["제휴 플랫폼"] = "Affiliate platform"; dictionaries.ja["제휴 플랫폼"] = "アフィリエイト先";
+  dictionaries.en["제휴 링크 URL"] = "Affiliate link URL"; dictionaries.ja["제휴 링크 URL"] = "アフィリエイトリンクURL";
+  dictionaries.en["직접 입력 고지 문구"] = "Custom disclosure text"; dictionaries.ja["직접 입력 고지 문구"] = "表記文(手入力)";
+  dictionaries.en["예약 발행 시간"] = "Scheduled publish time"; dictionaries.ja["예약 발행 시간"] = "予約公開時刻";
+  dictionaries.en["상품별 제휴 링크 변수"] = "Per-product affiliate link variables"; dictionaries.ja["상품별 제휴 링크 변수"] = "商品別アフィリエイトリンク変数";
+  dictionaries.en["제휴 링크를 넣는 글에서만 필요합니다."] = "Only needed for posts with affiliate links."; dictionaries.ja["제휴 링크를 넣는 글에서만 필요합니다."] = "アフィリエイトリンクを入れる記事でのみ必要です。";
+  dictionaries.en["펼치기"] = "Expand"; dictionaries.ja["펼치기"] = "展開";
+  dictionaries.en["공정위 대가성 고지 미리보기"] = "Sponsorship disclosure preview"; dictionaries.ja["공정위 대가성 고지 미리보기"] = "広告表記プレビュー";
+  dictionaries.en["제휴 플랫폼을 선택하면 공정위 대가성 고지 문구가 본문 상단과 하단에 자동 삽입됩니다."] = "Pick an affiliate platform and the sponsorship disclosure is inserted at the top and bottom of the post."; dictionaries.ja["제휴 플랫폼을 선택하면 공정위 대가성 고지 문구가 본문 상단과 하단에 자동 삽입됩니다."] = "アフィリエイト先を選ぶと、広告表記が本文の上下に自動挿入されます。";
+  dictionaries.en["스튜디오 주제·대본을 채우면 한 번에 패키지를 만들 수 있습니다."] = "Fill in the studio topic and script to build the package in one go."; dictionaries.ja["스튜디오 주제·대본을 채우면 한 번에 패키지를 만들 수 있습니다."] = "スタジオのトピック・台本を入力するとパッケージを一度に作れます。";
+  dictionaries.en["아직 생성된 SEO 패키지가 없습니다."] = "No SEO package generated yet."; dictionaries.ja["아직 생성된 SEO 패키지가 없습니다."] = "まだSEOパッケージがありません。";
+  dictionaries.en["AI Studio 이미지 자산"] = "AI Studio image assets"; dictionaries.ja["AI Studio 이미지 자산"] = "AI Studio画像アセット";
+  dictionaries.en["시착·화보 이미지가 필요할 때만 엽니다."] = "Open only when you need try-on or lookbook images."; dictionaries.ja["시착·화보 이미지가 필요할 때만 엽니다."] = "試着・グラビア画像が必要なときだけ開きます。";
+  dictionaries.en["제작 의뢰 보드"] = "Production request board"; dictionaries.ja["제작 의뢰 보드"] = "制作依頼ボード";
+  dictionaries.en["의뢰 종류"] = "Request type"; dictionaries.ja["의뢰 종류"] = "依頼の種類";
+  dictionaries.en["착수율"] = "Start rate"; dictionaries.ja["착수율"] = "着手率";
+  dictionaries.en["의뢰 단계만 보기"] = "Show only the Request stage"; dictionaries.ja["의뢰 단계만 보기"] = "依頼段階だけ表示";
+  dictionaries.en["대본·개요 단계만 보기"] = "Show only Script & outline"; dictionaries.ja["대본·개요 단계만 보기"] = "台本・概要段階だけ表示";
+  dictionaries.en["제작·원고 단계만 보기"] = "Show only Production & draft"; dictionaries.ja["제작·원고 단계만 보기"] = "制作・原稿段階だけ表示";
+  dictionaries.en["편집 단계만 보기"] = "Show only Edit"; dictionaries.ja["편집 단계만 보기"] = "編集段階だけ表示";
+  dictionaries.en["승인 단계만 보기"] = "Show only Approve"; dictionaries.ja["승인 단계만 보기"] = "承認段階だけ表示";
+  dictionaries.en["배포 단계만 보기"] = "Show only Distribute"; dictionaries.ja["배포 단계만 보기"] = "配信段階だけ表示";
+  dictionaries.en["보기 방식"] = "View mode"; dictionaries.ja["보기 방식"] = "表示方式";
+  dictionaries.en["제작 포맷 선택"] = "Choose format"; dictionaries.ja["제작 포맷 선택"] = "制作形式の選択";
+  dictionaries.en["제작 단계"] = "Production steps"; dictionaries.ja["제작 단계"] = "制作ステップ";
+  dictionaries.en["추가 키워드 (쉼표 구분, 선택)"] = "Extra keywords (comma-separated, optional)"; dictionaries.ja["추가 키워드 (쉼표 구분, 선택)"] = "追加キーワード(カンマ区切り・任意)";
+  dictionaries.en["추가 키워드"] = "Extra keywords"; dictionaries.ja["추가 키워드"] = "追加キーワード";
+  dictionaries.en["제휴 수익화 설정"] = "Affiliate monetization settings"; dictionaries.ja["제휴 수익화 설정"] = "アフィリエイト収益化設定";
+  dictionaries.en["공정위 대가성 고지 문구를 입력하세요"] = "Enter the sponsorship disclosure text"; dictionaries.ja["공정위 대가성 고지 문구를 입력하세요"] = "広告表記文を入力してください";
+  dictionaries.en["02 · 쇼츠 작업대"] = "02 · Shorts bench"; dictionaries.ja["02 · 쇼츠 작업대"] = "02 · ショート作業台";
+  dictionaries.en["2. 쇼츠 키트와 타임라인"] = "2. Shorts kit and timeline"; dictionaries.ja["2. 쇼츠 키트와 타임라인"] = "2. ショートキットとタイムライン";
+  dictionaries.en["2초 후킹·장면 자막을 만들고 타임라인에서 컷·자막·음성을 편집합니다. 완성하면 아래 ‘대본 저장 및 제작 요청’으로 03 검토·승인으로 넘깁니다."] = "Create a 2-second hook and scene captions, then edit cuts, captions and voice on the timeline. When done, use ‘Save script and request production’ below to send it to 03 Review & approval."; dictionaries.ja["2초 후킹·장면 자막을 만들고 타임라인에서 컷·자막·음성을 편집합니다. 완성하면 아래 ‘대본 저장 및 제작 요청’으로 03 검토·승인으로 넘깁니다."] = "2秒フックとシーン字幕を作り、タイムラインでカット・字幕・音声を編集します。完成したら下の「台本保存と制作依頼」で03 レビュー・承認へ送ります。";
+  dictionaries.en["✦ AI 자동 초안 생성"] = "✦ Generate AI draft"; dictionaries.ja["✦ AI 자동 초안 생성"] = "✦ AI自動下書き生成";
+  dictionaries.en["프로젝트 클립 불러오기"] = "Load project clips"; dictionaries.ja["프로젝트 클립 불러오기"] = "プロジェクトクリップ読込";
+  dictionaries.en["타임라인 JSON 내보내기"] = "Export timeline JSON"; dictionaries.ja["타임라인 JSON 내보내기"] = "タイムラインJSON書き出し";
+  dictionaries.en["AI 초안"] = "AI draft"; dictionaries.ja["AI 초안"] = "AI下書き";
+  dictionaries.en["소재"] = "Sources"; dictionaries.ja["소재"] = "素材";
+  dictionaries.en["초안 없음"] = "No draft"; dictionaries.ja["초안 없음"] = "下書きなし";
+  dictionaries.en["선택한 트렌드나 대본을 소재로 사용합니다. 스튜디오 편집기에서 대본을 입력해 보세요."] = "Uses the selected trend or script as source. Try typing a script in the studio editor."; dictionaries.ja["선택한 트렌드나 대본을 소재로 사용합니다. 스튜디오 편집기에서 대본을 입력해 보세요."] = "選んだトレンドや台本を素材に使います。スタジオのエディターで台本を入力してください。";
+  dictionaries.en["선택한 트렌드나 대본을 소재로 사용합니다."] = "Uses the selected trend or script as source."; dictionaries.ja["선택한 트렌드나 대본을 소재로 사용합니다."] = "選んだトレンドや台本を素材に使います。";
+  dictionaries.en["초안 길이"] = "Draft length"; dictionaries.ja["초안 길이"] = "下書きの長さ";
+  dictionaries.en["AI Studio 에셋"] = "AI Studio assets"; dictionaries.ja["AI Studio 에셋"] = "AI Studioアセット";
+  dictionaries.en["불러오기"] = "Load"; dictionaries.ja["불러오기"] = "読み込む";
+  dictionaries.en["AI Studio 자산을 불러오면 클립 소재로 추가할 수 있습니다."] = "Load AI Studio assets to add them as clip sources."; dictionaries.ja["AI Studio 자산을 불러오면 클립 소재로 추가할 수 있습니다."] = "AI Studioのアセットを読み込むとクリップ素材に追加できます。";
+  dictionaries.en["프로젝트 미디어"] = "Project media"; dictionaries.ja["프로젝트 미디어"] = "プロジェクトメディア";
+  dictionaries.en["프로젝트를 불러오면 클립이 여기에 표시됩니다."] = "Clips appear here when a project is loaded."; dictionaries.ja["프로젝트를 불러오면 클립이 여기에 표시됩니다."] = "プロジェクトを読み込むとクリップがここに表示されます。";
+  dictionaries.en["+ 빈 샷"] = "+ Blank shot"; dictionaries.ja["+ 빈 샷"] = "+ 空のショット";
+  dictionaries.en["+ 오디오"] = "+ Audio"; dictionaries.ja["+ 오디오"] = "+ オーディオ";
+  dictionaries.en["+ 자막"] = "+ Caption"; dictionaries.ja["+ 자막"] = "+ 字幕";
+  dictionaries.en["쇼츠 제작 보조"] = "Shorts helper"; dictionaries.ja["쇼츠 제작 보조"] = "ショート制作アシスト";
+  dictionaries.en["세트 없음"] = "No set"; dictionaries.ja["세트 없음"] = "セットなし";
+  dictionaries.en["첫 2초 후킹"] = "First 2-second hook"; dictionaries.ja["첫 2초 후킹"] = "最初の2秒フック";
+  dictionaries.en["“장면별 대본·자막 만들기”를 누르면 첫 2초 후킹 문장을 제안합니다."] = "Press “Build scene script & captions” to get a first-2-second hook line."; dictionaries.ja["“장면별 대본·자막 만들기”를 누르면 첫 2초 후킹 문장을 제안합니다."] = "「シーン別台本・字幕を作成」を押すと最初の2秒のフック文を提案します。";
+  dictionaries.en["숏폼 톤"] = "Short-form tone"; dictionaries.ja["숏폼 톤"] = "ショートのトーン";
+  dictionaries.en["🔁 후킹만 교체"] = "🔁 Replace hook only"; dictionaries.ja["🔁 후킹만 교체"] = "🔁 フックだけ差し替え";
+  dictionaries.en["✦ 장면별 대본·자막 만들기"] = "✦ Build scene script & captions"; dictionaries.ja["✦ 장면별 대본·자막 만들기"] = "✦ シーン別台本・字幕を作成";
+  dictionaries.en["대본과 장면 메모를 채운 뒤 세트를 만들면 장면별 대본·자막이 여기에 표시됩니다."] = "Fill in the script and scene notes, then build a set to see per-scene script and captions here."; dictionaries.ja["대본과 장면 메모를 채운 뒤 세트를 만들면 장면별 대본·자막이 여기에 표시됩니다."] = "台本とシーンメモを入力してセットを作ると、シーン別の台本・字幕がここに表示されます。";
+  dictionaries.en["타임라인·스튜디오에 적용"] = "Apply to timeline & studio"; dictionaries.ja["타임라인·스튜디오에 적용"] = "タイムライン・スタジオに適用";
+  dictionaries.en["9:16 쇼츠"] = "9:16 Shorts"; dictionaries.ja["9:16 쇼츠"] = "9:16 ショート";
+  dictionaries.en["인스펙터"] = "Inspector"; dictionaries.ja["인스펙터"] = "インスペクター";
+  dictionaries.en["선택 없음"] = "Nothing selected"; dictionaries.ja["선택 없음"] = "選択なし";
+  dictionaries.en["타임라인에서 클립을 선택하면 라벨·전환·자막 스타일·대본을 편집할 수 있습니다."] = "Select a clip on the timeline to edit its label, transition, caption style and script."; dictionaries.ja["타임라인에서 클립을 선택하면 라벨·전환·자막 스타일·대본을 편집할 수 있습니다."] = "タイムラインでクリップを選ぶと、ラベル・トランジション・字幕スタイル・台本を編集できます。";
+  dictionaries.en["대본 편집 (편집기와 동기화)"] = "Script (synced with editor)"; dictionaries.ja["대본 편집 (편집기와 동기화)"] = "台本編集(エディターと同期)";
+  dictionaries.en["내보내기"] = "Export"; dictionaries.ja["내보내기"] = "書き出し";
+  dictionaries.en["SRT 자막"] = "SRT captions"; dictionaries.ja["SRT 자막"] = "SRT字幕";
+  dictionaries.en["JSON 다운로드"] = "Download JSON"; dictionaries.ja["JSON 다운로드"] = "JSONダウンロード";
+  dictionaries.en["현재 프레임 PNG"] = "Current frame PNG"; dictionaries.ja["현재 프레임 PNG"] = "現在フレームPNG";
+  dictionaries.en["영상 렌더 (WebM)"] = "Render video (WebM)"; dictionaries.ja["영상 렌더 (WebM)"] = "動画レンダー(WebM)";
+  dictionaries.en["Canvas 기반 미리보기"] = "Canvas preview"; dictionaries.ja["Canvas 기반 미리보기"] = "Canvasプレビュー";
+  dictionaries.en["렌더는 이 브라우저에서 실행됩니다."] = "Rendering runs in this browser."; dictionaries.ja["렌더는 이 브라우저에서 실행됩니다."] = "レンダーはこのブラウザで実行されます。";
+  dictionaries.en["네이버 블로그 패키지"] = "Naver blog package"; dictionaries.ja["네이버 블로그 패키지"] = "NAVERブログパッケージ";
+  dictionaries.en["제휴 배포"] = "Affiliate distribution"; dictionaries.ja["제휴 배포"] = "アフィリエイト配信";
+  dictionaries.en["네이버·쇼츠·제휴(쿠팡·무신사) 패키지는 복사·다운로드만 하며 자동 게시하지 않습니다."] = "Naver, Shorts and affiliate (Coupang·Musinsa) packages are copy/download only and never auto-published."; dictionaries.ja["네이버·쇼츠·제휴(쿠팡·무신사) 패키지는 복사·다운로드만 하며 자동 게시하지 않습니다."] = "NAVER・ショート・アフィリエイト(Coupang・Musinsa)パッケージはコピー・ダウンロードのみで、自動公開しません。";
+  dictionaries.en["타임라인 JSON 보기"] = "View timeline JSON"; dictionaries.ja["타임라인 JSON 보기"] = "タイムラインJSONを見る";
+  dictionaries.en["✂ 현재 위치 분할"] = "✂ Split at playhead"; dictionaries.ja["✂ 현재 위치 분할"] = "✂ 現在位置で分割";
+  dictionaries.en["선택 삭제"] = "Delete selection"; dictionaries.ja["선택 삭제"] = "選択を削除";
+  dictionaries.en["스냅 ON"] = "Snap ON"; dictionaries.ja["스냅 ON"] = "スナップON";
+  dictionaries.en["클립"] = "clips"; dictionaries.ja["클립"] = "クリップ";
+  dictionaries.en["타임라인이 비어 있습니다"] = "The timeline is empty"; dictionaries.ja["타임라인이 비어 있습니다"] = "タイムラインが空です";
+  dictionaries.en["AI 자동 초안 생성"] = "Generate AI draft"; dictionaries.ja["AI 자동 초안 생성"] = "AI自動下書き生成";
+  dictionaries.en["고급"] = "Advanced"; dictionaries.ja["고급"] = "詳細";
+  dictionaries.en["대량 생산 계획"] = "Bulk production plan"; dictionaries.ja["대량 생산 계획"] = "大量制作計画";
+  dictionaries.en["여러 주제를 한 번에 계획할 때만 사용합니다."] = "Use only when planning many topics at once."; dictionaries.ja["여러 주제를 한 번에 계획할 때만 사용합니다."] = "複数トピックを一度に計画するときだけ使います。";
+  dictionaries.en["다국어 AI 더빙"] = "Multilingual AI dubbing"; dictionaries.ja["다국어 AI 더빙"] = "多言語AI吹き替え";
+  dictionaries.en["다른 언어 음성 트랙이 필요할 때만 엽니다."] = "Open only when you need a voice track in another language."; dictionaries.ja["다른 언어 음성 트랙이 필요할 때만 엽니다."] = "他言語の音声トラックが必要なときだけ開きます。";
+  dictionaries.en["타임라인·자막 정밀 편집"] = "Precise timeline & caption editing"; dictionaries.ja["타임라인·자막 정밀 편집"] = "タイムライン・字幕の精密編集";
+  dictionaries.en["자막 시간과 미디어를 세밀하게 조정할 때 엽니다."] = "Open to fine-tune caption timing and media."; dictionaries.ja["자막 시간과 미디어를 세밀하게 조정할 때 엽니다."] = "字幕のタイミングとメディアを細かく調整するときに開きます。";
+  dictionaries.en["NLE 타임라인 스튜디오"] = "NLE timeline studio"; dictionaries.ja["NLE 타임라인 스튜디오"] = "NLEタイムラインスタジオ";
+  dictionaries.en["프로그램 모니터"] = "Program monitor"; dictionaries.ja["프로그램 모니터"] = "プログラムモニター";
+  dictionaries.en["화면 비율"] = "Aspect ratio"; dictionaries.ja["화면 비율"] = "画面比率";
+  dictionaries.en["타임라인 프리뷰 캔버스"] = "Timeline preview canvas"; dictionaries.ja["타임라인 프리뷰 캔버스"] = "タイムラインプレビューキャンバス";
+  dictionaries.en["처음으로"] = "To start"; dictionaries.ja["처음으로"] = "先頭へ";
+  dictionaries.en["재생 위치"] = "Playhead"; dictionaries.ja["재생 위치"] = "再生位置";
+  dictionaries.en["전환 미리보기"] = "Transition preview"; dictionaries.ja["전환 미리보기"] = "トランジションプレビュー";
+  dictionaries.en["Hook / Body / Payoff 형식으로 입력하면 AI 초안이 문장별 자막과 장면을 배치합니다."] = "Write in Hook / Body / Payoff form and the AI draft lays out per-sentence captions and scenes."; dictionaries.ja["Hook / Body / Payoff 형식으로 입력하면 AI 초안이 문장별 자막과 장면을 배치합니다."] = "Hook / Body / Payoff 形式で入力すると、AI下書きが文ごとの字幕とシーンを配置します。";
+  dictionaries.en["멀티트랙 타임라인"] = "Multitrack timeline"; dictionaries.ja["멀티트랙 타임라인"] = "マルチトラックタイムライン";
+  dictionaries.en["타임라인 축소"] = "Zoom timeline out"; dictionaries.ja["타임라인 축소"] = "タイムライン縮小";
+  dictionaries.en["타임라인 확대·축소"] = "Timeline zoom"; dictionaries.ja["타임라인 확대·축소"] = "タイムライン拡大・縮小";
+  dictionaries.en["타임라인 확대"] = "Zoom timeline in"; dictionaries.ja["타임라인 확대"] = "タイムライン拡大";
+  dictionaries.en["스튜디오로 돌아가기"] = "Back to Studio"; dictionaries.ja["스튜디오로 돌아가기"] = "スタジオに戻る";
+  dictionaries.en["승인 큐"] = "Approval queue"; dictionaries.ja["승인 큐"] = "承認キュー";
+  dictionaries.en["초안을 한눈에 비교하고, 미리보기 → 승인 → 채널별 발행"] = "Compare drafts at a glance: preview → approve → publish per channel"; dictionaries.ja["초안을 한눈에 비교하고, 미리보기 → 승인 → 채널별 발행"] = "下書きを一覧で比較し、プレビュー → 承認 → チャンネル別に公開";
+  dictionaries.en["미리보기"] = "Preview"; dictionaries.ja["미리보기"] = "プレビュー";
+  dictionaries.en["채널별 발행"] = "publish per channel"; dictionaries.ja["채널별 발행"] = "チャンネル別に公開";
+  dictionaries.en["영상과 블로그 초안을 한 큐에서 확인합니다. 모든 항목은 사람의 최종 승인 후에만 비공개 업로드·발행 대기열로 넘어갑니다."] = "Video and blog drafts share one queue. Every item moves to private upload or the publish queue only after final human approval."; dictionaries.ja["영상과 블로그 초안을 한 큐에서 확인합니다. 모든 항목은 사람의 최종 승인 후에만 비공개 업로드·발행 대기열로 넘어갑니다."] = "動画とブログの下書きを1つのキューで確認します。すべての項目は人の最終承認後にのみ非公開アップロード・公開待ちに進みます。";
+  dictionaries.en["02 제작에서 초안 만들기 →"] = "Make a draft in 02 Production →"; dictionaries.ja["02 제작에서 초안 만들기 →"] = "02 制作で下書きを作る →";
+  dictionaries.en["04 게시 현황 보기 →"] = "View 04 Publishing status →"; dictionaries.ja["04 게시 현황 보기 →"] = "04 公開状況を見る →";
+  dictionaries.en["영상"] = "Video"; dictionaries.ja["영상"] = "動画";
+  dictionaries.en["↩ 반려·수정"] = "↩ Rejected & revisions"; dictionaries.ja["↩ 반려·수정"] = "↩ 差し戻し・修正";
+  dictionaries.en["반려·수정"] = "Rejected & revisions"; dictionaries.ja["반려·수정"] = "差し戻し・修正";
+  dictionaries.en["승인 후 경로"] = "After approval"; dictionaries.ja["승인 후 경로"] = "承認後の流れ";
+  dictionaries.en["05 성과"] = "05 Performance"; dictionaries.ja["05 성과"] = "05 成果";
+  dictionaries.en["의 발행 리포트에 기록됩니다."] = "publish report records the results."; dictionaries.ja["의 발행 리포트에 기록됩니다."] = "の公開レポートに記録されます。";
+  dictionaries.en["02 제작에서 쇼츠를 만들어 제작 요청하면 이곳에 최종 승인 대기로 표시됩니다."] = "Shorts requested from 02 Production appear here awaiting final approval."; dictionaries.ja["02 제작에서 쇼츠를 만들어 제작 요청하면 이곳에 최종 승인 대기로 표시됩니다."] = "02 制作でショートを作って制作依頼すると、ここに最終承認待ちとして表示されます。";
+  dictionaries.en["블로그 글 승인 대기"] = "Blog posts awaiting approval"; dictionaries.ja["블로그 글 승인 대기"] = "承認待ちのブログ記事";
+  dictionaries.en["외부 발행 전 제목·본문·이미지·제휴 링크·태그를 확인하고 승인·수정·반려하세요."] = "Before publishing, check the title, body, images, affiliate links and tags, then approve, edit or reject."; dictionaries.ja["외부 발행 전 제목·본문·이미지·제휴 링크·태그를 확인하고 승인·수정·반려하세요."] = "公開前にタイトル・本文・画像・アフィリエイトリンク・タグを確認し、承認・修正・差し戻ししてください。";
+  dictionaries.en["승인 대기 중인 블로그 글이 없습니다. 스튜디오의 네이버 블로그 SEO 패키지에서 발행 대기열에 등록하면 여기에서 미리보고 승인할 수 있습니다."] = "No blog posts awaiting approval. Queue one from the Naver blog SEO package in Studio to preview and approve it here."; dictionaries.ja["승인 대기 중인 블로그 글이 없습니다. 스튜디오의 네이버 블로그 SEO 패키지에서 발행 대기열에 등록하면 여기에서 미리보고 승인할 수 있습니다."] = "承認待ちのブログ記事はありません。スタジオのNAVERブログSEOパッケージから公開待ちに登録すると、ここでプレビュー・承認できます。";
+  dictionaries.en["승인 큐 필터"] = "Approval queue filter"; dictionaries.ja["승인 큐 필터"] = "承認キューフィルター";
+  dictionaries.en["승인 초안 종류"] = "Draft type"; dictionaries.ja["승인 초안 종류"] = "下書きの種類";
+  dictionaries.en["05 성과 확인 →"] = "Check 05 Performance →"; dictionaries.ja["05 성과 확인 →"] = "05 成果を確認 →";
+  dictionaries.en["Instagram 릴스 게시"] = "Instagram Reels publishing"; dictionaries.ja["Instagram 릴스 게시"] = "Instagramリール公開";
+  dictionaries.en["최종 승인된 Instagram 파생본만 건별 확인 후 게시합니다. Instagram API 게시는 즉시 공개되며, 결과가 불확실하면 자동 재시도하지 않습니다."] = "Only finally approved Instagram variants are posted, each after confirmation. Instagram API posts go public immediately and are not retried automatically when the result is unclear."; dictionaries.ja["최종 승인된 Instagram 파생본만 건별 확인 후 게시합니다. Instagram API 게시는 즉시 공개되며, 결과가 불확실하면 자동 재시도하지 않습니다."] = "最終承認済みのInstagram派生版のみ、1件ずつ確認して公開します。Instagram APIの公開は即時公開で、結果が不確かな場合は自動再試行しません。";
+  dictionaries.en["샘플 미리보기에서는 실제 Instagram 게시 기능을 호출하지 않습니다."] = "Sample preview never calls the real Instagram publishing."; dictionaries.ja["샘플 미리보기에서는 실제 Instagram 게시 기능을 호출하지 않습니다."] = "サンプルプレビューでは実際のInstagram公開を呼び出しません。";
+  dictionaries.en["네이버 블로그 패키지 내보내기"] = "Export Naver blog package"; dictionaries.ja["네이버 블로그 패키지 내보내기"] = "NAVERブログパッケージ書き出し";
+  dictionaries.en["스튜디오에서 만든 최신 패키지를 복사하거나 마크다운·HTML로 내보냅니다. 네이버에는 직접 붙여넣기만 하며 자동 게시하지 않습니다."] = "Copy the latest studio package or export it as Markdown/HTML. Paste it into Naver yourself; nothing is auto-published."; dictionaries.ja["스튜디오에서 만든 최신 패키지를 복사하거나 마크다운·HTML로 내보냅니다. 네이버에는 직접 붙여넣기만 하며 자동 게시하지 않습니다."] = "スタジオで作った最新パッケージをコピー、またはMarkdown・HTMLで書き出します。NAVERには手動で貼り付けるだけで自動公開しません。";
+  dictionaries.en["패키지 없음"] = "No package"; dictionaries.ja["패키지 없음"] = "パッケージなし";
+  dictionaries.en["스튜디오 패키지 불러오기"] = "Load studio package"; dictionaries.ja["스튜디오 패키지 불러오기"] = "スタジオのパッケージを読込";
+  dictionaries.en["복사"] = "Copy"; dictionaries.ja["복사"] = "コピー";
+  dictionaries.en["마크다운 다운로드"] = "Download Markdown"; dictionaries.ja["마크다운 다운로드"] = "Markdownダウンロード";
+  dictionaries.en["HTML 다운로드"] = "Download HTML"; dictionaries.ja["HTML 다운로드"] = "HTMLダウンロード";
+  dictionaries.en["스튜디오에서 SEO 패키지를 먼저 생성하세요."] = "Generate an SEO package in Studio first."; dictionaries.ja["스튜디오에서 SEO 패키지를 먼저 생성하세요."] = "先にスタジオでSEOパッケージを生成してください。";
+  dictionaries.en["다음 트렌드 발견 →"] = "Discover the next trend →"; dictionaries.ja["다음 트렌드 발견 →"] = "次のトレンドを発見 →";
+  dictionaries.en["성과·발행 리포트"] = "Performance & publishing report"; dictionaries.ja["성과·발행 리포트"] = "成果・公開レポート";
+  dictionaries.en["채널별 수집 가능 상태와 발행 실적"] = "Per-channel data availability and publishing results"; dictionaries.ja["채널별 수집 가능 상태와 발행 실적"] = "チャンネル別の収集状態と公開実績";
+  dictionaries.en["YouTube는 Analytics API로 실제 지표를 수집하고(2일 지연 집계), 수동 등록 채널은 외부 조회수를 가져오지 못하므로"] = "YouTube collects real metrics via the Analytics API (2-day delay); manually registered channels can't fetch external views, so they are shown"; dictionaries.ja["YouTube는 Analytics API로 실제 지표를 수집하고(2일 지연 집계), 수동 등록 채널은 외부 조회수를 가져오지 못하므로"] = "YouTubeはAnalytics APIで実際の指標を収集し(2日遅れで集計)、手動登録チャンネルは外部の再生数を取得できないため";
+  dictionaries.en["발행 이력 중심"] = "by publishing history"; dictionaries.ja["발행 이력 중심"] = "公開履歴中心";
+  dictionaries.en["으로 보여줍니다. 수집할 수 없는 숫자는 0으로 표시하지 않습니다."] = "instead. Numbers that can't be collected are never shown as 0."; dictionaries.ja["으로 보여줍니다. 수집할 수 없는 숫자는 0으로 표시하지 않습니다."] = "で表示します。収集できない数値を0とは表示しません。";
+  dictionaries.en["연결 대기"] = "Waiting for connection"; dictionaries.ja["연결 대기"] = "接続待ち";
+  dictionaries.en["기준 기간"] = "Period"; dictionaries.ja["기준 기간"] = "対象期間";
+  dictionaries.en["최근 완료 28일"] = "Last complete 28 days"; dictionaries.ja["최근 완료 28일"] = "直近の完了28日";
+  dictionaries.en["아직 YouTube Analytics가 연결되지 않았습니다."] = "YouTube Analytics isn't connected yet."; dictionaries.ja["아직 YouTube Analytics가 연결되지 않았습니다."] = "YouTube Analyticsはまだ接続されていません。";
+  dictionaries.en["관리 › 워크스페이스 설정에서 YouTube 계정을 연결하면 실제 조회수·시청 시간이 수집됩니다."] = "Connect a YouTube account in Admin › Workspace settings to collect real views and watch time."; dictionaries.ja["관리 › 워크스페이스 설정에서 YouTube 계정을 연결하면 실제 조회수·시청 시간이 수집됩니다."] = "管理 › ワークスペース設定でYouTubeアカウントを接続すると、実際の再生数・視聴時間が収集されます。";
+  dictionaries.en["채널별 데이터 수집 상태"] = "Data collection by channel"; dictionaries.ja["채널별 데이터 수집 상태"] = "チャンネル別データ収集状態";
+  dictionaries.en["OAuth 연결 채널은 실제 지표를 수집하고, 수동 등록 채널은 외부 조회수를 가져오지 못해 발행 이력 중심으로 집계합니다."] = "OAuth-connected channels collect real metrics; manual channels can't fetch external views and are counted by publishing history."; dictionaries.ja["OAuth 연결 채널은 실제 지표를 수집하고, 수동 등록 채널은 외부 조회수를 가져오지 못해 발행 이력 중심으로 집계합니다."] = "OAuth接続チャンネルは実際の指標を収集し、手動登録チャンネルは外部の再生数を取得できないため公開履歴中心で集計します。";
+  dictionaries.en["실시간"] = "Live"; dictionaries.ja["실시간"] = "リアルタイム";
+  dictionaries.en["수동 등록"] = "Manual registration"; dictionaries.ja["수동 등록"] = "手動登録";
+  dictionaries.en["연결된 채널이 없습니다"] = "No channels connected"; dictionaries.ja["연결된 채널이 없습니다"] = "接続済みチャンネルがありません";
+  dictionaries.en["관리 › 워크스페이스 설정에서 YouTube OAuth 연결 또는 수동 채널 등록을 먼저 진행하세요."] = "First connect YouTube via OAuth or register a channel manually in Admin › Workspace settings."; dictionaries.ja["관리 › 워크스페이스 설정에서 YouTube OAuth 연결 또는 수동 채널 등록을 먼저 진행하세요."] = "先に管理 › ワークスペース設定でYouTube OAuth接続または手動チャンネル登録を行ってください。";
+  dictionaries.en["설정에서 채널 연결 →"] = "Connect channels in Settings →"; dictionaries.ja["설정에서 채널 연결 →"] = "設定でチャンネルを接続 →";
+  dictionaries.en["발행 리포트"] = "Publishing report"; dictionaries.ja["발행 리포트"] = "公開レポート";
+  dictionaries.en["승인 후 외부에 발행된 기록과 제작 작업 현황입니다. 수동 등록 채널은 이 발행 이력이 성과의 기준이 됩니다."] = "Records published externally after approval, plus production status. For manual channels this history is the performance baseline."; dictionaries.ja["승인 후 외부에 발행된 기록과 제작 작업 현황입니다. 수동 등록 채널은 이 발행 이력이 성과의 기준이 됩니다."] = "承認後に外部公開された記録と制作作業の状況です。手動登録チャンネルはこの公開履歴が成果の基準になります。";
+  dictionaries.en["게시·등록 현황 전체 보기 →"] = "View all publishing status →"; dictionaries.ja["게시·등록 현황 전체 보기 →"] = "公開・登録状況をすべて見る →";
+  dictionaries.en["발행 완료"] = "Published"; dictionaries.ja["발행 완료"] = "公開完了";
+  dictionaries.en["제작 작업"] = "Production jobs"; dictionaries.ja["제작 작업"] = "制作ジョブ";
+  dictionaries.en["아직 외부 발행 기록이 없습니다"] = "No external publishing records yet"; dictionaries.ja["아직 외부 발행 기록이 없습니다"] = "まだ外部公開の記録がありません";
+  dictionaries.en["03 검토·승인에서 첫 글을 승인하면 집 PC 워처가 발행을 진행하고, 결과가 이 표에 채널별로 기록됩니다."] = "Approve your first post in 03 Review & approval; the home-PC watcher publishes it and results are recorded here per channel."; dictionaries.ja["03 검토·승인에서 첫 글을 승인하면 집 PC 워처가 발행을 진행하고, 결과가 이 표에 채널별로 기록됩니다."] = "03 レビュー・承認で最初の記事を承認すると自宅PCのウォッチャーが公開を進め、結果がこの表にチャンネル別に記録されます。";
+  dictionaries.en["03 검토·승인으로 이동 →"] = "Go to 03 Review & approval →"; dictionaries.ja["03 검토·승인으로 이동 →"] = "03 レビュー・承認へ移動 →";
+  dictionaries.en["YouTube Analytics 상태"] = "YouTube Analytics status"; dictionaries.ja["YouTube Analytics 상태"] = "YouTube Analyticsの状態";
+  dictionaries.en["국가별 유입 분석"] = "Traffic by country"; dictionaries.ja["국가별 유입 분석"] = "国別流入分析";
+  dictionaries.en["국가별 유입·시청 지표는 YouTube Analytics 국가 차원 API를 연결하면 표시됩니다. 현재 수집 범위는 채널 28일 합계입니다."] = "Per-country traffic and watch metrics appear once the YouTube Analytics country dimension is connected. Current scope is the channel's 28-day total."; dictionaries.ja["국가별 유입·시청 지표는 YouTube Analytics 국가 차원 API를 연결하면 표시됩니다. 현재 수집 범위는 채널 28일 합계입니다."] = "国別の流入・視聴指標はYouTube Analyticsの国ディメンションAPIを接続すると表示されます。現在の収集範囲はチャンネルの28日合計です。";
+  dictionaries.en["워크스페이스 설정 콘솔"] = "Workspace settings console"; dictionaries.ja["워크스페이스 설정 콘솔"] = "ワークスペース設定コンソール";
+  dictionaries.en["채널 연결과 자동화 규칙을 한눈에"] = "Channel connections and automation rules at a glance"; dictionaries.ja["채널 연결과 자동화 규칙을 한눈에"] = "チャンネル接続と自動化ルールを一目で";
+  dictionaries.en["OAuth 연결(자동 업로드 가능)과 수동 등록(직접 발행·워처)을 구분해 보여줍니다. 공개 자동 게시는 어떤 채널에서도 허용되지 않습니다."] = "Shows OAuth connections (auto-upload capable) separately from manual registrations (direct publish·watcher). Public auto-posting is never allowed on any channel."; dictionaries.ja["OAuth 연결(자동 업로드 가능)과 수동 등록(직접 발행·워처)을 구분해 보여줍니다. 공개 자동 게시는 어떤 채널에서도 허용되지 않습니다."] = "OAuth接続(自動アップロード可)と手動登録(直接公開・ウォッチャー)を分けて表示します。公開の自動投稿はどのチャンネルでも許可されません。";
+  dictionaries.en["플랫폼 연결 상태"] = "Platform connections"; dictionaries.ja["플랫폼 연결 상태"] = "プラットフォーム接続状態";
+  dictionaries.en["연결된 계정·게시 채널"] = "Connected accounts & channels"; dictionaries.ja["연결된 계정·게시 채널"] = "接続済みアカウント・公開チャンネル";
+  dictionaries.en["자동화·발행 규칙"] = "Automation & publishing rules"; dictionaries.ja["자동화·발행 규칙"] = "自動化・公開ルール";
+  dictionaries.en["자동화 · 발행 규칙"] = "Automation · publishing rules"; dictionaries.ja["자동화 · 발행 규칙"] = "自動化・公開ルール";
+  dictionaries.en["AI Studio 서버"] = "AI Studio server"; dictionaries.ja["AI Studio 서버"] = "AI Studioサーバー";
+  dictionaries.en["화면·레이아웃"] = "Display & layout"; dictionaries.ja["화면·레이아웃"] = "画面・レイアウト";
+  dictionaries.en["자동 업로드 가능"] = "Auto-upload capable"; dictionaries.ja["자동 업로드 가능"] = "自動アップロード可";
+  dictionaries.en["공개 자동 게시"] = "Public auto-posting"; dictionaries.ja["공개 자동 게시"] = "公開の自動投稿";
+  dictionaries.en["차단"] = "Blocked"; dictionaries.ja["차단"] = "ブロック";
+  dictionaries.en["Instagram 계정 연결하기"] = "Connect Instagram account"; dictionaries.ja["Instagram 계정 연결하기"] = "Instagramアカウントを接続";
+  dictionaries.en["플랫폼별 연결 상태 — OAuth 연결과 수동 등록을 구분해서 표시합니다"] = "Connection status per platform — OAuth and manual registrations shown separately"; dictionaries.ja["플랫폼별 연결 상태 — OAuth 연결과 수동 등록을 구분해서 표시합니다"] = "プラットフォーム別接続状態 — OAuth接続と手動登録を分けて表示します";
+  dictionaries.en["OAuth 자동 연결 없이 보유한 SNS 채널과 블로그를 직접 등록·관리합니다. 수동 등록은 자동 업로드 권한이 아니며, 플랫폼별 실제 발행 방식에 맞는 상태로 표시됩니다."] = "Register and manage your SNS channels and blogs without OAuth. Manual registration grants no auto-upload; each shows the real publishing method of its platform."; dictionaries.ja["OAuth 자동 연결 없이 보유한 SNS 채널과 블로그를 직접 등록·관리합니다. 수동 등록은 자동 업로드 권한이 아니며, 플랫폼별 실제 발행 방식에 맞는 상태로 표시됩니다."] = "OAuth接続なしで保有するSNSチャンネルとブログを直接登録・管理します。手動登録は自動アップロード権限ではなく、プラットフォームごとの実際の公開方式に合った状態で表示されます。";
+  dictionaries.en["플랫폼"] = "Platform"; dictionaries.ja["플랫폼"] = "プラットフォーム";
+  dictionaries.en["채널명"] = "Channel name"; dictionaries.ja["채널명"] = "チャンネル名";
+  dictionaries.en["채널 핸들 또는 채널 ID"] = "Channel handle or ID"; dictionaries.ja["채널 핸들 또는 채널 ID"] = "チャンネルハンドルまたはID";
+  dictionaries.en["채널 URL"] = "Channel URL"; dictionaries.ja["채널 URL"] = "チャンネルURL";
+  dictionaries.en["자동 업로드는 OAuth 연결 필요"] = "Auto-upload needs an OAuth connection"; dictionaries.ja["자동 업로드는 OAuth 연결 필요"] = "自動アップロードにはOAuth接続が必要";
+  dictionaries.en["외부 워처 · 비서 API 키"] = "External watcher · assistant API keys"; dictionaries.ja["외부 워처 · 비서 API 키"] = "外部ウォッチャー・アシスタントAPIキー";
+  dictionaries.en["집 PC 쿠팡 봇이나 비서가"] = "Used when the home-PC Coupang bot or an assistant calls"; dictionaries.ja["집 PC 쿠팡 봇이나 비서가"] = "自宅PCのCoupangボットやアシスタントが";
+  dictionaries.en["헤더로"] = "with the header"; dictionaries.ja["헤더로"] = "ヘッダーで";
+  dictionaries.en["를 호출할 때 씁니다. 키는 만들 때 한 번만 보이고, 서버에는 해시만 저장됩니다. 이 키로는 이 워크스페이스의 쿠팡 링크만 다룰 수 있습니다."] = ". The key is shown once at creation and only its hash is stored. It can only handle this workspace's Coupang links."; dictionaries.ja["를 호출할 때 씁니다. 키는 만들 때 한 번만 보이고, 서버에는 해시만 저장됩니다. 이 키로는 이 워크스페이스의 쿠팡 링크만 다룰 수 있습니다."] = "を呼び出すときに使います。キーは作成時に一度だけ表示され、サーバーにはハッシュのみ保存されます。このキーではこのワークスペースのCoupangリンクだけ扱えます。";
+  dictionaries.en["새 키 만들기"] = "Create new key"; dictionaries.ja["새 키 만들기"] = "新しいキーを作成";
+  dictionaries.en["아직 만든 키가 없습니다."] = "No keys yet."; dictionaries.ja["아직 만든 키가 없습니다."] = "まだキーがありません。";
+  dictionaries.en["모든 채널에 공통으로 적용되는 안전 규칙입니다. 승인 정책·전결 설정은 운영·자동화에서 관리합니다."] = "Safety rules applied to every channel. Approval policy and delegation are managed in Operations & automation."; dictionaries.ja["모든 채널에 공통으로 적용되는 안전 규칙입니다. 승인 정책·전결 설정은 운영·자동화에서 관리합니다."] = "すべてのチャンネルに共通の安全ルールです。承認ポリシー・委任設定は運用・自動化で管理します。";
+  dictionaries.en["운영·자동화 정책 보기 →"] = "View operations & automation policy →"; dictionaries.ja["운영·자동화 정책 보기 →"] = "運用・自動化ポリシーを見る →";
+  dictionaries.en["항상 비공개 업로드"] = "Always private upload"; dictionaries.ja["항상 비공개 업로드"] = "常に非公開アップロード";
+  dictionaries.en["자동 업로드 가능 채널"] = "Auto-upload channels"; dictionaries.ja["자동 업로드 가능 채널"] = "自動アップロード可能チャンネル";
+  dictionaries.en["수동 등록 채널"] = "Manual channels"; dictionaries.ja["수동 등록 채널"] = "手動登録チャンネル";
+  dictionaries.en["직접 발행 · 워처 임시저장 (자동 업로드 불가)"] = "Direct publish · watcher draft save (no auto-upload)"; dictionaries.ja["직접 발행 · 워처 임시저장 (자동 업로드 불가)"] = "直接公開・ウォッチャー下書き保存(自動アップロード不可)";
+  dictionaries.en["예약 실행 워커"] = "Scheduled worker"; dictionaries.ja["예약 실행 워커"] = "予約実行ワーカー";
+  dictionaries.en["일정만 저장 · 자동 업로드 비활성"] = "Schedule saved only · auto-upload off"; dictionaries.ja["일정만 저장 · 자동 업로드 비활성"] = "スケジュールのみ保存・自動アップロード無効";
+  dictionaries.en["AI Studio 서버 연결"] = "AI Studio server connection"; dictionaries.ja["AI Studio 서버 연결"] = "AI Studioサーバー接続";
+  dictionaries.en["연결 확인 전"] = "Not checked"; dictionaries.ja["연결 확인 전"] = "接続未確認";
+  dictionaries.en["AI Studio 서버 URL"] = "AI Studio server URL"; dictionaries.ja["AI Studio 서버 URL"] = "AI StudioサーバーURL";
+  dictionaries.en["액세스 토큰 (선택 · 이 브라우저 세션에만 보관)"] = "Access token (optional · kept only in this browser session)"; dictionaries.ja["액세스 토큰 (선택 · 이 브라우저 세션에만 보관)"] = "アクセストークン(任意・このブラウザセッションのみ保持)";
+  dictionaries.en["라이브 서버 주소"] = "Live server address"; dictionaries.ja["라이브 서버 주소"] = "ライブサーバーアドレス";
+  dictionaries.en["로컬 서버 주소"] = "Local server address"; dictionaries.ja["로컬 서버 주소"] = "ローカルサーバーアドレス";
+  dictionaries.en["연결 테스트"] = "Test connection"; dictionaries.ja["연결 테스트"] = "接続テスト";
+  dictionaries.en["AI Studio는 별도 실행 서비스입니다. NEXUS는 저장된 주소로만 접속하며 서버를 직접 시작하지 않습니다. 브라우저 연결이 막히면 AI Studio의 APP_CORS_ORIGINS에 이 사이트 주소가 허용됐는지 확인하세요."] = "AI Studio is a separate service. NEXUS only connects to the saved address and never starts the server. If the browser is blocked, check that this site is allowed in AI Studio's APP_CORS_ORIGINS."; dictionaries.ja["AI Studio는 별도 실행 서비스입니다. NEXUS는 저장된 주소로만 접속하며 서버를 직접 시작하지 않습니다. 브라우저 연결이 막히면 AI Studio의 APP_CORS_ORIGINS에 이 사이트 주소가 허용됐는지 확인하세요."] = "AI Studioは別に動くサービスです。NEXUSは保存されたアドレスに接続するだけでサーバーを起動しません。接続が遮断される場合はAI StudioのAPP_CORS_ORIGINSにこのサイトが許可されているか確認してください。";
+  dictionaries.en["설정 섹션 바로가기"] = "Jump to settings section"; dictionaries.ja["설정 섹션 바로가기"] = "設定セクションへ移動";
+  dictionaries.en["수동 등록 플랫폼"] = "Manual registration platform"; dictionaries.ja["수동 등록 플랫폼"] = "手動登録プラットフォーム";
+  dictionaries.en["예: NEXUS 공식 채널"] = "e.g. NEXUS official channel"; dictionaries.ja["예: NEXUS 공식 채널"] = "例: NEXUS公式チャンネル";
+  dictionaries.en["예: 집 PC 쿠팡 봇"] = "e.g. Home-PC Coupang bot"; dictionaries.ja["예: 집 PC 쿠팡 봇"] = "例: 自宅PCのCoupangボット";
+  dictionaries.en["키 이름"] = "Key name"; dictionaries.ja["키 이름"] = "キー名";
+  dictionaries.en["Bearer 토큰"] = "Bearer token"; dictionaries.ja["Bearer 토큰"] = "Bearerトークン";
+  dictionaries.en["테마"] = "Theme"; dictionaries.ja["테마"] = "テーマ";
+  dictionaries.en["모던 다크"] = "Modern dark"; dictionaries.ja["모던 다크"] = "モダンダーク";
+  dictionaries.en["클린 라이트"] = "Clean light"; dictionaries.ja["클린 라이트"] = "クリーンライト";
+  dictionaries.en["웜 앰버"] = "Warm amber"; dictionaries.ja["웜 앰버"] = "ウォームアンバー";
+  dictionaries.en["딥 블루"] = "Deep blue"; dictionaries.ja["딥 블루"] = "ディープブルー";
+  dictionaries.en["레이아웃"] = "Layout"; dictionaries.ja["레이아웃"] = "レイアウト";
+  dictionaries.en["언어"] = "Language"; dictionaries.ja["언어"] = "言語";
+  dictionaries.en["설정 화면"] = "Settings"; dictionaries.ja["설정 화면"] = "設定画面";
+  dictionaries.en["화면 도구"] = "Display tools"; dictionaries.ja["화면 도구"] = "画面ツール";
+  dictionaries.en["테마 선택"] = "Choose theme"; dictionaries.ja["테마 선택"] = "テーマ選択";
+  dictionaries.en["모던 다크 테마"] = "Modern dark theme"; dictionaries.ja["모던 다크 테마"] = "モダンダークテーマ";
+  dictionaries.en["클린 라이트 테마"] = "Clean light theme"; dictionaries.ja["클린 라이트 테마"] = "クリーンライトテーマ";
+  dictionaries.en["웜 앰버 테마"] = "Warm amber theme"; dictionaries.ja["웜 앰버 테마"] = "ウォームアンバーテーマ";
+  dictionaries.en["딥 블루 테마"] = "Deep blue theme"; dictionaries.ja["딥 블루 테마"] = "ディープブルーテーマ";
+  dictionaries.en["화면 설정 열기"] = "Open display settings"; dictionaries.ja["화면 설정 열기"] = "画面設定を開く";
+  dictionaries.en["지표 상세"] = "Metric details"; dictionaries.ja["지표 상세"] = "指標の詳細";
+  dictionaries.en["커버리지"] = "Coverage"; dictionaries.ja["커버리지"] = "カバレッジ";
+  dictionaries.en["스캔 상태"] = "Scan status"; dictionaries.ja["스캔 상태"] = "スキャン状態";
+  dictionaries.en["수집 현황"] = "Collection status"; dictionaries.ja["수집 현황"] = "収集状況";
+  dictionaries.en["마지막 수집 시각"] = "Last collected"; dictionaries.ja["마지막 수집 시각"] = "最終収集時刻";
+  dictionaries.en["수집 주기"] = "Collection cycle"; dictionaries.ja["수집 주기"] = "収集周期";
+  dictionaries.en["6시간 간격 자동 수집"] = "Automatic every 6 hours"; dictionaries.ja["6시간 간격 자동 수집"] = "6時間ごとに自動収集";
+  dictionaries.en["수집 상태"] = "Collection state"; dictionaries.ja["수집 상태"] = "収集状態";
+  dictionaries.en["최신 신호 시장"] = "Markets with fresh signals"; dictionaries.ja["최신 신호 시장"] = "最新シグナルのある市場";
+  dictionaries.en["과거 신호만"] = "Historical signals only"; dictionaries.ja["과거 신호만"] = "過去のシグナルのみ";
+  dictionaries.en["수집 신호"] = "Collected signals"; dictionaries.ja["수집 신호"] = "収集シグナル";
+  dictionaries.en["정상"] = "OK"; dictionaries.ja["정상"] = "正常";
+  dictionaries.en["작업 진행 관리"] = "Job progress"; dictionaries.ja["작업 진행 관리"] = "作業進行管理";
+  dictionaries.en["전체 작업 진행 현황"] = "Overall job progress"; dictionaries.ja["전체 작업 진행 현황"] = "全体の作業進行状況";
+  dictionaries.en["Discover"] = "Discover"; dictionaries.ja["Discover"] = "発見";
+  dictionaries.en["Plan"] = "Plan"; dictionaries.ja["Plan"] = "企画";
+  dictionaries.en["Create"] = "Create"; dictionaries.ja["Create"] = "制作";
+  dictionaries.en["Review"] = "Review"; dictionaries.ja["Review"] = "レビュー";
+  dictionaries.en["Approve"] = "Approve"; dictionaries.ja["Approve"] = "承認";
+  dictionaries.en["Publish"] = "Publish"; dictionaries.ja["Publish"] = "公開";
+  dictionaries.en["관찰 중"] = "Observing"; dictionaries.ja["관찰 중"] = "観測中";
+  dictionaries.en["콘텐츠 번역"] = "Content translation"; dictionaries.ja["콘텐츠 번역"] = "コンテンツ翻訳";
+  dictionaries.en["콘텐츠 번역 언어"] = "Content translation language"; dictionaries.ja["콘텐츠 번역 언어"] = "コンテンツ翻訳言語";
+  dictionaries.en["트렌드 제목 등 원문 콘텐츠를 번역할 언어"] = "Language to translate original content such as trend titles into"; dictionaries.ja["트렌드 제목 등 원문 콘텐츠를 번역할 언어"] = "トレンドタイトルなど原文コンテンツの翻訳先言語";
+  dictionaries.en["화면 언어 따라가기"] = "Follow UI language"; dictionaries.ja["화면 언어 따라가기"] = "画面の言語に合わせる";
+  dictionaries.en["한국어로"] = "Into Korean"; dictionaries.ja["한국어로"] = "韓国語へ";
+  dictionaries.en["영어로"] = "Into English"; dictionaries.ja["영어로"] = "英語へ";
+  dictionaries.en["일본어로"] = "Into Japanese"; dictionaries.ja["일본어로"] = "日本語へ";
+  dictionaries.en["자동 번역 끄기"] = "Turn off auto-translation"; dictionaries.ja["자동 번역 끄기"] = "自動翻訳オフ";
+  dictionaries.en["번역"] = "Translate"; dictionaries.ja["번역"] = "翻訳";
+  dictionaries.en["번역 중…"] = "Translating…"; dictionaries.ja["번역 중…"] = "翻訳中…";
+  dictionaries.en["번역 보기"] = "Show translation"; dictionaries.ja["번역 보기"] = "翻訳を表示";
+  dictionaries.en["번역 숨기기"] = "Hide translation"; dictionaries.ja["번역 숨기기"] = "翻訳を隠す";
+  dictionaries.en["다시 번역"] = "Retry translation"; dictionaries.ja["다시 번역"] = "再翻訳";
+  dictionaries.en["번역 불가"] = "Can't translate"; dictionaries.ja["번역 불가"] = "翻訳不可";
+  dictionaries.en["이미 한국어"] = "Already Korean"; dictionaries.ja["이미 한국어"] = "すでに韓国語";
+  dictionaries.en["이미 English"] = "Already English"; dictionaries.ja["이미 English"] = "すでに英語";
+  dictionaries.en["이미 日本語"] = "Already Japanese"; dictionaries.ja["이미 日本語"] = "すでに日本語";
+  dictionaries.en["제목을 한국어(으)로 번역"] = "Translate the title into Korean"; dictionaries.ja["제목을 한국어(으)로 번역"] = "タイトルを韓国語に翻訳";
+  dictionaries.en["제목을 English(으)로 번역"] = "Translate the title into English"; dictionaries.ja["제목을 English(으)로 번역"] = "タイトルを英語に翻訳";
+  dictionaries.en["제목을 日本語(으)로 번역"] = "Translate the title into Japanese"; dictionaries.ja["제목을 日本語(으)로 번역"] = "タイトルを日本語に翻訳";
+  dictionaries.en["워크스페이스에 로그인해야 번역할 수 있습니다."] = "Sign in to a workspace to translate."; dictionaries.ja["워크스페이스에 로그인해야 번역할 수 있습니다."] = "翻訳するにはワークスペースにログインしてください。";
+  dictionaries.en["번역 결과를 받지 못했습니다. 잠시 후 다시 눌러 주세요."] = "No translation came back. Please try again shortly."; dictionaries.ja["번역 결과를 받지 못했습니다. 잠시 후 다시 눌러 주세요."] = "翻訳結果を受け取れませんでした。少ししてからもう一度押してください。";
+  dictionaries.en["콘텐츠 자동 번역을 껐습니다. 카드의 번역 버튼으로 필요할 때만 번역할 수 있습니다."] = "Auto-translation is off. Use the Translate button on a card when you need it."; dictionaries.ja["콘텐츠 자동 번역을 껐습니다. 카드의 번역 버튼으로 필요할 때만 번역할 수 있습니다."] = "自動翻訳をオフにしました。必要なときだけカードの翻訳ボタンで翻訳できます。";
+  dictionaries.en["콘텐츠 번역 언어를 바꿨습니다."] = "Content translation language changed."; dictionaries.ja["콘텐츠 번역 언어를 바꿨습니다."] = "コンテンツの翻訳言語を変更しました。";
+  dictionaries.en["선택한 트렌드 일괄 제작"] = "Create selected trends"; dictionaries.ja["선택한 트렌드 일괄 제작"] = "選択したトレンドを一括制作";
+  dictionaries.en["이 트렌드 선택"] = "Select this trend"; dictionaries.ja["이 트렌드 선택"] = "このトレンドを選択";
+  dictionaries.en["체크한 트렌드를 한 번에 제작으로 넘길 수 있어요."] = "Tick trends to send them to production together."; dictionaries.ja["체크한 트렌드를 한 번에 제작으로 넘길 수 있어요."] = "チェックしたトレンドをまとめて制作へ送れます。";
 })();

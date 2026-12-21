@@ -628,7 +628,7 @@
         setStudioMode(formatBtn.dataset.studioFormatChoice);
         return;
       }
-      var filterBtn = node.closest("[data-review-filter]");
+      var filterBtn = node.closest("button[data-review-filter]");
       if (filterBtn && filterBtn.closest("#review-command")) {
         event.preventDefault();
         reviewFilter = filterBtn.dataset.reviewFilter || "all";
