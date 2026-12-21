@@ -556,3 +556,93 @@ button:disabled,.btn:disabled{cursor:not-allowed;opacity:.58;filter:saturate(.7)
  #global-intelligence-root .ngi-market-map *,
  #view-studio #studio-nle-editor *{scroll-behavior:auto!important;transition:none!important}
 }
+
+
+/* ── Discovery / Operations / Settings: verified screen composition ── */
+#view-discovery>.view-head{align-items:flex-end;padding-bottom:15px;border-bottom:1px solid var(--nx-edge)}
+#view-discovery>.view-head h2{font-size:clamp(23px,2.2vw,31px);letter-spacing:-.035em}
+#view-discovery>.market-filter{
+ display:grid;
+ grid-template-columns:minmax(135px,.7fr) minmax(240px,1.8fr) minmax(155px,.8fr) minmax(130px,.65fr);
+ gap:9px;
+ margin:16px 0 12px;
+ padding:12px;
+ border:1px solid rgba(111,151,196,.2);
+ border-radius:13px;
+ background:linear-gradient(110deg,#0d1a2b,#091321);
+}
+#view-discovery>.market-filter input,
+#view-discovery>.market-filter select{min-width:0;width:100%;height:42px}
+#view-discovery>#trend-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+#view-discovery>.muted{max-width:980px;margin:7px 2px 14px;font-size:11px;line-height:1.65}
+#view-discovery>.two{grid-template-columns:minmax(0,1.7fr) minmax(285px,.8fr);gap:15px;align-items:start}
+#view-discovery>.two>article{min-width:0;padding:18px;border-radius:15px}
+#view-discovery>.two>article:first-child{background:linear-gradient(155deg,#0e1c2f,#091321)}
+#view-discovery>.two>article:last-child{position:sticky;top:16px;background:linear-gradient(155deg,#111d2e,#0a121e)}
+#view-discovery #trends{gap:9px;margin-top:12px}
+#view-discovery #trends>.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px;border:1px solid rgba(113,151,195,.17);border-radius:11px;background:#0a1422}
+#view-discovery #topic-list{display:grid;gap:8px;margin-top:12px}
+#view-discovery #topic-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#view-discovery #topic-form input{min-width:0}
+
+/* Operations: four distinct control-room zones and a separate governance area. */
+#view-operations>.view-head{align-items:flex-end;padding-bottom:14px;border-bottom:1px solid var(--nx-edge)}
+#view-operations>#operations-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+#view-operations>.two.section{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:14px;margin:0 0 14px}
+#view-operations>.two.section:nth-of-type(4){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#view-operations>.two.section>.card{min-width:0;padding:18px;border-radius:14px}
+#view-operations #pipeline{display:grid;gap:8px}
+#view-operations #operations-jobs,
+#view-operations #worker-status{display:grid;gap:8px;max-height:410px;overflow:auto}
+#view-operations .approval-governance{padding:20px;border-color:rgba(224,183,116,.22);background:linear-gradient(150deg,#111b2b,#0a111c)}
+#view-operations .approval-governance>.view-head{padding-bottom:14px;border-bottom:1px solid rgba(224,183,116,.15)}
+#view-operations #approval-delegation-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#view-operations #approval-delegation-form>*{min-width:0}
+#view-operations #approval-delegation-form button{grid-column:1/-1;justify-self:start}
+#view-operations .approval-governance>.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#view-operations .approval-governance>.section{padding-top:15px;border-top:1px solid rgba(113,151,195,.13)}
+#view-operations #trend-approval-queue,
+#view-operations #production-approval-queue,
+#view-operations #approval-event-list,
+#view-operations #approval-delegation-list{display:grid;gap:8px}
+
+/* Settings: account governance is full width; service and appearance controls form a clear second row. */
+#view-settings>.view-head{align-items:flex-end;padding-bottom:14px;border-bottom:1px solid var(--nx-edge)}
+#view-settings>.card.section:first-of-type{grid-column:1/-1;padding:20px}
+#view-settings>#ai-studio-settings{grid-column:1;align-self:start;padding:20px}
+#view-settings>.setting{grid-column:2;align-self:stretch;padding:20px;border:1px solid var(--nx-edge);border-radius:14px;background:linear-gradient(145deg,#101d2e,#09121f)}
+#view-settings>.setting .layout-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#view-settings>.setting .layout-choice{min-width:0;padding:12px;border:1px solid rgba(113,151,195,.2);border-radius:11px;background:#081321}
+#view-settings>.setting .layout-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#view-settings>#ai-studio-settings .settings-grid{display:grid;grid-template-columns:1fr;gap:10px}
+#view-settings>#ai-studio-settings .toolbar{display:flex;flex-wrap:wrap;gap:8px}
+#view-settings>.toolbar.section{grid-column:1/-1;justify-content:flex-end;padding-top:14px;border-top:1px solid var(--nx-edge)}
+#view-settings>.muted{grid-column:1/-1}
+#view-settings .settings-grid.section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#view-settings #social-platforms{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#view-settings #connections,#view-settings #social-channels{display:grid;gap:8px}
+
+@media(max-width:1080px){
+ #view-discovery>.two{grid-template-columns:minmax(0,1fr)}
+ #view-discovery>.two>article:last-child{position:static}
+ #view-operations>.two.section{grid-template-columns:1fr}
+ #view-settings{grid-template-columns:minmax(0,1fr)}
+ #view-settings>.card.section:first-of-type,
+ #view-settings>#ai-studio-settings,
+ #view-settings>.setting,
+ #view-settings>.toolbar.section,
+ #view-settings>.muted{grid-column:1}
+}
+@media(max-width:720px){
+ #view-discovery>.market-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-discovery>#trend-summary{grid-template-columns:1fr}
+ #view-discovery>#topic-form{grid-template-columns:1fr}
+ #view-operations>#operations-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-operations .approval-governance>.three,
+ #view-operations #approval-delegation-form{grid-template-columns:1fr}
+ #view-operations #approval-delegation-form button{grid-column:auto}
+ #view-settings>.card.section:first-of-type{padding:14px}
+ #view-settings .settings-grid.section,
+ #view-settings #social-platforms,
+ #view-settings>.setting .layout-options{grid-template-columns:1fr}
+}
