@@ -101,7 +101,7 @@
     });
     (Array.isArray(s.reviewBlogItems) ? s.reviewBlogItems : []).forEach(function (b) {
       var stage = blogStage(b);
-      add({ id: "b:" + (b.draft_id || b.id || b.title), blogId: b.draft_id || b.id, title: String(b.topic || b.title || "").trim(), region: b.region || "",
+      add({ id: "b:" + (b.post_id || b.draft_id || b.id || b.title), blogId: b.post_id || b.draft_id || b.id, title: String(b.topic || b.title || "").trim(), region: b.region || "",
         source: b.platform || "블로그", created: time(b.created_at), step: stage.step, label: stage.label, tone: stage.tone, alert: stage.alert,
         kind: "blog", kindFixed: true });
     });
@@ -203,9 +203,18 @@
   }
 
   var lastItems = [];
+  /* Typing in the request editor below the board must not be interrupted by a data
+     refresh; the board catches up when the field loses focus. */
+  var deferred = false;
+  function editing(host) {
+    var el = document.activeElement;
+    return !!(el && host.contains(el) && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.closest(".pb-track"));
+  }
   function render() {
     var host = $("production-board");
     if (!host) return;
+    if (editing(host)) { deferred = true; return; }
+    deferred = false;
     var items = collect();
     lastItems = items;
     var list = visible(items);
@@ -237,9 +246,10 @@
         : '<div class="pb-empty">아직 제작 의뢰가 없습니다. 01 발견에서 트렌드를 골라 넘기면 여기에 번호 순서대로 쌓입니다.</div>') +
       (picked.length ? '<div class="pb-bulk"><span>' + picked.length + '건 선택</span><button type="button" class="pb-btn" data-pb-bulk="exclude">제외</button><button type="button" class="pb-btn" data-pb-bulk="restore">복원</button><button type="button" class="pb-btn" data-pb-bulk="shorts">쇼츠로</button><button type="button" class="pb-btn" data-pb-bulk="blog">블로그로</button><button type="button" class="pb-btn" data-pb-bulk="clear">선택 해제</button></div>' : "") +
       focusHtml(selected) +
-      (selected && selected.kind === "shorts" && selected.jobId && !selected.excluded ? '<div class="pb-track" data-pb-track></div>' : "");
+      (selected && !selected.excluded && (selected.kind === "blog" || selected.jobId) ? '<div class="pb-track" data-pb-track></div>' : "");
     var track = host.querySelector("[data-pb-track]");
-    if (track && window.NexusShortsTrack) window.NexusShortsTrack.mount(track, selected, bridge);
+    if (track && selected.kind === "blog" && window.NexusBlogBlocks) window.NexusBlogBlocks.mount(track, selected, bridge);
+    else if (track && window.NexusShortsTrack) window.NexusShortsTrack.mount(track, selected, bridge);
   }
 
   function find(id) { return lastItems.filter(function (it) { return it.id === id; })[0] || null; }
@@ -320,6 +330,7 @@
       bound = true;
       document.addEventListener("click", onClick);
       document.addEventListener("keydown", onKey);
+      document.addEventListener("focusout", function () { if (deferred) window.setTimeout(function () { if (deferred) render(); }, 0); });
       ["nexus:studio-draft", "nexus:studio-queue"].forEach(function (name) {
         document.addEventListener(name, function () { window.setTimeout(render, 80); });
       });
