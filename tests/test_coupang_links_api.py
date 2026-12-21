@@ -1,6 +1,7 @@
 """Coupang Partners link auto-fill API (home-PC bot) and JTRENDS publish-queue html."""
 from __future__ import annotations
 
+import asyncio
 import importlib
 import os
 import sys
@@ -12,6 +13,7 @@ from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
 from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 ROOT = Path(__file__).resolve().parents[1]
 USER_ID = "11111111-1111-4111-8111-111111111111"
@@ -23,14 +25,29 @@ def _stubs():
     return {name: types.ModuleType(name) for name in ("video_maker", "yt_uploader", "trend_radar")}
 
 
-def _request(path="/api/coupang-targets", hosted=True):
+def _request(path="/api/coupang-targets", hosted=True, headers=None):
     state = {"hosted_user": {"user_id": USER_ID, "role": "authenticated"}, "hosted_access_token": "verified.user.jwt"} if hosted else {}
+    raw_headers = [(b"x-nexus-workspace", WORKSPACE_ID.encode())] if hosted else []
+    for name, value in (headers or {}).items():
+        raw_headers.append((str(name).lower().encode(), str(value).encode()))
     return Request({
         "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
         "method": "GET", "scheme": "https", "path": path, "raw_path": path.encode(),
-        "query_string": b"", "headers": [(b"x-nexus-workspace", WORKSPACE_ID.encode())] if hosted else [],
+        "query_string": b"", "headers": raw_headers,
         "server": ("testserver", 443), "client": ("127.0.0.1", 12345), "state": state,
     })
+
+
+def _call_middleware(api, request):
+    """Run the ASGI middleware coroutine without starlette's TestClient dependency."""
+    called = []
+
+    async def call_next(_request):
+        called.append(True)
+        return JSONResponse({"passed": True})
+
+    response = asyncio.run(api.enforce_local_origin_and_session(request, call_next))
+    return response, bool(called)
 
 
 class HostedCoupangLinkTests(unittest.TestCase):
@@ -229,17 +246,29 @@ class HostedCoupangLinkTests(unittest.TestCase):
         editor.insert.assert_not_called()
 
     def test_middleware_lets_api_key_through_only_on_coupang_paths(self):
-        from fastapi.testclient import TestClient
+        key = "nxk_" + "b" * 43
         rpc_client = Mock()
         rpc_client.rpc.return_value = {"workspace_id": WORKSPACE_ID, "items": []}
         with patch.object(self.api, "SupabaseAnonRpcClient", return_value=rpc_client):
-            http = TestClient(self.api.app)
-            ok = http.get("/api/coupang-targets", headers={"X-Api-Key": "nxk_" + "b" * 43})
-            self.assertEqual(ok.status_code, 200, ok.text)
-            denied = http.get(f"/api/hosted/workspaces/{WORKSPACE_ID}/api-keys", headers={"X-Api-Key": "nxk_" + "b" * 43})
+            ok_request = _request("/api/coupang-targets", hosted=False, headers={"X-Api-Key": key})
+            ok, ok_called = _call_middleware(self.api, ok_request)
+            self.assertTrue(ok_called)
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(ok_request.state.watcher_api_key, key)
+            result = self.api.coupang_targets(ok_request, status="pending")
+            self.assertEqual(result["auth"], "api_key")
+            denied_request = _request(f"/api/hosted/workspaces/{WORKSPACE_ID}/api-keys", hosted=False, headers={"X-Api-Key": key})
+            denied, denied_called = _call_middleware(self.api, denied_request)
+            self.assertFalse(denied_called)
             self.assertEqual(denied.status_code, 401)
-            manifest = http.get("/api/naver-blog/manifest", headers={"X-Api-Key": "nxk_" + "b" * 43})
+            manifest_request = _request("/api/naver-blog/manifest", hosted=False, headers={"X-Api-Key": key})
+            manifest, manifest_called = _call_middleware(self.api, manifest_request)
+            self.assertFalse(manifest_called)
             self.assertEqual(manifest.status_code, 401)
+            bad_format = _request("/api/coupang-targets", hosted=False, headers={"X-Api-Key": "Bearer abc"})
+            bad, bad_called = _call_middleware(self.api, bad_format)
+            self.assertFalse(bad_called)
+            self.assertEqual(bad.status_code, 401)
 
     def test_manifest_reports_html_and_unresolved_links(self):
         item = self.api._manifest_item_from_row({
@@ -296,13 +325,23 @@ class LocalCoupangLinkTests(unittest.TestCase):
         self.assertEqual(api.coupang_targets(_request(hosted=False))["count"], 0)
 
     def test_local_api_key_must_match_env(self):
-        from fastapi.testclient import TestClient
-        http = TestClient(self.api.app)
+        key = "k" * 32
         with patch.dict(os.environ, {"NEXUS_WATCHER_API_KEY": ""}):
-            self.assertEqual(http.get("/api/coupang-targets", headers={"X-Api-Key": "anything"}).status_code, 401)
-        with patch.dict(os.environ, {"NEXUS_WATCHER_API_KEY": "k" * 32}):
-            self.assertEqual(http.get("/api/coupang-targets", headers={"X-Api-Key": "x" * 32}).status_code, 401)
-            self.assertEqual(http.get("/api/coupang-targets", headers={"X-Api-Key": "k" * 32}).status_code, 200)
+            request = _request("/api/coupang-targets", hosted=False, headers={"X-Api-Key": "anything"})
+            response, called = _call_middleware(self.api, request)
+            self.assertFalse(called)
+            self.assertEqual(response.status_code, 401)
+        with patch.dict(os.environ, {"NEXUS_WATCHER_API_KEY": key}):
+            wrong = _request("/api/coupang-targets", hosted=False, headers={"X-Api-Key": "x" * 32})
+            response, called = _call_middleware(self.api, wrong)
+            self.assertFalse(called)
+            self.assertEqual(response.status_code, 401)
+            good = _request("/api/coupang-targets", hosted=False, headers={"X-Api-Key": key})
+            response, called = _call_middleware(self.api, good)
+            self.assertTrue(called)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(good.state.watcher_api_key, key)
+            self.assertEqual(self.api.coupang_targets(good)["count"], 0)
 
 
 class CoupangMigrationTests(unittest.TestCase):
