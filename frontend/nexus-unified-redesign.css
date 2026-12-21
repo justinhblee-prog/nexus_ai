@@ -1,0 +1,691 @@
+/* NEXUS STUDIO PRO — unified visual foundation.
+   Presentation-only: preserve existing menu behavior, layout presets and theme tokens. */
+:root{
+  --nexus-bg:#050811;--nexus-panel:#0b101d;--nexus-inset:#060a14;
+  --nexus-line:#1d2a3d;--nexus-muted:#91a0b8;--nexus-accent:#62c8df;
+  --nexus-radius:14px;--nexus-shadow:0 12px 32px #00000022;
+}
+html,body{background:var(--bg,var(--nexus-bg));color:var(--text,#edf3fb)}
+body{font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;letter-spacing:-.012em}
+.sidebar{background:color-mix(in srgb,var(--panel,var(--nexus-panel)) 94%,#050811);border-color:var(--line,var(--nexus-line));box-shadow:8px 0 30px #00000012}
+.brand{letter-spacing:.13em}
+.nav{gap:5px}
+.nav button{min-height:40px;border:1px solid transparent;border-radius:10px;color:var(--muted,var(--nexus-muted));font-weight:650;transition:background .16s,border-color .16s,color .16s,transform .16s}
+.nav button:hover{background:color-mix(in srgb,var(--accent,var(--nexus-accent)) 8%,var(--panel,var(--nexus-panel)));border-color:color-mix(in srgb,var(--accent,var(--nexus-accent)) 25%,var(--line,var(--nexus-line)));color:var(--text,#edf3fb)}
+.nav button.active{background:color-mix(in srgb,var(--accent,var(--nexus-accent)) 14%,var(--panel,var(--nexus-panel)));border-color:color-mix(in srgb,var(--accent,var(--nexus-accent)) 42%,var(--line,var(--nexus-line)));color:var(--text,#edf3fb);box-shadow:inset 3px 0 0 var(--accent,var(--nexus-accent))}
+.nav .nav-icon{color:var(--accent,var(--nexus-accent))}
+.main{min-width:0}
+.top{border-color:var(--line,var(--nexus-line))}
+.top .eyebrow,.view-head h2{color:var(--text,#edf3fb)}
+.top h1{font-weight:760;letter-spacing:-.035em}
+.subline,.muted,.user,.view-head p{color:var(--muted,var(--nexus-muted))}
+.card,.setting{border:1px solid var(--line,var(--nexus-line));border-radius:var(--nexus-radius);box-shadow:var(--nexus-shadow);background:var(--panel,var(--nexus-panel))}
+.card h3{font-weight:720;letter-spacing:-.02em}
+.item,.empty{border-color:var(--line,var(--nexus-line));border-radius:10px;background:var(--inset,var(--nexus-inset))}
+.btn,button.btn,select,input,textarea{border-radius:9px;border-color:var(--line,var(--nexus-line))}
+.btn{transition:background .15s,border-color .15s,transform .15s}
+.btn:hover{border-color:color-mix(in srgb,var(--accent,var(--nexus-accent)) 50%,var(--line,var(--nexus-line)))}
+.btn.primary{background:var(--accent,var(--nexus-accent));border-color:var(--accent,var(--nexus-accent))}
+select,input,textarea{background:var(--inset,var(--nexus-inset));color:var(--text,#edf3fb)}
+.metric strong{font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.pill{border-radius:999px}
+.bar{background:color-mix(in srgb,var(--accent,var(--nexus-accent)) 12%,var(--inset,var(--nexus-inset)))}
+.bar i{background:var(--accent,var(--nexus-accent))}
+#view-discovery .card,#view-analytics .card{border-top-color:color-mix(in srgb,var(--accent,var(--nexus-accent)) 55%,var(--line,var(--nexus-line)))}
+#view-studio .card,#view-review .card{box-shadow:0 10px 28px #00000018}
+#view-publishing .card,#view-operations .card,#view-settings .card{box-shadow:none}
+:focus-visible{outline:2px solid var(--accent,var(--nexus-accent));outline-offset:2px}
+@media(max-width:980px){.sidebar{backdrop-filter:blur(16px)}.main{padding-left:clamp(12px,2.5vw,24px);padding-right:clamp(12px,2.5vw,24px)}}
+@media(max-width:620px){.top{gap:10px}.top h1{font-size:clamp(20px,5vw,25px)}.card{padding:13px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* ─────────────────────────────────────────────────────────────
+   NEXUS product layout pass — hierarchy, composition and density
+   Keep existing IDs, controls and JS hooks intact.
+   ───────────────────────────────────────────────────────────── */
+:root{--nx-gap:18px;--nx-surface:#0b1220;--nx-surface-raised:#101a2b;--nx-stroke:#202e43;--nx-soft:#9aa9bf}
+.app{grid-template-columns:232px minmax(0,1fr)}
+.sidebar{padding:26px 14px 18px;gap:28px}
+.main{max-width:1840px;padding:28px clamp(20px,2.6vw,44px) 64px}
+.top{min-height:76px;margin-bottom:28px;padding:0 0 18px;border-bottom:1px solid var(--line)}
+.top h1{font-size:clamp(27px,2.5vw,36px);line-height:1.12}
+.view{min-width:0}
+.view-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:0 0 20px}
+.view-head h2{font-size:clamp(21px,1.8vw,27px);line-height:1.2;margin:0}
+.view-head p{max-width:720px;line-height:1.65}
+.card{padding:20px;min-width:0;overflow:hidden}
+.card h3{font-size:14px;margin:0 0 14px}
+.grid,.two,.three,.split,.settings-grid{gap:var(--nx-gap)}
+.item{padding:12px 14px}
+.empty{padding:22px;text-align:center}
+.btn{min-height:38px;padding:9px 14px;font-weight:650}
+.btn.primary{box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 20%,transparent)}
+.form{align-items:center;gap:10px}
+.form input,.form select{min-height:42px}
+.list{display:grid;gap:9px}
+
+/* 01 Dashboard — editorial intelligence command center */
+#view-dashboard .dashboard-toolbar{margin-bottom:14px}
+#view-dashboard .nexus-global-banner{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);align-items:center;gap:28px;padding:26px 30px;margin:0 0 18px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:18px;background:radial-gradient(ellipse at 82% 50%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 48%),linear-gradient(120deg,#0c1729,#0a1220)}
+#view-dashboard .ngb-copy{max-width:720px}
+#view-dashboard .ngb-kicker{font-size:10px;letter-spacing:.2em;text-transform:uppercase}
+#view-dashboard .ngb-copy h2{font-size:clamp(24px,2.5vw,36px);line-height:1.15;max-width:620px}
+#view-dashboard .ngb-stats{display:flex;gap:12px;flex-wrap:wrap}
+#view-dashboard .ngb-visual{min-height:180px;position:relative}
+#view-dashboard .market-hero{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.75fr);gap:18px}
+#view-dashboard .market-countries{display:flex;gap:8px;flex-wrap:wrap}
+#view-dashboard .global-analysis-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;margin-top:18px}
+#view-dashboard .global-analysis-grid>.card{grid-column:span 6}
+#view-dashboard #global-trend-timeline,#view-dashboard #country-market-comparison{grid-column:span 12}
+#view-dashboard #metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}
+#view-dashboard #metrics .metric{padding:17px 18px;min-height:112px}
+#view-dashboard #metrics .metric strong{font-size:clamp(25px,2.2vw,34px)}
+#view-dashboard #dashboard-main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,.8fr);gap:18px}
+#view-dashboard>.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}
+
+/* 02 Discovery — filter rail + dominant results workspace */
+#view-discovery .view-head{align-items:center}
+#view-discovery .market-filter{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px;padding:14px;margin:0 0 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+#view-discovery .market-filter>*{min-width:0}
+#view-discovery .nx-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}
+#view-discovery .two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.65fr);align-items:start;gap:18px}
+#view-discovery #trends{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#view-discovery #trends>.item{min-height:120px;padding:16px}
+#view-discovery #topic-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+
+/* 03 Studio — wide editing canvas, compact asset rail, inspector */
+#view-studio .view-head{align-items:center}
+#view-studio .nle-editor{padding:0;overflow:hidden;border-radius:18px}
+#view-studio .nle-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+#view-studio .nle-body{display:grid;grid-template-columns:minmax(220px,.72fr) minmax(420px,1.7fr) minmax(240px,.78fr);gap:0;min-height:650px}
+#view-studio .nle-left,#view-studio .nle-right{padding:17px;background:var(--inset);min-width:0}
+#view-studio .nle-left{border-right:1px solid var(--line)}
+#view-studio .nle-right{border-left:1px solid var(--line)}
+#view-studio .nle-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:22px;min-width:0;background:radial-gradient(ellipse at center,#15243a 0,transparent 72%)}
+#view-studio #nle-preview-canvas{width:min(100%,760px);min-height:300px;aspect-ratio:16/9;border-radius:12px;overflow:hidden}
+#view-studio .nle-timeline,#view-studio .nle-tl-scroll{width:100%}
+#view-studio .nle-asset-block{margin-bottom:18px}
+#view-studio .nle-asset-list{display:grid;gap:8px}
+#view-studio .nle-add-row{display:flex;gap:7px;flex-wrap:wrap}
+#view-studio .section{margin-top:18px}
+
+/* 04 Review — clear approval queue and decision surface */
+#view-review .nx-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
+#view-review #review-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#view-review #review-list>.item{padding:18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+#view-review .view-head{padding-bottom:16px;border-bottom:1px solid var(--line)}
+
+/* 05 Publishing — channel status first, schedule as focused work area */
+#view-publishing #publishing-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+#view-publishing #publishing-channels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#view-publishing .two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:18px;align-items:start}
+#view-publishing #schedule-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#view-publishing #schedule-submit{grid-column:1/-1;justify-self:start}
+#view-publishing #schedule-list{display:grid;gap:10px}
+
+/* 06 Analytics — headline KPIs then wide visual comparison */
+#view-analytics #analytics-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 18px}
+#view-analytics .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+#view-analytics .two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.6fr);gap:18px}
+#view-analytics .card{min-height:180px}
+#view-analytics #analytics-channels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+/* 07 Operations — compact control-room layout */
+#view-operations #operations-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+#view-operations #pipeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#view-operations .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+#view-operations .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#view-operations .approval-governance{padding:22px}
+#view-operations .settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+
+/* 08 Settings — grouped settings cards, consistent control alignment */
+#view-settings .settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#view-settings .setting{display:grid;grid-template-columns:minmax(140px,.8fr) minmax(0,1.2fr);align-items:center;gap:12px;padding:15px}
+#view-settings .setting input,#view-settings .setting select{width:100%}
+#view-settings #social-platforms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#view-settings #connections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#view-settings .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* Tablet and mobile: intentional stacking, no squeezed desktop columns */
+@media(max-width:1180px){
+ .app{grid-template-columns:204px minmax(0,1fr)}
+ #view-dashboard .nexus-global-banner{grid-template-columns:1fr}
+ #view-dashboard .market-hero{grid-template-columns:1fr}
+ #view-studio .nle-body{grid-template-columns:220px minmax(0,1fr)}
+ #view-studio .nle-right{grid-column:1/-1;border:0;border-top:1px solid var(--line)}
+ #view-publishing #publishing-channels{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ .app{grid-template-columns:1fr}
+ .sidebar{position:relative;height:auto;min-height:0;padding:12px 16px;gap:10px}
+ .nav{display:flex;overflow-x:auto;gap:7px;padding-bottom:3px}
+ .nav button{width:auto;min-width:max-content;padding:9px 12px}
+ .main{padding:20px 16px 44px}
+ #view-dashboard #metrics,#view-publishing #publishing-metrics,#view-analytics #analytics-kpis,#view-operations #operations-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-dashboard #dashboard-main,#view-discovery .two,#view-publishing .two,#view-analytics .two,#view-operations .two{grid-template-columns:1fr}
+ #view-studio .nle-body{grid-template-columns:1fr}
+ #view-studio .nle-left,#view-studio .nle-right{border:0;border-bottom:1px solid var(--line)}
+ #view-studio .nle-stage{min-height:380px}
+}
+@media(max-width:620px){
+ :root{--nx-gap:12px}
+ .top{align-items:flex-start;flex-direction:column}
+ .view-head{align-items:flex-start;flex-direction:column}
+ .card{padding:15px}
+ #view-dashboard .global-analysis-grid{grid-template-columns:1fr}
+ #view-dashboard .global-analysis-grid>.card,#view-dashboard #global-trend-timeline,#view-dashboard #country-market-comparison{grid-column:1}
+ #view-dashboard #metrics,#view-dashboard>.three,#view-discovery #trends,#view-review #review-list,#view-publishing #publishing-channels,#view-analytics .three,#view-analytics #analytics-channels,#view-operations #pipeline,#view-operations .three,#view-settings .settings-grid,#view-settings #social-platforms,#view-settings #connections{grid-template-columns:1fr}
+ #view-discovery .market-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-discovery .nx-summary,#view-review .nx-summary{grid-template-columns:1fr}
+ #view-publishing #schedule-form{grid-template-columns:1fr}
+ #view-settings .setting{grid-template-columns:1fr;gap:6px}
+ #view-studio #nle-preview-canvas{min-height:190px}
+}
+@media(prefers-reduced-motion:reduce){.btn,.nav button{transition:none!important}}
+
+
+/* ─────────────────────────────────────────────────────────────
+   UI UX Pro Max implementation pass
+   Resilient layout, readable states, accessible controls and
+   predictable reflow. Existing view IDs and interaction hooks stay intact.
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --nx-focus:var(--accent,#62c8df);
+  --nx-control-height:44px;
+  --nx-content-max:1840px;
+}
+html{scroll-behavior:smooth}
+body{overflow-x:clip}
+.app,.main,.view,.card,.item,.setting,.toolbar,.form{min-width:0}
+.main{max-width:var(--nx-content-max)}
+h1,h2,h3,h4,p,small,label,button,a,span{overflow-wrap:anywhere}
+button,select,input,textarea{font:inherit}
+button:not(.nav button),.btn{min-height:var(--nx-control-height)}
+select,input,textarea{min-height:var(--nx-control-height);max-width:100%}
+input[type="checkbox"],input[type="radio"]{width:18px;height:18px;min-height:18px;accent-color:var(--accent);flex:0 0 auto}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{
+  outline:2px solid var(--nx-focus);outline-offset:3px
+}
+button:disabled,.btn:disabled{cursor:not-allowed;opacity:.58;filter:saturate(.7)}
+.nav button{min-height:44px}
+.card h3{line-height:1.35}
+.item{min-width:0}
+.item-main,.item>div,.trend>div{min-width:0}
+.pill{white-space:normal;text-align:center;line-height:1.35}
+.empty{overflow-wrap:anywhere}
+.form>*{min-width:0}
+.form input,.form select,.form textarea{flex:1 1 180px}
+#view-studio .nle-body{min-width:0}
+#view-studio .nle-left,#view-studio .nle-stage,#view-studio .nle-right{min-width:0}
+#view-studio .nle-timeline{overflow-x:auto;overscroll-behavior-x:contain}
+#view-studio #nle-preview-canvas{max-width:100%;height:auto}
+#view-dashboard .market-countries,#view-discovery .market-filter,#view-publishing .toolbar,#view-settings .toolbar{min-width:0}
+#view-dashboard .market-countries>*{max-width:100%}
+#view-review #review-list>.item{min-width:0}
+#view-operations #pipeline>*{min-width:0;overflow-wrap:anywhere}
+#view-settings .setting>*{min-width:0}
+#notice{overflow-wrap:anywhere}
+@media(min-width:1440px){
+  .main{padding-left:clamp(34px,3vw,58px);padding-right:clamp(34px,3vw,58px)}
+  #view-dashboard #metrics .metric{min-height:126px}
+  #view-studio .nle-body{min-height:700px}
+}
+@media(max-width:1180px){
+  #view-dashboard .global-analysis-grid>.card{grid-column:span 6}
+  #view-dashboard #global-trend-timeline,#view-dashboard #country-market-comparison{grid-column:span 12}
+  #view-operations .settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .sidebar{z-index:5}
+  .nav{scrollbar-width:thin;scroll-snap-type:x proximity}
+  .nav button{scroll-snap-align:start}
+  #view-discovery .two{grid-template-columns:minmax(0,1fr)}
+  #view-review #review-list{grid-template-columns:minmax(0,1fr)}
+  #view-operations .two{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:620px){
+  :root{--nx-control-height:44px}
+  .main{padding:16px 12px 36px}
+  .top{margin-bottom:18px}
+  .user-actions{width:100%;gap:7px}
+  .user-actions>*{max-width:100%}
+  .view-head{gap:8px;margin-bottom:14px}
+  .card{padding:14px}
+  #view-dashboard .nexus-global-banner{padding:18px}
+  #view-dashboard .ngb-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #view-dashboard .market-hero{grid-template-columns:minmax(0,1fr)}
+  #view-dashboard .global-analysis-grid>.card,#view-dashboard #global-trend-timeline,#view-dashboard #country-market-comparison{grid-column:1/-1}
+  #view-discovery .market-filter{grid-template-columns:minmax(0,1fr)}
+  #view-discovery #topic-form{grid-template-columns:minmax(0,1fr)}
+  #view-review #review-list>.item{grid-template-columns:minmax(0,1fr)}
+  #view-publishing #schedule-form{grid-template-columns:minmax(0,1fr)}
+  #view-operations .settings-grid{grid-template-columns:minmax(0,1fr)}
+  #view-studio .nle-head{align-items:flex-start;flex-direction:column}
+  #view-studio .nle-stage{padding:12px;min-height:260px}
+  #view-studio #nle-preview-canvas{min-height:180px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
+
+/* ── NEXUS menu art direction v2: distinct workspaces, not repeated card grids ── */
+:root{
+  --nx-ink:#070d17;
+  --nx-glass:rgba(13,22,37,.88);
+  --nx-edge:rgba(116,151,190,.18);
+  --nx-cyan:#69d8e8;
+  --nx-mint:#55dfb4;
+  --nx-gold:#e7bd78;
+}
+.view{animation:nx-view-enter .24s ease both}
+@keyframes nx-view-enter{from{opacity:.72;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.view-head{position:relative;padding:0 0 16px;border-bottom:1px solid var(--nx-edge)}
+.view-kicker{display:inline-block;margin-bottom:7px;color:var(--nx-cyan);font-size:9px;font-weight:850;letter-spacing:.2em}
+.view-head p{max-width:780px;font-size:12px;line-height:1.7}
+.view-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card{background:linear-gradient(145deg,rgba(15,26,43,.96),rgba(8,14,25,.98));border-color:var(--nx-edge);box-shadow:0 14px 34px rgba(0,0,0,.13),inset 0 1px rgba(255,255,255,.025)}
+.card h3{display:flex;align-items:center;gap:9px}
+.card h3:before{content:"";width:3px;height:15px;border-radius:4px;background:var(--nx-cyan);box-shadow:0 0 12px rgba(105,216,232,.28)}
+.item{background:linear-gradient(110deg,rgba(15,28,45,.92),rgba(8,15,26,.92));border-color:rgba(112,146,184,.14)}
+.item:hover{border-color:rgba(105,216,232,.38);background:rgba(16,34,52,.96)}
+/* Dashboard: the live diffusion map is the primary canvas; the decorative banner becomes secondary. */
+#view-dashboard #global-intelligence-root{margin:0 0 18px}
+#view-dashboard .nexus-global-banner{grid-template-columns:minmax(0,1fr) 190px;gap:14px;padding:14px 20px;margin:0 0 16px;border-radius:12px;background:linear-gradient(105deg,rgba(11,24,39,.92),rgba(8,17,29,.92));border-color:rgba(105,216,232,.16)}
+#view-dashboard .ngb-copy h2{font-size:clamp(17px,1.7vw,23px);margin:4px 0}
+#view-dashboard .ngb-copy p{font-size:11px;margin:5px 0 8px}
+#view-dashboard .ngb-stats{gap:18px}
+#view-dashboard .ngb-stats b{font-size:18px}
+#view-dashboard .ngb-visual{min-height:112px;max-height:120px;overflow:hidden;opacity:.78}
+#view-dashboard .ngb-visual svg{width:170px;height:122px;display:block;margin:auto}
+#view-dashboard .market-hero{gap:12px}
+#view-dashboard .market-hero>.card:first-child{border-top:2px solid rgba(105,216,232,.62)}
+#view-dashboard .global-analysis-grid{gap:12px}
+#view-dashboard .global-analysis-grid>.card{background:linear-gradient(145deg,#0d1b2b,#09121e)}
+/* Discovery: a focused research console with a strong search/filter bar and dense result cards. */
+#view-discovery .market-filter{grid-template-columns:150px minmax(220px,1.5fr) minmax(160px,1fr) 130px;padding:10px;background:linear-gradient(90deg,#0c1929,#09121f);border-color:rgba(105,216,232,.22)}
+#view-discovery .market-filter input{background:#050c16}
+#view-discovery #trends>.item{position:relative;min-height:132px;border-radius:12px;padding:16px 16px 14px 19px}
+#view-discovery #trends>.item:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:2px;border-radius:2px;background:var(--nx-cyan);opacity:.65}
+#view-discovery .two>article:last-child{position:sticky;top:18px}
+/* Studio: cinematic preview monitor, clear three-pane editor and timeline workbench. */
+#view-studio .nle-editor{border:1px solid rgba(105,216,232,.22);background:#070d17;box-shadow:0 22px 55px rgba(0,0,0,.25)}
+#view-studio .nle-head{background:linear-gradient(90deg,#101d30,#091321)}
+#view-studio .nle-head-title{letter-spacing:-.02em}
+#view-studio .nle-left,#view-studio .nle-right{background:linear-gradient(180deg,#0b1523,#070d17)}
+#view-studio .nle-stage{background:radial-gradient(ellipse at 50% 42%,rgba(38,87,117,.32),transparent 58%),#050a12}
+#view-studio #nle-preview-canvas{box-shadow:0 18px 48px rgba(0,0,0,.42);border:1px solid rgba(137,185,211,.2)}
+#view-studio .nle-timeline{border-top:1px solid rgba(105,216,232,.22);background:#080f1a}
+#view-studio .nle-tl-scroll{overflow-x:auto;overscroll-behavior-x:contain}
+/* Review: approval items become decision dossiers rather than generic list rows. */
+#view-review .nx-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+#view-review #review-list>.item{position:relative;min-height:150px;padding:20px;border:1px solid rgba(231,189,120,.2);background:linear-gradient(135deg,rgba(45,34,22,.34),rgba(10,18,29,.98))}
+#view-review #review-list>.item:before{content:"REVIEW DOSSIER";position:absolute;top:10px;right:13px;font-size:8px;letter-spacing:.15em;color:var(--nx-gold);opacity:.75}
+/* Publishing: channel readiness cards and scheduling form have separate visual roles. */
+#view-publishing #publishing-channels>.item{min-height:116px;padding:17px;border-radius:13px;background:linear-gradient(145deg,#102033,#09121f);border-top:2px solid rgba(85,223,180,.55)}
+#view-publishing #schedule-form{padding:18px;border:1px solid var(--nx-edge);border-radius:13px;background:linear-gradient(110deg,#0d1929,#080f1a)}
+#view-publishing .naver-package{padding:18px;border-radius:12px;background:#080f19;border:1px solid var(--nx-edge)}
+/* Analytics: KPI strip + two unequal analytical canvases, not uniform dashboard tiles. */
+#view-analytics #analytics-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+#view-analytics #analytics-kpis>*{min-height:126px;padding:20px;border-radius:14px;background:linear-gradient(150deg,#102239,#09121f);border-top:2px solid rgba(105,216,232,.42)}
+#view-analytics .two{grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr)}
+#view-analytics .two>.card:first-child{background:linear-gradient(160deg,#0d1c2d,#08111d)}
+#view-analytics .two>.card:last-child{background:linear-gradient(160deg,#111c2c,#0a111d)}
+/* Operations: control-room pipeline and governance console. */
+#view-operations #pipeline{padding:16px;border:1px solid var(--nx-edge);border-radius:13px;background:linear-gradient(120deg,#0c1a2a,#07101b)}
+#view-operations .approval-governance{border-color:rgba(231,189,120,.25);background:linear-gradient(145deg,rgba(35,29,23,.5),#0a111c)}
+#view-operations .approval-governance .setting{background:rgba(6,13,22,.72);border-color:rgba(231,189,120,.16)}
+#view-operations #operations-jobs .item,#view-operations #worker-status .item{border-left:2px solid rgba(105,216,232,.42)}
+/* Settings: structured configuration groups, quiet surfaces and consistent controls. */
+#view-settings .settings-grid{align-items:stretch}
+#view-settings .setting{background:linear-gradient(120deg,#101d2d,#0a121e);border-color:rgba(116,151,190,.16)}
+#view-settings .setting label{font-size:11px;font-weight:750;color:#c5d2e3}
+#view-settings .settings-grid.appearance-customization{padding:16px;border:1px solid var(--nx-edge);border-radius:14px;background:#080f1a}
+@media(max-width:1180px){
+ #view-dashboard .nexus-global-banner{grid-template-columns:minmax(0,1fr) 140px}
+ #view-discovery .market-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-discovery .two>article:last-child{position:static}
+}
+@media(max-width:900px){
+ #view-dashboard .nexus-global-banner{grid-template-columns:1fr}
+ #view-dashboard .ngb-visual{display:none}
+ #view-analytics #analytics-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-analytics .two{grid-template-columns:1fr}
+}
+@media(max-width:620px){
+ #view-dashboard .nexus-global-banner{padding:13px 15px}
+ #view-discovery .market-filter{grid-template-columns:1fr}
+ #view-review .nx-summary{grid-template-columns:1fr}
+ #view-publishing #publishing-channels{grid-template-columns:1fr}
+ #view-analytics #analytics-kpis{grid-template-columns:1fr}
+ #view-review #review-list>.item{padding:16px}
+}
+
+
+/* ── Focused composition correction: map-first dashboard + task-specific workspaces ── */
+/* Dashboard: the live diffusion intelligence surface is the hero, not the marketing banner. */
+#view-dashboard{--nx-dashboard-gap:16px}
+#view-dashboard>.view-head{margin-bottom:12px}
+#view-dashboard>.view-head h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+#view-dashboard>.view-head p{max-width:760px;font-size:11px}
+#global-intelligence-root{min-width:0;margin:0 0 16px}
+#global-intelligence-root .ngi-shell{gap:12px}
+#global-intelligence-root .ngi-header{min-height:0;padding:16px 20px;border-radius:13px}
+#global-intelligence-root .ngi-header h2{font-size:clamp(20px,2vw,28px)}
+#global-intelligence-root .ngi-kpis{gap:9px}
+#global-intelligence-root .ngi-kpis>div{padding:12px 15px}
+#global-intelligence-root .ngi-market-map{min-height:520px;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.34fr);gap:14px;align-items:stretch}
+#global-intelligence-root .ngi-market-map .ngi-map-stage{min-height:480px}
+#global-intelligence-root .ngi-market-map .ngi-world-map{min-height:480px}
+#global-intelligence-root .ngi-market-map .ngi-map-detail{align-self:stretch;min-width:0;padding:18px;border-radius:14px}
+#view-dashboard .nexus-global-banner{grid-template-columns:minmax(0,1fr);gap:0;padding:12px 16px;margin:12px 0 0;border-radius:12px;background:linear-gradient(100deg,#0b1725,#0a121d)}
+#view-dashboard .nexus-global-banner .ngb-copy{display:flex;align-items:center;gap:14px;max-width:none;min-width:0}
+#view-dashboard .nexus-global-banner .ngb-kicker{white-space:nowrap;font-size:9px}
+#view-dashboard .nexus-global-banner .ngb-copy h2,
+#view-dashboard .nexus-global-banner .ngb-copy p,
+#view-dashboard .nexus-global-banner .ngb-visual{display:none}
+#view-dashboard .nexus-global-banner .ngb-stats{margin-left:auto;gap:18px;flex-wrap:nowrap}
+#view-dashboard .nexus-global-banner .ngb-stats>div{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+#view-dashboard .nexus-global-banner .ngb-stats b{font-size:15px}
+#view-dashboard .nexus-global-banner .ngb-stats small{font-size:9px}
+#view-dashboard .nexus-global-banner #ngb-discover{padding:7px 10px;min-height:32px;font-size:10px;white-space:nowrap}
+
+/* Discovery: keep search controls in one deliberate command row; results own the canvas. */
+#view-discovery .market-filter{grid-template-columns:minmax(130px,.7fr) minmax(220px,1.5fr) repeat(2,minmax(140px,.7fr));padding:12px 14px;border-radius:12px}
+#view-discovery .two{grid-template-columns:minmax(0,1.65fr) minmax(280px,.7fr);gap:16px}
+#view-discovery .two>article:first-child{min-height:440px}
+#view-discovery #trends>.item{position:relative;padding:15px 16px 15px 19px;border-radius:11px}
+#view-discovery #trends>.item:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:4px;background:var(--accent)}
+#view-discovery .nx-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+/* Review: turn the queue into a focused decision workspace. */
+#view-review #review-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px}
+#view-review #review-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+#view-review #review-list>.item{min-height:150px;padding:18px;border-radius:13px;border-left:3px solid var(--amber)}
+
+/* Publishing: separate readiness from scheduling; keep policy visible but subordinate. */
+#view-publishing #publishing-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 16px}
+#view-publishing>.two{grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:16px}
+#view-publishing>#tiktok-inbox-panel,#view-publishing>#naver-blog-export{margin-top:16px}
+#view-publishing>#naver-blog-export .view-head{align-items:center}
+
+/* Analytics: distinct KPI band and broad analysis canvases. */
+#view-analytics #analytics-kpis{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px}
+#view-analytics>.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+#view-analytics>.two>.card{min-height:300px}
+
+/* Operations: compact control-room status rail with clear governance separation. */
+#view-operations #operations-kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}
+#view-operations>.two{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:14px}
+#view-operations .approval-governance{margin-top:16px}
+#view-operations .approval-governance>.view-head{align-items:center}
+
+/* Settings: long-form configuration becomes a navigable, calm two-column system. */
+#view-settings>.card:first-of-type{padding:22px}
+#view-settings #ai-studio-settings,#view-settings>.card.section{border-radius:14px}
+#view-settings .settings-grid{align-items:stretch}
+#view-settings .setting{padding:17px;border-radius:11px}
+#view-settings .setting label{font-weight:700;letter-spacing:.015em}
+
+@media(max-width:1100px){
+ #global-intelligence-root .ngi-market-map{grid-template-columns:minmax(0,1fr)}
+ #global-intelligence-root .ngi-market-map .ngi-map-stage,
+ #global-intelligence-root .ngi-market-map .ngi-world-map{min-height:390px}
+ #view-discovery .two{grid-template-columns:minmax(0,1fr)}
+ #view-review #review-list{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+ #global-intelligence-root .ngi-market-map .ngi-map-stage,
+ #global-intelligence-root .ngi-market-map .ngi-world-map{min-height:300px}
+ #view-dashboard .nexus-global-banner .ngb-copy{flex-wrap:wrap}
+ #view-dashboard .nexus-global-banner .ngb-stats{margin-left:0;flex-wrap:wrap}
+ #view-discovery .market-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-publishing #publishing-metrics,#view-operations #operations-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-analytics>.two,#view-publishing>.two,#view-operations>.two{grid-template-columns:1fr}
+}
+@media(max-width:520px){
+ #view-dashboard .nexus-global-banner .ngb-copy{align-items:flex-start}
+ #view-dashboard .nexus-global-banner .ngb-stats{width:100%;justify-content:space-between}
+ #view-review #review-summary,#view-analytics #analytics-kpis{grid-template-columns:1fr}
+ #view-discovery .market-filter{grid-template-columns:1fr}
+}
+
+
+/* ── Verified DOM composition pass · 2026-12-21 ──
+   Selectors below follow the rendered markup in global-intelligence.js and workspace.html.
+   Keep the map, country inspector and all existing interaction hooks mounted in place. */
+#global-intelligence-root .ngi-command{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  align-items:stretch;
+}
+#global-intelligence-root .ngi-market-map{
+  min-width:0;
+  min-height:0;
+  padding:18px;
+  border-radius:16px;
+  background:linear-gradient(145deg,#0d1b30 0%,#081321 72%,#091727 100%);
+}
+#global-intelligence-root .ngi-market-map>.ngi-section-head{
+  align-items:center;
+  padding:0 2px 12px;
+  border-bottom:1px solid rgba(115,151,196,.16);
+}
+#global-intelligence-root .ngi-market-map .ngi-map-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(270px,310px);
+  gap:14px;
+  align-items:stretch;
+}
+#global-intelligence-root .ngi-market-map .ngi-map-column{min-width:0;display:flex;flex-direction:column;gap:10px}
+#global-intelligence-root .ngi-market-map .ngi-map-frame{
+  min-width:0;
+  min-height:500px;
+  flex:1;
+  overflow:hidden;
+  border:1px solid rgba(73,132,195,.25);
+  border-radius:14px;
+  background:radial-gradient(ellipse at 50% 45%,#102b49 0%,#07182a 58%,#050d18 100%);
+}
+#global-intelligence-root .ngi-market-map .ngi-map-stage{min-height:500px;height:100%}
+#global-intelligence-root .ngi-market-map .ngi-world-map{width:100%;height:100%;min-height:500px;display:block}
+#global-intelligence-root .ngi-market-map .ngi-map-detail{
+  min-width:0;
+  min-height:500px;
+  align-self:stretch;
+  padding:16px;
+  border:1px solid rgba(100,145,194,.22);
+  border-radius:14px;
+  background:linear-gradient(180deg,#101f34,#091321);
+}
+#global-intelligence-root .ngi-market-map .ngi-map-detail-head{padding-bottom:14px}
+#global-intelligence-root .ngi-market-map .ngi-detail-tabs{position:sticky;top:0;z-index:1}
+#global-intelligence-root .ngi-market-map .ngi-map-point,
+#global-intelligence-root .ngi-market-map [data-map-country]{cursor:pointer}
+#global-intelligence-root .ngi-market-map .ngi-topic-chips{margin:0 0 2px}
+#global-intelligence-root .ngi-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+#global-intelligence-root .ngi-ops-row{margin-top:2px}
+#view-dashboard>.nexus-global-banner{margin-top:10px}
+#view-dashboard>.market-hero,#view-dashboard>.global-analysis-grid{display:none!important}
+
+/* Studio: actual NLE three-zone editor remains the dominant working surface. */
+#view-studio #studio-nle-editor{border:1px solid rgba(103,157,212,.28);background:#080f1c;box-shadow:0 18px 48px #0005}
+#view-studio #studio-nle-editor .nle-head{padding:18px 22px;background:linear-gradient(100deg,#101f34,#0a1422)}
+#view-studio #studio-nle-editor .nle-head-title{max-width:760px}
+#view-studio #studio-nle-editor .nle-body{grid-template-columns:minmax(210px,.68fr) minmax(420px,1.8fr) minmax(240px,.78fr);min-height:680px}
+#view-studio #studio-nle-editor .nle-stage{min-height:440px}
+#view-studio #studio-nle-editor .nle-preview{max-width:100%}
+#view-studio #studio-nle-editor .nle-timeline{border-top:1px solid var(--nx-edge);background:#070d17}
+
+/* Review: preserve one clear decision queue with readable evidence cards. */
+#view-review #review-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#view-review #review-list>.item{align-items:start;min-height:138px;padding:17px;border-left:2px solid rgba(231,189,120,.7);background:linear-gradient(135deg,#111d2e,#0a121e)}
+#view-review .view-head{padding-bottom:14px;border-bottom:1px solid var(--nx-edge)}
+
+/* Publishing and Analytics: prioritize work surfaces over decorative metric density. */
+#view-publishing #publishing-channels{align-items:stretch}
+#view-publishing #schedule-list>.item{padding:14px 16px}
+#view-analytics #analytics-kpis>*{min-width:0}
+#view-analytics #analytics-channels>.item{min-height:82px}
+
+@media(max-width:1120px){
+ #global-intelligence-root .ngi-market-map .ngi-map-layout{grid-template-columns:minmax(0,1fr)}
+ #global-intelligence-root .ngi-market-map .ngi-map-detail{min-height:0}
+ #global-intelligence-root .ngi-market-map .ngi-map-frame,
+ #global-intelligence-root .ngi-market-map .ngi-map-stage,
+ #global-intelligence-root .ngi-market-map .ngi-world-map{min-height:390px}
+ #view-studio #studio-nle-editor .nle-body{grid-template-columns:minmax(180px,.65fr) minmax(0,1.35fr)}
+ #view-studio #studio-nle-editor .nle-right{grid-column:1/-1;border-left:0;border-top:1px solid var(--nx-edge)}
+}
+@media(max-width:720px){
+ #global-intelligence-root .ngi-market-map{padding:12px}
+ #global-intelligence-root .ngi-market-map .ngi-map-frame,
+ #global-intelligence-root .ngi-market-map .ngi-map-stage,
+ #global-intelligence-root .ngi-market-map .ngi-world-map{min-height:290px}
+ #global-intelligence-root .ngi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-studio #studio-nle-editor .nle-body{grid-template-columns:1fr}
+ #view-studio #studio-nle-editor .nle-left,
+ #view-studio #studio-nle-editor .nle-right{border:0;border-top:1px solid var(--nx-edge)}
+ #view-studio #studio-nle-editor .nle-stage{min-height:280px;padding:12px}
+ #view-review #review-list{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+ #global-intelligence-root .ngi-market-map *,
+ #view-studio #studio-nle-editor *{scroll-behavior:auto!important;transition:none!important}
+}
+
+
+/* ── Discovery / Operations / Settings: verified screen composition ── */
+#view-discovery>.view-head{align-items:flex-end;padding-bottom:15px;border-bottom:1px solid var(--nx-edge)}
+#view-discovery>.view-head h2{font-size:clamp(23px,2.2vw,31px);letter-spacing:-.035em}
+#view-discovery>.market-filter{
+ display:grid;
+ grid-template-columns:minmax(135px,.7fr) minmax(240px,1.8fr) minmax(155px,.8fr) minmax(130px,.65fr);
+ gap:9px;
+ margin:16px 0 12px;
+ padding:12px;
+ border:1px solid rgba(111,151,196,.2);
+ border-radius:13px;
+ background:linear-gradient(110deg,#0d1a2b,#091321);
+}
+#view-discovery>.market-filter input,
+#view-discovery>.market-filter select{min-width:0;width:100%;height:42px}
+#view-discovery>#trend-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+#view-discovery>.muted{max-width:980px;margin:7px 2px 14px;font-size:11px;line-height:1.65}
+#view-discovery>.two{grid-template-columns:minmax(0,1.7fr) minmax(285px,.8fr);gap:15px;align-items:start}
+#view-discovery>.two>article{min-width:0;padding:18px;border-radius:15px}
+#view-discovery>.two>article:first-child{background:linear-gradient(155deg,#0e1c2f,#091321)}
+#view-discovery>.two>article:last-child{position:sticky;top:16px;background:linear-gradient(155deg,#111d2e,#0a121e)}
+#view-discovery #trends{gap:9px;margin-top:12px}
+#view-discovery #trends>.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px;border:1px solid rgba(113,151,195,.17);border-radius:11px;background:#0a1422}
+#view-discovery #topic-list{display:grid;gap:8px;margin-top:12px}
+#view-discovery #topic-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#view-discovery #topic-form input{min-width:0}
+
+/* Operations: four distinct control-room zones and a separate governance area. */
+#view-operations>.view-head{align-items:flex-end;padding-bottom:14px;border-bottom:1px solid var(--nx-edge)}
+#view-operations>#operations-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:15px 0}
+#view-operations>.two.section{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:14px;margin:0 0 14px}
+#view-operations>.two.section:nth-child(4){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#view-operations>.two.section>.card{min-width:0;padding:18px;border-radius:14px}
+#view-operations #pipeline{display:grid;gap:8px}
+#view-operations #operations-jobs,
+#view-operations #worker-status{display:grid;gap:8px;max-height:410px;overflow:auto}
+#view-operations .approval-governance{padding:20px;border-color:rgba(224,183,116,.22);background:linear-gradient(150deg,#111b2b,#0a111c)}
+#view-operations .approval-governance>.view-head{padding-bottom:14px;border-bottom:1px solid rgba(224,183,116,.15)}
+#view-operations #approval-delegation-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#view-operations #approval-delegation-form>*{min-width:0}
+#view-operations #approval-delegation-form button{grid-column:1/-1;justify-self:start}
+#view-operations .approval-governance>.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#view-operations .approval-governance>.section{padding-top:15px;border-top:1px solid rgba(113,151,195,.13)}
+#view-operations #trend-approval-queue,
+#view-operations #production-approval-queue,
+#view-operations #approval-event-list,
+#view-operations #approval-delegation-list{display:grid;gap:8px}
+
+/* Settings: account governance is full width; service and appearance controls form a clear second row. */
+#view-settings>.view-head{align-items:flex-end;padding-bottom:14px;border-bottom:1px solid var(--nx-edge)}
+#view-settings>.card.section:first-of-type{grid-column:1/-1;padding:20px}
+#view-settings>#ai-studio-settings{grid-column:1;align-self:start;padding:20px}
+#view-settings>.setting{grid-column:2;align-self:stretch;padding:20px;border:1px solid var(--nx-edge);border-radius:14px;background:linear-gradient(145deg,#101d2e,#09121f)}
+#view-settings>.setting .layout-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#view-settings>.setting .layout-choice{min-width:0;padding:12px;border:1px solid rgba(113,151,195,.2);border-radius:11px;background:#081321}
+#view-settings>.setting .layout-choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#view-settings>#ai-studio-settings .settings-grid{display:grid;grid-template-columns:1fr;gap:10px}
+#view-settings>#ai-studio-settings .toolbar{display:flex;flex-wrap:wrap;gap:8px}
+#view-settings>.toolbar.section{grid-column:1/-1;justify-content:flex-end;padding-top:14px;border-top:1px solid var(--nx-edge)}
+#view-settings>.muted{grid-column:1/-1}
+#view-settings .settings-grid.section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#view-settings #social-platforms{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#view-settings #connections,#view-settings #social-channels{display:grid;gap:8px}
+
+@media(max-width:1080px){
+ #view-discovery>.two{grid-template-columns:minmax(0,1fr)}
+ #view-discovery>.two>article:last-child{position:static}
+ #view-operations>.two.section{grid-template-columns:1fr}
+ #view-settings{grid-template-columns:minmax(0,1fr)}
+ #view-settings>.card.section:first-of-type,
+ #view-settings>#ai-studio-settings,
+ #view-settings>.setting,
+ #view-settings>.toolbar.section,
+ #view-settings>.muted{grid-column:1}
+}
+@media(max-width:720px){
+ #view-discovery>.market-filter{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-discovery>#trend-summary{grid-template-columns:1fr}
+ #view-discovery>#topic-form{grid-template-columns:1fr}
+ #view-operations>#operations-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-operations .approval-governance>.three,
+ #view-operations #approval-delegation-form{grid-template-columns:1fr}
+ #view-operations #approval-delegation-form button{grid-column:auto}
+ #view-settings>.card.section:first-of-type{padding:14px}
+ #view-settings .settings-grid.section,
+ #view-settings #social-platforms,
+ #view-settings>.setting .layout-options{grid-template-columns:1fr}
+}
+
+
+/* Settings grid container: keep the existing .view visibility contract intact. */
+#view-settings.active{
+ display:grid;
+ grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+ gap:14px;
+ align-content:start;
+}
+#view-settings>.view-head{grid-column:1/-1}
+#view-settings>.card.section{grid-column:1/-1}
+@media(max-width:1080px){
+ #view-settings.active{grid-template-columns:minmax(0,1fr)}
+ #view-settings>.view-head,
+ #view-settings>.card.section,
+ #view-settings>#ai-studio-settings,
+ #view-settings>.setting,
+ #view-settings>.toolbar.section,
+ #view-settings>.muted{grid-column:1}
+}
+
+
+/* Final menu hierarchy corrections: prevent accidental page-level grid changes. */
+#view-settings.active{display:grid!important}
+#view-settings>.view-head{grid-column:1/-1}
+#view-settings>.card.section{grid-column:1/-1}
+#view-settings>#ai-studio-settings{grid-column:1}
+#view-settings>.settings-grid{grid-column:2}
+#view-settings>.toolbar.section{grid-column:1/-1}
+#view-operations>.two.section:nth-child(3){grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr)}
+#view-operations>.two.section:nth-child(4){grid-template-columns:repeat(2,minmax(0,1fr))}
+#view-operations>.approval-governance{grid-column:1/-1}
+#view-publishing>#naver-blog-export{display:block;min-width:0}
+#view-analytics>.two.section{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:1080px){
+ #view-settings.active{grid-template-columns:minmax(0,1fr)}
+ #view-settings>#ai-studio-settings,
+ #view-settings>.settings-grid{grid-column:1}
+}
+@media(max-width:720px){
+ #view-analytics>.two.section{grid-template-columns:1fr}
+ #view-operations>.two.section:nth-child(4){grid-template-columns:1fr}
+}
