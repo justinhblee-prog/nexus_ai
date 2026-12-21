@@ -1,0 +1,372 @@
+/* NEXUS blog block editor (02 제작, 블로그 의뢰 상세).
+   A block editor for blog requests that writes posts in the house style of the user's
+   Tistory blog (jtrends): two templates, "비교 가이드형" (comparison guide) and
+   "AI 시착 룩북형" (AI try-on lookbook). Blocks: hero image, AI image notice, intro,
+   3-line summary box, price date, H2 section, comparison table, situational picks,
+   product review, look figure, cautions, checklist, lowest-price CTA card and the
+   affiliate disclosure. Output is inline-styled HTML that pastes into Tistory's HTML mode.
+   Drafts are kept per request in this browser; approval and publishing stay on 03 / 04.
+   shortcut: drafts live in localStorage only; move them to the blog draft API once it
+   accepts block or HTML bodies. */
+(function () {
+  "use strict";
+
+  var C = {
+    coral: "#f25555", pink: "#e02d6a", orange: "#ff7a3d", soft: "#fff4ef", softLine: "#ffd2c4",
+    cell: "#fffaf8", text: "#222", sub: "#666", grey: "#f5f3f2", greyLine: "#e7e3e0", note: "#f7f5f2"
+  };
+  var FONT = "font-size:16.5px;line-height:1.85;color:" + C.text + ";";
+  var CIRCLED = ["①", "②", "③", "④", "⑤", "⑥"];
+  var TYPES = {
+    hero: "대표 이미지", ai_notice: "AI 이미지 고지", intro: "도입", summary: "3줄 결론 요약", price_date: "가격 기준일",
+    section: "소제목 + 본문", table: "비교표", picks: "상황별 추천", product: "제품 리뷰", look: "룩 이미지",
+    caution: "주의할 점", checklist: "체크리스트", cta: "최저가 확인 버튼", disclosure: "파트너스 고지"
+  };
+  var TEMPLATES = { compare: "비교 가이드형", lookbook: "AI 시착 룩북형" };
+  var DISCLOSURE = "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+  var AI_NOTICE = "이 글의 일부 이미지는 AI로 만든 연출·시착 이미지입니다. 실제 제품의 색상·핏과 다를 수 있습니다.";
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function clean(v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim(); }
+  function lines(v) { return String(v == null ? "" : v).split(/\n+/).map(clean).filter(Boolean); }
+  function safeUrl(v) {
+    var s = clean(v);
+    return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s : "";
+  }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + "." + String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0");
+  }
+  function paras(text) {
+    return lines(text).map(function (p) { return '<p style="margin:0 0 14px;">' + esc(p) + "</p>"; }).join("");
+  }
+
+  /* ---------- blocks -> Tistory HTML (inline styles) ---------- */
+  var R = {
+    hero: function (b) {
+      var src = safeUrl(b.src);
+      return '<figure style="margin:0 0 22px;text-align:center;">' +
+        (src ? '<img src="' + esc(src) + '" alt="' + esc(b.alt || b.caption) + '" style="max-width:100%;border-radius:14px;">'
+          : '<div style="padding:60px 12px;border:1.5px dashed ' + C.softLine + ';border-radius:14px;color:' + C.sub + ';background:' + C.soft + ';">대표 이미지 자리 (AI 연출 이미지)</div>') +
+        (b.caption ? '<figcaption style="margin-top:8px;font-size:13px;color:' + C.sub + ';">' + esc(b.caption) + "</figcaption>" : "") + "</figure>";
+    },
+    ai_notice: function (b) {
+      return '<div style="margin:0 0 22px;padding:12px 16px;border:1.5px dashed #d9d3cc;border-radius:12px;background:' + C.note + ';font-size:14px;color:' + C.sub + ';">🤖 ' + esc(b.text || AI_NOTICE) + "</div>";
+    },
+    intro: function (b) { return '<div style="margin:0 0 22px;">' + paras(b.text) + "</div>"; },
+    summary: function (b) {
+      var items = lines(b.items);
+      return '<div style="margin:0 0 26px;padding:18px 20px;background:' + C.soft + ";border:1.5px solid " + C.softLine + ';border-radius:18px;">' +
+        '<p style="margin:0 0 10px;font-weight:800;color:' + C.pink + ';">💡 3줄 결론 요약</p>' +
+        '<ol style="margin:0;padding-left:20px;">' + items.map(function (i) { return '<li style="margin:4px 0;">' + esc(i) + "</li>"; }).join("") + "</ol></div>";
+    },
+    price_date: function (b) {
+      return '<p style="margin:0 0 22px;font-size:13.5px;color:' + C.sub + ';">※ 가격 기준일 ' + esc(b.text || today()) + " · 가격은 판매처 사정에 따라 바뀔 수 있습니다.</p>";
+    },
+    section: function (b) {
+      return '<h2 style="margin:34px 0 14px;padding-left:12px;border-left:4.8px solid ' + C.coral + ';font-size:21px;font-weight:800;">' + esc(b.heading) + "</h2>" + paras(b.text);
+    },
+    table: function (b) {
+      var rows = lines(b.rows).map(function (r) { return r.split("|").map(clean); });
+      var cols = String(b.columns || "").split(/[|\n]/).map(clean).filter(Boolean);
+      if (!cols.length && rows.length) cols = rows.shift();
+      var th = 'style="padding:10px 12px;background:' + C.soft + ";color:" + C.pink + ";font-weight:800;border:1px solid " + C.softLine + ';text-align:left;"';
+      return (b.heading ? '<h2 style="margin:34px 0 14px;padding-left:12px;border-left:4.8px solid ' + C.coral + ';font-size:21px;font-weight:800;">' + esc(b.heading) + "</h2>" : "") +
+        '<div style="overflow-x:auto;margin:0 0 22px;"><table style="width:100%;border-collapse:collapse;font-size:15px;">' +
+        "<thead><tr>" + cols.map(function (c) { return "<th " + th + ">" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+        rows.map(function (r) {
+          return "<tr>" + cols.map(function (_, i) {
+            return '<td style="padding:10px 12px;border:1px solid ' + C.greyLine + ";" + (i === 0 ? "background:" + C.cell + ";font-weight:700;" : "") + '">' + esc(r[i] || "") + "</td>";
+          }).join("") + "</tr>";
+        }).join("") + "</tbody></table></div>";
+    },
+    picks: function (b) {
+      var items = lines(b.items).map(function (l) { var p = l.split("|"); return { head: clean(p[0]), body: clean(p.slice(1).join("|")) }; });
+      return '<h2 style="margin:34px 0 14px;padding-left:12px;border-left:4.8px solid ' + C.coral + ';font-size:21px;font-weight:800;">' + esc(b.heading || "상황별 추천") + "</h2>" +
+        items.map(function (it, i) {
+          return '<h3 style="margin:20px 0 8px;font-size:18px;font-weight:800;">' + (CIRCLED[i] || i + 1 + ".") + " " + esc(it.head) + "</h3>" + (it.body ? '<p style="margin:0 0 14px;">' + esc(it.body) + "</p>" : "");
+        }).join("");
+    },
+    product: function (b) {
+      var points = lines(b.points);
+      var verdict = clean(b.verdict);
+      return '<div style="margin:0 0 26px;padding:18px 20px;border:1px solid ' + C.greyLine + ';border-radius:16px;">' +
+        '<h3 style="margin:0 0 8px;font-size:18px;font-weight:800;">' + esc(b.name) + "</h3>" +
+        (b.spec ? '<p style="margin:0 0 10px;font-size:14px;color:' + C.sub + ';">스펙 · ' + esc(b.spec) + "</p>" : "") +
+        (points.length ? '<p style="margin:0 0 4px;font-weight:700;">포인트</p><ul style="margin:0 0 10px;padding-left:20px;">' + points.slice(0, 3).map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>" : "") +
+        (b.cons ? '<p style="margin:0 0 10px;"><b>아쉬운 점(후기)</b> · ' + esc(b.cons) + "</p>" : "") +
+        (verdict ? '<p style="margin:0 0 10px;"><b>' + (/패스/.test(verdict) ? "👋 " : "👍 ") + esc(verdict) + "</b></p>" : "") +
+        (b.quote ? '<blockquote style="margin:0;padding:10px 14px;border-left:4px solid ' + C.softLine + ";background:" + C.cell + ';color:#444;">💬 ' + esc(b.quote) + "</blockquote>" : "") +
+        "</div>";
+    },
+    look: function (b) {
+      var src = safeUrl(b.src);
+      return (b.title ? '<h3 style="margin:24px 0 10px;font-size:18px;font-weight:800;">' + esc(b.title) + "</h3>" : "") +
+        '<figure style="margin:0 0 22px;text-align:center;">' +
+        (src ? '<img src="' + esc(src) + '" alt="' + esc(b.caption || b.title) + '" style="max-width:100%;border-radius:14px;">'
+          : '<div style="padding:80px 12px;border:1.5px dashed #d9d3cc;border-radius:14px;color:' + C.sub + ";background:" + C.note + ';">AI 시착 이미지 자리</div>') +
+        (b.caption ? '<figcaption style="margin-top:8px;font-size:13px;color:' + C.sub + ';">' + esc(b.caption) + "</figcaption>" : "") + "</figure>";
+    },
+    caution: function (b) {
+      return '<h2 style="margin:34px 0 14px;padding-left:12px;border-left:4.8px solid ' + C.coral + ';font-size:21px;font-weight:800;">' + esc(b.heading || "주의할 점") + "</h2>" +
+        '<ul style="margin:0 0 22px;padding-left:20px;">' + lines(b.items).map(function (i) { return '<li style="margin:4px 0;">' + esc(i) + "</li>"; }).join("") + "</ul>";
+    },
+    checklist: function (b) {
+      return '<h2 style="margin:34px 0 14px;padding-left:12px;border-left:4.8px solid ' + C.coral + ';font-size:21px;font-weight:800;">' + esc(b.heading || "5분 체크리스트") + "</h2>" +
+        '<ol style="margin:0 0 22px;padding-left:22px;">' + lines(b.items).map(function (i) { return '<li style="margin:4px 0;">' + esc(i) + "</li>"; }).join("") + "</ol>";
+    },
+    cta: function (b) {
+      var url = safeUrl(b.url);
+      var label = "👉 " + (clean(b.product) || "상품") + " 쿠팡 최저가 확인하기";
+      var button = 'style="display:block;padding:15px 12px;border-radius:12px;background:linear-gradient(120deg,' + C.orange + " 0%," + C.coral + " 50%," + C.pink + ' 100%);color:#fff;font-weight:800;text-align:center;text-decoration:none;"';
+      return '<div style="margin:30px 0 18px;padding:18px 20px;background:#fff;border:1px solid #f1e6e0;border-radius:16px;">' +
+        '<p style="margin:0 0 12px;font-weight:800;">🛒 오늘 최저가 확인</p>' +
+        (b.note ? '<p style="margin:0 0 12px;font-size:14px;color:' + C.sub + ';">' + esc(b.note) + "</p>" : "") +
+        (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener sponsored" ' + button + ">" + esc(label) + "</a>"
+          : '<span ' + button + ' data-missing-link="true">' + esc(label) + " (링크 입력 필요)</span>") +
+        "</div>";
+    },
+    disclosure: function (b) {
+      return '<p style="margin:18px 0 0;padding:12px 16px;background:' + C.grey + ";border:1px solid " + C.greyLine + ';border-radius:10px;font-size:13.5px;color:' + C.sub + ';">' + esc(b.text || DISCLOSURE) + "</p>";
+    }
+  };
+
+  function toHtml(blocks) {
+    return '<div class="nexus-jtrends-post" style="' + FONT + '">' + (blocks || []).map(function (b) {
+      var fn = R[b && b.type];
+      return fn ? fn(b) : "";
+    }).join("") + "</div>";
+  }
+
+  function textLength(blocks) {
+    var tmp = toHtml(blocks).replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ");
+    return tmp.replace(/\s+/g, "").length;
+  }
+
+  /* Checks before the post goes to approval. */
+  function checks(blocks) {
+    var list = blocks || [];
+    var has = function (t) { return list.some(function (b) { return b.type === t; }); };
+    var ctas = list.filter(function (b) { return b.type === "cta"; });
+    var images = list.filter(function (b) { return b.type === "hero" || b.type === "look"; });
+    return [
+      { label: "3줄 결론 요약", ok: has("summary") },
+      { label: "파트너스 고지", ok: !ctas.length || has("disclosure") },
+      { label: "구매 링크 https", ok: ctas.every(function (b) { return !!safeUrl(b.url); }) },
+      { label: "AI 이미지 고지", ok: !has("look") || has("ai_notice") },
+      { label: "이미지 대체 텍스트", ok: images.every(function (b) { return !safeUrl(b.src) || clean(b.alt || b.caption || b.title); }) },
+      { label: "가격 기준일", ok: !list.some(function (b) { return b.type === "table" || b.type === "cta"; }) || has("price_date") }
+    ];
+  }
+
+  /* ---------- seed blocks from a request / blog package ---------- */
+  function seed(template, src) {
+    var s = src || {};
+    var pkg = s.pkg || {};
+    var topic = clean(s.topic || pkg.topic || pkg.headline) || "주제";
+    var sections = Array.isArray(pkg.sections) ? pkg.sections.filter(function (x) { return x && !x.table; }) : [];
+    var products = Array.isArray(pkg.products) && pkg.products.length ? pkg.products : [
+      { name: "제품 1", spec: "스펙 확인 필요", price: "가격 확인 필요", note: "한 줄평" },
+      { name: "제품 2", spec: "스펙 확인 필요", price: "가격 확인 필요", note: "한 줄평" },
+      { name: "제품 3", spec: "스펙 확인 필요", price: "가격 확인 필요", note: "한 줄평" }
+    ];
+    var summary = (Array.isArray(pkg.key_summary) && pkg.key_summary.length ? pkg.key_summary
+      : template === "lookbook" ? [topic + " 핵심만 먼저 정리했습니다.", "AI 시착 룩 2가지로 실제 코디 느낌을 보여드립니다.", "제품별 포인트와 아쉬운 점, 추천 대상을 정리했습니다."]
+        : [topic + " 핵심만 먼저 정리했습니다.", "가격·스펙은 아래 비교표에서 한눈에 볼 수 있습니다.", "상황별로 어떤 걸 고르면 되는지 정리했습니다."]).join("\n");
+    var intro = sections[0] && sections[0].paragraphs ? sections[0].paragraphs.join("\n") : topic + "을(를) 고민하는 분들을 위해 직접 비교해 정리했습니다.";
+    var body = sections.slice(1, 3).map(function (x) { return { type: "section", heading: x.heading, text: (x.paragraphs || []).join("\n") }; });
+    var first = products[0] || {};
+    var url = "";
+    (pkg.ctas || []).some(function (c) { if (c && c.active && safeUrl(c.url)) { url = c.url; return true; } return false; });
+    if (template === "lookbook") {
+      return [
+        { type: "hero", src: "", caption: topic + " · AI 시착 연출 이미지", alt: topic + " 대표 이미지" },
+        { type: "ai_notice", text: AI_NOTICE },
+        { type: "intro", text: intro },
+        { type: "summary", items: summary },
+        { type: "price_date", text: today() },
+        { type: "look", title: "Look 1", src: "", caption: topic + " 코디 1" },
+        { type: "look", title: "Look 2", src: "", caption: topic + " 코디 2" }
+      ].concat(products.slice(0, 3).map(function (p) {
+        return { type: "product", name: p.name, spec: p.spec + (p.price && !/확인/.test(p.price) ? " · " + p.price : ""), points: "핏·소재 포인트\n코디 활용도\n가격 대비 만족도", cons: "후기에서 많이 나온 아쉬운 점", verdict: "이런 분께 추천", quote: p.note };
+      })).concat([
+        { type: "checklist", heading: "5분 체크리스트", items: "내 체형과 기장 확인\n소재 혼용률 확인\n세탁 방법 확인\n교환·반품 조건 확인\n최저가와 쿠폰 확인" },
+        { type: "cta", product: first.name || topic, url: url, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
+        { type: "disclosure", text: DISCLOSURE }
+      ]);
+    }
+    return [
+      { type: "hero", src: "", caption: topic + " · AI 연출 이미지", alt: topic + " 대표 이미지" },
+      { type: "intro", text: intro },
+      { type: "summary", items: summary },
+      { type: "price_date", text: today() }
+    ].concat(body).concat([
+      { type: "table", heading: "한눈에 비교", columns: "제품|스펙|가격|한줄평", rows: products.slice(0, 6).map(function (p) { return [p.name, p.spec, p.price, p.note].join(" | "); }).join("\n") },
+      { type: "picks", heading: "상황별 추천", items: products.slice(0, 3).map(function (p, i) { return (["가성비를 원하면", "무난한 선택을 원하면", "최고 사양을 원하면"][i] || "추천") + " → " + p.name + " | " + (p.note || ""); }).join("\n") },
+      { type: "caution", heading: "주의할 점", items: "설치 공간과 크기를 먼저 확인하세요.\n소모품·유지비까지 함께 계산하세요.\n후기에서 반복되는 불만을 확인하세요." },
+      { type: "cta", product: first.name || topic, url: url, note: "가격은 시간대마다 바뀌니 구매 직전에 다시 확인하세요." },
+      { type: "disclosure", text: DISCLOSURE }
+    ]);
+  }
+
+  function blankBlock(type) {
+    var b = { type: type };
+    if (type === "summary") b.items = "\n\n";
+    if (type === "table") { b.columns = "제품|스펙|가격|한줄평"; b.rows = ""; }
+    if (type === "disclosure") b.text = DISCLOSURE;
+    if (type === "ai_notice") b.text = AI_NOTICE;
+    if (type === "price_date") b.text = today();
+    return b;
+  }
+
+  /* ---------- editor ---------- */
+  var FIELDS = {
+    hero: [["src", "이미지 주소 (https)"], ["caption", "캡션"], ["alt", "대체 텍스트"]],
+    ai_notice: [["text", "고지 문구", 2]], intro: [["text", "도입 (줄마다 문단)", 4]], summary: [["items", "요약 3줄 (줄마다 1개)", 3]],
+    price_date: [["text", "기준일"]], section: [["heading", "소제목"], ["text", "본문 (줄마다 문단)", 5]],
+    table: [["heading", "소제목"], ["columns", "열 (| 로 구분)"], ["rows", "행 (줄마다 1행, | 로 구분)", 5]],
+    picks: [["heading", "소제목"], ["items", "추천 (줄마다: 제목 | 설명)", 4]],
+    product: [["name", "제품명"], ["spec", "스펙"], ["points", "포인트 3개 (줄마다)", 3], ["cons", "아쉬운 점(후기)"], ["verdict", "추천·패스"], ["quote", "💬 한마디"]],
+    look: [["title", "제목 (예: Look 1)"], ["src", "이미지 주소 (https)"], ["caption", "캡션"]],
+    caution: [["heading", "소제목"], ["items", "주의할 점 (줄마다)", 3]], checklist: [["heading", "소제목"], ["items", "체크 항목 (줄마다)", 5]],
+    cta: [["product", "상품명"], ["url", "구매 링크 (https)"], ["note", "안내 문구"]], disclosure: [["text", "고지 문구", 2]]
+  };
+
+  var bridge = null, host = null, current = null, state = {};
+
+  function storeKey(item) { return "nexus-blog-blocks:" + (item.blogId || item.id); }
+  function load(item) {
+    var key = storeKey(item);
+    if (state[key]) return state[key];
+    var saved = null;
+    try { saved = JSON.parse(window.localStorage.getItem(key) || "null"); } catch (_) { saved = null; }
+    if (!saved || !Array.isArray(saved.blocks)) {
+      var template = /룩북|코디|시착|패딩|니트|lookbook|outfit/i.test(item.title || "") ? "lookbook" : "compare";
+      saved = { template: template, blocks: seed(template, { topic: item.title, pkg: packageFor(item) }), saved_at: "" };
+    }
+    state[key] = saved;
+    return saved;
+  }
+  function persist(item) {
+    var key = storeKey(item), doc = state[key];
+    doc.saved_at = new Date().toISOString();
+    try { window.localStorage.setItem(key, JSON.stringify(doc)); return true; } catch (_) { return false; }
+  }
+  function packageFor(item) {
+    var s = bridge && typeof bridge.state === "function" ? bridge.state() || {} : {};
+    var found = (s.reviewBlogItems || []).filter(function (b) { return String(b.post_id || b.draft_id || b.id) === String(item.blogId); })[0];
+    if (found && found.package) return found.package;
+    try { if (window.NEXUS_NAVER_BLOG && window.NEXUS_NAVER_BLOG.build) return window.NEXUS_NAVER_BLOG.build({ topic: item.title, region: item.region }); } catch (_) {}
+    return null;
+  }
+
+  function editorHtml(item, doc) {
+    var rows = doc.blocks.map(function (b, i) {
+      var fields = (FIELDS[b.type] || []).map(function (f) {
+        var v = b[f[0]] == null ? "" : String(b[f[0]]);
+        return '<label class="bb-field"><span>' + esc(f[1]) + "</span>" + (f[2] ? '<textarea rows="' + f[2] + '" data-bb-field="' + f[0] + '" data-bb-index="' + i + '">' + esc(v) + "</textarea>"
+          : '<input type="text" value="' + esc(v) + '" data-bb-field="' + f[0] + '" data-bb-index="' + i + '">') + "</label>";
+      }).join("");
+      return '<div class="bb-block"><div class="bb-block-head"><b>' + (i + 1) + ". " + esc(TYPES[b.type] || b.type) + "</b><span>" +
+        '<button type="button" data-bb-move="-1" data-bb-index="' + i + '" aria-label="위로">↑</button><button type="button" data-bb-move="1" data-bb-index="' + i + '" aria-label="아래로">↓</button><button type="button" data-bb-remove="' + i + '" aria-label="삭제">✕</button></span></div>' + fields + "</div>";
+    }).join("");
+    var add = '<select data-bb-add aria-label="블록 추가"><option value="">+ 블록 추가</option>' + Object.keys(TYPES).map(function (t) { return '<option value="' + t + '">' + esc(TYPES[t]) + "</option>"; }).join("") + "</select>";
+    var chk = checks(doc.blocks).map(function (c) { return '<span class="st-chip is-' + (c.ok ? "ok" : "fail") + '">' + (c.ok ? "✓ " : "! ") + esc(c.label) + "</span>"; }).join("");
+    var imgs = doc.blocks.filter(function (b) { return b.type === "hero" || b.type === "look"; }).length;
+    return '<div class="st-head"><span class="st-kicker">블로그 에디터 · ' + item.no + '번 의뢰</span>' +
+      '<span class="st-tabs" role="tablist">' + Object.keys(TEMPLATES).map(function (t) { return '<button type="button" class="st-tab' + (doc.template === t ? " is-on" : "") + '" data-bb-template="' + t + '">' + TEMPLATES[t] + "</button>"; }).join("") + "</span>" +
+      '<span class="bb-count">' + textLength(doc.blocks).toLocaleString() + "자 · 이미지 " + imgs + "</span></div>" +
+      '<div class="st-chips">' + chk + "</div>" +
+      '<div class="bb-wrap"><div class="bb-edit">' + rows + '<div class="bb-add">' + add + "</div></div>" +
+      '<div class="bb-preview"><div class="bb-preview-head">미리보기 · 티스토리 HTML 모드에 붙여 넣으면 이 모양 그대로 나옵니다</div><div class="bb-preview-body" data-bb-preview>' + toHtml(doc.blocks) + "</div></div></div>" +
+      '<div class="st-actions"><span class="bb-saved" data-bb-saved>' + (doc.saved_at ? "이 브라우저에 저장됨 · " + esc(new Date(doc.saved_at).toLocaleTimeString("ko-KR")) : "아직 저장 전") + "</span>" +
+      '<button type="button" class="pb-btn" data-bb-reset>템플릿으로 다시 채우기</button>' +
+      '<button type="button" class="pb-btn" data-bb-download>HTML 내려받기</button>' +
+      '<button type="button" class="pb-btn" data-bb-copy>HTML 복사</button>' +
+      '<button type="button" class="pb-btn is-primary" data-bb-save>저장</button></div>';
+  }
+
+  function paint() {
+    if (!host || !host.isConnected || !current) return;
+    host.innerHTML = editorHtml(current, load(current));
+  }
+  function refreshPreview() {
+    if (!host) return;
+    var doc = load(current);
+    var pv = host.querySelector("[data-bb-preview]");
+    if (pv) pv.innerHTML = toHtml(doc.blocks);
+    var count = host.querySelector(".bb-count");
+    if (count) count.textContent = textLength(doc.blocks).toLocaleString() + "자 · 이미지 " + doc.blocks.filter(function (b) { return b.type === "hero" || b.type === "look"; }).length;
+    var chips = host.querySelector(".st-chips");
+    if (chips) chips.innerHTML = checks(doc.blocks).map(function (c) { return '<span class="st-chip is-' + (c.ok ? "ok" : "fail") + '">' + (c.ok ? "✓ " : "! ") + esc(c.label) + "</span>"; }).join("");
+  }
+  function say(msg, err) { if (bridge && typeof bridge.say === "function") bridge.say(msg, err); }
+
+  function mount(el, item, nextBridge) {
+    bridge = nextBridge || bridge;
+    if (host === el && current && item && current.id === item.id) return;
+    host = el; current = item;
+    if (!el || !item) return;
+    paint();
+  }
+
+  function onInput(event) {
+    var node = event.target;
+    if (!host || !host.contains(node) || !node.dataset || node.dataset.bbField == null) return;
+    var doc = load(current);
+    var b = doc.blocks[Number(node.dataset.bbIndex)];
+    if (!b) return;
+    b[node.dataset.bbField] = node.value;
+    refreshPreview();
+  }
+  function onChange(event) {
+    var node = event.target;
+    if (!host || !host.contains(node) || !node.matches || !node.matches("[data-bb-add]") || !node.value) return;
+    load(current).blocks.push(blankBlock(node.value));
+    paint();
+  }
+  function onClick(event) {
+    var node = event.target instanceof Element ? event.target : null;
+    if (!node || !host || !host.contains(node) || !current) return;
+    var doc = load(current), el;
+    if ((el = node.closest("[data-bb-template]"))) {
+      if (doc.template === el.dataset.bbTemplate) return;
+      doc.template = el.dataset.bbTemplate;
+      doc.blocks = seed(doc.template, { topic: current.title, pkg: packageFor(current) });
+      paint(); return;
+    }
+    if ((el = node.closest("[data-bb-move]"))) {
+      var i = Number(el.dataset.bbIndex), j = i + Number(el.dataset.bbMove);
+      if (j < 0 || j >= doc.blocks.length) return;
+      var t = doc.blocks[i]; doc.blocks[i] = doc.blocks[j]; doc.blocks[j] = t;
+      paint(); return;
+    }
+    if ((el = node.closest("[data-bb-remove]"))) { doc.blocks.splice(Number(el.dataset.bbRemove), 1); paint(); return; }
+    if (node.closest("[data-bb-reset]")) { doc.blocks = seed(doc.template, { topic: current.title, pkg: packageFor(current) }); paint(); return; }
+    if (node.closest("[data-bb-save]")) { var ok = persist(current); paint(); say(ok ? current.no + "번 블로그 글을 이 브라우저에 저장했습니다." : "브라우저 저장 공간이 부족해 저장하지 못했습니다.", !ok); return; }
+    if (node.closest("[data-bb-copy]")) {
+      var html = toHtml(doc.blocks);
+      var done = function () { say("HTML을 복사했습니다. 티스토리 글쓰기에서 HTML 모드로 바꾼 뒤 붙여 넣으세요."); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(html).then(done, function () { say("클립보드 복사가 막혀 있습니다. HTML 내려받기를 이용하세요.", true); });
+      return;
+    }
+    if (node.closest("[data-bb-download]")) {
+      var blob = new Blob(['<!doctype html><meta charset="utf-8"><title>' + esc(current.title) + "</title>" + toHtml(doc.blocks)], { type: "text/html" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "blog-" + current.no + ".html";
+      document.body.appendChild(a); a.click(); a.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
+  }
+
+  document.addEventListener("input", onInput);
+  document.addEventListener("change", onChange);
+  document.addEventListener("click", onClick);
+
+  window.NexusBlogBlocks = { mount: mount, toHtml: toHtml, seed: seed, checks: checks, textLength: textLength, TEMPLATES: TEMPLATES };
+})();
