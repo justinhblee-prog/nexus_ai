@@ -31,4 +31,8 @@ assert.ok(/X-Api-Key/.test(src));
 assert.ok(/function errorText\(e\)/.test(src));
 assert.ok(/say\("API 키를 만들지 못했습니다\." \+ errorText\(e\), true\)/.test(src));
 assert.ok(/say\("키를 폐기하지 못했습니다\." \+ errorText\(e\), true\)/.test(src));
+// JSON bodies must declare application/json or FastAPI rejects the request with 422.
+const posts = src.match(/bridge\.api\([^;]+?\{ method: "POST"[^;]+?\}\)/g) || [];
+assert.equal(posts.length, 2);
+for (const call of posts) assert.ok(/headers: \{ "Content-Type": "application\/json" \}/.test(call), call);
 console.log("api keys ui tests passed");

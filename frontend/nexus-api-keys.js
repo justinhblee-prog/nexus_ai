@@ -75,7 +75,7 @@
       var input = el.querySelector("[data-ak-name]");
       var name = String(input.value || "").replace(/\s+/g, " ").trim();
       if (!name) return;
-      bridge.api(base(), { method: "POST", body: JSON.stringify({ name: name }) }).then(function (res) {
+      bridge.api(base(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name }) }).then(function (res) {
         input.value = "";
         var once = el.querySelector("[data-ak-once]");
         once.hidden = false;
@@ -95,7 +95,7 @@
         once.innerHTML = "";
       } else if (t.matches("[data-ak-revoke]")) {
         t.disabled = true;
-        bridge.api(base() + "/" + encodeURIComponent(t.dataset.akRevoke) + "/revoke", { method: "POST", body: "{}" })
+        bridge.api(base() + "/" + encodeURIComponent(t.dataset.akRevoke) + "/revoke", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
           .then(function () { say("키를 폐기했습니다."); return load(el); })
           .catch(function (e) { t.disabled = false; say("키를 폐기하지 못했습니다." + errorText(e), true); });
       }
