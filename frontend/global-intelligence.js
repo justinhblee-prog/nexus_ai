@@ -1732,7 +1732,7 @@
       const slot = mapBubbleSlots[slotIndex] || [500, 250];
       return `<button type="button" class="ngi-map-bubble tone-${index % 3}" data-map-word="${esc(word.term)}" data-map-visual-word="${esc(word.term)}" data-word-market-codes="${esc(word.marketCodes.join(","))}" aria-pressed="false" style="left:${(slot[0] / 10).toFixed(1)}%;top:${(slot[1] / 5).toFixed(1)}%" title="${esc(word.term)} · ${countLabel(word.count, "개 관측")}">#${esc(word.term)}</button>`;
     }).join("")}</div>`;
-    const routeLegendMarkup = `<div class="ngi-route-legend"><span class="is-confirmed"><i aria-hidden="true"></i>${esc(tr("다국가 동시 포착 연결"))}</span><span class="is-not-causal">${esc(tr("전파 인과 아님"))}</span></div>`;
+    const routeLegendMarkup = `<div class="ngi-route-legend"><span class="is-confirmed"><i aria-hidden="true"></i>${esc(tr("다국가 동시 포착 연결"))}</span><span class="is-width">${esc(tr("굵기 = 공유 주제 수"))}</span><span class="is-arrow">${esc(tr("화살표 = 먼저 관측 → 나중 관측"))}</span><span class="is-hint">${esc(tr("선에 마우스를 올리면 공유 주제"))}</span><span class="is-not-causal">${esc(tr("전파 인과 아님"))}</span></div>`;
     const marketSeries = (() => {
       const totals = new Map();
       replayRows.forEach((row) => {
@@ -3036,7 +3036,9 @@
       activeTopic: activeTopicKey,
         activeTopic: activeTopicKey,
         arcs: commandMap.buildArcs({ points: mapPoints, crossMarket, trends, selectedRegion: selectedRegion || "", extraPoints: centers, platformByTopic: dominantPlatformByTopic(trends) }),
-        onHit: handleClue
+        onHit: handleClue,
+        nameOf: (code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code,
+        tr
       });
     }
 
@@ -3085,7 +3087,36 @@
         const term = String(button.dataset.mapWord || "");
         const wordSourceTrends = selectedRegion ? selectedMarketFreshTrends : freshTrends;
         const related = wordSourceTrends.filter((trend) => tokenizeTrendTopic(trend.topic).includes(term));
-        const marketCodes = [...new Set(related.map((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase()).filter(Boolean))];
+        const relatedCodes = related.map((trend) => String(trend.country_code || trend.region || "").trim().toUpperCase());
+        // Fall back to the markets the chip itself was built from (data-word-market-codes)
+        // when the fresh-signal filter finds no rows, so the map still shows where it came from.
+        const chipCodes = String(button.dataset.wordMarketCodes || "").split(",").map((code) => code.trim().toUpperCase());
+        const marketCodes = [...new Set((relatedCodes.length ? relatedCodes : chipCodes).filter(Boolean))];
+        // Every click must visibly respond on the map itself: matching markets are
+        // ringed, the rest dim, and a result line (or "결과 없음") appears over the map.
+        // A second click on the same word clears the highlight.
+        const mapStage = dashboard.querySelector(".ngi-map-stage");
+        const clearWordFocus = () => {
+          delete dashboard.dataset.wordFocus;
+          dashboard.querySelectorAll(".ngi-map-point.is-word-match, .ngi-map-point.is-word-dim").forEach((point) => point.classList.remove("is-word-match", "is-word-dim"));
+          dashboard.querySelectorAll("[data-word-result]").forEach((node) => node.remove());
+          dashboard.querySelectorAll("[data-map-word]").forEach((node) => { node.classList.remove("is-selected"); node.setAttribute("aria-pressed", "false"); });
+        };
+        if (dashboard.dataset.wordFocus === term) { clearWordFocus(); return; }
+        dashboard.dataset.wordFocus = term;
+        dashboard.querySelectorAll(".ngi-map-point[data-map-country]").forEach((point) => {
+          const hit = marketCodes.includes(String(point.dataset.mapCountry || "").toUpperCase());
+          point.classList.toggle("is-word-match", hit);
+          point.classList.toggle("is-word-dim", !hit && marketCodes.length > 0);
+        });
+        if (mapStage) {
+          let result = mapStage.querySelector("[data-word-result]");
+          if (!result) { result = document.createElement("div"); result.className = "ngi-word-result"; result.dataset.wordResult = ""; result.setAttribute("role", "status"); result.setAttribute("aria-live", "polite"); mapStage.appendChild(result); }
+          const names = marketCodes.map((code) => localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === code)) || code);
+          result.classList.toggle("is-empty", !marketCodes.length);
+          result.innerHTML = `<strong>#${esc(term)}</strong><span>${marketCodes.length ? `${related.length ? esc(countLabel(related.length, "개 관측")) + " · " : ""}${esc(countLabel(marketCodes.length, "개 국가"))}: ${names.slice(0, 6).map(esc).join(" · ")}${names.length > 6 ? " …" : ""}` : esc(tr("결과 없음 · 이 단어가 나온 최신 관측이 없습니다"))}</span><button type="button" class="ngi-word-result-close" aria-label="${esc(tr("닫기"))}">✕</button>`;
+          result.querySelector(".ngi-word-result-close")?.addEventListener("click", (event) => { event.stopPropagation(); clearWordFocus(); });
+        }
         dashboard.querySelectorAll("[data-map-word]").forEach((node) => { const selected = node === button; node.classList.toggle("is-selected", selected); node.setAttribute("aria-pressed", String(selected)); });
         const wordInsight = dashboard.querySelector("[data-word-insight]");
         if (wordInsight) {
@@ -4090,6 +4121,17 @@
         const unconfiguredSummary = "현재 구성된 수집 대상 시장에 포함되지 않았습니다. 국가 경계만 표시하며 수집 신호를 추정하지 않습니다.";
         const noMarketData = "이 국가의 수집 데이터가 구성되어 있지 않습니다.";
         if (summary) { summary.dataset.i18n = unconfiguredSummary; summary.textContent = tr(unconfiguredSummary); }
+        /* Nothing from the previously selected market may stay on screen: flag, state
+           badge, brief KPIs and its "Top trends" list are reset for this country. */
+        const flag = detail.querySelector(".ngi-detail-flag");
+        if (flag) flag.textContent = flagEmoji(code);
+        const stateBadge = detail.querySelector(".ngi-detail-state");
+        if (stateBadge) { stateBadge.className = "ngi-detail-state is-unconfigured"; stateBadge.dataset.i18n = "수집 대상 아님"; stateBadge.textContent = tr("수집 대상 아님"); }
+        detail.querySelectorAll("[data-market-brief], .ngi-detail-kpis, .ngi-market-platforms, .ngi-market-spread, .ngi-signal-timeline, .ngi-market-insight").forEach((node) => node.remove());
+        const noTrendsHere = "이 나라는 수집된 트렌드가 없어요.";
+        detail.querySelectorAll("[data-country-spread-list]").forEach((node) => {
+          node.outerHTML = `<section class="ngi-market-trends-sns is-empty" data-country-spread-list><p class="ngi-market-empty" data-i18n="${esc(noTrendsHere)}">${esc(tr(noTrendsHere))}</p></section>`;
+        });
         if (metrics) metrics.innerHTML = `<div><small data-i18n="최신 신호">${esc(tr("최신 신호"))}</small><strong>—</strong></div><div><small data-i18n="이력 관측">${esc(tr("이력 관측"))}</small><strong>—</strong></div><div><small data-i18n="수집 소스">${esc(tr("수집 소스"))}</small><strong>—</strong></div>`;
         if (trends) trends.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;
         if (analysis) analysis.innerHTML = `<p data-i18n="${esc(noMarketData)}">${esc(tr(noMarketData))}</p>`;

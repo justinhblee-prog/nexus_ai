@@ -410,6 +410,35 @@
         for (let i = 0; i < ordered.length - 1; i += 1) addPair(ordered[i], ordered[i + 1], { topic, weight: regions.size });
       });
     }
+    /* Meaningful lines (2026-12-21): each pair carries every shared topic name,
+       its topic count (line thickness) and, when the observation times allow it,
+       a direction from the market that saw the shared topics first to the one that
+       saw them later (arrowhead). Without times the line stays undirected. */
+    const firstSeen = new Map();
+    trends.forEach((trend) => {
+      const code = String(trend.country_code || trend.region || "").toUpperCase();
+      const topic = normalizeTopic(trend.topic);
+      const at = Date.parse(trend.first_seen_at || trend.observed_at || trend.published_at || "");
+      if (!code || !topic || !Number.isFinite(at)) return;
+      const key = code + "|" + topic;
+      if (!firstSeen.has(key) || at < firstSeen.get(key)) firstSeen.set(key, at);
+    });
+    const LEAD_MIN_MS = 30 * 60 * 1000;
+    shared.forEach((pair) => {
+      pair.topicCount = Math.max(1, pair.topics.size);
+      let firstA = Infinity, firstB = Infinity;
+      pair.topics.forEach((topic) => {
+        const key = normalizeTopic(topic);
+        const a = firstSeen.get(pair.from + "|" + key), b = firstSeen.get(pair.to + "|" + key);
+        if (Number.isFinite(a) && a < firstA) firstA = a;
+        if (Number.isFinite(b) && b < firstB) firstB = b;
+      });
+      pair.directed = false; pair.leadMs = 0;
+      if (Number.isFinite(firstA) && Number.isFinite(firstB) && Math.abs(firstA - firstB) >= LEAD_MIN_MS) {
+        if (firstB < firstA) { const swap = pair.from; pair.from = pair.to; pair.to = swap; }
+        pair.directed = true; pair.leadMs = Math.abs(firstA - firstB);
+      }
+    });
     // Only observed multi-market co-occurrence produces ambient arcs. A strongest
     // hub is NOT linked to every other market: that link had no observed evidence.
     const ambient = [...shared.values()];
@@ -421,10 +450,14 @@
         if (pair.from === selectedRegion || pair.to === selectedRegion) {
           const other = pair.from === selectedRegion ? pair.to : pair.from;
           const weight = Number(pair.weight) || 1;
-          if (!targets.has(other) || weight > targets.get(other).weight) targets.set(other, { weight, topic: [...pair.topics][0] || "" });
+          if (!targets.has(other) || weight > targets.get(other).weight) targets.set(other, { weight, topic: [...pair.topics][0] || "", pair });
         }
       });
-      targets.forEach((meta, code) => focus.push({ id: "focus:" + selectedRegion + ":" + code, from: selectedRegion, to: code, kind: "focus", weight: meta.weight, topic: meta.topic }));
+      targets.forEach((meta, code) => {
+        const pair = meta.pair;
+        const from = pair.directed ? pair.from : selectedRegion, to = pair.directed ? pair.to : code;
+        focus.push({ id: "focus:" + selectedRegion + ":" + code, from, to, kind: "focus", weight: meta.weight, topic: meta.topic, topics: pair.topics, topicCount: pair.topicCount, directed: pair.directed, leadMs: pair.leadMs });
+      });
     }
     return { ambient, focus };
   }
@@ -1058,11 +1091,53 @@
           : hit.from === state.hit.from && hit.to === state.hit.to);
         if (same) {
           markClickSuppressed();
+          if (hit.kind === "arc") showArcTip(hit, event.clientX, event.clientY);
           options.onHit?.(hit);
         }
       }
     };
+    /* Line tooltip: hovering (or tapping) a line shows which topics the two markets
+       share, how many, and which market saw them first. */
+    const tr = typeof options.tr === "function" ? options.tr : (value) => value;
+    const nameOf = (code) => (typeof options.nameOf === "function" ? options.nameOf(code) : "") || code;
+    let arcTip = null;
+    const hideArcTip = () => { if (arcTip) arcTip.hidden = true; };
+    const showArcTip = (hit, clientX, clientY) => {
+      if (!zoomStage || !hit || hit.kind !== "arc") { hideArcTip(); return; }
+      if (!arcTip) {
+        arcTip = document.createElement("div");
+        arcTip.className = "ngi-arc-tip";
+        arcTip.setAttribute("role", "tooltip");
+        zoomStage.appendChild(arcTip);
+      }
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+      const topics = (hit.topics || []).filter(Boolean);
+      const hours = hit.leadMs ? Math.max(1, Math.round(hit.leadMs / 3600000)) : 0;
+      const glyph = hit.directed ? "→" : "↔";
+      const lead = hit.directed
+        ? `${esc(nameOf(hit.from))}${esc(tr("에서 먼저 관측"))} (${hours}${esc(tr("시간 앞섬"))})`
+        : esc(tr("관측 시각 차이 없음 · 방향 없음"));
+      arcTip.innerHTML = `<strong>${esc(nameOf(hit.from))} ${glyph} ${esc(nameOf(hit.to))}</strong>`
+        + `<span>${esc(tr("공유 주제"))} ${topics.length}${esc(tr("개"))}</span>`
+        + `<ul>${topics.slice(0, 5).map((topic) => `<li>${esc(topic)}</li>`).join("")}${topics.length > 5 ? `<li>+${topics.length - 5}</li>` : ""}</ul>`
+        + `<small>${lead}</small>`;
+      arcTip.hidden = false;
+      const box = zoomStage.getBoundingClientRect();
+      const left = Math.min(Math.max(8, clientX - box.left + 14), Math.max(8, box.width - 280));
+      const top = Math.min(Math.max(8, clientY - box.top + 14), Math.max(8, box.height - 160));
+      arcTip.style.left = left + "px";
+      arcTip.style.top = top + "px";
+    };
     if (zoomStage) {
+      zoomStage.addEventListener("pointermove", (event) => {
+        if (dragState || event.pointerType === "touch") return;
+        const rect = canvas.getBoundingClientRect();
+        const x = event.clientX - rect.left, y = event.clientY - rect.top;
+        const hit = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height ? arcHitAt(x, y) : null;
+        showArcTip(hit, event.clientX, event.clientY);
+        zoomStage.classList.toggle("is-arc-hover", Boolean(hit));
+      });
+      zoomStage.addEventListener("pointerleave", () => { hideArcTip(); zoomStage.classList.remove("is-arc-hover"); });
       zoomStage.addEventListener("wheel", onStageWheel, { passive: false });
       zoomStage.addEventListener("pointerdown", onStagePointerDownPan);
       zoomStage.addEventListener("click", (event) => {
@@ -1138,22 +1213,39 @@
       const path = new Path2D();
       path.moveTo(x1, y1);
       path.quadraticCurveTo(cx, cy, x2, y2);
+      // More shared topics → thicker line (1 topic ×1 … 4+ topics ×2.35).
+      const thick = 1 + Math.min(3, Math.max(0, (Number(arc.topicCount) || 1) - 1)) * 0.45;
       ctx.save();
       ctx.lineCap = "round";
       if (dimmed) ctx.globalAlpha = 0.12;
       // Layered halo → mid glow → bright core gives the reference's neon arc light.
       ctx.strokeStyle = focus ? hexToRgba(palette.arcFocus, 0.3) : (arc.kind === "network" ? hexToRgba(palette.arcNetwork, 0.2) : hexToRgba(palette.arcA, palette.isLight ? 0.22 : 0.28));
-      ctx.lineWidth = focus ? Math.max(7, unit * 8.5) : Math.max(4, unit * 5.2);
+      ctx.lineWidth = (focus ? Math.max(7, unit * 8.5) : Math.max(4, unit * 5.2)) * thick;
       ctx.stroke(path);
       ctx.strokeStyle = focus ? hexToRgba(palette.arcFocus, 0.55) : (arc.kind === "network" ? hexToRgba(palette.arcNetwork, 0.42) : hexToRgba(palette.arcA, 0.5));
-      ctx.lineWidth = focus ? Math.max(3.4, unit * 4.2) : Math.max(2.2, unit * 2.6);
+      ctx.lineWidth = (focus ? Math.max(3.4, unit * 4.2) : Math.max(2.2, unit * 2.6)) * thick;
       ctx.stroke(path);
       ctx.strokeStyle = gradient;
-      ctx.lineWidth = focus ? Math.max(2, unit * 2.6) : arc.kind === "network" ? Math.max(1.3, unit * 1.4) : Math.max(1.6, unit * 1.8);
+      ctx.lineWidth = (focus ? Math.max(2, unit * 2.6) : arc.kind === "network" ? Math.max(1.3, unit * 1.4) : Math.max(1.6, unit * 1.8)) * thick;
       ctx.shadowColor = focus ? hexToRgba(palette.arcFocus, 1) : hexToRgba(palette.arcA, 0.9);
       ctx.shadowBlur = focus ? 22 : 13;
       ctx.globalAlpha = 1;
       ctx.stroke(path);
+      // Direction: arrowhead at the market that saw the shared topics later.
+      if (arc.directed) {
+        const tip = pointOnQuadratic(curve, 0.97), back = pointOnQuadratic(curve, 0.9);
+        const tx = sx(tip.x), ty = sy(tip.y), bx = sx(back.x), by = sy(back.y);
+        const angle = Math.atan2(ty - by, tx - bx);
+        const size = Math.max(7, unit * 9) * Math.min(1.4, thick);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = focus ? hexToRgba(palette.arcFocus2, 1) : hexToRgba(palette.arcA, 0.95);
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(tx - size * Math.cos(angle - 0.45), ty - size * Math.sin(angle - 0.45));
+        ctx.lineTo(tx - size * Math.cos(angle + 0.45), ty - size * Math.sin(angle + 0.45));
+        ctx.closePath();
+        ctx.fill();
+      }
       ctx.restore();
       if (dimmed) return;
 
@@ -1286,6 +1378,8 @@
                 kind: "arc", distance,
                 from: String(arc.from || "").toUpperCase(), to: String(arc.to || "").toUpperCase(),
                 topic: (arc.topics && typeof arc.topics.values === "function" ? [...arc.topics.values()][0] : arc.topic) || "",
+                topics: arc.topics && typeof arc.topics.values === "function" ? [...arc.topics.values()] : (arc.topic ? [arc.topic] : []),
+                directed: Boolean(arc.directed), leadMs: Number(arc.leadMs) || 0,
                 arcKind: arc.kind || "shared",
                 platform: arc.platform?.label || ""
               };
