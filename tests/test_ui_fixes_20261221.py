@@ -66,10 +66,11 @@ def test_pipeline_stage_labels_are_localized():
 def test_menu_tabs_and_theme_picker_fixes():
     css = (ROOT / "frontend" / "nexus-design-pro.css").read_text(encoding="utf-8")
     gi = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
-    shell = (ROOT / "frontend" / "nexus-shell.js").read_text(encoding="utf-8")
-    # hidden menu: whole column goes, labelled toggle stays on screen
-    assert '.sidebar > :not(.sidebar-toggle){display:none!important}' in css
-    assert "btn.title = text" in shell
+    # sidebar structure and collapse behaviour stay as they were (colour fixes only)
+    assert '.sidebar > :not(.sidebar-toggle){display:none!important}' not in css
+    # collapsed rail: text hidden, every item (sub-menus too) keeps its icon
+    assert '[data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav .nav-label' in css
+    assert '[data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar .nav-sub .nav-sub-item{' in css
     # menu hover uses the theme panel, not the old navy #0e1c2e
     assert ".nav button:not(.is-group-active):not(.active):hover" in css
     # theme picker shows a mini screen per theme

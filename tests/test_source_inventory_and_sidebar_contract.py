@@ -120,33 +120,31 @@ class SidebarCollapseTests(unittest.TestCase):
         for marker in (
             'data-sidebar-toggle',
             'class="sidebar-toggle"',
-            'class="sidebar-toggle-icon" aria-hidden="true">«</span><span class="sidebar-toggle-text">메뉴 숨기기</span>',
+            'class="sidebar-toggle-icon" aria-hidden="true">«</span>',
             "const sidebarCollapsedKey='nexus-sidebar-collapsed';",
             "localStorage.getItem(sidebarCollapsedKey)==='1'",
             "localStorage.setItem(sidebarCollapsedKey,sidebarCollapsed?'1':'0')",
             "document.documentElement.dataset.sidebar=collapsed?'collapsed':'expanded'",
             "const sidebarToggle=node.closest('[data-sidebar-toggle]');",
             "setSidebarCollapsed(!sidebarCollapsed)",
+            "grid-template-columns:68px minmax(0,1fr)!important",
+            "align-self:center!important",
             "sidebarToggleCopy=collapsed=>",
-            "메뉴 숨기기",
-            "메뉴 펼치기",
+            "사이드바 접기",
+            "사이드바 펼치기",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, html)
         # title tooltips stay on every core menu for the icon rail
         self.assertIn('title="\'+g[2]+\'"', html)
         dictionaries = I18N.read_text(encoding="utf-8")
-        self.assertIn("메뉴 숨기기", dictionaries)
-        self.assertIn("메뉴 펼치기", dictionaries)
-        # hidden state: the whole menu column goes away, the toggle floats on screen
-        css = (ROOT / "frontend" / "nexus-design-pro.css").read_text(encoding="utf-8")
-        self.assertIn('[data-sidebar="collapsed"]:not([data-layout="creator"]) .sidebar > :not(.sidebar-toggle){display:none!important}', css)
-        self.assertIn('[data-sidebar="collapsed"]:not([data-layout="creator"]) .app{grid-template-columns:minmax(0,1fr)!important}', css)
+        self.assertIn("사이드바 접기", dictionaries)
+        self.assertIn("사이드바 펼치기", dictionaries)
 
     def test_sidebar_smoke_is_wired_into_ci(self):
         self.assertTrue(SIDEBAR_SMOKE.is_file())
         smoke = SIDEBAR_SMOKE.read_text(encoding="utf-8")
-        for marker in ("hide-whole-menu", "show-menu-button-visible", "labelled-toggle",
+        for marker in ("collapse-to-68px-rail", "icons-visible-labels-hidden", "hover-tooltips-kept",
                        "localstorage-persist-collapsed", "reload-collapsed", "main-and-map-resize",
                        "canvas-svg-match", "creator-layout-hides-toggle", "mobile-no-overflow"):
             with self.subTest(marker=marker):
