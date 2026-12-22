@@ -136,6 +136,10 @@ class BlogEditorDocReq(BaseModel):
 # External watcher / assistant routes that accept either a Supabase bearer token
 # or a workspace-scoped X-Api-Key (nxk_...) created under Settings.
 COUPANG_API_KEY_PATHS = {"/api/coupang-targets", "/api/coupang-links"}
+# The home-PC Naver/Tistory watcher also sends its workspace-scoped X-Api-Key to
+# the blog manifest and publish report paths (bearer tokens still work there).
+NAVER_WATCHER_API_KEY_PATHS = {"/api/naver-blog/manifest", "/api/publish/report"}
+WATCHER_API_KEY_PATHS = COUPANG_API_KEY_PATHS | NAVER_WATCHER_API_KEY_PATHS
 _COUPANG_API_KEY_PATTERN = re.compile(r"^nxk_[A-Za-z0-9_-]{40,}$")
 _COUPANG_STATUSES = ("pending", "done", "failed")
 _COUPANG_DRAFT_KEY = re.compile(r"[A-Za-z0-9._:-]{1,200}")
@@ -398,12 +402,13 @@ async def enforce_local_origin_and_session(request, call_next):
             return await call_next(request)
         # The home-PC Naver/Tistory watcher uses these two stable paths with a
         # verified Supabase bearer token (the same JWT the workspace uses).
-        hosted_watcher_api = path in {"/api/naver-blog/manifest", "/api/publish/report"}
+        hosted_watcher_api = path in NAVER_WATCHER_API_KEY_PATHS
         hosted_watcher_api = hosted_watcher_api or path in COUPANG_API_KEY_PATHS
-        # External watcher / assistant calls to the Coupang link endpoints accept an
-        # X-Api-Key (nxk_...) instead of a Supabase bearer token. The key is resolved
-        # to one workspace inside a SECURITY DEFINER RPC; no user session is created.
-        if path in COUPANG_API_KEY_PATHS and request.headers.get("x-api-key") is not None:
+        # External watcher / assistant calls to the Coupang link and Naver/Tistory
+        # publish watcher endpoints accept an X-Api-Key (nxk_...) instead of a
+        # Supabase bearer token. The key is resolved to one workspace inside a
+        # SECURITY DEFINER RPC; no user session is created.
+        if path in WATCHER_API_KEY_PATHS and request.headers.get("x-api-key") is not None:
             supplied_api_key = (request.headers.get("x-api-key") or "").strip()
             if not _COUPANG_API_KEY_PATTERN.fullmatch(supplied_api_key):
                 return JSONResponse(status_code=401, content={"detail": "Valid X-Api-Key required"})
@@ -442,8 +447,9 @@ async def enforce_local_origin_and_session(request, call_next):
         "/api/hosted/auth-config",
     }
     # Local (single-user) mode: an external watcher may send X-Api-Key matching
-    # NEXUS_WATCHER_API_KEY on the Coupang link endpoints instead of a session cookie.
-    if path in COUPANG_API_KEY_PATHS and request.headers.get("x-api-key") is not None:
+    # NEXUS_WATCHER_API_KEY on the Coupang link and Naver publish watcher endpoints
+    # instead of a session cookie.
+    if path in WATCHER_API_KEY_PATHS and request.headers.get("x-api-key") is not None:
         supplied_api_key = (request.headers.get("x-api-key") or "").strip()
         expected_api_key = os.getenv("NEXUS_WATCHER_API_KEY", "").strip()
         if not expected_api_key or not supplied_api_key or not hmac.compare_digest(supplied_api_key, expected_api_key):
@@ -1750,6 +1756,89 @@ def hosted_workspace_job_events(
         _hosted_rest_error(exc)
 
 
+RENDER_QUEUE_STALL_MINUTES = 15
+RENDER_EVENT_TYPES = (
+    "render.started", "render.phase", "render.qa_passed", "render.qa_failed",
+    "render.completed", "render.failed",
+)
+
+
+def _age_minutes(value, now: datetime):
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return max(0, int((now - parsed.astimezone(timezone.utc)).total_seconds() // 60))
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/render-queue")
+def hosted_workspace_render_queue(workspace_id: str, request: Request):
+    """Report whether queued Shorts jobs are being consumed by a render worker."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        workspace_filter = {"workspace_id": f"eq.{workspace_id}"}
+        queued_count = client.count("shorts_jobs", {**workspace_filter, "stage": "eq.queued"})
+        oldest_rows = client.select("shorts_jobs", {
+            "select": "job_id,topic,title,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "stage": "eq.queued",
+            "order": "created_at.asc,job_id.asc",
+            "limit": "1",
+        }) or []
+        event_rows = client.select("shorts_job_events", {
+            "select": "event_type,created_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "event_type": "in.(" + ",".join(RENDER_EVENT_TYPES) + ")",
+            "order": "created_at.desc,event_id.desc",
+            "limit": "1",
+        }) or []
+        oldest = oldest_rows[0] if oldest_rows and isinstance(oldest_rows[0], dict) else {}
+        last_event = event_rows[0] if event_rows and isinstance(event_rows[0], dict) else {}
+        now = datetime.now(timezone.utc)
+        waiting_minutes = _age_minutes(oldest.get("created_at"), now) if queued_count else None
+        last_event_minutes = _age_minutes(last_event.get("created_at"), now)
+        worker_seen_recently = (
+            last_event_minutes is not None and last_event_minutes <= RENDER_QUEUE_STALL_MINUTES
+        )
+        stalled = bool(
+            queued_count > 0
+            and waiting_minutes is not None
+            and waiting_minutes >= RENDER_QUEUE_STALL_MINUTES
+            and not worker_seen_recently
+        )
+        state = "empty" if queued_count == 0 else ("stalled" if stalled else "queued")
+        return {
+            "workspace_id": workspace_id,
+            "queued_count": queued_count,
+            "state": state,
+            "stalled": stalled,
+            "stall_threshold_minutes": RENDER_QUEUE_STALL_MINUTES,
+            "oldest_queued_job_id": oldest.get("job_id"),
+            "oldest_queued_title": str(oldest.get("title") or oldest.get("topic") or "")[:200],
+            "oldest_queued_at": oldest.get("created_at") if queued_count else None,
+            "oldest_waiting_minutes": waiting_minutes,
+            "last_render_event_type": last_event.get("event_type"),
+            "last_render_event_at": last_event.get("created_at"),
+            "last_render_event_minutes": last_event_minutes,
+            "worker_seen_recently": worker_seen_recently,
+            "render_worker_enabled": _hosted_worker_enabled("NEXUS_HOSTED_WORKER_ENABLED"),
+            "action_hint": (
+                "렌더 워커가 제작 대기 작업을 처리하지 않고 있습니다. "
+                "GitHub Actions 렌더 워커(NEXUS_RENDER_WORKER_ENABLED)를 활성화하거나 "
+                "집 PC에서 python hosted_worker.py --drain --max-jobs 2 를 실행하세요."
+            ) if stalled else "",
+        }
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/topic-queue")
 def hosted_topic_queue_list(workspace_id: str, request: Request):
     _validate_workspace_id(workspace_id)
@@ -2507,7 +2596,9 @@ def _hosted_refresh_display_summary(result: dict) -> None:
         if count:
             observed_markets += 1
         sources = market.get("sources") if isinstance(market.get("sources"), list) else []
-        observed_sources.update(str(source).strip() for source in sources if str(source).strip())
+        # Count a named provider once regardless of letter case, matching the
+        # casefolded source identity used by observed_source_count.
+        observed_sources.update(str(source).strip().casefold() for source in sources if str(source).strip())
     configured = max(0, int(summary.get("configured_market_count") or len(markets)))
     summary.update({
         "display_signal_count": signal_count,
@@ -7742,6 +7833,85 @@ def _resolve_hosted_watcher_workspace(request: Request, workspace_id: str = ""):
     )
 
 
+def _watcher_publish_rpc_error(exc: SupabaseRestError):
+    """Translate SQLSTATE/PostgREST codes for the X-Api-Key publish watcher RPCs."""
+    code = exc.provider_code
+    if code == "28000":
+        raise HTTPException(status_code=401, detail="Valid X-Api-Key required") from exc
+    if code == "22023":
+        raise HTTPException(status_code=422, detail="Publish watcher request is invalid") from exc
+    if code == "42501":
+        raise HTTPException(status_code=403, detail="Workspace access denied") from exc
+    if code in ("PGRST202", "PGRST205", "42P01", "42883") or (code is None and exc.status_code == 404):
+        raise HTTPException(status_code=503, detail="발행 대기열 API 키 마이그레이션이 아직 적용되지 않았습니다.") from exc
+    _hosted_rest_error(exc)
+
+
+def _validated_watcher_api_key(request: Request) -> str:
+    key = str(getattr(request.state, "watcher_api_key", None) or "")
+    if not _COUPANG_API_KEY_PATTERN.fullmatch(key):
+        raise HTTPException(status_code=401, detail="Valid X-Api-Key required")
+    return key
+
+
+def _hosted_naver_blog_manifest_by_api_key(watcher_key: str, channel: str, limit: int) -> dict:
+    try:
+        result = SupabaseAnonRpcClient().rpc("naver_blog_manifest_by_api_key", {
+            "p_key": watcher_key, "p_channel": channel, "p_limit": limit,
+        })
+    except SupabaseRestError as exc:
+        _watcher_publish_rpc_error(exc)
+    payload = result if isinstance(result, dict) else {}
+    rows = [row for row in (payload.get("items") or []) if isinstance(row, dict)]
+    items = [_manifest_item_from_row(row) for row in rows]
+    response = _manifest_response(channel, items, workspace_id=payload.get("workspace_id"))
+    response["auth"] = "api_key"
+    response["storage"] = "server"
+    return response
+
+
+def _hosted_publish_report_create_by_api_key(
+    watcher_key: str, post_id: str, channel: str, status: str, title: str,
+    editor_url: str, saved_at: str, error: str,
+) -> dict:
+    try:
+        result = SupabaseAnonRpcClient().rpc("publish_report_create_by_api_key", {
+            "p_key": watcher_key,
+            "p_post_id": post_id,
+            "p_channel": channel,
+            "p_status": status,
+            "p_title": " ".join(str(title or "").split())[:300],
+            "p_editor_url": editor_url,
+            "p_saved_at": saved_at,
+            "p_error": str(error or "").strip()[:1000],
+        })
+    except SupabaseRestError as exc:
+        _watcher_publish_rpc_error(exc)
+    payload = result if isinstance(result, dict) else {}
+    item = payload.get("item") if isinstance(payload.get("item"), dict) else {}
+    return {
+        "auth": "api_key",
+        "item": _normalize_report_row(item),
+        "storage": "server",
+        "workspace_id": payload.get("workspace_id"),
+    }
+
+
+def _hosted_publish_reports_by_api_key(watcher_key: str, channel: str, limit: int) -> dict:
+    try:
+        result = SupabaseAnonRpcClient().rpc("publish_reports_by_api_key", {
+            "p_key": watcher_key, "p_channel": channel, "p_limit": limit,
+        })
+    except SupabaseRestError as exc:
+        _watcher_publish_rpc_error(exc)
+    payload = result if isinstance(result, dict) else {}
+    rows = [row for row in (payload.get("items") or []) if isinstance(row, dict)]
+    response = _publish_report_list_response(rows, limit)
+    response["auth"] = "api_key"
+    response["workspace_id"] = payload.get("workspace_id")
+    return response
+
+
 def _hosted_naver_blog_manifest(client, workspace_id: str, channel: str, limit: int) -> dict:
     rows = client.select("naver_blog_drafts", {
         "select": "post_id,channel,title,body_lines,markdown,html,images,tags,status,created_at,updated_at",
@@ -8048,6 +8218,8 @@ def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, reque
     editor_url = _safe_editor_url(req.editor_url)
     saved_at = _report_saved_at(req.saved_at)
     post_id = req.post_id.strip()
+    if not post_id:
+        raise HTTPException(status_code=422, detail="post_id is required")
     title = " ".join(req.title.split())[:300]
     error = str(req.error or "").strip()[:1000]
     user_id = request.state.hosted_user["user_id"]
@@ -8218,6 +8390,10 @@ def naver_blog_manifest(request: Request, workspace_id: str = "", channel: str =
         raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
     normalized_channel = _publish_channel(channel)
     if is_hosted_auth_enabled():
+        if getattr(request.state, "watcher_api_key", None):
+            return _hosted_naver_blog_manifest_by_api_key(
+                _validated_watcher_api_key(request), normalized_channel, limit
+            )
         try:
             resolved_workspace, client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
             return _hosted_naver_blog_manifest(client, resolved_workspace, normalized_channel, limit)
@@ -8244,6 +8420,11 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
     if not post_id:
         raise HTTPException(status_code=422, detail="post_id is required")
     if is_hosted_auth_enabled():
+        if getattr(request.state, "watcher_api_key", None):
+            return _hosted_publish_report_create_by_api_key(
+                _validated_watcher_api_key(request), post_id, channel, status,
+                req.title, editor_url, saved_at, req.error,
+            )
         try:
             resolved_workspace, client, role = _resolve_hosted_watcher_workspace(request, workspace_id)
             user_id = request.state.hosted_user["user_id"]
@@ -8292,6 +8473,10 @@ def publish_report_list(request: Request, workspace_id: str = "", channel: str =
         raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
     normalized_channel = _publish_channel(channel) if str(channel or "").strip() else ""
     if is_hosted_auth_enabled():
+        if getattr(request.state, "watcher_api_key", None):
+            return _hosted_publish_reports_by_api_key(
+                _validated_watcher_api_key(request), normalized_channel, limit
+            )
         try:
             resolved_workspace, client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
             query = {
@@ -8914,7 +9099,7 @@ def hosted_workspace_api_key_create(workspace_id: str, req: WorkspaceApiKeyReq, 
             "name": name,
             "key_prefix": key_prefix,
             "key_hash": key_hash,
-            "scopes": ["coupang"],
+            "scopes": ["coupang", "publish"],
             "created_by": user_id,
         }, prefer="return=minimal")
         rows = client.select("workspace_api_keys", {

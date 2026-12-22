@@ -1,0 +1,118 @@
+name: NEXUS shorts render worker
+
+# Drains queued hosted Shorts jobs through hosted_worker.py --drain.
+#
+# Why: the Vercel deployment cannot run the long-lived FFmpeg render worker, so
+# hosted jobs stayed in stage=queued until a worker ran somewhere else.
+#
+# Gates:
+#   * Scheduled drain (every 10 minutes) runs only when the repository Actions
+#     variable NEXUS_RENDER_WORKER_ENABLED=true and NEXUS_RENDER_WORKSPACE_ID is
+#     set. Both are opt-in; until then the workflow only reports a notice.
+#   * workflow_dispatch with confirm_live_write=true performs a single bounded
+#     drain (max 1-10 jobs) for the given workspace_id input or the configured
+#     NEXUS_RENDER_WORKSPACE_ID variable.
+#   * Only one workspace is claimed per run (claim_next_shorts_job_for_workspace),
+#     so another tenant's queued job is never rendered by this workflow.
+#   * Paid AI is disabled (NEXUS_ALLOW_PAID_AI=false); the worker stops at human
+#     review and never uploads to YouTube.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      confirm_live_write:
+        description: "Confirm this run may claim and render queued Shorts jobs in the configured Supabase project"
+        required: false
+        type: boolean
+        default: false
+      workspace_id:
+        description: "Workspace id to drain (wsp_...). Empty uses the NEXUS_RENDER_WORKSPACE_ID Actions variable"
+        required: false
+        type: string
+        default: ""
+      max_jobs:
+        description: "Maximum queued jobs to render in this run (1-4)"
+        required: false
+        type: string
+        default: "2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-shorts-render-worker
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXUS_RENDER_WORKER_ENABLED: ${{ vars.NEXUS_RENDER_WORKER_ENABLED }}
+      CONFIRM_LIVE_WRITE: ${{ inputs.confirm_live_write }}
+      NEXUS_HOSTED_WORKER_WORKSPACE_ID: ${{ inputs.workspace_id || vars.NEXUS_RENDER_WORKSPACE_ID }}
+      NEXUS_SUPABASE_URL: ${{ secrets.NEXUS_SUPABASE_URL }}
+      NEXUS_SUPABASE_SECRET_KEY: ${{ secrets.NEXUS_SUPABASE_SECRET_KEY }}
+      NEXUS_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEXUS_SUPABASE_SERVICE_ROLE_KEY }}
+      NEXUS_ALLOW_PAID_AI: "false"
+      NEXUS_VIDEO_ENCODER: "auto"
+      NEXUS_LOG_LEVEL: "INFO"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install ffmpeg and Korean fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-nanum fonts-noto-cjk libsm6 libxext6
+
+      - name: Install render dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Validate worker runtime imports
+        run: python -c "import hosted_worker, video_maker; print('render_worker_import=ok')"
+
+      - name: Check opt-in, confirmation, workspace and credentials
+        id: config
+        shell: bash
+        run: |
+          set -euo pipefail
+          configured=false
+          if [[ -z "${NEXUS_SUPABASE_URL}" || ( -z "${NEXUS_SUPABASE_SECRET_KEY}" && -z "${NEXUS_SUPABASE_SERVICE_ROLE_KEY}" ) ]]; then
+            echo "::notice::Shorts render skipped. Configure NEXUS_SUPABASE_URL and NEXUS_SUPABASE_SECRET_KEY as repository Actions secrets."
+          elif [[ -z "${NEXUS_HOSTED_WORKER_WORKSPACE_ID}" ]]; then
+            echo "::notice::Shorts render skipped. Pass the workspace_id input or set the repository Actions variable NEXUS_RENDER_WORKSPACE_ID."
+          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" && "${CONFIRM_LIVE_WRITE,,}" == "true" ]]; then
+            configured=true
+          elif [[ "${GITHUB_EVENT_NAME}" != "schedule" ]]; then
+            echo "::notice::Shorts render skipped. Scheduled runs need NEXUS_RENDER_WORKER_ENABLED=true; manual runs need confirm_live_write=true."
+          elif [[ "${NEXUS_RENDER_WORKER_ENABLED,,}" != "true" ]]; then
+            echo "::notice::Shorts render skipped. Set the repository Actions variable NEXUS_RENDER_WORKER_ENABLED=true to opt in to the scheduled drain."
+          else
+            configured=true
+          fi
+          echo "configured=${configured}" >> "${GITHUB_OUTPUT}"
+
+      - name: Render queued Shorts jobs (bounded, workspace-scoped drain)
+        if: steps.config.outputs.configured == 'true'
+        env:
+          NEXUS_HOSTED_WORKER_ENABLED: "true"
+          NEXUS_RENDER_MAX_JOBS: ${{ inputs.max_jobs || '2' }}
+        run: |
+          MAX_JOBS="${NEXUS_RENDER_MAX_JOBS:-2}"
+          if ! [[ "${MAX_JOBS}" =~ ^[0-9]+$ ]]; then MAX_JOBS=2; fi
+          python hosted_worker.py --drain --max-jobs "${MAX_JOBS}"
+
+      - name: Explain skipped render
+        if: steps.config.outputs.configured != 'true'
+        run: echo "No Supabase writes were made; the Shorts render drain was skipped by the opt-in, confirmation, workspace or credentials gate."

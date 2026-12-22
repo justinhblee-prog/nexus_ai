@@ -2175,6 +2175,7 @@
     </section>`;
     const jobs = Array.isArray(pipeline.jobs) ? pipeline.jobs : [];
     const overview = pipeline.overview && typeof pipeline.overview === "object" ? pipeline.overview : {};
+    const renderQueue = pipeline.renderQueue && typeof pipeline.renderQueue === "object" ? pipeline.renderQueue : null;
     const approvals = Array.isArray(pipeline.trendApprovals) ? pipeline.trendApprovals : [];
     const pendingDiscovery = approvals.filter((item) => item.status === "pending").length;
     const pendingReview = jobs.filter((job) => job.stage === "review_pending" && job.approval_status === "pending").length;
@@ -2191,11 +2192,16 @@
       const stage = String(job.stage || "unknown");
       const title = job.title || job.topic || tr("제목 미정");
       const statusLabel = stage === "review_pending" ? tr("최종 검토 대기") : stage === "published" ? tr("게시 완료") : stage === "failed" ? tr("실패") : stage === "queued" ? tr("제작 대기") : tr(stage);
-      return `<div class="ngi-pipeline-job"><span class="ngi-job-state state-${esc(stage)}"></span><div><strong>${esc(title)}</strong><small>${esc(statusLabel)}</small></div></div>`;
+      const created = job.created_at ? new Date(job.created_at) : null;
+      const createdLabel = created && !isNaN(created) ? created.toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+      return `<div class="ngi-pipeline-job"><span class="ngi-job-state state-${esc(stage)}"></span><div><strong>${esc(title)}</strong><small>${esc(statusLabel)}${createdLabel ? ` · ${esc(createdLabel)}` : ""}</small></div></div>`;
     }).join("");
     const jobStageOf = (job) => String(job?.stage || "").toLowerCase();
     const jobApprovalOf = (job) => String(job?.approval_status || "").toLowerCase();
     const totalJobs = Math.max(Number(overview.job_count ?? jobs.length) || 0, jobs.length);
+    /* The pipeline header reports the full job total while only the newest four
+       rows fit here; label both numbers so the list never looks short. */
+    const recentJobsNote = `${esc(tr("최근 작업"))} ${number(Math.min(4, jobs.length))} / ${esc(tr("전체"))} ${number(totalJobs)}`;
     const reachedCreate = jobs.filter((job) => ["generating", "rendering", "rendered", "review_pending", "approved", "uploading", "published"].includes(jobStageOf(job))).length;
     const reachedReview = jobs.filter((job) => ["review_pending", "approved", "uploading", "published"].includes(jobStageOf(job))).length;
     const approvedJobs = jobs.filter((job) => jobApprovalOf(job) === "approved" || ["approved", "uploading", "published"].includes(jobStageOf(job))).length;
@@ -2216,6 +2222,8 @@
       <div class="ngi-pipeline-flow">${overviewStages.map((stage, index) => `<div class="ngi-pipeline-stage stage-${stage.slug}"><span class="ngi-stage-icon" aria-hidden="true">${["◎","✦","▶","✓","✔","↥"][index]}</span><small>${esc(stage.key)}</small><strong>${number(stage.count)}</strong><span>${esc(stage.hint)} · ${stagePercent(stage.count)}%</span></div>${index < 5 ? '<i class="ngi-pipeline-arrow" aria-hidden="true">›</i>' : ""}`).join("")}</div>
       <div class="ngi-pipeline-bottleneck"><strong>${esc(tr("현재 병목"))}</strong><span>${esc(pendingReview >= pendingDiscovery ? tr("검토 대기") : tr("트렌드 승인 대기"))} ${number(Math.max(pendingReview, pendingDiscovery))}${tr("건")}</span><button type="button" class="ngi-approval-link" data-pipeline-resolve>${esc(tr("해결하기"))} →</button></div>
       <div class="ngi-pipeline-footer"><span>${esc(tr("수집·제작 실패"))} <b>${number(failedJobs)}</b></span><span>${esc(tr("검수 대기"))} <b>${number(pendingReview)}</b></span><span>${esc(tr("승인 요청"))} <b>${number(pendingDiscovery)}</b></span><button type="button" class="ngi-approval-link" data-open-operations>${esc(tr("승인·전결 관리"))} ↗</button></div>
+      ${renderQueue && renderQueue.stalled ? `<div class="ngi-pipeline-stalled" role="status" data-render-queue-stalled><strong>${esc(tr("렌더 워커 미가동"))}</strong><span>${esc(tr("제작 대기"))} ${number(renderQueue.queued_count || 0)}${esc(tr("건"))} · ${esc(tr("가장 오래된 대기"))} ${number(renderQueue.oldest_waiting_minutes || 0)}${esc(tr("분"))}${renderQueue.last_render_event_at ? ` · ${esc(tr("마지막 렌더 기록"))} ${esc(recordedTimeLabel(renderQueue.last_render_event_at))}` : ` · ${esc(tr("렌더 기록 없음"))}`}</span>${renderQueue.action_hint ? `<small>${esc(renderQueue.action_hint)}</small>` : ""}</div>` : ""}
+      ${recentJobs ? `<div class="ngi-pipeline-recent-head">${recentJobsNote}</div>` : ""}
       <div class="ngi-pipeline-recent">${recentJobs || `<p class="ngi-empty">${esc(tr("연결된 제작 작업이 없습니다. 트렌드를 선택해 제작 흐름을 시작하세요."))}</p>`}</div>
     </section>`;
     /* ------------------------------------------------------------ 시안 1 chrome --
@@ -2273,7 +2281,7 @@
           ${nextActionsMarkup}
         </div>
         <div class="ngi-rail-recent" data-rail-recent>
-          <div class="ngi-rail-subhead"><strong>${esc(tr("최근 작업"))}</strong><span>${countLabel(jobs.length, "건")}</span></div>
+          <div class="ngi-rail-subhead"><strong>${esc(tr("최근 작업"))}</strong><span>${number(Math.min(4, jobs.length))} / ${number(totalJobs)}</span></div>
           ${recentJobs ? `<div class="ngi-pipeline-recent">${recentJobs}</div>` : `<p class="ngi-rail-empty">${esc(tr("연결된 제작 작업이 없습니다."))}</p>`}
         </div>
         <button type="button" class="ngi-rail-foot-link" data-rail-operations>${esc(tr("작업 보드 전체 보기"))} →</button>
@@ -2509,7 +2517,7 @@
     </section>`;
     const intelligencePanels = `<section class="ngi-intelligence-panels" aria-label="${esc(tr("글로벌 인텔리전스 분석"))}">
       ${intelPanel("ngi-intel-regions", "지역별 신호", "지역별 주요 관측", countLabel(regionalLeaders.length, "개 시장"), regionalRows, "실제 관측된 지역 데이터가 아직 없습니다.")}
-      ${intelPanel("ngi-intel-sources", "출처 네트워크", "수집 소스 상태", countLabel(sourceEntries.length, "개 출처"), sourceRows, "확인된 소스 상태가 없습니다.")}
+      ${intelPanel("ngi-intel-sources", "출처 네트워크", "수집 피드 상태", countLabel(sourceEntries.length, "개 수집 피드"), sourceRows, "확인된 소스 상태가 없습니다.")}
       ${intelPanel("ngi-intel-signals", "발견된 주제", "수집된 주요 신호", countLabel(trends.length, "개 표시"), signalHighlights, "실제 수집된 트렌드 신호가 아직 없습니다.")}
     </section>`;
     const categoryRows = categories.slice(0, 8).map((item) => {
@@ -2519,7 +2527,7 @@
     }).join("");
     /* The summary reports measured counts only, so the collapsed row never claims a
        panel number that the response did not produce. */
-    const detailSummaryMeta = `${countLabel(trends.length, "개 신호")} · ${countLabel(categories.length, "개 카테고리")} · ${countLabel(sourceEntries.length, "개 출처")}`;
+    const detailSummaryMeta = `${countLabel(trends.length, "개 신호")} · ${countLabel(categories.length, "개 카테고리")} · ${countLabel(sources, "개 관측 출처")}`;
     const categorySection = categoryRows
       ? `<section class="ngi-section" aria-label="${esc(tr("카테고리별 신호 분포"))}" data-i18n-aria-label="카테고리별 신호 분포"><div class="ngi-section-head"><div><span class="ngi-kicker" data-i18n="콘텐츠 카테고리 분포">${esc(tr("콘텐츠 카테고리 분포"))}</span><h3 data-i18n="카테고리별 신호 분포">${esc(tr("카테고리별 신호 분포"))}</h3></div><span>${esc(tr("상위"))} ${countLabel(Math.min(8, categories.length), "개 카테고리")}</span></div><div class="ngi-category-grid">${categoryRows}</div></section>`
       : compactStateLine("카테고리별 신호 분포", "집계된 카테고리 신호가 없습니다");
