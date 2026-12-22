@@ -2,6 +2,123 @@
 import re
 
 
+_META_LABEL_LINE = re.compile(
+    r"^\s*\[[^\]]*(?:후킹|장면|캡션|해시태그|hook|body|payoff|scene|shot|cta|intro|outro|opening|closing)[^\]]*\]\s*",
+    re.I,
+)
+_META_DROP_LINE = re.compile(r"^\s*\[[^\]]*(?:근거|해시태그|evidence|hashtags?)[^\]]*\]", re.I)
+_VISUAL_DIRECTION_LINE = re.compile(
+    r"^\s*(?:화면|장면\s*메모|컷|비주얼|visual|screen|b-?roll|shot\s*note)\s*[:：]", re.I
+)
+_CAPTION_LABEL_PREFIX = re.compile(
+    r"^\s*(?:자막|대사|나레이션|내레이션|caption|voice\s*over|vo|narration)\s*[:：]\s*", re.I
+)
+_SECTION_HEADER_ONLY = re.compile(
+    r"^(?:hook|body|payoff|intro|outro|cta|opening|closing|제목|도입|본문|마무리|요약|근거|캡션|해시태그)$",
+    re.I,
+)
+_HASHTAG_ONLY_LINE = re.compile(r"^(?:#[^\s#]+\s*)+$")
+_SCRIPT_LABEL_PREFIX = re.compile(r"^\s*(?:hook|body|payoff|intro|outro|cta|opening|closing)\s*[:：\-–]?\s*", re.I)
+_BRACKET_META = re.compile(r"\[[^\]]*\]")
+_SENTENCE_END = (".", "!", "?", "。", "！", "？")
+
+
+def _clean_narration_line(raw):
+    """Keep spoken lines from an auto-drafted shorts-kit script (mirrors studio-nle.js)."""
+    line = str(raw or "").strip()
+    if not line or _META_DROP_LINE.match(line):
+        return ""
+    had_label = False
+    while _META_LABEL_LINE.match(line):
+        line = _META_LABEL_LINE.sub("", line, count=1).strip()
+        had_label = True
+    if had_label and not line:
+        return ""
+    line = _BRACKET_META.sub(" ", line)
+    line = re.sub(r"\s+", " ", line).strip()
+    if not line or _VISUAL_DIRECTION_LINE.match(line):
+        return ""
+    line = _CAPTION_LABEL_PREFIX.sub("", line, count=1).strip()
+    line = line.strip("\"'“”‘’").strip()
+    line = _SCRIPT_LABEL_PREFIX.sub("", line, count=1).strip()
+    if not line or _SECTION_HEADER_ONLY.match(line) or _HASHTAG_ONLY_LINE.match(line):
+        return ""
+    return line
+
+
+def _merge_sentences_to_max(sentences, max_count=8):
+    while len(sentences) > max_count:
+        index = min(range(len(sentences) - 1), key=lambda i: len(sentences[i]) + len(sentences[i + 1]))
+        first = sentences[index].rstrip(".!?。！？").rstrip()
+        merged = f"{first}, {sentences[index + 1]}"
+        sentences[index:index + 2] = [merged]
+    return sentences
+
+
+def _split_sentences_to_min(sentences, min_count=4):
+    sentences = list(sentences)
+    while len(sentences) < min_count:
+        split_done = False
+        for index in sorted(range(len(sentences)), key=lambda i: len(sentences[i]), reverse=True):
+            body = sentences[index].rstrip(".!?。！？")
+            pieces = [piece.strip() for piece in re.split(r"[,，、]", body) if piece.strip()]
+            if len(pieces) >= 2 and len(pieces[0]) >= 6 and len(pieces[-1]) >= 6:
+                middle = len(pieces) // 2
+                left = ", ".join(pieces[:middle])
+                right = ", ".join(pieces[middle:])
+                sentences[index:index + 1] = [left + ".", right + "."]
+                split_done = True
+                break
+            words = body.split()
+            if len(body) >= 24 and len(words) >= 2:
+                middle = len(words) // 2
+                left = " ".join(words[:middle])
+                right = " ".join(words[middle:])
+                sentences[index:index + 1] = [left + ".", right + "."]
+                split_done = True
+                break
+        if not split_done:
+            break
+    return sentences
+
+
+def normalize_studio_script_for_render(script):
+    """Turn an auto-drafted shorts-kit script into 4-8 renderable spoken sentences.
+
+    The 02 제작 shorts kit stores bracketed scene labels ([장면 1 · 0~3초]),
+    screen directions (화면:) and hashtag blocks alongside the narration. The
+    renderer needs 4-8 plain sentences, so labels and directions are dropped and
+    the remaining narration is merged or split to fit that bound. Returns an
+    empty string when no renderable narration can be derived.
+    """
+    sentences = []
+    for raw in str(script or "").splitlines():
+        line = _clean_narration_line(raw)
+        if not line:
+            continue
+        parts = [part.strip() for part in re.split(r"(?<=[.!?。！？])\s+", line) if part.strip()]
+        for part in (parts or [line]):
+            part = re.sub(r"\s+", " ", part).strip()
+            if not part:
+                continue
+            if not part.endswith(_SENTENCE_END):
+                part += "."
+            sentences.append(part)
+    if not sentences:
+        return ""
+    sentences = _merge_sentences_to_max(sentences, 8)
+    sentences = _split_sentences_to_min(sentences, 4)
+    if not 4 <= len(sentences) <= 8:
+        return ""
+    joined = "\n".join(sentences)
+    try:
+        if len(split_manual_script(joined)) != len(sentences):
+            return ""
+    except ValueError:
+        return ""
+    return joined
+
+
 def split_manual_script(script):
     """Split an explicitly edited script into a bounded set of renderable sentences."""
     if not isinstance(script, str):
@@ -13,6 +130,7 @@ def split_manual_script(script):
     if not 4 <= len(sentences) <= 8:
         raise ValueError("edited script must contain between 4 and 8 sentences")
     return sentences
+
 
 
 def fallback_script(channel_name, topic):

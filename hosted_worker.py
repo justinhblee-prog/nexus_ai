@@ -396,15 +396,30 @@ def process_one_job(
         if project_assets or has_saved_captions:
             render_kwargs["project_document"] = project_document
             render_kwargs["project_assets"] = project_assets
+        # The 02 제작 shorts kit stores scene labels and screen directions around
+        # the narration. When that script is not already 4-8 plain sentences the
+        # renderer rejects it, so normalize the spoken lines for rendering while
+        # keeping the original script text on the job record.
+        original_script = job.get("script") or None
+        script_override = original_script
+        if script_override:
+            from script_templates import normalize_studio_script_for_render, split_manual_script
+            try:
+                split_manual_script(script_override)
+            except ValueError:
+                normalized_script = normalize_studio_script_for_render(script_override)
+                if normalized_script:
+                    script_override = normalized_script
         video_path, title, script = renderer(
             job.get("channel_name") or "NEXUS",
             job.get("persona") or "전문가 톤",
             job["topic"],
             openai_key="",
-            script_override=job.get("script") or None,
+            script_override=script_override,
             title_override=job.get("title") or None,
             **render_kwargs,
         )
+        script_to_store = original_script if (original_script and script_override != original_script) else script
         if lost_event.is_set():
             raise LeaseLostError("worker lease was lost during rendering")
         _record_job_event(admin, job, "render.phase", {"phase": "quality_check"})
@@ -462,7 +477,7 @@ def process_one_job(
             True,
             output_storage_key=storage_key,
             title=str(title)[:200],
-            script=str(script)[:12000],
+            script=str(script_to_store)[:12000],
             max_attempts=max_attempts,
         )
         if result not in ("review_pending", {"finish_shorts_job": "review_pending"}):
