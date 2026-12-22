@@ -1,6 +1,7 @@
 /* NEXUS watcher API keys (Settings > 외부 워처 API 키).
    Owners/admins issue a key that an external watcher or assistant sends as the
-   X-Api-Key header to GET /api/coupang-targets and POST /api/coupang-links. The key
+   X-Api-Key header to GET /api/coupang-targets, POST /api/coupang-links and the
+   Naver/Tistory publish watcher paths (GET /api/naver-blog/manifest, POST/GET /api/publish/report). The key
    is shown once; the server keeps only its SHA-256 hash and the "nxk_xxxxxxxx" prefix.
    Keys only reach the Coupang link rows of this workspace and can be revoked here. */
 (function () {
@@ -43,7 +44,7 @@
   function shell(el) {
     el.innerHTML =
       '<div class="view-head"><div><h4>외부 워처 · 비서 API 키</h4>' +
-      '<p class="muted">집 PC 쿠팡 봇이나 비서가 <code>X-Api-Key</code> 헤더로 <code>GET /api/coupang-targets</code>, <code>POST /api/coupang-links</code>를 호출할 때 씁니다. 키는 만들 때 한 번만 보이고, 서버에는 해시만 저장됩니다. 이 키로는 이 워크스페이스의 쿠팡 링크만 다룰 수 있습니다.</p></div></div>' +
+      '<p class="muted">집 PC 쿠팡 봇이나 네이버·티스토리 워처가 <code>X-Api-Key</code> 헤더로 <code>GET /api/coupang-targets</code>, <code>POST /api/coupang-links</code>, <code>GET /api/naver-blog/manifest</code>, <code>POST /api/publish/report</code>를 호출할 때 씁니다. 키는 만들 때 한 번만 보이고, 서버에는 해시만 저장됩니다. 이 키로는 이 워크스페이스의 쿠팡 링크와 발행 대기열(매니페스트·발행 보고)만 다룰 수 있습니다.</p></div></div>' +
       '<form class="ak-form" data-ak-form autocomplete="off"><input data-ak-name maxlength="60" placeholder="예: 집 PC 쿠팡 봇" aria-label="키 이름" required>' +
       '<button class="btn primary" type="submit">새 키 만들기</button></form>' +
       '<div class="ak-once" data-ak-once hidden></div>' +

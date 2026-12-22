@@ -35,6 +35,7 @@ _ALLOWED_RPCS = {
     "get_social_oauth_credential",
     "delete_youtube_oauth_credential",
     "claim_next_shorts_job",
+    "claim_next_shorts_job_for_workspace",
     "heartbeat_shorts_job",
     "finish_shorts_job",
     "claim_next_approved_shorts_job",
@@ -531,7 +532,17 @@ class SupabaseAdminRestClient:
             raise SupabaseAdminError("Private render media could not be downloaded", response.status_code if 400 <= response.status_code < 500 else 502)
         return response.content
 
-    def claim_next_shorts_job(self, worker_id, lease_seconds=600, max_attempts=3):
+    def claim_next_shorts_job(self, worker_id, lease_seconds=600, max_attempts=3, workspace_id=None):
+        if workspace_id:
+            # Scope the claim to one workspace when a short-lived or single-tenant
+            # worker must not pick up another tenant's queued job.
+            rows = self.rpc("claim_next_shorts_job_for_workspace", {
+                "p_worker_id": worker_id,
+                "p_workspace_id": workspace_id,
+                "p_lease_seconds": lease_seconds,
+                "p_max_attempts": max_attempts,
+            }) or []
+            return rows[0] if rows else None
         rows = self.rpc("claim_next_shorts_job", {
             "p_worker_id": worker_id,
             "p_lease_seconds": lease_seconds,

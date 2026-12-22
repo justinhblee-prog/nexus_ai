@@ -6,10 +6,12 @@ and stops at human review; it never uploads to YouTube.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import logging
 import os
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -288,13 +290,17 @@ def process_one_job(
     validator=None,
     lease_seconds=DEFAULT_LEASE_SECONDS,
     max_attempts=DEFAULT_MAX_ATTEMPTS,
+    workspace_id=None,
 ):
     if renderer is None:
         # Import the full media stack only in the actual worker process.
         from video_maker import render_pro_short
         renderer = render_pro_short
     validator = validator or validate_video
-    job = admin.claim_next_shorts_job(worker_id, lease_seconds, max_attempts)
+    if workspace_id:
+        job = admin.claim_next_shorts_job(worker_id, lease_seconds, max_attempts, workspace_id=workspace_id)
+    else:
+        job = admin.claim_next_shorts_job(worker_id, lease_seconds, max_attempts)
     if not job:
         return False
 
@@ -509,24 +515,57 @@ def process_one_job(
                     logger.warning("Could not remove local Studio source asset for job %s", job_id)
 
 
-def run_worker():
+def _parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="NEXUS hosted Shorts render worker")
+    parser.add_argument(
+        "--drain", action="store_true",
+        help="Process queued jobs until the queue is empty (bounded by --max-jobs), then exit.",
+    )
+    parser.add_argument(
+        "--max-jobs", type=int, default=1,
+        help="Maximum jobs to process in --drain mode before exiting (1-10, default 1).",
+    )
+    parser.add_argument(
+        "--workspace-id", default="",
+        help="Only claim jobs in this workspace id (default: NEXUS_HOSTED_WORKER_WORKSPACE_ID or all workspaces).",
+    )
+    return parser.parse_args(argv)
+
+
+def run_worker(drain=False, max_jobs=1, workspace_id=None):
     if os.getenv("NEXUS_HOSTED_WORKER_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         logger.info("Hosted Shorts worker is disabled; no jobs will be claimed.")
-        return
+        return 0 if drain else None
     try:
         admin = SupabaseAdminRestClient()
     except SupabaseAdminError as exc:
         logger.error("Hosted render worker configuration is invalid (%s)", type(exc).__name__)
-        return
+        return 0 if drain else None
+    scope_workspace = str(workspace_id or os.getenv("NEXUS_HOSTED_WORKER_WORKSPACE_ID", "")).strip() or None
     worker_id = os.getenv("NEXUS_HOSTED_WORKER_ID", "").strip() or f"{socket.gethostname()}-{os.getpid()}"
     try:
         poll_seconds = max(1, min(60, int(os.getenv("NEXUS_HOSTED_WORKER_POLL_SECONDS", "5"))))
     except ValueError:
         poll_seconds = 5
+    if drain:
+        limit = max(1, min(10, int(max_jobs or 1)))
+        processed = 0
+        logger.info("Hosted Shorts render worker draining up to %s job(s).", limit)
+        while processed < limit:
+            try:
+                claimed = process_one_job(admin, worker_id, workspace_id=scope_workspace)
+            except Exception as exc:
+                logger.warning("Hosted worker drain stopped after %s", type(exc).__name__)
+                break
+            if not claimed:
+                break
+            processed += 1
+        logger.info("Hosted Shorts render worker drain finished: %s job(s) processed.", processed)
+        return processed
     logger.info("Hosted Shorts render worker started.")
     while True:
         try:
-            claimed = process_one_job(admin, worker_id)
+            claimed = process_one_job(admin, worker_id, workspace_id=scope_workspace)
             if not claimed:
                 time.sleep(poll_seconds)
         except KeyboardInterrupt:
@@ -537,6 +576,13 @@ def run_worker():
             time.sleep(poll_seconds)
 
 
+def main(argv=None):
+    args = _parse_args(argv)
+    if args.drain and args.max_jobs < 1:
+        raise SystemExit("--max-jobs must be at least 1")
+    return run_worker(drain=args.drain, max_jobs=args.max_jobs, workspace_id=args.workspace_id or None)
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=os.getenv("NEXUS_LOG_LEVEL", "INFO").upper())
-    run_worker()
+    main(sys.argv[1:])

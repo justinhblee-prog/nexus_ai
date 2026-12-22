@@ -240,11 +240,17 @@ class SupabaseRestClient:
             return None
 
 
-_API_KEY_RPCS = {"coupang_targets_by_api_key", "coupang_link_report_by_api_key"}
+_API_KEY_RPCS = {
+    "coupang_targets_by_api_key",
+    "coupang_link_report_by_api_key",
+    "naver_blog_manifest_by_api_key",
+    "publish_report_create_by_api_key",
+    "publish_reports_by_api_key",
+}
 
 
 class SupabaseAnonRpcClient:
-    """Publishable-key client limited to the two X-Api-Key watcher RPCs.
+    """Publishable-key client limited to the X-Api-Key watcher RPCs.
 
     It never sends an Authorization header. The database resolves the hashed API
     key inside a SECURITY DEFINER function scoped to one workspace, so a leaked
