@@ -85,7 +85,6 @@ SET search_path = ''
 AS $function$
 DECLARE
   v_workspace_id text;
-  v_user_id uuid;
   v_channel text := lower(btrim(coalesce(p_channel, '')));
   v_limit integer := greatest(1, least(coalesce(p_limit, 20), 100));
   v_items jsonb;
@@ -96,7 +95,7 @@ BEGIN
   IF v_channel !~ '^[a-z0-9][a-z0-9_-]{0,39}$' THEN
     RAISE EXCEPTION 'channel is invalid' USING ERRCODE = '22023';
   END IF;
-  SELECT c.workspace_id, c.user_id INTO v_workspace_id, v_user_id
+  SELECT c.workspace_id INTO v_workspace_id
   FROM private.resolve_workspace_api_key_context(p_key, ARRAY['publish','coupang']) AS c;
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'post_id', d.post_id,
@@ -227,7 +226,6 @@ SET search_path = ''
 AS $function$
 DECLARE
   v_workspace_id text;
-  v_user_id uuid;
   v_channel text := lower(btrim(coalesce(p_channel, '')));
   v_limit integer := greatest(1, least(coalesce(p_limit, 200), 500));
   v_rows jsonb;
@@ -235,7 +233,7 @@ BEGIN
   IF v_channel <> '' AND v_channel !~ '^[a-z0-9][a-z0-9_-]{0,39}$' THEN
     RAISE EXCEPTION 'channel is invalid' USING ERRCODE = '22023';
   END IF;
-  SELECT c.workspace_id, c.user_id INTO v_workspace_id, v_user_id
+  SELECT c.workspace_id INTO v_workspace_id
   FROM private.resolve_workspace_api_key_context(p_key, ARRAY['publish','coupang']) AS c;
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'report_id', r.report_id,
