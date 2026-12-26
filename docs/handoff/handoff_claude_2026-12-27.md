@@ -120,8 +120,12 @@
    - 필요 시 `naver_blog_drafts`·`shorts_jobs` 누락 정리 및 `12/26 티스토리 3행` 제목/시각 정규화.
    - X(Twitter) 실시간 급상승 연동 검토 (현재 키워드 기반 YouTube + BBC RSS만 동작).
 
-4. **`ai_studio` — 차세대 아나운서 목소리·모션 업그레이드 PoC**
-   - PR #320 머지 후 다음 단계: `CosyVoice 3 (0.5B)` 한국어 보이스 클로닝 PoC (RTX 3070 Ti 8GB, Apache-2.0) + `EchoMimic V3 Flash` 8GB 실측 PoC.
+4. **`ai_studio` — `PR #319` 제스처 가짜 모션(유령 잔상) 교체 + `app/tts.py` 수리 + 차세대 PoC**
+   - **2026-12-27 07:42 KST 실측 원인 규명 (`cg12_hayeon_question_4s.mp4.b64` 등 25개)**:
+     - 실제 팔·고개 움직임(I2V)이 아니라 **정지 사진 2장(`neutral` ↔ 포즈)을 `t=1.0s` 지점에서 알파 디졸브로 투명하게 겹친 가짜 4초 클립**이었음 (`t=2.0s` 가운데 프레임 25개는 전부 깨끗, 전환 프레임에서만 머리 이중 겹침·반투명 팔 유령 현상 발생).
+     - `PR #320`은 백엔드 전환 로직과 `asetrate`만 수정했고, `site/assets/announcers/*_4s.mp4.b64` 25개 원본 파일은 그대로 남아 있음.
+     - 조치 방향: 알파 디졸브 클립 폐기/교체(실제 I2V 또는 깨끗한 정면 호흡 루프 + 정지 프리뷰 썸네일을 `t=2.0s` 프레임으로 고정) + 엔진 서버 `app/tts.py`의 `edge-timbre` 변조 제거 및 TTS 실패 원인 수리.
+   - 후속 PoC: `CosyVoice 3 (0.5B)` 한국어 보이스 클로닝 PoC (RTX 3070 Ti 8GB, Apache-2.0) + `EchoMimic V3 Flash` 8GB 실측 PoC.
 
 5. **`guardian` — Draft PR #668 마감 및 보류 건 점검**
    - `#668`(STABLE APK 체크섬 개행 수정) 마무리, Windows 코드서명/라이선스 비활성화 원인 점검.
