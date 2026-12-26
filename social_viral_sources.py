@@ -9,25 +9,42 @@ product virality and creator-ready topics:
     * Bluesky public trending topics (app.bsky.unspecceeed.getTrendingTopics)
     * Mastodon public trending tags (mastodon.social API v1)
     * Lemmy public hot posts (lemmy.world API v3)
+    * BBC Entertainment public RSS (key-free; the RSS parser also accepts
+      Atom feeds such as YouTube channel RSS)
 
 Every request uses a descriptive User-Agent, a short timeout and per-source
 error isolation.  Reddit aggressively blocks datacenter IPs with HTTP 403, so
 the first Reddit request acts as a probe: when it fails, the remaining
-subreddit calls are skipped and the radar falls back to its other sources
-without marking a dozen feeds as failed.  Nothing here raises to the caller.
+subreddit calls are skipped, every Reddit feed is reported in the snapshot
+with status ``skipped`` (not silently absent, and not ``failed``), and the
+radar falls back to its other sources.  Nothing here raises to the caller.
 """
 from __future__ import annotations
 
 import os
+import re
 import time
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import requests
 
-from hosted_intelligence import normalize_source_url
+try:
+    from hosted_intelligence import normalize_source_url
+except ImportError:  # partial checkout without the host app module
+    def normalize_source_url(value: Any) -> str | None:
+        """Fallback: keep only absolute http(s) URLs, stripped."""
+        if not isinstance(value, str):
+            return None
+        candidate = value.strip()
+        parsed = urlparse(candidate)
+        if parsed.scheme in {"http", "https"} and parsed.netloc:
+            return candidate
+        return None
 
 SOCIAL_CATEGORY = "SNS·커뮤니티"
 HTTP_HEADERS = {
@@ -66,6 +83,11 @@ MASTODON_TRENDS_URL = "https://mastodon.social/api/v1/trends/tags?limit=15"
 MASTODON_SOURCE = "Mastodon 트렌드"
 LEMMY_HOT_URL = "https://lemmy.world/api/v3/post/list?type_=All&sort=Hot&limit=20"
 LEMMY_SOURCE = "Lemmy 인기글"
+# Key-free public RSS.  Entertainment headlines complement the community
+# feeds and keep working when Reddit blocks the egress IP.
+RSS_FEED_URL = "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"
+RSS_SOURCE = "BBC Entertainment RSS"
+RSS_MAX_BYTES = 1_000_000
 
 
 def _enabled(name: str, default: str = "true") -> bool:
@@ -90,6 +112,10 @@ def mastodon_enabled() -> bool:
 
 def lemmy_enabled() -> bool:
     return social_viral_enabled() and _enabled("NEXUS_LEMMY_HOT_ENABLED", "true")
+
+
+def rss_enabled() -> bool:
+    return social_viral_enabled() and _enabled("NEXUS_RSS_VIRAL_ENABLED", "true")
 
 
 def _clean_title(value: Any, limit: int = 200) -> str:
@@ -199,6 +225,16 @@ def _get_json(session, url: str, timeout: float) -> Any:
     return response.json()
 
 
+def _http_status_code(exc: Exception) -> int | None:
+    """Best-effort HTTP status from a requests error (response or message)."""
+    response = getattr(exc, "response", None)
+    code = getattr(response, "status_code", None)
+    if isinstance(code, int) and 100 <= code <= 599:
+        return code
+    match = re.search(r"\bHTTP\s+(\d{3})\b", str(exc))
+    return int(match.group(1)) if match else None
+
+
 def fetch_reddit_sources(
     *, session=requests, timeout: float = REQUEST_TIMEOUT,
     feeds: tuple[tuple[str, str, str, int], ...] | None = None,
@@ -214,7 +250,9 @@ def fetch_reddit_sources(
 
     # Probe with the first feed (r/popular).  A 403/429/timeout from Reddit is a
     # block of this egress IP; skip the remaining calls instead of spamming
-    # failed source rows into the dashboard health panel.
+    # failed source rows into the dashboard health panel.  The skip is still
+    # explicit: every feed is reported with status "skipped" so snapshots and
+    # reports can tell "Reddit blocked us" apart from "Reddit not configured".
     first_sub, first_region, first_name, first_limit = feed_list[0]
     probe_url = REDDIT_PROBE_URL if first_sub == "popular" else (
         f"{REDDIT_BASE}/r/{first_sub}/hot.json?limit=15&raw_json=1"
@@ -222,8 +260,28 @@ def fetch_reddit_sources(
     try:
         probe_payload = _get_json(session, probe_url, timeout)
     except Exception as exc:  # noqa: BLE001 - graceful fallback is the contract
-        print(f"Reddit source unavailable ({type(exc).__name__}); skipping Reddit feeds")
-        return [], {}
+        status_code = _http_status_code(exc)
+        detail = f"HTTP {status_code}" if status_code else type(exc).__name__
+        print(f"Reddit source unavailable ({detail}); skipping Reddit feeds")
+        error = (
+            f"skipped: Reddit probe failed ({detail}); "
+            "remaining subreddit feeds not requested"
+        )
+        skipped: dict[str, dict[str, Any]] = {}
+        for sub, region, name, _limit in feed_list:
+            skipped.setdefault(name, {
+                "name": name,
+                "region": region,
+                "status": "skipped",
+                "item_count": 0,
+                "source_url": (
+                    REDDIT_PROBE_URL if sub == "popular"
+                    else f"{REDDIT_BASE}/r/{sub}/hot.json"
+                ),
+                "error": error,
+                "category": SOCIAL_CATEGORY,
+            })
+        return [], skipped
     items: list[dict[str, Any]] = []
     for row in parse_reddit_listing(probe_payload, first_region, first_name, first_limit):
         row["created_at"] = created_at
@@ -407,6 +465,132 @@ def parse_lemmy_posts(
     return rows
 
 
+def _rss_published_at(value: str | None) -> str | None:
+    """Normalize an RSS pubDate (RFC 822) or Atom timestamp to ISO-8601."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        parsed = None
+    if parsed is None:
+        try:
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+def parse_rss_items(
+    payload: Any, *, source_name: str = RSS_SOURCE, region: str = "GLOBAL",
+    limit: int = MAX_ITEMS_PER_SOURCE, now: str | None = None,
+) -> list[dict[str, Any]]:
+    """Parse a public RSS 2.0 or Atom feed (bytes/str) into trend rows.
+
+    Atom support covers YouTube channel RSS
+    (``https://www.youtube.com/feeds/videos.xml?channel_id=...``) as well as
+    news feeds.  Oversized or DOCTYPE-bearing payloads are rejected so
+    untrusted XML cannot drive entity-expansion work.
+    """
+    if isinstance(payload, str):
+        raw = payload.encode("utf-8", "ignore")
+    elif isinstance(payload, (bytes, bytearray)):
+        raw = bytes(payload)
+    else:
+        return []
+    if not raw or len(raw) > RSS_MAX_BYTES or b"<!DOCTYPE" in raw[:4096].upper():
+        return []
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        return []
+
+    def local(tag: str) -> str:
+        return tag.rsplit("}", 1)[-1].casefold()
+
+    rows: list[dict[str, Any]] = []
+    for entry in root.iter():
+        if len(rows) >= limit:
+            break
+        if local(entry.tag) not in {"item", "entry"}:
+            continue
+        fields: dict[str, str] = {}
+        link_href = ""
+        for child in entry:
+            name = local(child.tag)
+            text = "".join(child.itertext()).strip()
+            if name == "link":
+                href = str(child.get("href") or "").strip()
+                # Atom: prefer rel="alternate" (or no rel) over self/edit links.
+                if href and str(child.get("rel") or "alternate") == "alternate":
+                    link_href = href
+                elif text and not link_href:
+                    link_href = text
+            elif name in {"title", "pubdate", "published", "updated"} and text:
+                fields.setdefault(name, text)
+        topic = _clean_title(fields.get("title"))
+        source_url = normalize_source_url(link_href)
+        if not topic or not source_url:
+            continue
+        rows.append(_item(
+            region=region,
+            topic=topic,
+            source_name=source_name,
+            source_url=source_url,
+            source_score=None,
+            source_score_label=None,
+            rank=len(rows) + 1,
+            platform="rss",
+            published_at=_rss_published_at(
+                fields.get("pubdate") or fields.get("published") or fields.get("updated")
+            ),
+            ai_reason=f"{source_name} 공개 RSS 최신 항목",
+            created_at=now,
+        ))
+    return rows
+
+
+def fetch_rss_source(
+    *, session=requests, timeout: float = REQUEST_TIMEOUT, now: str | None = None,
+    url: str = RSS_FEED_URL, source_name: str = RSS_SOURCE, region: str = "GLOBAL",
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Fetch one key-free public RSS/Atom feed. Never raises."""
+    if not rss_enabled():
+        return [], {}
+    try:
+        headers = {**HTTP_HEADERS, "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"}
+        response = session.get(url, headers=headers, timeout=timeout)
+        response.raise_for_status()
+        payload = getattr(response, "content", None)
+        if not payload:
+            payload = getattr(response, "text", "")
+        rows = parse_rss_items(
+            payload, source_name=source_name, region=region, now=now,
+        )
+        if not rows:
+            raise ValueError("empty provider payload")
+        return rows, {
+            source_name: {
+                "name": source_name, "region": region, "status": "success",
+                "item_count": len(rows), "source_url": url, "error": None,
+                "category": SOCIAL_CATEGORY,
+            }
+        }
+    except Exception as exc:  # noqa: BLE001 - additive source, never fatal
+        error = f"{type(exc).__name__}: {str(exc)[:200]}"
+        print(f"Social source unavailable [{source_name}]: {error}")
+        return [], {
+            source_name: {
+                "name": source_name, "region": region, "status": "failed",
+                "item_count": 0, "source_url": url, "error": error,
+                "category": SOCIAL_CATEGORY,
+            }
+        }
+
+
 def _fetch_public_json_source(
     url: str, parser, source_name: str, *, session, timeout: float, now: str | None,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -477,6 +661,12 @@ def fetch_social_viral_snapshot(
     if lemmy_enabled():
         rows, health = _fetch_public_json_source(
             LEMMY_HOT_URL, parse_lemmy_posts, LEMMY_SOURCE,
+            session=session, timeout=timeout, now=created_at,
+        )
+        items.extend(rows)
+        sources.update(health)
+    if rss_enabled():
+        rows, health = fetch_rss_source(
             session=session, timeout=timeout, now=created_at,
         )
         items.extend(rows)

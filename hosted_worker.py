@@ -292,6 +292,14 @@ def process_one_job(
     max_attempts=DEFAULT_MAX_ATTEMPTS,
     workspace_id=None,
 ):
+    """Claim and render one job.
+
+    Returns False when no job was claimed, "succeeded" when the master render
+    and every platform variant reached review, "partial" when the master
+    reached review but at least one variant failed or is unconfirmed, and
+    "failed" otherwise. Callers must not treat a claimed job as a success
+    merely because it was processed.
+    """
     if renderer is None:
         # Import the full media stack only in the actual worker process.
         from video_maker import render_pro_short
@@ -318,7 +326,7 @@ def process_one_job(
         except Exception:
             pass
         logger.warning("Hosted Shorts job %s lost its lease before rendering", job_id)
-        return True
+        return "failed"
     heartbeat = threading.Thread(
         target=_heartbeat_loop,
         args=(admin, job_id, lease_token, stop_event, lost_event, lease_seconds),
@@ -463,10 +471,13 @@ def process_one_job(
         job["_generated_title"] = str(title)[:200]
         job["_generated_script"] = str(script)[:12000]
         variants = admin.list_job_platform_variants(job_id, workspace_id)
+        variant_results = []
         for variant in variants:
             if lost_event.is_set():
                 raise LeaseLostError("worker lease was lost during platform adaptation")
-            _process_platform_variant(admin, job, variant, creator_id, validator, renderer)
+            variant_results.append(
+                _process_platform_variant(admin, job, variant, creator_id, validator, renderer)
+            )
         # Once the completion RPC is sent, a transport error is ambiguous: the
         # database may have committed review_pending even if its response was lost.
         # Preserve the referenced private media and asset for reconciliation.
@@ -482,8 +493,18 @@ def process_one_job(
         )
         if result not in ("review_pending", {"finish_shorts_job": "review_pending"}):
             raise SupabaseAdminError("Rendered job did not enter human review")
+        failed_variants = [
+            result for result in variant_results
+            if not isinstance(result, dict) or result.get("status") != "review_pending"
+        ]
+        if failed_variants:
+            logger.warning(
+                "Hosted Shorts job %s reached review with %s/%s platform variant(s) not ready",
+                job_id, len(failed_variants), len(variant_results),
+            )
+            return "partial"
         logger.info("Hosted Shorts job %s rendered and queued for human review", job_id)
-        return True
+        return "succeeded"
     except Exception as exc:
         if not finish_attempted and asset_created and storage_key:
             try:
@@ -513,7 +534,7 @@ def process_one_job(
                 type(exc).__name__,
             )
         logger.warning("Hosted Shorts job %s failed (%s)", job_id, type(exc).__name__)
-        return True
+        return "failed"
     finally:
         stop_event.set()
         heartbeat.join(timeout=2)
@@ -548,14 +569,27 @@ def _parse_args(argv=None):
 
 
 def run_worker(drain=False, max_jobs=1, workspace_id=None):
+    """Run the worker; the return value is the process exit code.
+
+    Drain policy: 0 only when every claimed job fully succeeded (or the queue
+    was empty). Any failed or partial job, a drain that could not run, or an
+    unexpected drain error exits non-zero so schedulers/CI never see a fake
+    success. Per-job outcomes are already recorded in the database, so a
+    non-zero drain is safe to rerun. Exit 2 means the drain never ran
+    (disabled switch or invalid configuration); exit 1 means work ran and at
+    least one job did not fully succeed.
+    """
     if os.getenv("NEXUS_HOSTED_WORKER_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         logger.info("Hosted Shorts worker is disabled; no jobs will be claimed.")
-        return 0 if drain else None
+        # An explicitly requested drain that claims nothing because the worker
+        # is disabled did no work and must not look like a successful drain.
+        # The long-running loop stays a clean no-op for opt-in deployments.
+        return 2 if drain else 0
     try:
         admin = SupabaseAdminRestClient()
     except SupabaseAdminError as exc:
         logger.error("Hosted render worker configuration is invalid (%s)", type(exc).__name__)
-        return 0 if drain else None
+        return 2
     scope_workspace = str(workspace_id or os.getenv("NEXUS_HOSTED_WORKER_WORKSPACE_ID", "")).strip() or None
     worker_id = os.getenv("NEXUS_HOSTED_WORKER_ID", "").strip() or f"{socket.gethostname()}-{os.getpid()}"
     try:
@@ -564,28 +598,39 @@ def run_worker(drain=False, max_jobs=1, workspace_id=None):
         poll_seconds = 5
     if drain:
         limit = max(1, min(10, int(max_jobs or 1)))
-        processed = 0
+        outcomes = {"succeeded": 0, "partial": 0, "failed": 0}
+        drain_error = False
         logger.info("Hosted Shorts render worker draining up to %s job(s).", limit)
-        while processed < limit:
+        while sum(outcomes.values()) < limit:
             try:
-                claimed = process_one_job(admin, worker_id, workspace_id=scope_workspace)
+                outcome = process_one_job(admin, worker_id, workspace_id=scope_workspace)
             except Exception as exc:
                 logger.warning("Hosted worker drain stopped after %s", type(exc).__name__)
+                drain_error = True
                 break
-            if not claimed:
+            if not outcome:
                 break
-            processed += 1
-        logger.info("Hosted Shorts render worker drain finished: %s job(s) processed.", processed)
-        return processed
+            # Legacy truthy values are not proof of success; only the explicit
+            # outcome strings count, anything else is treated as failed.
+            outcomes[outcome if outcome in outcomes else "failed"] += 1
+        processed = sum(outcomes.values())
+        logger.info(
+            "Hosted Shorts render worker drain finished: %s job(s) processed "
+            "(succeeded=%s partial=%s failed=%s).",
+            processed, outcomes["succeeded"], outcomes["partial"], outcomes["failed"],
+        )
+        if drain_error or outcomes["partial"] or outcomes["failed"]:
+            return 1
+        return 0
     logger.info("Hosted Shorts render worker started.")
     while True:
         try:
-            claimed = process_one_job(admin, worker_id, workspace_id=scope_workspace)
-            if not claimed:
+            outcome = process_one_job(admin, worker_id, workspace_id=scope_workspace)
+            if not outcome:
                 time.sleep(poll_seconds)
         except KeyboardInterrupt:
             logger.info("Hosted Shorts render worker stopped.")
-            return
+            return 0
         except Exception as exc:
             logger.warning("Hosted worker loop recovered from %s", type(exc).__name__)
             time.sleep(poll_seconds)
@@ -600,4 +645,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     logging.basicConfig(level=os.getenv("NEXUS_LOG_LEVEL", "INFO").upper())
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

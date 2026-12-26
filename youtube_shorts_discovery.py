@@ -1,8 +1,14 @@
 """Opt-in, read-only YouTube popular-video discovery for Shorts candidates.
 
-Uses the public YouTube Data API mostPopular chart, then filters clips to
-<= 180 seconds. This is video-performance evidence, not a claim that every
-short-duration video is a YouTube Short. The adapter is disabled by default.
+Uses the public YouTube Data API mostPopular chart, then retains clips of
+<= 180 seconds as Shorts candidates and 181-600 second clips as
+``viral_clip`` rows (viral entertainment clips that are not Shorts).  This is
+video-performance evidence, not a claim that every short-duration video is a
+YouTube Short.  The adapter is disabled by default.
+
+Search expansion is split into two tracks -- shopping/affiliate reviews and
+viral/entertainment -- which alternate on successive rotations so the number
+of search.list calls (100 quota units each) does not grow.
 """
 from __future__ import annotations
 
@@ -20,34 +26,132 @@ SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
 REQUEST_TIMEOUT = 8
 MAX_RESULTS = 50
 MAX_SHORT_SECONDS = 180
+# mostPopular rows longer than a Short but at most this long are kept as
+# viral clips (live performances, show/drama scenes, flash mobs, ...).
+MAX_VIRAL_CLIP_SECONDS = 600
 SEARCH_MAX_RESULTS = 25
 SEARCH_PUBLISHED_DAYS = 14
+# Velocity denominator floor: a video younger than this is scored as if it
+# were this old, so minutes-old uploads do not explode the ranking.
+VELOCITY_MIN_AGE_HOURS = 1.0
 
-# Shorts/viral review queries per market (2026-12-19 collector upgrade).  Each
+TRACK_SHOPPING_REVIEW = "shopping_review"
+TRACK_VIRAL_ENTERTAINMENT = "viral_entertainment"
+SEARCH_TRACKS = (TRACK_SHOPPING_REVIEW, TRACK_VIRAL_ENTERTAINMENT)
+
+# Search queries per market, split by track (2026-12-26 collector rework).
+# KR/US/GB/JP carry both tracks with several queries each; every other market
+# keeps its shopping query and at least one viral/entertainment query.  Each
 # search.list call costs 100 quota units, so the collector rotates a small
-# bounded subset of markets/queries per scan instead of searching every market.
+# bounded subset of markets/queries per scan instead of searching every
+# market, and successive rotations alternate tracks (see viral_search_query).
+VIRAL_SEARCH_QUERIES_BY_TRACK: dict[str, dict[str, tuple[str, ...]]] = {
+    "KR": {
+        TRACK_SHOPPING_REVIEW: ("가성비 추천 리뷰", "신상품 언박싱", "올리브영 추천"),
+        TRACK_VIRAL_ENTERTAINMENT: (
+            "플래시몹", "라이브 공연 명장면", "역주행 예능 명장면",
+            "역주행 드라마 명장면", "AI 단편영화 반전", "스토리타임 반전",
+            "쇼츠 챌린지",
+        ),
+    },
+    "US": {
+        TRACK_SHOPPING_REVIEW: ("viral gadgets review", "amazon finds"),
+        TRACK_VIRAL_ENTERTAINMENT: (
+            "flash mob", "live performance viral", "viral tv show scene",
+            "AI short film plot twist", "storytime plot twist", "tiktok challenge",
+        ),
+    },
+    "JP": {
+        TRACK_SHOPPING_REVIEW: ("おすすめ レビュー", "新商品 開封"),
+        TRACK_VIRAL_ENTERTAINMENT: (
+            "フラッシュモブ", "ライブ パフォーマンス バズ", "ドラマ 名場面 バズ",
+            "AI ショートフィルム どんでん返し", "バズ チャレンジ",
+        ),
+    },
+    "GB": {
+        TRACK_SHOPPING_REVIEW: ("uk shopping haul",),
+        TRACK_VIRAL_ENTERTAINMENT: (
+            "flash mob uk", "live performance viral", "viral tv scene",
+            "AI short film plot twist", "storytime plot twist", "viral challenge",
+        ),
+    },
+    "CA": {
+        TRACK_SHOPPING_REVIEW: ("canadian deals review",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob canada", "viral shorts"),
+    },
+    "AU": {
+        TRACK_SHOPPING_REVIEW: ("australia shopping haul",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob australia", "viral shorts"),
+    },
+    "DE": {
+        TRACK_SHOPPING_REVIEW: ("produkt test review",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flashmob live auftritt", "viral challenge"),
+    },
+    "FR": {
+        TRACK_SHOPPING_REVIEW: ("test produit avis",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob performance live", "défi viral"),
+    },
+    "ES": {
+        TRACK_SHOPPING_REVIEW: ("reseña producto recomendado",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob actuación en vivo", "reto viral"),
+    },
+    "IT": {
+        TRACK_SHOPPING_REVIEW: ("recensione prodotto consigliato",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob esibizione live", "challenge virale"),
+    },
+    "BR": {
+        TRACK_SHOPPING_REVIEW: ("review produto recomendado",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob apresentação ao vivo", "desafio viral"),
+    },
+    "MX": {
+        TRACK_SHOPPING_REVIEW: ("reseña producto recomendado",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob actuación en vivo", "reto viral"),
+    },
+    "IN": {
+        TRACK_SHOPPING_REVIEW: ("india shopping haul",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob live performance india", "viral challenge"),
+    },
+    "ID": {
+        TRACK_SHOPPING_REVIEW: ("review produk rekomendasi",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob penampilan live", "tantangan viral"),
+    },
+    "SG": {
+        TRACK_SHOPPING_REVIEW: ("singapore shopping haul",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob live performance singapore", "viral challenge"),
+    },
+    "MY": {
+        TRACK_SHOPPING_REVIEW: ("review produk viral",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob persembahan live", "cabaran viral"),
+    },
+    "TH": {
+        TRACK_SHOPPING_REVIEW: ("รีวิวสินค้าแนะนำ",),
+        TRACK_VIRAL_ENTERTAINMENT: ("แฟลชม็อบ การแสดงสด", "ชาเลนจ์ไวรัล"),
+    },
+    "PH": {
+        TRACK_SHOPPING_REVIEW: ("product review recomendado",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob live performance philippines", "viral challenge"),
+    },
+    "VN": {
+        TRACK_SHOPPING_REVIEW: ("review sản phẩm",),
+        TRACK_VIRAL_ENTERTAINMENT: ("flash mob biểu diễn trực tiếp", "thử thách viral"),
+    },
+    "TW": {
+        TRACK_SHOPPING_REVIEW: ("開箱 推薦 評測",),
+        TRACK_VIRAL_ENTERTAINMENT: ("快閃 表演 現場", "挑戰 爆紅"),
+    },
+    "HK": {
+        TRACK_SHOPPING_REVIEW: ("開箱 推薦 評測",),
+        TRACK_VIRAL_ENTERTAINMENT: ("快閃 表演 現場", "挑戰 爆紅"),
+    },
+}
+# Backward-compatible flat view: shopping queries first, then viral ones.
 VIRAL_SEARCH_QUERIES: dict[str, tuple[str, ...]] = {
-    "KR": ("가성비 추천 리뷰", "신상품 언박싱", "올리브영 추천", "쇼츠 챌린지"),
-    "US": ("viral gadgets review", "amazon finds", "tiktok challenge"),
-    "JP": ("おすすめ レビュー", "新商品 開封", "バズ チャレンジ"),
-    "GB": ("uk shopping haul", "viral challenge"),
-    "CA": ("canadian deals review", "viral shorts"),
-    "AU": ("australia shopping haul", "viral shorts"),
-    "DE": ("produkt test review", "viral challenge"),
-    "FR": ("test produit avis", "défi viral"),
-    "ES": ("reseña producto recomendado", "reto viral"),
-    "IT": ("recensione prodotto consigliato", "challenge virale"),
-    "BR": ("review produto recomendado", "desafio viral"),
-    "MX": ("reseña producto recomendado", "reto viral"),
-    "IN": ("india shopping haul", "viral challenge"),
-    "ID": ("review produk rekomendasi", "tantangan viral"),
-    "SG": ("singapore shopping haul", "viral challenge"),
-    "MY": ("review produk viral", "cabaran viral"),
-    "TH": ("รีวิวสินค้าแนะนำ", "ชาเลนจ์ไวรัล"),
-    "PH": ("product review recomendado", "viral challenge"),
-    "VN": ("review sản phẩm", "thử thách viral"),
-    "TW": ("開箱 推薦 評測", "挑戰 爆紅"),
-    "HK": ("開箱 推薦 評測", "挑戰 爆紅"),
+    market: tuple(
+        query
+        for track in SEARCH_TRACKS
+        for query in by_track.get(track, ())
+    )
+    for market, by_track in VIRAL_SEARCH_QUERIES_BY_TRACK.items()
 }
 VIRAL_SEARCH_LANGUAGES: dict[str, str] = {
     "KR": "ko", "US": "en", "JP": "ja", "GB": "en", "CA": "en", "AU": "en",
@@ -66,24 +170,179 @@ def youtube_viral_search_enabled() -> bool:
     )
 
 
-def viral_search_query(region: str, rotation: int = 0) -> str | None:
+def viral_search_query_with_track(
+    region: str, rotation: int = 0, track: str | None = None,
+) -> tuple[str, str] | None:
+    """Return (query, track) for a market/rotation, or None if unconfigured.
+
+    Without an explicit ``track``, successive rotations alternate tracks
+    (rotation 0 = shopping, 1 = viral, 2 = shopping, ...) and the query
+    within a track advances every two rotations.  That keeps the number of
+    search.list calls per scan unchanged while both tracks get covered over
+    time.  With an explicit track, ``rotation`` indexes that track's queries
+    directly.  A market missing the requested/alternated track falls back to
+    its other track so a scan never silently loses the market.
+    """
     market = str(region or "").strip().upper()
-    queries = VIRAL_SEARCH_QUERIES.get(market)
-    if not queries:
+    by_track = VIRAL_SEARCH_QUERIES_BY_TRACK.get(market)
+    if not by_track:
         return None
-    return queries[rotation % len(queries)]
+    try:
+        step = int(rotation)
+    except (TypeError, ValueError):
+        step = 0
+    if track is not None:
+        selected_track = str(track).strip()
+        if selected_track not in SEARCH_TRACKS:
+            return None
+        queries = by_track.get(selected_track) or ()
+        if not queries:
+            # Fall back to whichever track this market does have.
+            selected_track = next(
+                (name for name in SEARCH_TRACKS if by_track.get(name)), None,
+            )
+            if selected_track is None:
+                return None
+            queries = by_track[selected_track]
+        return queries[step % len(queries)], selected_track
+    selected_track = SEARCH_TRACKS[step % len(SEARCH_TRACKS)]
+    queries = by_track.get(selected_track) or ()
+    if not queries:
+        selected_track = next(
+            (name for name in SEARCH_TRACKS if by_track.get(name)), None,
+        )
+        if selected_track is None:
+            return None
+        queries = by_track[selected_track]
+        return queries[step % len(queries)], selected_track
+    return queries[(step // len(SEARCH_TRACKS)) % len(queries)], selected_track
+
+
+def viral_search_query(
+    region: str, rotation: int = 0, track: str | None = None,
+) -> str | None:
+    """Backward-compatible query lookup; see viral_search_query_with_track."""
+    selected = viral_search_query_with_track(region, rotation, track)
+    return selected[0] if selected else None
+
+
+def search_track_for_query(region: str, query: str) -> str | None:
+    """Track a configured query belongs to in a market, else None (custom)."""
+    market = str(region or "").strip().upper()
+    by_track = VIRAL_SEARCH_QUERIES_BY_TRACK.get(market) or {}
+    for track in SEARCH_TRACKS:
+        if query in by_track.get(track, ()):
+            return track
+    return None
+
+
+def compute_velocity_score(views: Any, age_hours: Any) -> float | None:
+    """Views per hour since publish, with the age floored at one hour.
+
+    ``velocity_score = views / max(age_hours, 1.0)``.  The floor keeps a
+    minutes-old upload from outranking everything purely on a tiny
+    denominator.  Returns None when views or age are unknown/invalid.
+    """
+    parsed_views = _nonnegative_int(views)
+    if parsed_views is None or isinstance(age_hours, bool):
+        return None
+    try:
+        age = float(age_hours)
+    except (TypeError, ValueError):
+        return None
+    if age != age or age in (float("inf"), float("-inf")) or age < 0:
+        return None
+    return round(parsed_views / max(age, VELOCITY_MIN_AGE_HOURS), 2)
+
+
+def velocity_score_for(
+    views: Any, published_at: Any, now: datetime | None = None,
+) -> float | None:
+    """Velocity score from a raw published-at timestamp (ISO-8601 string)."""
+    instant = now or datetime.now(timezone.utc)
+    if instant.tzinfo is None or instant.utcoffset() is None:
+        return None
+    published = _parse_published_at(published_at)
+    if published is None:
+        return None
+    age_hours = max(0.0, (instant - published).total_seconds() / 3600)
+    return compute_velocity_score(views, age_hours)
+
+
+def sort_by_velocity(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sort rows in place by velocity desc; unknown velocity keeps its order.
+
+    The sort is stable, so rows without a velocity score (missing publish
+    time) retain provider order relative to each other, and ``source_rank``
+    still records the original provider position.
+    """
+    def key(row: dict[str, Any]) -> float:
+        score = row.get("velocity_score")
+        if isinstance(score, bool) or not isinstance(score, (int, float)):
+            return float("-inf")
+        return float(score)
+
+    rows.sort(key=key, reverse=True)
+    return rows
+
+
+def _parse_published_at(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        published = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if published.tzinfo is None or published.utcoffset() is None:
+        return None
+    return published.astimezone(timezone.utc)
+
+
+def _video_metrics(
+    snippet: dict[str, Any], stats: dict[str, Any], views: int, instant: datetime,
+) -> dict[str, Any]:
+    """Publish-age, views/hour, velocity and engagement fields for one video."""
+    published_raw = snippet.get("publishedAt")
+    published = _parse_published_at(published_raw)
+    published_at = published_raw if published is not None else None
+    age_hours = None
+    views_per_hour = None
+    if published is not None:
+        age_hours = max(0.0, (instant - published).total_seconds() / 3600)
+        if age_hours > 0:
+            views_per_hour = round(views / age_hours, 2)
+    likes = _nonnegative_int(stats.get("likeCount"))
+    comments = _nonnegative_int(stats.get("commentCount"))
+    engagement_rate = (
+        round((likes + comments) / views, 6)
+        if views > 0 and likes is not None and comments is not None else None
+    )
+    return {
+        "likes": likes,
+        "comments": comments,
+        "published_at": published_at,
+        "video_age_hours": round(age_hours, 2) if age_hours is not None else None,
+        "views_per_hour_since_publish": views_per_hour,
+        "velocity_score": compute_velocity_score(views, age_hours),
+        "velocity_score_label": "views per hour since publish (age floored at 1h)",
+        "engagement_rate": engagement_rate,
+    }
 
 
 def fetch_market_viral_search(
     region: str, *, query: str | None = None, rotation: int = 0,
+    track: str | None = None,
     api_key: str | None = None, now: datetime | None = None,
     max_results: int = SEARCH_MAX_RESULTS,
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Search <=3-minute viral/review Shorts candidates for one market.
 
     Uses search.list (videoDuration=short, viewCount order, last 14 days) and
-    enriches the ids with videos.list statistics.  Returns ([], error) on any
-    provider failure so the collector keeps its other sources.
+    enriches the ids with videos.list statistics.  The query comes from the
+    shopping/viral track rotation unless ``query``/``track`` pin it; the
+    selected track is recorded on every row as ``search_track``/``track``.
+    Returns ([], error) on any provider failure so the collector keeps its
+    other sources.  Rows are sorted by velocity score (see sort_by_velocity).
     """
     market = str(region or "").strip().upper()
     if not re.fullmatch(r"[A-Z]{2}", market):
@@ -91,9 +350,17 @@ def fetch_market_viral_search(
     key = api_key if api_key is not None else os.getenv("NEXUS_YOUTUBE_DATA_API_KEY", "")
     if not isinstance(key, str) or not key.strip():
         return [], "api_key_missing"
-    selected_query = query or viral_search_query(market, rotation)
-    if not selected_query:
-        return [], "no_search_query"
+    if query:
+        selected_query = query
+        selected_track = (
+            track if track in SEARCH_TRACKS
+            else search_track_for_query(market, selected_query) or "custom"
+        )
+    else:
+        selected = viral_search_query_with_track(market, rotation, track)
+        if not selected:
+            return [], "no_search_query"
+        selected_query, selected_track = selected
     instant = now or datetime.now(timezone.utc)
     if instant.tzinfo is None or instant.utcoffset() is None:
         return [], "timezone_aware_now_required"
@@ -181,26 +448,6 @@ def fetch_market_viral_search(
         views = _nonnegative_int(stats.get("viewCount"))
         if views is None:
             continue
-        published_at = snippet.get("publishedAt")
-        views_per_hour = None
-        age_hours = None
-        if isinstance(published_at, str):
-            try:
-                published = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
-                if published.tzinfo is not None and published.utcoffset() is not None:
-                    age_hours = max(0.0, (instant - published.astimezone(timezone.utc)).total_seconds() / 3600)
-                    if age_hours > 0:
-                        views_per_hour = round(views / age_hours, 2)
-            except ValueError:
-                published_at = None
-        else:
-            published_at = None
-        likes = _nonnegative_int(stats.get("likeCount"))
-        comments = _nonnegative_int(stats.get("commentCount"))
-        engagement_rate = (
-            round((likes + comments) / views, 6)
-            if views > 0 and likes is not None and comments is not None else None
-        )
         classification = classify_shorts_topic(
             title, has_video_performance_evidence=True, video_format_verified=False,
         )
@@ -214,22 +461,20 @@ def fetch_market_viral_search(
             "source_score": views,
             "source_score_label": "YouTube public video views",
             "search_query": selected_query,
+            "search_track": selected_track,
+            "track": selected_track,
             "chart_scope": "shorts_search_viewcount",
             "views": views,
-            "likes": likes,
-            "comments": comments,
+            **_video_metrics(snippet, stats, views, instant),
             "duration_seconds": duration,
-            "published_at": published_at,
-            "video_age_hours": round(age_hours, 2) if age_hours is not None else None,
-            "views_per_hour_since_publish": views_per_hour,
-            "engagement_rate": engagement_rate,
             "video_performance_evidence": True,
+            "format": "short_duration_candidate",
             "video_format": "short_duration_candidate",
             "video_format_verified": False,
             "source_status": "success",
             "stale": False,
         })
-    return rows, None
+    return sort_by_velocity(rows), None
 
 
 def _enabled(value: Any) -> bool:
@@ -282,7 +527,14 @@ def _nonnegative_int(value: Any) -> int | None:
 
 def fetch_market_shorts(region: str, *, api_key: str | None = None,
                         now: datetime | None = None) -> tuple[list[dict[str, Any]], str | None]:
-    """Fetch a market's most-popular videos and retain <=3-minute candidates."""
+    """Fetch a market's most-popular videos.
+
+    <=180s rows keep the existing ``short_duration_candidate`` format;
+    181-600s rows are preserved as ``viral_clip`` (track
+    ``viral_entertainment``) instead of being dropped; longer rows are
+    still filtered out.  Rows are sorted by velocity score, while
+    ``source_rank`` keeps the original chart position.
+    """
     market = str(region or "").strip().upper()
     if not re.fullmatch(r"[A-Z]{2}", market):
         return [], "invalid_region"
@@ -325,7 +577,8 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         duration = parse_iso8601_duration(details.get("duration"))
         title = str(snippet.get("title") or "").strip()[:240]
         if (not re.fullmatch(r"[A-Za-z0-9_-]{6,64}", video_id) or not title
-                or duration is None or duration <= 0 or duration > MAX_SHORT_SECONDS):
+                or duration is None or duration <= 0
+                or duration > MAX_VIRAL_CLIP_SECONDS):
             continue
         if snippet.get("liveBroadcastContent") not in (None, "", "none"):
             continue
@@ -333,32 +586,22 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         if views is None:
             continue
 
-        published_at = snippet.get("publishedAt")
-        views_per_hour = None
-        age_hours = None
-        if isinstance(published_at, str):
-            try:
-                published = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
-                if published.tzinfo is not None and published.utcoffset() is not None:
-                    age_hours = max(0.0, (instant - published.astimezone(timezone.utc)).total_seconds() / 3600)
-                    if age_hours > 0:
-                        views_per_hour = round(views / age_hours, 2)
-            except ValueError:
-                published_at = None
-        else:
-            published_at = None
-
-        likes = _nonnegative_int(stats.get("likeCount"))
-        comments = _nonnegative_int(stats.get("commentCount"))
-        engagement_rate = (
-            round((likes + comments) / views, 6)
-            if views > 0 and likes is not None and comments is not None else None
-        )
+        is_viral_clip = duration > MAX_SHORT_SECONDS
+        video_format = "viral_clip" if is_viral_clip else "short_duration_candidate"
         classification = classify_shorts_topic(
             title,
             has_video_performance_evidence=True,
             video_format_verified=False,
         )
+        if is_viral_clip and classification["shorts_recommendation_status"] != "excluded_public_interest":
+            # A 3-10 minute clip is viral-entertainment evidence, not a
+            # Shorts candidate; do not label it as one.
+            classification = {
+                **classification,
+                "shorts_recommendation_status": "viral_clip_not_shorts",
+                "shorts_recommendation_eligible": False,
+                "shorts_recommendation_reason": "3~10분 바이럴 클립으로 Shorts 후보가 아님",
+            }
         items.append({
             **classification,
             "region": market,
@@ -370,18 +613,16 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             "source_score_label": "YouTube public video views",
             "chart_scope": "music_movies_gaming",
             "chart_scope_note": "YouTube mostPopular includes trending music, movies, and gaming videos; it is not a general Shorts chart.",
+            "search_track": None,
+            "track": TRACK_VIRAL_ENTERTAINMENT if is_viral_clip else None,
             "views": views,
-            "likes": likes,
-            "comments": comments,
+            **_video_metrics(snippet, stats, views, instant),
             "duration_seconds": duration,
-            "published_at": published_at,
-            "video_age_hours": round(age_hours, 2) if age_hours is not None else None,
-            "views_per_hour_since_publish": views_per_hour,
-            "engagement_rate": engagement_rate,
             "video_performance_evidence": True,
-            "video_format": "short_duration_candidate",
+            "format": video_format,
+            "video_format": video_format,
             "video_format_verified": False,
             "source_status": "success",
             "stale": False,
         })
-    return items, None
+    return sort_by_velocity(items), None

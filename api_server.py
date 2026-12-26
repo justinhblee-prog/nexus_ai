@@ -111,6 +111,12 @@ class PublishReportReq(BaseModel):
     editor_url: str = Field(default="", max_length=2048)
     saved_at: str = Field(default="", max_length=64)
     error: str = Field(default="", max_length=1000)
+    # All-channel publish record fields (platform/url are aliases of channel/editor_url).
+    platform: str = Field(default="", max_length=40)
+    url: str = Field(default="", max_length=2048)
+    category: str = Field(default="", max_length=120)
+    coupang_links: list[str] = Field(default_factory=list, max_length=50)
+    published_at: str = Field(default="", max_length=64)
 
 
 class NaverBlogDraftReq(BaseModel):
@@ -7522,6 +7528,11 @@ def hosted_workspace_global_intelligence(
 # ---------------------------------------------------------------------------
 PUBLISH_REPORT_STATUSES = ("draft_saved", "published", "failed")
 PUBLISH_STATUS_LABELS = {"draft_saved": "임시저장", "published": "발행", "failed": "실패"}
+PUBLISH_CHANNELS = ("tistory", "naver_blog", "youtube", "tiktok", "instagram", "threads")
+PUBLISH_CHANNEL_LABELS = {
+    "tistory": "티스토리", "naver_blog": "네이버 블로그", "youtube": "YouTube",
+    "tiktok": "TikTok", "instagram": "Instagram", "threads": "Threads",
+}
 NAVER_BLOG_PENDING_STATUSES = ("pending", "queued", "ready", "draft", "approved")
 NAVER_BLOG_DRAFT_STATUSES = NAVER_BLOG_PENDING_STATUSES + (
     "draft_saved", "published", "failed", "cancelled",
@@ -7571,6 +7582,9 @@ def init_publish_tables(db):
             ON publish_reports (saved_at DESC, id DESC);
     """)
     _ensure_local_column(db, "naver_blog_drafts", "html", "html TEXT NOT NULL DEFAULT ''")
+    _ensure_local_column(db, "publish_reports", "category", "category TEXT NOT NULL DEFAULT ''")
+    _ensure_local_column(db, "publish_reports", "coupang_links_json", "coupang_links_json TEXT NOT NULL DEFAULT '[]'")
+    _ensure_local_column(db, "publish_reports", "published_at", "published_at TEXT NOT NULL DEFAULT ''")
 
 
 def _local_publish_db():
@@ -7587,6 +7601,20 @@ def _publish_channel(value) -> str:
             detail="channel must be a short lowercase identifier such as naver_blog or tistory",
         )
     return channel
+
+
+def _publish_platform(req) -> str:
+    """platform alias wins over channel so every channel can report uniformly."""
+    return _publish_channel(getattr(req, "platform", "") or req.channel)
+
+
+def _clean_coupang_links(values) -> list[str]:
+    links = []
+    for value in (values or [])[:50]:
+        link = str(value or "").strip()[:500]
+        if link and link not in links:
+            links.append(link)
+    return links
 
 
 def _publish_report_status(value) -> str:
@@ -7691,6 +7719,13 @@ def _normalize_report_row(row: dict) -> dict:
         "saved_at": str(row.get("saved_at") or row.get("created_at") or ""),
         "error": str(row.get("error") or ""),
         "created_at": row.get("created_at"),
+        "platform": str(row.get("channel") or "naver_blog"),
+        "url": str(row.get("editor_url") or ""),
+        "category": str(row.get("category") or ""),
+        "coupang_links": _clean_coupang_links(
+            _json_list(row.get("coupang_links") if "coupang_links" in row else row.get("coupang_links_json"))
+        ),
+        "published_at": str(row.get("published_at") or row.get("saved_at") or row.get("created_at") or ""),
     }
 
 
@@ -7714,17 +7749,36 @@ def _latest_reports_by_post_channel(rows: list[dict]) -> list[dict]:
 
 def _publish_report_summary(items: list[dict]) -> dict:
     summary = {"draft_saved": 0, "published": 0, "failed": 0, "total": len(items)}
-    by_channel: dict[str, dict] = {}
+    by_channel = {
+        channel: {"label": PUBLISH_CHANNEL_LABELS[channel], "draft_saved": 0, "published": 0,
+                  "failed": 0, "total": 0, "today_published": 0, "today_failed": 0}
+        for channel in PUBLISH_CHANNELS
+    }
+    today = datetime.now(timezone(timedelta(hours=9))).date().isoformat()
+    today_summary = {"published": 0, "failed": 0, "total": 0}
     for item in items:
         status = item.get("status")
         if status in PUBLISH_REPORT_STATUSES:
             summary[status] += 1
         channel = item.get("channel") or "naver_blog"
-        bucket = by_channel.setdefault(channel, {"draft_saved": 0, "published": 0, "failed": 0, "total": 0})
+        bucket = by_channel.setdefault(
+            channel, {"label": channel, "draft_saved": 0, "published": 0, "failed": 0,
+                      "total": 0, "today_published": 0, "today_failed": 0})
         bucket["total"] += 1
         if status in PUBLISH_REPORT_STATUSES:
             bucket[status] += 1
-    return {"summary": summary, "by_channel": by_channel}
+        stamp = str(item.get("published_at") or item.get("saved_at") or "")
+        try:
+            day = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(
+                timezone(timedelta(hours=9))).date().isoformat()
+        except ValueError:
+            day = stamp[:10]
+        if day == today:
+            today_summary["total"] += 1
+            if status in ("published", "failed"):
+                today_summary[status] += 1
+                bucket[f"today_{status}"] += 1
+    return {"summary": summary, "by_channel": by_channel, "today": today_summary, "today_date": today}
 
 
 def _publish_report_list_response(rows: list[dict], limit: int, history_count: int | None = None) -> dict:
@@ -7761,9 +7815,12 @@ def _local_publish_report_save(req: PublishReportReq, channel: str, status: str,
     error = str(req.error or "").strip()[:1000]
     try:
         cursor = db.execute(
-            "INSERT INTO publish_reports (workspace_id, post_id, channel, status, title, editor_url, saved_at, error, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            ("", post_id, channel, status, title, editor_url, saved_at, error, now),
+            "INSERT INTO publish_reports (workspace_id, post_id, channel, status, title, editor_url, saved_at, error, created_at, category, coupang_links_json, published_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ("", post_id, channel, status, title, editor_url, saved_at, error, now,
+             str(getattr(req, "category", "") or "").strip()[:120],
+             json.dumps(_clean_coupang_links(getattr(req, "coupang_links", [])), ensure_ascii=False),
+             _report_saved_at(getattr(req, "published_at", "")) if str(getattr(req, "published_at", "") or "").strip() else saved_at),
         )
         db.execute(
             "UPDATE naver_blog_drafts SET status=?, updated_at=? WHERE post_id=? AND channel=?",
@@ -7873,6 +7930,7 @@ def _hosted_naver_blog_manifest_by_api_key(watcher_key: str, channel: str, limit
 def _hosted_publish_report_create_by_api_key(
     watcher_key: str, post_id: str, channel: str, status: str, title: str,
     editor_url: str, saved_at: str, error: str,
+    category: str = "", coupang_links=None, published_at: str = "",
 ) -> dict:
     try:
         result = SupabaseAnonRpcClient().rpc("publish_report_create_by_api_key", {
@@ -7884,6 +7942,9 @@ def _hosted_publish_report_create_by_api_key(
             "p_editor_url": editor_url,
             "p_saved_at": saved_at,
             "p_error": str(error or "").strip()[:1000],
+            "p_category": str(category or "").strip()[:120],
+            "p_coupang_links": _clean_coupang_links(coupang_links),
+            "p_published_at": published_at or saved_at,
         })
     except SupabaseRestError as exc:
         _watcher_publish_rpc_error(exc)
@@ -8213,9 +8274,9 @@ def hosted_blog_editor_doc_put(workspace_id: str, doc_key: str, req: BlogEditorD
 @app.post("/api/hosted/workspaces/{workspace_id}/publish/report")
 def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, request: Request):
     _validate_workspace_id(workspace_id)
-    channel = _publish_channel(req.channel)
+    channel = _publish_platform(req)
     status = _publish_report_status(req.status)
-    editor_url = _safe_editor_url(req.editor_url)
+    editor_url = _safe_editor_url(req.editor_url or req.url)
     saved_at = _report_saved_at(req.saved_at)
     post_id = req.post_id.strip()
     if not post_id:
@@ -8239,6 +8300,9 @@ def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, reque
             "saved_at": saved_at,
             "error": error,
             "created_at": now,
+            "category": str(req.category or "").strip()[:120],
+            "coupang_links": _clean_coupang_links(req.coupang_links),
+            "published_at": _report_saved_at(req.published_at) if str(req.published_at or "").strip() else saved_at,
         }) or []
         if not rows:
             raise HTTPException(status_code=403, detail="Publish report write was denied")
@@ -8275,7 +8339,7 @@ def hosted_publish_report_list(workspace_id: str, request: Request, channel: str
     try:
         _require_workspace_member(client, workspace_id, user_id)
         query = {
-            "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at",
+            "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at,category,coupang_links,published_at",
             "workspace_id": f"eq.{workspace_id}",
             "order": "saved_at.desc,created_at.desc,report_id.desc",
             "limit": "500",
@@ -8411,10 +8475,10 @@ def naver_blog_manifest(request: Request, workspace_id: str = "", channel: str =
 
 @app.post("/api/publish/report")
 def publish_report_create(req: PublishReportReq, request: Request, workspace_id: str = ""):
-    """Receive a registration status callback from the home-PC watcher / Tistory."""
-    channel = _publish_channel(req.channel)
+    """Receive a publish callback from any channel watcher (all six channels)."""
+    channel = _publish_platform(req)
     status = _publish_report_status(req.status)
-    editor_url = _safe_editor_url(req.editor_url)
+    editor_url = _safe_editor_url(req.editor_url or req.url)
     saved_at = _report_saved_at(req.saved_at)
     post_id = req.post_id.strip()
     if not post_id:
@@ -8424,6 +8488,8 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
             return _hosted_publish_report_create_by_api_key(
                 _validated_watcher_api_key(request), post_id, channel, status,
                 req.title, editor_url, saved_at, req.error,
+                category=req.category, coupang_links=req.coupang_links,
+                published_at=_report_saved_at(req.published_at) if str(req.published_at or "").strip() else saved_at,
             )
         try:
             resolved_workspace, client, role = _resolve_hosted_watcher_workspace(request, workspace_id)
@@ -8441,6 +8507,9 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
                 "saved_at": saved_at,
                 "error": str(req.error or "").strip()[:1000],
                 "created_at": now,
+                "category": str(req.category or "").strip()[:120],
+                "coupang_links": _clean_coupang_links(req.coupang_links),
+                "published_at": _report_saved_at(req.published_at) if str(req.published_at or "").strip() else saved_at,
             }) or []
             if not rows:
                 raise HTTPException(status_code=403, detail="Publish report write was denied")
@@ -8480,7 +8549,7 @@ def publish_report_list(request: Request, workspace_id: str = "", channel: str =
         try:
             resolved_workspace, client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
             query = {
-                "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at",
+                "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at,category,coupang_links,published_at",
                 "workspace_id": f"eq.{resolved_workspace}",
                 "order": "saved_at.desc,created_at.desc,report_id.desc",
                 "limit": "500",
