@@ -144,27 +144,28 @@ class HostedWorkerDrainTests(unittest.TestCase):
     def test_drain_mode_processes_bounded_jobs_and_exits(self):
         admin = Mock()
         with patch.object(self.worker, "SupabaseAdminRestClient", return_value=admin), \
-                patch.object(self.worker, "process_one_job", side_effect=[True, True, False]) as process, \
+                patch.object(self.worker, "process_one_job", side_effect=["succeeded", "succeeded", False]) as process, \
                 patch.dict(os.environ, {"NEXUS_HOSTED_WORKER_ENABLED": "true",
                                         "NEXUS_HOSTED_WORKER_WORKSPACE_ID": WORKSPACE_ID}):
-            processed = self.worker.run_worker(drain=True, max_jobs=2)
-        self.assertEqual(processed, 2)
+            exit_code = self.worker.run_worker(drain=True, max_jobs=2)
+        self.assertEqual(exit_code, 0)
         self.assertEqual(process.call_count, 2)
         self.assertTrue(all(call.kwargs.get("workspace_id") == WORKSPACE_ID for call in process.call_args_list))
 
     def test_drain_mode_stops_at_max_jobs_even_with_more_queued(self):
         admin = Mock()
         with patch.object(self.worker, "SupabaseAdminRestClient", return_value=admin), \
-                patch.object(self.worker, "process_one_job", return_value=True) as process, \
+                patch.object(self.worker, "process_one_job", return_value="succeeded") as process, \
                 patch.dict(os.environ, {"NEXUS_HOSTED_WORKER_ENABLED": "true"}):
-            processed = self.worker.run_worker(drain=True, max_jobs=2)
-        self.assertEqual(processed, 2)
+            exit_code = self.worker.run_worker(drain=True, max_jobs=2)
+        self.assertEqual(exit_code, 0)
         self.assertEqual(process.call_count, 2)
         self.assertIsNone(process.call_args.kwargs.get("workspace_id"))
 
     def test_drain_mode_respects_disabled_worker_switch(self):
+        # A requested drain that cannot run is not a successful drain.
         with patch.dict(os.environ, {"NEXUS_HOSTED_WORKER_ENABLED": "false"}):
-            self.assertEqual(self.worker.run_worker(drain=True, max_jobs=2), 0)
+            self.assertEqual(self.worker.run_worker(drain=True, max_jobs=2), 2)
 
     def test_process_one_job_passes_optional_workspace_scope_to_claim(self):
         admin = Mock()
