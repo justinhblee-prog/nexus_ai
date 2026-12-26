@@ -384,6 +384,22 @@ def creator_priority_score(item: Any) -> float:
         score += 22.0
     if any(_contains_term(text, term) for term in _AFFILIATE_INTENT_TERMS):
         score += 12.0
+    # Gathering-overhaul signals: fast-rising rows (velocity = views/hour)
+    # earn a bounded, log-scaled bonus so allocation can prefer them without
+    # letting one viral outlier swamp every other signal. The viral track /
+    # viral_clip format mark entertainment clips collected for exactly this.
+    raw_velocity = item.get("velocity_score")
+    try:
+        velocity = 0.0 if isinstance(raw_velocity, bool) else float(raw_velocity)
+    except (TypeError, ValueError):
+        velocity = 0.0
+    if velocity > 0 and velocity == velocity and velocity != float("inf"):
+        from math import log10
+        score += min(20.0, log10(1.0 + velocity) * 5.0)
+    if str(item.get("track") or item.get("search_track") or "").strip() == "viral_entertainment":
+        score += 6.0
+    if str(item.get("format") or item.get("video_format") or "").strip() == "viral_clip":
+        score += 6.0
     try:
         rank = int(item.get("source_rank") if item.get("source_rank") is not None else item.get("rank_no"))
     except (TypeError, ValueError):

@@ -13,6 +13,39 @@ from trend_identity import normalize_topic_identity
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 
 logger = logging.getLogger("nexus.hosted_trend_worker")
+# Gathering-overhaul collection fields carried end to end (SQLite -> Supabase
+# signals/observations -> dashboard/generation/Top 10). Keep in sync with
+# trend_radar.COLLECTION_FIELD_COLUMNS and the Supabase migration.
+COLLECTION_FIELDS = (
+    "velocity_score", "search_track", "track", "format",
+    "duration_seconds", "published_at", "views",
+)
+
+
+def _upsert_with_collection_fallback(admin, method_name, batch):
+    """Write one batch, tolerating a pre-migration Supabase schema.
+
+    During a staged rollout the new collection columns may not exist yet;
+    PostgREST then rejects the whole batch (400). Retry once without the new
+    fields so current signals keep flowing, and surface any other failure.
+    """
+    try:
+        getattr(admin, method_name)(batch)
+    except SupabaseAdminError as exc:
+        if exc.status_code != 400 or not any(
+            field in row for row in batch for field in COLLECTION_FIELDS
+        ):
+            raise
+        logger.warning(
+            "Collection-field columns unavailable; retrying %s without them.",
+            method_name,
+        )
+        getattr(admin, method_name)([
+            {key: value for key, value in row.items() if key not in COLLECTION_FIELDS}
+            for row in batch
+        ])
+
+
 BATCH_SIZE = 50
 # The radar currently scans 46 markets and multiple feeds per market. Keep the
 # hosted sync bounded, but do not silently truncate a normal full scan at 500.
@@ -43,10 +76,16 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             column if column in recommendation_columns else f"NULL AS {column}"
             for column in identity_columns
         )
+        # Older local databases predate the collection columns; project NULL
+        # instead of failing the whole sync.
+        collection_projection = ", ".join(
+            column if column in recommendation_columns else f"NULL AS {column}"
+            for column in COLLECTION_FIELDS
+        )
         rows = [dict(row) for row in conn.execute(
             f"""SELECT region, rank_no, topic, source_name, source_url,
                        source_score, source_score_label, growth_pct, viral_score,
-                       ai_reason, created_at, {identity_projection}
+                       ai_reason, created_at, {identity_projection}, {collection_projection}
                 FROM trend_recommendations WHERE period_type=?
                 ORDER BY rank_no, region, source_name, created_at DESC LIMIT ?""",
             (period_type, MAX_SCAN_ROWS),
@@ -99,9 +138,10 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "viral_score": row.get("viral_score"),
             "ai_reason": row.get("ai_reason"),
             "created_at": row.get("created_at"),
+            **{field: row.get(field) for field in COLLECTION_FIELDS},
         })
     for batch in _chunks(payload):
-        admin.upsert_public_trend_signals(batch)
+        _upsert_with_collection_fallback(admin, "upsert_public_trend_signals", batch)
 
     observation_payload = [
         {
@@ -118,6 +158,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
                 "canonical_topic_id", "canonical_topic_label", "canonical_topic_language",
                 "canonical_topic_match_method", "canonical_topic_evidence", "canonical_topic_evidence_url",
             ) if item.get(key) is not None},
+            **{field: item.get(field) for field in COLLECTION_FIELDS},
         }
         for item in payload
         if item["source_name"] in successful_sources
@@ -126,7 +167,9 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     ]
     for batch in _chunks(observation_payload):
         try:
-            admin.insert_public_trend_observations(batch)
+            _upsert_with_collection_fallback(
+                admin, "insert_public_trend_observations", batch
+            )
         except SupabaseAdminError as exc:
             # Current signals remain useful during a staged history-table rollout.
             if exc.status_code != 404:

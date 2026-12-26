@@ -161,11 +161,30 @@ def generate_short_content_batch(
 
     safe_seeds = []
     for seed in (trend_seeds or [])[:100]:
+        collection = {}
         if isinstance(seed, dict):
             topic = str(seed.get("topic") or "").strip()[:180]
             region = str(seed.get("region") or "")[:32]
             context = str(seed.get("ai_reason") or "")[:240]
-            source = str(seed.get("source_name") or "")[:80]
+            source = str(seed.get("source_name") or seed.get("source") or "")[:80]
+            # Gathering-overhaul collection fields ride along to generation
+            # so the writer can tell a fast-rising viral clip from a plain
+            # headline. Only validated values are forwarded.
+            velocity = seed.get("velocity_score")
+            if isinstance(velocity, (int, float)) and not isinstance(velocity, bool) \
+                    and velocity >= 0 and velocity == velocity and velocity != float("inf"):
+                collection["velocity_score"] = round(float(velocity), 2)
+            for field in ("track", "search_track", "format"):
+                value = seed.get(field) or (seed.get("video_format") if field == "format" else None)
+                if isinstance(value, str) and value.strip():
+                    collection[field] = value.strip()[:64]
+            for field in ("duration_seconds", "views"):
+                value = seed.get(field)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                    collection[field] = int(value)
+            published_at = seed.get("published_at")
+            if isinstance(published_at, str) and published_at.strip():
+                collection["published_at"] = published_at.strip()[:40]
         else:
             topic = str(seed or "").strip()[:180]
             region, context, source = "", "", ""
@@ -175,6 +194,7 @@ def generate_short_content_batch(
                 "region": region,
                 "context": context,
                 "source": source,
+                **collection,
             })
     if not safe_seeds:
         raise ValueError("at least one usable trend seed is required")

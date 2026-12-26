@@ -197,7 +197,14 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "views_per_hour_since_publish": _number(row.get("views_per_hour_since_publish")),
         "engagement_rate": _number(row.get("engagement_rate")),
         "published_at": _provider_timestamp(row.get("published_at")),
-        "video_format": _text(row.get("video_format"), 48),
+        "video_format": _text(row.get("video_format") or row.get("format"), 48),
+        # Gathering-overhaul collection fields: keep them visible to the
+        # dashboard, slot allocation and generation seeds instead of
+        # dropping them at this allowlist boundary.
+        "format": _text(row.get("format") or row.get("video_format"), 48),
+        "velocity_score": _number(row.get("velocity_score")),
+        "search_track": _text(row.get("search_track"), 64),
+        "track": _text(row.get("track") or row.get("search_track"), 64),
         "video_format_verified": row.get("video_format_verified") is True,
         "source_score": _number(row.get("source_score")),
         "source_score_label": _text(row.get("source_score_label"), 48),

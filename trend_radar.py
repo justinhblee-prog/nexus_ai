@@ -96,6 +96,66 @@ RSS_FEEDS = tuple(
 ) + (("GB", "BBC News", "https://feeds.bbci.co.uk/news/rss.xml"),)
 
 
+COLLECTION_FIELD_COLUMNS = (
+    "velocity_score", "search_track", "track", "format",
+    "duration_seconds", "published_at", "views",
+)
+
+
+def collection_field_values(item):
+    """Sanitized (velocity, track, format, ...) values for one collected row.
+
+    Collectors may omit the fields (news/RSS) or carry malformed values;
+    anything unusable becomes None instead of rejecting the whole scan.
+    ``track`` falls back to ``search_track`` and ``format`` to
+    ``video_format`` so both collector spellings survive storage.
+    """
+    if not isinstance(item, dict):
+        item = {}
+
+    def _number(value):
+        if isinstance(value, bool) or value is None:
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        return number if number >= 0 and number == number and number != float("inf") else None
+
+    def _integer(value):
+        number = _number(value)
+        return int(number) if number is not None else None
+
+    def _label(*values):
+        for value in values:
+            if isinstance(value, str) and value.strip():
+                return value.strip()[:64]
+        return None
+
+    published_at = item.get("published_at")
+    if isinstance(published_at, str) and published_at.strip():
+        published_at = published_at.strip()[:40]
+        try:
+            parsed = datetime.fromisoformat(published_at.replace("Z", "+00:00"))
+        except ValueError:
+            parsed = None
+        # A naive/malformed timestamp cannot be ordered or stored in the
+        # timestamptz column downstream; drop it rather than the row.
+        if parsed is None or parsed.tzinfo is None or parsed.utcoffset() is None:
+            published_at = None
+    else:
+        published_at = None
+    return {
+        "velocity_score": _number(item.get("velocity_score")),
+        "search_track": _label(item.get("search_track")),
+        "track": _label(item.get("track"), item.get("search_track")),
+        "format": _label(item.get("format"), item.get("video_format")),
+        "duration_seconds": _integer(item.get("duration_seconds")),
+        "published_at": published_at,
+        "views": _integer(item.get("views")),
+    }
+
+
 def init_radar_db():
     # Create the parent of the configured database path, not a hard-coded
     # working-directory ./data folder. Hosted workers point DB_PATH at their
@@ -135,6 +195,16 @@ def init_radar_db():
         ("canonical_topic_match_method", "TEXT"),
         ("canonical_topic_evidence", "TEXT"),
         ("canonical_topic_evidence_url", "TEXT"),
+        # Collection fields added by the gathering overhaul (velocity/track/
+        # format) plus the Top-10 supporting metrics. Nullable: legacy rows
+        # and non-video sources simply have no value.
+        ("velocity_score", "REAL"),
+        ("search_track", "TEXT"),
+        ("track", "TEXT"),
+        ("format", "TEXT"),
+        ("duration_seconds", "INTEGER"),
+        ("published_at", "TEXT"),
+        ("views", "INTEGER"),
     ):
         if column not in recommendation_columns:
             conn.execute(f"ALTER TABLE trend_recommendations ADD COLUMN {column} {definition}")
@@ -853,6 +923,7 @@ def scan_global_trends(period_type="daily"):
                 "kr_search_shopping": True,
                 "curated_fallback": bool(item.get("curated_fallback")),
                 "blog_topic": True,
+                **collection_field_values(item),
             })
 
         # Public key-free SNS/community viral signals (Reddit, Bluesky, Mastodon, Lemmy).
@@ -883,8 +954,8 @@ def scan_global_trends(period_type="daily"):
                 "ai_reason": item.get("ai_reason"),
                 "source_category": item.get("source_category") or _social_viral.SOCIAL_CATEGORY,
                 "platform": item.get("platform"),
-                "published_at": item.get("published_at"),
                 "comments": item.get("comments"),
+                **collection_field_values(item),
             })
 
         conn = init_radar_db()
@@ -1045,13 +1116,17 @@ def scan_global_trends(period_type="daily"):
                     """INSERT INTO trend_recommendations
                     (period_type, region, rank_no, source_rank, is_global_top10, topic,
                      matched_channel, source_name, source_url, source_score, source_score_label,
-                     est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                     est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at,
+                     velocity_score, search_track, track, format,
+                     duration_seconds, published_at, views)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (period_type, item["region"], item["rank_no"], item["source_rank"],
                      item["is_global_top10"], item["topic"], item["matched_channel"],
                      item["source_name"], item["source_url"], item["source_score"],
                      item["source_score_label"], item["est_views"], item["avg_cat_views"],
-                     item["growth_pct"], item["viral_score"], reason, now),
+                     item["growth_pct"], item["viral_score"], reason, now,
+                     *(collection_field_values(item)[column]
+                       for column in COLLECTION_FIELD_COLUMNS)),
                 )
 
             status = "success" if failed_sources == 0 else (

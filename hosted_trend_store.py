@@ -122,6 +122,13 @@ _IDENTITY_COLUMNS = (
     "canonical_topic_id,canonical_topic_label,canonical_topic_language,"
     "canonical_topic_match_method,canonical_topic_evidence,canonical_topic_evidence_url"
 )
+# Gathering-overhaul collection fields (velocity/track/format + Top-10
+# metrics). Optional during staged rollout: the legacy-projection fallback
+# strips them when the migration has not reached the hosted database yet.
+_COLLECTION_COLUMNS = (
+    "velocity_score,search_track,track,format,duration_seconds,published_at,views"
+)
+_COLLECTION_COLUMN_NAMES = frozenset(_COLLECTION_COLUMNS.split(","))
 
 
 def merge_fallback_cross_market_topics(existing_topics, fallback_items):
@@ -269,6 +276,7 @@ def _select_with_identity_fallback(client, table: str, params: dict, legacy_colu
         fallback["select"] = ",".join(
             column for column in selected.split(",")
             if not column.startswith("canonical_topic_") and column != "timestamp_basis"
+            and column not in _COLLECTION_COLUMN_NAMES
         ) or legacy_columns
         return client.select(table, fallback), False
 
@@ -319,7 +327,7 @@ def _select_bounded_pages(client, table: str, params: dict, max_rows: int = 5000
 
 _SIGNAL_SELECT_COLUMNS = (
     "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
-    "growth_pct,viral_score,ai_reason,created_at," + _IDENTITY_COLUMNS
+    "growth_pct,viral_score,ai_reason,created_at," + _COLLECTION_COLUMNS + "," + _IDENTITY_COLUMNS
 )
 _LEGACY_SIGNAL_SELECT_COLUMNS = (
     "region,rank_no,topic,source_name,source_url,source_score,source_score_label,"
@@ -511,7 +519,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
     try:
         observation_select = (
             "observation_id,region,topic,source_name,source_score,source_score_label,source_rank,observed_at,timestamp_basis,source_url,"
-            + _IDENTITY_COLUMNS
+            + _COLLECTION_COLUMNS + "," + _IDENTITY_COLUMNS
         )
         observation_params = {
             "select": observation_select,
@@ -533,6 +541,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
             legacy_params["select"] = ",".join(
                 column for column in observation_select.split(",")
                 if not column.startswith("canonical_topic_") and column != "timestamp_basis"
+                and column not in _COLLECTION_COLUMN_NAMES
             )
             observations = _select_bounded_pages(
                 client, "public_trend_signal_observations", legacy_params,
