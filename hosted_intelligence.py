@@ -205,6 +205,13 @@ def normalize_trend(row: dict[str, Any]) -> dict[str, Any] | None:
         "velocity_score": _number(row.get("velocity_score")),
         "search_track": _text(row.get("search_track"), 64),
         "track": _text(row.get("track") or row.get("search_track"), 64),
+        # YouTube Outlier score (views / subscribers) and its auto-music noise
+        # guard: keep them visible to the dashboard / Top 10 instead of
+        # dropping them at this allowlist boundary.
+        "subscriber_count": _number(row.get("subscriber_count")),
+        "outlier_ratio": _number(row.get("outlier_ratio")),
+        "is_auto_music_topic": row.get("is_auto_music_topic") is True,
+        "outlier_eligible": row.get("outlier_eligible") is True,
         "video_format_verified": row.get("video_format_verified") is True,
         "source_score": _number(row.get("source_score")),
         "source_score_label": _text(row.get("source_score_label"), 48),

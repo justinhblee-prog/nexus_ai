@@ -19,7 +19,11 @@ logger = logging.getLogger("nexus.hosted_trend_worker")
 COLLECTION_FIELDS = (
     "velocity_score", "search_track", "track", "format",
     "duration_seconds", "published_at", "views",
+    "subscriber_count", "outlier_ratio", "is_auto_music_topic", "outlier_eligible",
 )
+# SQLite stores booleans as 0/1; Supabase columns are real boolean, so the
+# payload converts them back instead of sending an integer.
+BOOLEAN_COLLECTION_FIELDS = ("is_auto_music_topic", "outlier_eligible")
 
 
 def _upsert_with_collection_fallback(admin, method_name, batch):
@@ -124,6 +128,10 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
         if source_url and not source_url.startswith("https://"):
             source_url = None
         identity = normalize_topic_identity(row)
+        collection_values = {field: row.get(field) for field in COLLECTION_FIELDS}
+        for field in BOOLEAN_COLLECTION_FIELDS:
+            if collection_values[field] is not None:
+                collection_values[field] = bool(collection_values[field])
         payload.append({
             **(identity or {}),
             "period_type": period_type,
@@ -138,7 +146,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "viral_score": row.get("viral_score"),
             "ai_reason": row.get("ai_reason"),
             "created_at": row.get("created_at"),
-            **{field: row.get(field) for field in COLLECTION_FIELDS},
+            **collection_values,
         })
     for batch in _chunks(payload):
         _upsert_with_collection_fallback(admin, "upsert_public_trend_signals", batch)

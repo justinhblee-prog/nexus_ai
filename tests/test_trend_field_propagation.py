@@ -39,6 +39,8 @@ VIRAL_CLIP = {
     "track": "viral_entertainment", "format": "viral_clip",
     "video_format": "viral_clip", "duration_seconds": 420,
     "published_at": "2026-12-26T00:00:00Z", "views": 900_000,
+    "subscriber_count": 12_000, "outlier_ratio": 75.0,
+    "is_auto_music_topic": False, "outlier_eligible": True,
     "video_performance_evidence": True, "video_format_verified": False,
 }
 SHOPPING = {
@@ -51,7 +53,16 @@ SHOPPING = {
     "track": "shopping_review", "format": "short_duration_candidate",
     "video_format": "short_duration_candidate", "duration_seconds": 45,
     "published_at": "2026-12-25T12:00:00Z", "views": 50_000,
+    "subscriber_count": 2_500, "outlier_ratio": 20.0,
+    "is_auto_music_topic": False, "outlier_eligible": True,
     "video_performance_evidence": True, "video_format_verified": False,
+}
+MUSIC_TOPIC = {
+    **VIRAL_CLIP,
+    "topic": "MINAMI - Topic track",
+    "source_url": "https://www.youtube.com/watch?v=musictopic1",
+    "subscriber_count": 422, "outlier_ratio": 1972.64,
+    "is_auto_music_topic": True, "outlier_eligible": False,
 }
 
 
@@ -59,7 +70,9 @@ def _radar_db(directory, with_collection_columns=True):
     path = Path(directory) / "radar.db"
     extra = (
         ", velocity_score REAL, search_track TEXT, track TEXT, format TEXT,"
-        " duration_seconds INTEGER, published_at TEXT, views INTEGER"
+        " duration_seconds INTEGER, published_at TEXT, views INTEGER,"
+        " subscriber_count INTEGER, outlier_ratio REAL,"
+        " is_auto_music_topic INTEGER, outlier_eligible INTEGER"
         if with_collection_columns else ""
     )
     conn = sqlite3.connect(path)
@@ -82,9 +95,10 @@ def _radar_db(directory, with_collection_columns=True):
             None, None, "reason", "2026-12-26T01:00:00")
     if with_collection_columns:
         conn.execute(
-            "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO trend_recommendations VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             base + (45000.0, None, "viral_entertainment", "viral_clip", 420,
-                    "2026-12-26T00:00:00Z", 900_000),
+                    "2026-12-26T00:00:00Z", 900_000,
+                    12_000, 75.0, 0, 1),
         )
     else:
         conn.execute(
@@ -109,6 +123,8 @@ class RadarStorageTests(unittest.TestCase):
             "velocity_score": "fast", "search_track": " shopping_review ",
             "video_format": "viral_clip", "duration_seconds": -5,
             "published_at": "2026-12-26 00:00:00", "views": True,
+            "subscriber_count": "1200", "outlier_ratio": "12.5",
+            "is_auto_music_topic": True, "outlier_eligible": False,
         })
         self.assertIsNone(values["velocity_score"])
         self.assertEqual(values["search_track"], "shopping_review")
@@ -117,10 +133,32 @@ class RadarStorageTests(unittest.TestCase):
         self.assertIsNone(values["duration_seconds"])
         self.assertIsNone(values["published_at"])  # naive timestamp dropped
         self.assertIsNone(values["views"])
+        self.assertEqual(values["subscriber_count"], 1200)
+        self.assertEqual(values["outlier_ratio"], 12.5)
+        self.assertIs(values["is_auto_music_topic"], True)
+        self.assertIs(values["outlier_eligible"], False)
         self.assertEqual(
             trend_radar.collection_field_values(None),
             {column: None for column in trend_radar.COLLECTION_FIELD_COLUMNS},
         )
+        # Malformed outlier values are dropped, and the eligibility gate is
+        # derived honestly: a missing/hidden ratio or auto-music noise is never eligible.
+        malformed = trend_radar.collection_field_values({
+            "subscriber_count": "many", "outlier_ratio": "x",
+            "is_auto_music_topic": "yes",
+        })
+        self.assertIsNone(malformed["subscriber_count"])
+        self.assertIsNone(malformed["outlier_ratio"])
+        self.assertIsNone(malformed["is_auto_music_topic"])
+        self.assertIsNone(malformed["outlier_eligible"])
+        derived_noise = trend_radar.collection_field_values({
+            "outlier_ratio": 1972.64, "is_auto_music_topic": True,
+        })
+        self.assertIs(derived_noise["outlier_eligible"], False)
+        derived_clean = trend_radar.collection_field_values({
+            "outlier_ratio": 75.0, "is_auto_music_topic": False,
+        })
+        self.assertIs(derived_clean["outlier_eligible"], True)
 
     def test_scan_persists_collection_fields_to_sqlite(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -167,6 +205,10 @@ class RadarStorageTests(unittest.TestCase):
         self.assertEqual(clip["duration_seconds"], 420)
         self.assertEqual(clip["published_at"], "2026-12-26T00:00:00Z")
         self.assertEqual(clip["views"], 900_000)
+        self.assertEqual(clip["subscriber_count"], 12_000)
+        self.assertEqual(clip["outlier_ratio"], 75.0)
+        self.assertEqual(clip["is_auto_music_topic"], 0)
+        self.assertEqual(clip["outlier_eligible"], 1)
         shopping = stored[SHOPPING["topic"]]
         self.assertEqual(shopping["velocity_score"], 2500.5)
         self.assertEqual(shopping["search_track"], "shopping_review")
@@ -217,6 +259,11 @@ class HostedWorkerTests(unittest.TestCase):
             self.assertEqual(row["duration_seconds"], 420)
             self.assertEqual(row["published_at"], "2026-12-26T00:00:00Z")
             self.assertEqual(row["views"], 900_000)
+            self.assertEqual(row["subscriber_count"], 12_000)
+            self.assertEqual(row["outlier_ratio"], 75.0)
+            # SQLite 0/1 round-trips back to a real boolean for Supabase.
+            self.assertIs(row["is_auto_music_topic"], False)
+            self.assertIs(row["outlier_eligible"], True)
 
     def test_persist_period_tolerates_legacy_sqlite_without_columns(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -264,6 +311,8 @@ class SharedStoreAndDashboardTests(unittest.TestCase):
             "track": "viral_entertainment", "format": "viral_clip",
             "duration_seconds": 420, "published_at": "2026-12-26T00:00:00Z",
             "views": 900_000,
+            "subscriber_count": 12_000, "outlier_ratio": 75.0,
+            "is_auto_music_topic": False, "outlier_eligible": True,
         }
         client = self._client([row])
         result = read_shared_trends(client)
@@ -276,6 +325,10 @@ class SharedStoreAndDashboardTests(unittest.TestCase):
         self.assertEqual(item["format"], "viral_clip")
         self.assertEqual(item["duration_seconds"], 420)
         self.assertEqual(item["views"], 900_000)
+        self.assertEqual(item["subscriber_count"], 12_000)
+        self.assertEqual(item["outlier_ratio"], 75.0)
+        self.assertIs(item["is_auto_music_topic"], False)
+        self.assertIs(item["outlier_eligible"], True)
 
     def test_read_shared_trends_legacy_projection_strips_collection_fields(self):
         client = Mock()
@@ -298,10 +351,23 @@ class SharedStoreAndDashboardTests(unittest.TestCase):
         self.assertEqual(item["track"], "viral_entertainment")
         self.assertEqual(item["format"], "viral_clip")
         self.assertEqual(item["video_format"], "viral_clip")
+        self.assertEqual(item["subscriber_count"], 12_000)
+        self.assertEqual(item["outlier_ratio"], 75.0)
+        self.assertIs(item["is_auto_music_topic"], False)
+        self.assertIs(item["outlier_eligible"], True)
+        noise = normalize_trend(dict(MUSIC_TOPIC))
+        self.assertEqual(noise["subscriber_count"], 422)
+        self.assertEqual(noise["outlier_ratio"], 1972.64)
+        self.assertIs(noise["is_auto_music_topic"], True)
+        self.assertIs(noise["outlier_eligible"], False)
         legacy = normalize_trend({"topic": "Plain headline", "region": "KR"})
         self.assertIsNone(legacy["velocity_score"])
         self.assertEqual(legacy["track"], "")
         self.assertEqual(legacy["format"], "")
+        self.assertIsNone(legacy["subscriber_count"])
+        self.assertIsNone(legacy["outlier_ratio"])
+        self.assertIs(legacy["is_auto_music_topic"], False)
+        self.assertIs(legacy["outlier_eligible"], False)
 
     def test_creator_priority_rewards_velocity_track_and_format_bounded(self):
         base = {"topic": "Flash mob live performance", "source_name": "YouTube mostPopular US"}
@@ -341,6 +407,10 @@ class GenerationAndTop10Tests(unittest.TestCase):
         self.assertEqual(seed["format"], "viral_clip")
         self.assertEqual(seed["duration_seconds"], 420)
         self.assertEqual(seed["views"], 900_000)
+        self.assertEqual(seed["subscriber_count"], 12_000)
+        self.assertEqual(seed["outlier_ratio"], 75.0)
+        self.assertIs(seed["is_auto_music_topic"], False)
+        self.assertIs(seed["outlier_eligible"], True)
 
     def test_top10_ranks_stored_rows_and_snapshot_shapes(self):
         stored = [dict(SHOPPING), {**VIRAL_CLIP, "velocity_score": "45000.0"}]
@@ -351,20 +421,70 @@ class GenerationAndTop10Tests(unittest.TestCase):
         self.assertEqual(top[0]["format"], "viral_clip")
         self.assertEqual(top[0]["duration_seconds"], 420)
         self.assertEqual(top[0]["views"], 900_000)
+        self.assertEqual(top[0]["subscriber_count"], 12_000)
+        self.assertEqual(top[0]["outlier_ratio"], 75.0)
+        self.assertIs(top[0]["is_auto_music_topic"], False)
+        self.assertIs(top[0]["outlier_eligible"], True)
         snapshot = build_top10({"trends": stored})
         self.assertEqual(snapshot[0]["url"], VIRAL_CLIP["source_url"])
         self.assertEqual(snapshot[1]["track"], "shopping_review")
+        # Outlier ranking excludes the auto-music noise row (flagged) and keeps
+        # the honest ratio rows ordered by views / subscribers.
+        outlier_top = build_top10(
+            [dict(SHOPPING), dict(VIRAL_CLIP), dict(MUSIC_TOPIC)], sort="outlier"
+        )
+        self.assertEqual(
+            [entry["title"] for entry in outlier_top],
+            [VIRAL_CLIP["topic"], SHOPPING["topic"]],
+        )
+        self.assertEqual(outlier_top[0]["outlier_ratio"], 75.0)
+        with_noise = build_top10(
+            [dict(SHOPPING), dict(VIRAL_CLIP), dict(MUSIC_TOPIC)],
+            sort="outlier", include_auto_music_topic=True,
+        )
+        self.assertEqual(with_noise[0]["title"], MUSIC_TOPIC["topic"])
+        self.assertEqual(with_noise[0]["outlier_ratio"], 1972.64)
+        self.assertIs(with_noise[0]["is_auto_music_topic"], True)
 
 
 class MigrationTests(unittest.TestCase):
-    def test_new_migration_adds_columns_to_both_tables(self):
-        sql = (ROOT / "supabase" / "migrations"
-               / "20261226140000_nexus_trend_collection_fields.sql").read_text(
+    LEGACY_COLLECTION_FIELDS = (
+        "velocity_score", "search_track", "track", "format",
+        "duration_seconds", "published_at", "views",
+    )
+    OUTLIER_COLLECTION_FIELDS = (
+        "subscriber_count", "outlier_ratio", "is_auto_music_topic", "outlier_eligible",
+    )
+
+    def _migration_sql(self, filename):
+        return (ROOT / "supabase" / "migrations" / filename).read_text(
             encoding="utf-8").lower()
+
+    def test_new_migration_adds_columns_to_both_tables(self):
+        sql = self._migration_sql("20261226140000_nexus_trend_collection_fields.sql")
         self.assertIn("alter table public.public_trend_signals", sql)
         self.assertIn("alter table public.public_trend_signal_observations", sql)
-        for field in COLLECTION_FIELDS:
+        for field in self.LEGACY_COLLECTION_FIELDS:
             self.assertEqual(sql.count(f"add column if not exists {field}"), 2, field)
+
+    def test_outlier_migration_adds_nullable_columns_to_both_tables(self):
+        sql = self._migration_sql("20261227010000_nexus_trend_outlier_scores.sql")
+        self.assertIn("alter table public.public_trend_signals", sql)
+        self.assertIn("alter table public.public_trend_signal_observations", sql)
+        for field in self.OUTLIER_COLLECTION_FIELDS:
+            self.assertEqual(sql.count(f"add column if not exists {field}"), 2, field)
+        # Existing rows stay compatible: every new column is nullable (no NOT NULL/DEFAULT).
+        for statement in sql.split(";"):
+            if "add column" not in statement:
+                continue
+            self.assertNotIn("not null", statement)
+        self.assertEqual(
+            set(self.LEGACY_COLLECTION_FIELDS) | set(self.OUTLIER_COLLECTION_FIELDS),
+            set(COLLECTION_FIELDS),
+        )
+        self.assertEqual(
+            set(trend_radar.COLLECTION_FIELD_COLUMNS), set(COLLECTION_FIELDS),
+        )
 
 
 if __name__ == "__main__":

@@ -179,6 +179,9 @@ def main() -> None:
         # Trend field-propagation follow-up (#285), retargeted to main after
         # the gathering overhaul (#283) merged.
         "fix/trend-field-propagation-20261226",
+        # YouTube Outlier score (views / subscribers) + auto-music noise guard,
+        # commissioned directly on main (Draft PR until user approval).
+        "feat/youtube-outlier-score-20261227",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}

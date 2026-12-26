@@ -99,6 +99,7 @@ RSS_FEEDS = tuple(
 COLLECTION_FIELD_COLUMNS = (
     "velocity_score", "search_track", "track", "format",
     "duration_seconds", "published_at", "views",
+    "subscriber_count", "outlier_ratio", "is_auto_music_topic", "outlier_eligible",
 )
 
 
@@ -145,6 +146,18 @@ def collection_field_values(item):
             published_at = None
     else:
         published_at = None
+    outlier_ratio = _number(item.get("outlier_ratio"))
+    is_auto_music_topic = item.get("is_auto_music_topic")
+    is_auto_music_topic = is_auto_music_topic if isinstance(is_auto_music_topic, bool) else None
+    outlier_eligible = item.get("outlier_eligible")
+    if not isinstance(outlier_eligible, bool):
+        # Outlier ranking gate: only an honest views/subscribers ratio from a
+        # non-noise channel may be ranked (auto music Topic rows are excluded).
+        outlier_eligible = (
+            outlier_ratio is not None and not bool(is_auto_music_topic)
+            if outlier_ratio is not None or is_auto_music_topic is not None
+            else None
+        )
     return {
         "velocity_score": _number(item.get("velocity_score")),
         "search_track": _label(item.get("search_track")),
@@ -153,6 +166,10 @@ def collection_field_values(item):
         "duration_seconds": _integer(item.get("duration_seconds")),
         "published_at": published_at,
         "views": _integer(item.get("views")),
+        "subscriber_count": _integer(item.get("subscriber_count")),
+        "outlier_ratio": outlier_ratio,
+        "is_auto_music_topic": is_auto_music_topic,
+        "outlier_eligible": outlier_eligible,
     }
 
 
@@ -205,6 +222,12 @@ def init_radar_db():
         ("duration_seconds", "INTEGER"),
         ("published_at", "TEXT"),
         ("views", "INTEGER"),
+        # YouTube Outlier score (views / subscribers) and its auto-music
+        # noise guard. Nullable: legacy rows and non-video sources have none.
+        ("subscriber_count", "INTEGER"),
+        ("outlier_ratio", "REAL"),
+        ("is_auto_music_topic", "INTEGER"),
+        ("outlier_eligible", "INTEGER"),
     ):
         if column not in recommendation_columns:
             conn.execute(f"ALTER TABLE trend_recommendations ADD COLUMN {column} {definition}")
@@ -1169,8 +1192,9 @@ def scan_global_trends(period_type="daily"):
                      matched_channel, source_name, source_url, source_score, source_score_label,
                      est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at,
                      velocity_score, search_track, track, format,
-                     duration_seconds, published_at, views)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                     duration_seconds, published_at, views,
+                     subscriber_count, outlier_ratio, is_auto_music_topic, outlier_eligible)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (period_type, item["region"], item["rank_no"], item["source_rank"],
                      item["is_global_top10"], item["topic"], item["matched_channel"],
                      item["source_name"], item["source_url"], item["source_score"],

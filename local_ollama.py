@@ -178,10 +178,18 @@ def generate_short_content_batch(
                 value = seed.get(field) or (seed.get("video_format") if field == "format" else None)
                 if isinstance(value, str) and value.strip():
                     collection[field] = value.strip()[:64]
-            for field in ("duration_seconds", "views"):
+            for field in ("duration_seconds", "views", "subscriber_count"):
                 value = seed.get(field)
                 if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
                     collection[field] = int(value)
+            outlier_ratio = seed.get("outlier_ratio")
+            if isinstance(outlier_ratio, (int, float)) and not isinstance(outlier_ratio, bool) \
+                    and outlier_ratio >= 0 and outlier_ratio == outlier_ratio and outlier_ratio != float("inf"):
+                collection["outlier_ratio"] = round(float(outlier_ratio), 2)
+            for field in ("is_auto_music_topic", "outlier_eligible"):
+                value = seed.get(field)
+                if isinstance(value, bool):
+                    collection[field] = value
             published_at = seed.get("published_at")
             if isinstance(published_at, str) and published_at.strip():
                 collection["published_at"] = published_at.strip()[:40]

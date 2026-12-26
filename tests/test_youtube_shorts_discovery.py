@@ -240,6 +240,259 @@ class VelocityAndViralClipTests(unittest.TestCase):
         self.assertEqual(by_id["newfast"]["source_rank"], 5)
 
 
+class OutlierScoreTests(unittest.TestCase):
+    """YouTube Outlier score: views / subscribers + auto-music noise guard."""
+
+    class Response:
+        def __init__(self, payload):
+            self._payload = payload
+            self.raise_for_status_called = False
+
+        def raise_for_status(self):
+            self.raise_for_status_called = True
+
+        def json(self):
+            return self._payload
+
+    def _video(self, video_id, views, channel_id, channel_title, category_id, published="2026-12-15T09:00:00Z"):
+        return {
+            "id": video_id,
+            "snippet": {
+                "title": f"Video {video_id}", "publishedAt": published,
+                "channelId": channel_id, "channelTitle": channel_title,
+                "categoryId": category_id,
+            },
+            "contentDetails": {"duration": "PT60S"},
+            "statistics": {"viewCount": str(views)},
+        }
+
+    def test_channels_list_lookup_maps_subscriber_count_and_outlier_ratio(self):
+        video_payload = {"items": [
+            self._video("vid00001", 100_000, "UCsmall001", "Tiny Creator", "24"),
+            self._video("vid00002", 5_000, "UChidden01", "Hidden Stats", "24"),
+            self._video("vid00003", 3_000, "UCzero0001", "Zero Subs", "24"),
+        ]}
+        channel_payload = {"items": [
+            {"id": "UCsmall001", "statistics": {"subscriberCount": "500", "hiddenSubscriberCount": False}},
+            {"id": "UChidden01", "statistics": {"subscriberCount": "9999", "hiddenSubscriberCount": True}},
+            {"id": "UCzero0001", "statistics": {"subscriberCount": "0"}},
+        ]}
+        with patch.object(
+            discovery.requests, "get",
+            side_effect=[self.Response(video_payload), self.Response(channel_payload)],
+        ) as get:
+            rows, error = discovery.fetch_market_shorts(
+                "KR", api_key="test-key",
+                now=datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+            )
+        self.assertIsNone(error)
+        by_id = {row["source_url"].rsplit("=", 1)[-1]: row for row in rows}
+        # One batched channels.list call (part=statistics) for every channel id on the page.
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(get.call_args_list[1].args[0], discovery.CHANNELS_URL)
+        self.assertEqual(get.call_args_list[1].kwargs["params"], {
+            "part": "statistics",
+            "id": "UCsmall001,UChidden01,UCzero0001",
+            "key": "test-key",
+        })
+        small = by_id["vid00001"]
+        self.assertEqual(small["subscriber_count"], 500)
+        self.assertEqual(small["outlier_ratio"], 200.0)
+        self.assertFalse(small["is_auto_music_topic"])
+        self.assertTrue(small["outlier_eligible"])
+        self.assertEqual(small["channel_id"], "UCsmall001")
+        self.assertEqual(small["channel_title"], "Tiny Creator")
+        # hiddenSubscriberCount=True and subscriberCount=0 stay None (no invented ratio).
+        hidden = by_id["vid00002"]
+        self.assertIsNone(hidden["subscriber_count"])
+        self.assertIsNone(hidden["outlier_ratio"])
+        self.assertFalse(hidden["outlier_eligible"])
+        zero = by_id["vid00003"]
+        self.assertIsNone(zero["subscriber_count"])
+        self.assertIsNone(zero["outlier_ratio"])
+        self.assertFalse(zero["outlier_eligible"])
+
+    def test_hidden_or_zero_subscriber_count_is_never_fabricated(self):
+        channel_payload = {"items": [
+            {"id": "UChidden01", "statistics": {"subscriberCount": "1234", "hiddenSubscriberCount": True}},
+            {"id": "UCzero0001", "statistics": {"subscriberCount": "0", "hiddenSubscriberCount": False}},
+            {"id": "UConlyid01"},
+        ]}
+        with patch.object(discovery.requests, "get", return_value=self.Response(channel_payload)) as get:
+            counts = discovery.fetch_channel_subscriber_counts(
+                ["UChidden01", "UCzero0001", "UConlyid01", "UCmissing1", "UChidden01"],
+                api_key="test-key",
+            )
+        # Duplicate ids collapse into one request; every requested id is present as None.
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(get.call_args.kwargs["params"]["id"], "UChidden01,UCzero0001,UConlyid01,UCmissing1")
+        self.assertEqual(counts, {
+            "UChidden01": None, "UCzero0001": None,
+            "UConlyid01": None, "UCmissing1": None,
+        })
+        self.assertIsNone(discovery.compute_outlier_ratio(100_000, None))
+        self.assertIsNone(discovery.compute_outlier_ratio(100_000, 0))
+        self.assertIsNone(discovery.compute_outlier_ratio(100_000, -5))
+        self.assertIsNone(discovery.compute_outlier_ratio("bad", 500))
+        self.assertIsNone(discovery.compute_outlier_ratio(100_000, True))
+        self.assertEqual(discovery.compute_outlier_ratio("1200", "300"), 4.0)
+
+    def test_channels_list_failure_falls_back_to_none_without_breaking_collection(self):
+        import requests
+
+        video_payload = {"items": [
+            self._video("vid00001", 100_000, "UCsmall001", "Tiny Creator", "24"),
+            self._video("vid00002", 5_000, "UCsmall002", "Another Creator", "24"),
+        ]}
+        with patch.object(
+            discovery.requests, "get",
+            side_effect=[self.Response(video_payload), requests.Timeout("channels down")],
+        ):
+            rows, error = discovery.fetch_market_shorts(
+                "KR", api_key="test-key",
+                now=datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+            )
+        # The videos were still collected; only the outlier enrichment degraded to None.
+        self.assertIsNone(error)
+        self.assertEqual(len(rows), 2)
+        for row in rows:
+            self.assertIsNone(row["subscriber_count"])
+            self.assertIsNone(row["outlier_ratio"])
+            self.assertFalse(row["outlier_eligible"])
+            self.assertIn("is_auto_music_topic", row)
+
+    def test_channels_list_http_error_also_falls_back_to_none(self):
+        import requests
+
+        video_payload = {"items": [
+            self._video("vid00001", 100_000, "UCsmall001", "Tiny Creator", "24"),
+        ]}
+        error_response = self.Response({})
+
+        def raise_http_error():
+            raise requests.HTTPError("500 Server Error")
+
+        error_response.raise_for_status = raise_http_error
+        with patch.object(
+            discovery.requests, "get",
+            side_effect=[self.Response(video_payload), error_response],
+        ):
+            rows, error = discovery.fetch_market_shorts(
+                "KR", api_key="test-key",
+                now=datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+            )
+        self.assertIsNone(error)
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0]["subscriber_count"])
+        self.assertIsNone(rows[0]["outlier_ratio"])
+        self.assertFalse(rows[0]["outlier_eligible"])
+
+    def test_auto_music_topic_channels_are_flagged_with_raw_scores_preserved(self):
+        video_payload = {"items": [
+            # Auto-generated YouTube Music artist channel ("- Topic" + categoryId 10).
+            self._video("vidmusic1", 830_000, "UCtopic001", "MINAMI - Topic", "10"),
+            # Regular channel name, but the Music category (categoryId 10).
+            self._video("vidmusic2", 20_000, "UCmusic002", "Regular Artist", "10"),
+            # Ordinary channel: a real small-channel outlier.
+            self._video("vidnorml3", 30_000, "UCsmall001", "Tiny Creator", "24"),
+        ]}
+        channel_payload = {"items": [
+            {"id": "UCtopic001", "statistics": {"subscriberCount": "422", "hiddenSubscriberCount": False}},
+            {"id": "UCmusic002", "statistics": {"subscriberCount": "1000", "hiddenSubscriberCount": False}},
+            {"id": "UCsmall001", "statistics": {"subscriberCount": "100", "hiddenSubscriberCount": False}},
+        ]}
+        with patch.object(
+            discovery.requests, "get",
+            side_effect=[self.Response(video_payload), self.Response(channel_payload)],
+        ):
+            rows, error = discovery.fetch_market_shorts(
+                "KR", api_key="test-key",
+                now=datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+            )
+        self.assertIsNone(error)
+        by_id = {row["source_url"].rsplit("=", 1)[-1]: row for row in rows}
+        topic = by_id["vidmusic1"]
+        # Noise guard: flagged, not eligible for the Outlier ranking...
+        self.assertTrue(topic["is_auto_music_topic"])
+        self.assertFalse(topic["outlier_eligible"])
+        # ...but the raw subscriber_count and outlier_ratio are preserved, not hidden.
+        self.assertEqual(topic["subscriber_count"], 422)
+        self.assertEqual(topic["outlier_ratio"], round(830_000 / 422, 2))
+        category_music = by_id["vidmusic2"]
+        self.assertTrue(category_music["is_auto_music_topic"])
+        self.assertFalse(category_music["outlier_eligible"])
+        self.assertEqual(category_music["outlier_ratio"], 20.0)
+        normal = by_id["vidnorml3"]
+        self.assertFalse(normal["is_auto_music_topic"])
+        self.assertTrue(normal["outlier_eligible"])
+        self.assertEqual(normal["subscriber_count"], 100)
+        self.assertEqual(normal["outlier_ratio"], 300.0)
+        self.assertTrue(discovery.is_auto_music_topic("Joo Woojae - Topic", None))
+        self.assertTrue(discovery.is_auto_music_topic("someone", "10"))
+        self.assertFalse(discovery.is_auto_music_topic("Tiny Creator", "24"))
+        self.assertFalse(discovery.is_auto_music_topic(None, None))
+
+    def test_channel_subscriber_lookup_batches_50_ids_per_call(self):
+        ids = [f"UC{i:08d}" for i in range(51)]
+
+        def fake_get(url, params=None, timeout=None):
+            if url != discovery.CHANNELS_URL:
+                raise AssertionError(url)
+            batch = params["id"].split(",")
+            return self.Response({"items": [
+                {"id": channel_id, "statistics": {"subscriberCount": "100", "hiddenSubscriberCount": False}}
+                for channel_id in batch
+            ]})
+
+        with patch.object(discovery.requests, "get", side_effect=fake_get) as get:
+            counts = discovery.fetch_channel_subscriber_counts(ids, api_key="test-key")
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(len(get.call_args_list[0].kwargs["params"]["id"].split(",")), 50)
+        self.assertEqual(len(get.call_args_list[1].kwargs["params"]["id"].split(",")), 1)
+        self.assertEqual(len(counts), 51)
+        self.assertTrue(all(value == 100 for value in counts.values()))
+
+    def test_invalid_channel_ids_are_not_queried(self):
+        with patch.object(discovery.requests, "get") as get:
+            counts = discovery.fetch_channel_subscriber_counts(
+                ["short", "bad id!", "../x", None, ""], api_key="test-key",
+            )
+        self.assertEqual(counts, {})
+        get.assert_not_called()
+
+    def test_viral_search_rows_get_outlier_scores_and_music_flag(self):
+        search_payload = {"items": [
+            {"id": {"kind": "youtube#video", "videoId": "search01"},
+             "snippet": {"title": "Flash mob", "liveBroadcastContent": "none"}},
+        ]}
+        detail_payload = {"items": [
+            {"id": "search01",
+             "snippet": {"title": "Flash mob", "publishedAt": "2026-12-15T09:00:00Z",
+                         "channelId": "UCsearch1", "channelTitle": "Flash Crew", "categoryId": "23"},
+             "contentDetails": {"duration": "PT60S"},
+             "statistics": {"viewCount": "48000"}},
+        ]}
+        channel_payload = {"items": [
+            {"id": "UCsearch1", "statistics": {"subscriberCount": "240", "hiddenSubscriberCount": False}},
+        ]}
+        with patch.object(
+            discovery.requests, "get",
+            side_effect=[self.Response(search_payload), self.Response(detail_payload), self.Response(channel_payload)],
+        ) as get:
+            rows, error = discovery.fetch_market_viral_search(
+                "KR", rotation=1, api_key="test-key",
+                now=datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc),
+            )
+        self.assertIsNone(error)
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual(get.call_args_list[2].args[0], discovery.CHANNELS_URL)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["subscriber_count"], 240)
+        self.assertEqual(rows[0]["outlier_ratio"], 200.0)
+        self.assertFalse(rows[0]["is_auto_music_topic"])
+        self.assertTrue(rows[0]["outlier_eligible"])
+
+
 class ViralSearchFetchTests(unittest.TestCase):
     def test_search_rows_carry_track_and_velocity_sort(self):
         search_payload = {"items": [
