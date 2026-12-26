@@ -66,7 +66,8 @@ class RedditAdapterTests(unittest.TestCase):
         self.assertIn("reddit.com/r/popular", session.get.call_args.args[0])
 
     def test_blocked_reddit_403_falls_back_without_failing_the_scan(self):
-        import requests
+        # 2026-12-26 rework: the skip is explicit in the snapshot/report --
+        # every feed is present with status "skipped" instead of sources={}.
         session = Mock()
         session.get.return_value = _FakeResponse({}, status=403)
         with patch.dict("os.environ", {"NEXUS_REDDIT_VIRAL_ENABLED": "true"}):
@@ -75,7 +76,12 @@ class RedditAdapterTests(unittest.TestCase):
                 feeds=(("popular", "GLOBAL", "Reddit r/popular", 10), ("korea", "KR", "Reddit KR", 6)),
             )
         self.assertEqual(items, [])
-        self.assertEqual(sources, {})
+        self.assertEqual(set(sources), {"Reddit r/popular", "Reddit KR"})
+        for source in sources.values():
+            self.assertEqual(source["status"], "skipped")
+            self.assertEqual(source["item_count"], 0)
+            self.assertIn("HTTP 403", source["error"])
+            self.assertIn("skipped", source["error"])
         # The probe failed → remaining subreddit calls are skipped.
         self.assertEqual(session.get.call_count, 1)
 
@@ -153,6 +159,94 @@ class PublicSnsParsersTests(unittest.TestCase):
         self.assertEqual(rows[0]["platform"], "lemmy")
 
 
+RSS_PAYLOAD = b"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>BBC Entertainment</title>
+<item><title>Viral flash mob takes over station</title>
+<link>https://www.bbc.com/news/articles/example1</link>
+<pubDate>Sat, 26 Dec 2026 01:00:00 GMT</pubDate></item>
+<item><title>AI short film wins festival prize</title>
+<link>https://www.bbc.com/news/articles/example2</link>
+<pubDate>Sat, 26 Dec 2026 00:30:00 GMT</pubDate></item>
+<item><title>No link item</title></item>
+</channel></rss>"""
+
+ATOM_PAYLOAD = b"""<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015">
+<entry><yt:videoId>abc12345678</yt:videoId><title>Channel viral clip</title>
+<link rel="alternate" href="https://www.youtube.com/watch?v=abc12345678"/>
+<published>2026-12-26T00:00:00+00:00</published></entry>
+</feed>"""
+
+
+class _FakeRssResponse:
+    def __init__(self, content, status=200):
+        self.content = content
+        self.text = content.decode("utf-8", "ignore") if isinstance(content, bytes) else content
+        self.status_code = status
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(f"HTTP {self.status_code}")
+
+
+class RssSourceTests(unittest.TestCase):
+    def test_parse_rss_items_keeps_title_url_and_published_at(self):
+        rows = svs.parse_rss_items(RSS_PAYLOAD)
+        self.assertEqual(
+            [row["topic"] for row in rows],
+            ["Viral flash mob takes over station", "AI short film wins festival prize"],
+        )
+        self.assertEqual(rows[0]["source_url"], "https://www.bbc.com/news/articles/example1")
+        self.assertEqual(rows[0]["published_at"], "2026-12-26T01:00:00+00:00")
+        self.assertEqual(rows[0]["platform"], "rss")
+        self.assertEqual(rows[0]["source_name"], svs.RSS_SOURCE)
+
+    def test_parse_atom_feed_for_youtube_channel_rss(self):
+        rows = svs.parse_rss_items(ATOM_PAYLOAD, source_name="YouTube 채널 RSS")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source_url"], "https://www.youtube.com/watch?v=abc12345678")
+        self.assertEqual(rows[0]["published_at"], "2026-12-26T00:00:00+00:00")
+
+    def test_parse_rss_rejects_garbage_and_doctype(self):
+        self.assertEqual(svs.parse_rss_items(b"not xml"), [])
+        self.assertEqual(svs.parse_rss_items(b'<!DOCTYPE rss [<!ENTITY x "y">]><rss/>'), [])
+        self.assertEqual(svs.parse_rss_items(None), [])
+
+    def test_fetch_rss_source_failure_is_isolated(self):
+        session = Mock()
+        session.get.return_value = _FakeRssResponse(b"", status=503)
+        with patch.dict("os.environ", {"NEXUS_RSS_VIRAL_ENABLED": "true"}):
+            items, sources = svs.fetch_rss_source(session=session)
+        self.assertEqual(items, [])
+        self.assertEqual(sources[svs.RSS_SOURCE]["status"], "failed")
+        self.assertIn("HTTP 503", sources[svs.RSS_SOURCE]["error"])
+
+    def test_snapshot_reports_reddit_skipped_and_keeps_other_sources(self):
+        def fake_get(url, headers=None, timeout=None):
+            if "reddit" in url:
+                return _FakeResponse({}, status=403)
+            if "rss" in url or "bbci" in url:
+                return _FakeRssResponse(RSS_PAYLOAD)
+            return _FakeResponse({}, status=404)
+
+        session = Mock()
+        session.get.side_effect = fake_get
+        with patch.dict("os.environ", {
+            "NEXUS_SOCIAL_VIRAL_ENABLED": "true",
+            "NEXUS_REDDIT_VIRAL_ENABLED": "true",
+            "NEXUS_BLUESKY_TRENDS_ENABLED": "false",
+            "NEXUS_MASTODON_TRENDS_ENABLED": "false",
+            "NEXUS_LEMMY_HOT_ENABLED": "false",
+            "NEXUS_RSS_VIRAL_ENABLED": "true",
+        }):
+            snapshot = svs.fetch_social_viral_snapshot(session=session)
+        self.assertEqual(snapshot["sources"]["Reddit r/popular"]["status"], "skipped")
+        self.assertIn("HTTP 403", snapshot["sources"]["Reddit r/popular"]["error"])
+        self.assertEqual(snapshot["sources"][svs.RSS_SOURCE]["status"], "success")
+        self.assertEqual(len(snapshot["items"]), 2)
+
+
 class SocialSnapshotTests(unittest.TestCase):
     def test_snapshot_combines_all_sources_and_isolates_failures(self):
         def fake_get(url, headers=None, timeout=None):
@@ -164,6 +258,8 @@ class SocialSnapshotTests(unittest.TestCase):
                 return _FakeResponse(MASTODON_PAYLOAD)
             if "lemmy" in url:
                 return _FakeResponse({}, status=500)
+            if "rss" in url or "bbci" in url:
+                return _FakeRssResponse(RSS_PAYLOAD)
             return _FakeResponse({}, status=404)
 
         session = Mock()
@@ -174,14 +270,17 @@ class SocialSnapshotTests(unittest.TestCase):
             "NEXUS_BLUESKY_TRENDS_ENABLED": "true",
             "NEXUS_MASTODON_TRENDS_ENABLED": "true",
             "NEXUS_LEMMY_HOT_ENABLED": "true",
+            "NEXUS_RSS_VIRAL_ENABLED": "true",
         }), patch.object(svs, "REDDIT_FEEDS", (("popular", "GLOBAL", "Reddit r/popular", 10),)):
             snapshot = svs.fetch_social_viral_snapshot(session=session)
         topics = [item["topic"] for item in snapshot["items"]]
         self.assertIn("New viral skincare gadget review", topics)
         self.assertIn("Winter skincare finds", topics)
         self.assertIn("#Caturday", topics)
+        self.assertIn("Viral flash mob takes over station", topics)
         self.assertEqual(snapshot["sources"]["Bluesky 트렌드"]["status"], "success")
         self.assertEqual(snapshot["sources"]["Lemmy 인기글"]["status"], "failed")
+        self.assertEqual(snapshot["sources"][svs.RSS_SOURCE]["status"], "success")
         # Per-region rank numbers are contiguous.
         global_ranks = [item["rank_no"] for item in snapshot["items"] if item["region"] == "GLOBAL"]
         self.assertEqual(global_ranks, list(range(1, len(global_ranks) + 1)))
