@@ -162,6 +162,9 @@ def main() -> None:
         "feat/nexus-shorts-music-approval-integrated-20261216",
         # Explicit stack base for the integrated audience-interest and Studio runtime candidate.
         "feat/nexus-integrated-studio-subtitle-runtime-20261216",
+        # Explicit stack base for the trend field-propagation follow-up (PR #285
+        # stacked on the gathering overhaul, PR #283).
+        "feat/trend-gathering-overhaul-20261226",
     }
     # A release-integration PR may target main directly: its only effect is to stage the
     # integration candidate for a human-approved main merge. main itself stays out of the
@@ -173,6 +176,9 @@ def main() -> None:
     commissioned_main_head = head_ref in {
         "feat/publish-reports-all-channels-20261226",
         "feat/publish-report-producers-20261226",
+        # Trend field-propagation follow-up (#285), retargeted to main after
+        # the gathering overhaul (#283) merged.
+        "fix/trend-field-propagation-20261226",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}

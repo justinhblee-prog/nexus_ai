@@ -54,7 +54,9 @@ def extract_items(payload: Any) -> list[dict[str, Any]]:
     if isinstance(payload, list):
         return [row for row in payload if isinstance(row, dict)]
     if isinstance(payload, dict):
-        for key in ("items", "results", "rows", "data"):
+        # "items" = shared-trend/radar payloads, "trends" = intelligence
+        # snapshot; both now carry velocity/track/format from storage.
+        for key in ("items", "trends", "results", "rows", "data"):
             value = payload.get(key)
             if isinstance(value, list):
                 return [row for row in value if isinstance(row, dict)]
@@ -85,7 +87,15 @@ def _published_sort_key(value: Any) -> float:
 
 def _row_velocity(row: dict[str, Any], views: int | None, instant: datetime) -> float | None:
     score = row.get("velocity_score")
-    if isinstance(score, (int, float)) and not isinstance(score, bool):
+    if isinstance(score, bool):
+        score = None
+    elif isinstance(score, str):
+        # Stored rows may round-trip numeric columns as strings.
+        try:
+            score = float(score.strip())
+        except ValueError:
+            score = None
+    if isinstance(score, (int, float)) and score >= 0 and score == score:
         return float(score)
     return _velocity_score_for(views, row.get("published_at"), instant)
 
@@ -128,8 +138,8 @@ def build_top10(
             "velocity_score": _row_velocity(row, views, instant),
             "track": row.get("track") or row.get("search_track"),
             "format": row.get("format") or row.get("video_format"),
-            "region": row.get("region"),
-            "source_name": row.get("source_name"),
+            "region": row.get("region") or row.get("country_code"),
+            "source_name": row.get("source_name") or row.get("source"),
         }
         if url is None:
             anonymous.append(entry)
