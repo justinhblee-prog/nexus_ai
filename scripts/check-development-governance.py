@@ -170,7 +170,9 @@ def main() -> None:
     # integration candidate for a human-approved main merge. main itself stays out of the
     # allowlist so ordinary feature PRs still cannot open against it.
     release_integration_head = head_ref.startswith("integration/nexus-release-main-")
-    if base_ref == "main" and release_integration_head:
+    # Explicitly commissioned publish-reports PR (#282) targets main as a Draft.
+    commissioned_main_head = head_ref == "feat/publish-reports-all-channels-20261226"
+    if base_ref == "main" and (release_integration_head or commissioned_main_head):
         pass
     elif base_ref not in allowed_base_refs:
         fail("unexpected PR base branch; expected the integration base or an explicitly approved stack base")

@@ -234,15 +234,41 @@ def fetch_social_viral_snapshot():
     """Public key-free SNS/community snapshot (Reddit, Bluesky, Mastodon, Lemmy).
 
     Exposed as a module-level seam so tests isolate network calls.  Any failure
-    degrades to no items without breaking the rest of the scan.
+    degrades to no items without breaking the rest of the scan, but the
+    degradation is always explicit in ``sources``: a disabled collector is
+    ``skipped`` and an unexpected error is ``failed`` with the exception type.
+    An empty ``sources`` map must never hide that nothing was collected.
     """
     if not _social_viral.social_viral_enabled():
-        return {"items": [], "sources": {}}
+        return {"items": [], "enabled": False, "item_count": 0, "empty": True, "sources": {
+            "Social viral sources": {
+                "name": "Social viral sources", "region": "GLOBAL",
+                "status": "skipped", "item_count": 0,
+                "error": "disabled: NEXUS_SOCIAL_VIRAL_ENABLED is off",
+                "category": _social_viral.SOCIAL_CATEGORY,
+            },
+        }}
     try:
-        return _social_viral.fetch_social_viral_snapshot()
+        snapshot = _social_viral.fetch_social_viral_snapshot()
     except Exception as exc:  # noqa: BLE001 - additive sources must never break the radar
         print(f"Social viral sources unavailable: {type(exc).__name__}")
-        return {"items": [], "sources": {}}
+        return {"items": [], "enabled": True, "item_count": 0, "empty": True, "sources": {
+            "Social viral sources": {
+                "name": "Social viral sources", "region": "GLOBAL",
+                "status": "failed", "item_count": 0,
+                "error": type(exc).__name__,
+                "category": _social_viral.SOCIAL_CATEGORY,
+            },
+        }}
+    snapshot = dict(snapshot or {})
+    snapshot.setdefault("items", [])
+    snapshot.setdefault("sources", {})
+    # Snapshot-level zero-collection marker, independent of per-source health:
+    # sources may all be healthy yet collect nothing, and that must be visible
+    # without consumers having to infer it from an empty items list.
+    snapshot["item_count"] = len(snapshot["items"])
+    snapshot["empty"] = snapshot["item_count"] == 0
+    return snapshot
 
 
 def _apply_social_viral(items, source_summary, now_iso):
@@ -443,22 +469,31 @@ def _parse_rss_safe(geo, label, url):
     return items, error
 
 
-def record_source_health(conn, region, source_name, source_url, success, item_count, error=None, now=None):
+def record_source_health(conn, region, source_name, source_url, success, item_count, error=None, now=None, status=None):
     stamp = now or datetime.now().isoformat(timespec="seconds")
     previous = conn.execute(
         "SELECT last_success_at, consecutive_failures FROM source_health WHERE source_name=?",
         (source_name,),
     ).fetchone()
-    last_success = stamp if success else (previous[0] if previous else None)
-    failures = 0 if success else ((previous[1] if previous else 0) + 1)
+    # A skipped source (e.g. Reddit probe blocked, collector disabled) is
+    # recorded as skipped: it neither counts as a success nor extends the
+    # consecutive-failure streak, and its reason stays visible.
+    status = status or ("success" if success else "failed")
+    last_success = stamp if status == "success" else (previous[0] if previous else None)
+    if status == "success":
+        failures = 0
+    elif status == "skipped":
+        failures = previous[1] if previous else 0
+    else:
+        failures = (previous[1] if previous else 0) + 1
     conn.execute(
         """INSERT OR REPLACE INTO source_health
            (source_name, region, source_url, last_attempt_at, last_success_at, last_status,
             item_count, consecutive_failures, last_error)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (source_name, region, source_url, stamp, last_success,
-         "success" if success else "failed", int(item_count), failures,
-         None if success else (str(error or "no_items")[:500])),
+         status, int(item_count), failures,
+         None if status == "success" else (str(error or "no_items")[:500])),
     )
 
 
@@ -530,6 +565,14 @@ def get_scan_status(period_type="daily"):
                     source["error"] = _redact_string_value(str(source["error"]))
         if result.get("error") is not None:
             result["error"] = _redact_string_value(str(result["error"]))
+        # Zero collection and skipped sources are first-class report fields,
+        # not something readers must infer from item_count/source rows.
+        result["empty"] = int(result.get("item_count") or 0) == 0
+        summary = result["source_summary"] if isinstance(result["source_summary"], dict) else {}
+        result["skipped_sources"] = sum(
+            1 for source in summary.values()
+            if isinstance(source, dict) and source.get("status") == "skipped"
+        )
         return result
     finally:
         conn.close()
@@ -697,7 +740,11 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
     identity_candidates = build_cross_language_candidates(items, market_languages, period_type=period_type)
     items = [_annotate_revenue_item(item) for item in items]
     successful = sum(_source_counts_as_success(source) for source in source_summary.values())
-    failed = len(source_summary) - successful
+    skipped = sum(
+        1 for source in source_summary.values()
+        if isinstance(source, dict) and source.get("status") == "skipped"
+    )
+    failed = len(source_summary) - successful - skipped
     status = "success" if successful and not failed else ("partial" if successful else "failed")
     market_summary = {}
     for region, *_ in MARKET_REGIONS:
@@ -775,8 +822,12 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
             "completed_at": now.isoformat(),
             "updated_at": now.isoformat(),
             "item_count": len(items),
+            # A healthy-but-empty collection keeps status="success" (valid
+            # empty feeds are not source failures) but is explicitly empty.
+            "empty": len(items) == 0,
             "successful_sources": successful,
             "failed_sources": failed,
+            "skipped_sources": skipped,
             "source_summary": source_summary,
         },
         "market_summary": market_summary,
@@ -980,7 +1031,7 @@ def scan_global_trends(period_type="daily"):
                     "error": health_error,
                 }
                 successful_sources += int(success)
-                failed_sources += int(not success)
+                failed_sources += int(not success and status != "skipped")
 
             for source_name, details in kr_sources.items():
                 if not isinstance(details, dict):
@@ -991,7 +1042,7 @@ def scan_global_trends(period_type="daily"):
                 record_source_health(conn, details.get("region") or "KR", source_name,
                                      details.get("source_url") or _kr_search_shopping.GOOGLE_TRENDS_KR_URL,
                                      success=success, item_count=int(details.get("item_count") or 0),
-                                     error=health_error, now=now)
+                                     error=health_error, now=now, status=status)
                 source_summary[source_name] = {
                     "region": details.get("region") or "KR",
                     "status": status,
@@ -1002,7 +1053,7 @@ def scan_global_trends(period_type="daily"):
                     "category": details.get("category") or _kr_search_shopping.SEARCH_SHOPPING_CATEGORY,
                 }
                 successful_sources += int(success)
-                failed_sources += int(not success)
+                failed_sources += int(not success and status != "skipped")
 
             for source_name, details in social_sources.items():
                 if not isinstance(details, dict):
@@ -1013,7 +1064,7 @@ def scan_global_trends(period_type="daily"):
                 record_source_health(conn, details.get("region") or "GLOBAL", source_name,
                                      details.get("source_url") or "https://www.reddit.com/r/popular",
                                      success=success, item_count=int(details.get("item_count") or 0),
-                                     error=health_error, now=now)
+                                     error=health_error, now=now, status=status)
                 source_summary[source_name] = {
                     "region": details.get("region") or "GLOBAL",
                     "status": status,
@@ -1023,7 +1074,7 @@ def scan_global_trends(period_type="daily"):
                     "category": details.get("category") or _social_viral.SOCIAL_CATEGORY,
                 }
                 successful_sources += int(success)
-                failed_sources += int(not success)
+                failed_sources += int(not success and status != "skipped")
 
             # Optional YouTube short-duration performance feed is included in the
             # persisted radar only when explicitly enabled. A <=180s duration is
