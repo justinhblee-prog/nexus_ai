@@ -176,6 +176,9 @@ def main() -> None:
     commissioned_main_head = head_ref in {
         "feat/publish-reports-all-channels-20261226",
         "feat/publish-report-producers-20261226",
+        # Trend field-propagation follow-up (#285), retargeted to main after
+        # the gathering overhaul (#283) merged.
+        "fix/trend-field-propagation-20261226",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}

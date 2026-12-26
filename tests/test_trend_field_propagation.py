@@ -359,7 +359,7 @@ class GenerationAndTop10Tests(unittest.TestCase):
 class MigrationTests(unittest.TestCase):
     def test_new_migration_adds_columns_to_both_tables(self):
         sql = (ROOT / "supabase" / "migrations"
-               / "20261226120000_nexus_trend_collection_fields.sql").read_text(
+               / "20261226140000_nexus_trend_collection_fields.sql").read_text(
             encoding="utf-8").lower()
         self.assertIn("alter table public.public_trend_signals", sql)
         self.assertIn("alter table public.public_trend_signal_observations", sql)
