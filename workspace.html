@@ -4685,10 +4685,11 @@ function renderAiStudioAssets(){
   const kindLabel=item.sample?'샘플 프리뷰':(item.media_type||'image');
   const size=item.size_bytes?Math.max(1,Math.round(Number(item.size_bytes)/1024))+' KB':'';
   const slotTag=item.slot?'<span class="pill green ai-studio-slot-tag">'+(item.slot==='tryon'?'👗 시착 슬롯':'📸 화보 슬롯')+'</span>':'';
-  const slotButton=item.sample?'':'<button class="btn ai-studio-slot-link" type="button" data-ai-studio-slot-link="'+esc(item.asset_id)+'">'+(item.slot?'슬롯 연결됨':'슬롯에 연결')+'</button>';
+  const slotButton=item.sample?'':'<button class="btn ai-studio-slot-link" type="button" data-ai-studio-slot-link="'+esc(item.asset_id)+'">'+(item.slot?'슬롯 연결됨':'슬롯에 연결')+'</button><button class="btn ai-studio-slot-link" type="button" data-ai-studio-retrieve="'+esc(item.asset_id)+'">회수·저장</button>';
   return '<div class="ai-studio-card"><div class="ai-studio-thumb '+esc(tone)+'"></div><b>'+esc(name)+'</b><small>'+esc(kindLabel)+(size?' · '+esc(size):'')+'</small>'+(item.sample?'<small><span class="ai-studio-sample-tag">SAMPLE · 실제 자산 아님</span></small>':'<small>'+esc(String(item.asset_id||'').slice(0,12))+'</small>')+' '+slotTag+slotButton+'</div>';
  }).join('')||'<div class="empty">불러온 자산이 없습니다. 연결 후 자산을 불러오거나 샘플 프리뷰를 확인하세요.</div>';
  host.querySelectorAll('[data-ai-studio-slot-link]').forEach(button=>{button.onclick=()=>attachAiStudioSlotAsset(button.dataset.aiStudioSlotLink)});
+ host.querySelectorAll('[data-ai-studio-retrieve]').forEach(button=>{button.onclick=async()=>{const item=(aiStudioState.assets||[]).find(asset=>String(asset.asset_id)===String(button.dataset.aiStudioRetrieve));const workspaceId=($('ai-studio-workspace')?.value||aiStudioState.workspaceId||'').trim();if(!item||!workspaceId){aiStudioMessage('AI Studio 작업공간 ID를 먼저 입력하세요.',true);return}button.disabled=true;try{await retrieveAiStudioAsset(item,workspaceId,aiStudioConfig())}catch(error){aiStudioMessage(error.message||'AI Studio 자산을 회수하지 못했습니다.',true)}finally{button.disabled=false}}});
  window.__nexusNle?.syncAssets?.(aiStudioState.assets||[]);
 }
 function renderAiStudioJobs(){
@@ -4750,7 +4751,7 @@ async function loadAiStudioAssets(){
   const response=await fetch(bridge.assetListUrl(cfg.baseUrl,workspaceId,'image'),{headers,mode:'cors',credentials:'omit',cache:'no-store'});
   if(!response.ok)throw Error(bridge.describeFailure(response.status));
   const body=await response.json();
-  const items=(body.items||[]).map(asset=>({asset_id:asset.asset_id,label:asset.filename||asset.label||asset.asset_id,media_type:asset.media_type,size_bytes:asset.size_bytes}));
+  const items=(body.items||[]).map(asset=>({asset_id:asset.asset_id,label:asset.filename||asset.label||asset.asset_id,media_type:asset.media_type,size_bytes:asset.size_bytes,download_url:asset.download_url||asset.url||''}));
   aiStudioState.workspaceId=workspaceId;aiStudioState.assets=items;aiStudioState.sample=false;
   renderAiStudioAssets();
   aiStudioMessage(items.length?items.length+'개 이미지 자산을 AI Studio에서 불러왔습니다.':'AI Studio 작업공간에는 아직 이미지 자산이 없습니다.');
@@ -4800,12 +4801,49 @@ async function requestAiStudioGeneration(){
   aiStudioState.jobs=[job,...(aiStudioState.jobs||[])].slice(0,10);
   aiStudioState.workspaceId=body.workspace_id;
   renderAiStudioJobs();
-  aiStudioMessage('AI Studio 생성 작업을 등록했습니다 · '+(job.job_id||'작업 ID 미확인')+'. 결과 검수는 AI Studio 화면에서 진행합니다.');
+  const jobId=job.job_id||job.id||'';
+  aiStudioMessage('AI Studio 생성 작업을 등록했습니다 · '+(jobId||'작업 ID 미확인')+'. 완료될 때까지 상태를 확인합니다…');
   say('AI Studio에 착장 생성 작업을 요청했습니다.');
+  if(jobId)await pollAndRetrieveAiStudioJob(jobId,body.workspace_id,cfg);
  }catch(error){
   aiStudioMessage(error.message||'AI Studio 생성 요청이 실패했습니다.',true);
   say(error.message||'AI Studio 생성 요청이 실패했습니다.',true);
  }finally{if(button)button.disabled=false;renderAiStudioState()}
+}
+async function pollAndRetrieveAiStudioJob(jobId,workspaceId,cfg){
+ const bridge=window.NEXUS_AI_STUDIO;
+ if(!bridge||typeof bridge.pollGenerationJob!=='function')return;
+ try{
+  const result=await bridge.pollGenerationJob({baseUrl:cfg.baseUrl,workspaceId,jobId,token:cfg.token,
+   onUpdate:(job,state)=>{aiStudioState.jobs=[job,...(aiStudioState.jobs||[]).filter(item=>(item.job_id||item.id)!==jobId)].slice(0,10);renderAiStudioJobs();
+    if(state==='running')aiStudioMessage('AI Studio 생성 중… · '+jobId+' ('+(job.status||job.stage||'진행 중')+')');}});
+  if(result.state==='failed'){aiStudioMessage('AI Studio 생성 실패 · '+result.error,true);say('AI Studio 생성 작업이 실패했습니다.',true);return}
+  if(result.state==='timeout'){aiStudioMessage(result.error,true);await loadAiStudioJobs(workspaceId,cfg);return}
+  if(!result.assets.length){aiStudioMessage('AI Studio 작업은 완료됐지만 결과 자산 참조가 없습니다. 자산 불러오기로 확인하세요.',true);await loadAiStudioAssets();return}
+  for(const asset of result.assets)await retrieveAiStudioAsset(asset,workspaceId,cfg);
+ }catch(error){aiStudioMessage(error.message||'AI Studio 작업 상태를 확인하지 못했습니다.',true)}
+}
+async function retrieveAiStudioAsset(asset,workspaceId,cfg){
+ const bridge=window.NEXUS_AI_STUDIO;
+ aiStudioMessage('AI Studio 결과 이미지를 회수하는 중입니다…');
+ const downloaded=await bridge.downloadAsset({baseUrl:cfg.baseUrl,workspaceId,token:cfg.token,asset});
+ const handoff=bridge.buildRenderQueueHandoff({hostedWorkspaceId:active?.workspace_id||'',studioJobId:activeStudioProjectJobId||'',editable:Boolean(activeStudioProjectEditable&&activeStudioProject)});
+ if(handoff.target==='studio-media-bin'){
+  const form=new FormData();form.append('file',new File([downloaded.blob],downloaded.filename,{type:downloaded.mediaType}));
+  const saved=await api(handoff.uploadPath,{method:'POST',body:form});
+  if(!saved.asset?.asset_id)throw Error('렌더 자산 저장 응답을 확인할 수 없습니다.');
+  await refreshStudioMediaBin();
+  aiStudioMessage('AI Studio 결과 이미지를 회수해 현재 Studio 작업 미디어 보관함에 저장했습니다 · '+downloaded.filename+'. 타임라인에 삽입하면 렌더 큐에서 렌더링됩니다.');
+  say('AI Studio 결과 이미지를 렌더 자산으로 저장했습니다.');
+ }else{
+  const url=URL.createObjectURL(downloaded.blob);const link=document.createElement('a');link.href=url;link.download=downloaded.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  aiStudioMessage('AI Studio 결과 이미지를 다운로드했습니다 · '+downloaded.filename+'. '+handoff.note);
+  say('AI Studio 결과 이미지를 다운로드했습니다.');
+ }
+ const entry={asset_id:asset.asset_id||downloaded.filename,label:downloaded.filename,media_type:downloaded.mediaType,size_bytes:downloaded.sizeBytes,download_url:asset.download_url||''};
+ aiStudioState.assets=[entry,...(aiStudioState.assets||[]).filter(item=>item.asset_id!==entry.asset_id)];aiStudioState.sample=false;
+ renderAiStudioAssets();
+ if(aiStudioState.slot)attachAiStudioSlotAsset(entry.asset_id);
 }
 function saveAiStudioConnection(){
  const bridge=window.NEXUS_AI_STUDIO;

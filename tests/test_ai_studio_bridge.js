@@ -68,8 +68,8 @@ equal(body, {
 
 const defaults = bridge.buildGenerationJob({
   workspaceId: "nexus-studio",
-  modelUrl: "http://cdn.example.com/m.png",
-  garmentUrl: "http://cdn.example.com/g.png",
+  modelUrl: "https://cdn.example.com/m.png",
+  garmentUrl: "https://cdn.example.com/g.png",
   category: "nonsense",
   mode: "nonsense",
   resolution: "nonsense"
@@ -174,9 +174,86 @@ equal(genericSlot.category, "auto", "generic category auto");
 assert(Object.keys(bridge.LOOKBOOK_SLOTS).join(",") === "tryon,lookbook", "slot presets exported");
 assert(bridge.slotOfAsset({ slot: "tryon" }).label === "시착 이미지" && bridge.slotOfAsset({ slot: "unknown" }) === null, "slotOfAsset resolves known slots");
 
+
+/* ---------- retrieval: health ok:false, polling, download, handoff ---------- */
+const okFalseFetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: false, version: "0.7.0" }) });
+health = await bridge.checkHealth("https://studio.example.com", { fetchImpl: okFalseFetch });
+equal(health.connected, false, "HTTP 200 with ok:false is not connected");
+
+assert(bridge.isSecureUrl("https://studio.example.com") && bridge.isSecureUrl("http://127.0.0.1:8000")
+  && !bridge.isSecureUrl("http://studio.example.com"), "http only on loopback");
+threw = false;
+try { bridge.writeConfig({ baseUrl: "http://studio.example.com", token: "secret-token" }, { localStorage: local, sessionStorage: session }); } catch (_) { threw = true; }
+assert(threw, "token must not be saved for a remote http server");
+threw = false;
+try { bridge.buildGenerationJob({ workspaceId: "nexus-studio", modelUrl: "http://cdn.example.com/m.png", garmentUrl: "https://x/z.png" }); } catch (_) { threw = true; }
+assert(threw, "remote http model url rejected");
+
+assert(bridge.jobDetailUrl("https://h", "ws-1", "job 1") === "https://h/v1/generation-jobs/job%201?workspace_id=ws-1", "job detail url");
+assert(bridge.assetDownloadUrl("https://h", "ws-1", "a1") === "https://h/v1/assets/a1/download?workspace_id=ws-1", "asset download url");
+equal(bridge.classifyJobStatus({ status: "completed" }), "succeeded", "completed is succeeded");
+equal(bridge.classifyJobStatus({ stage: "processing" }), "running", "processing is running");
+equal(bridge.classifyJobStatus({ status: "failed" }), "failed", "failed is failed");
+equal(bridge.classifyJobStatus({ status: "mystery" }), "unknown", "unknown status stays unknown");
+equal(bridge.extractJobAssets({ result_asset_id: "a1", assets: [{ asset_id: "a2", download_url: "https://cdn.example.com/a2.png" }] })
+  .map(a => a.asset_id), ["a1", "a2"], "job assets extracted");
+equal(bridge.extractJobAssets({ status: "completed" }), [], "no assets invented");
+
+const jsonResponse = (status, body) => ({ ok: status === 200, status, json: async () => body });
+let pollCalls = 0;
+const pollFetch = async () => { pollCalls += 1; return jsonResponse(200, pollCalls < 3
+  ? { job_id: "j1", status: "processing" }
+  : { job_id: "j1", status: "completed", result_asset_id: "a1" }); };
+let polled = await bridge.pollGenerationJob({ baseUrl: "https://studio.example.com", workspaceId: "ws-1", jobId: "j1",
+  fetchImpl: pollFetch, sleepImpl: async () => {}, intervalMs: 1, maxAttempts: 5 });
+equal([polled.state, polled.attempts, polled.assets[0].asset_id], ["succeeded", 3, "a1"], "poll until succeeded");
+
+polled = await bridge.pollGenerationJob({ baseUrl: "https://studio.example.com", workspaceId: "ws-1", jobId: "j1",
+  fetchImpl: async () => jsonResponse(200, { job_id: "j1", status: "failed", error: "provider refused" }),
+  sleepImpl: async () => {}, intervalMs: 1, maxAttempts: 5 });
+equal([polled.state, polled.error], ["failed", "provider refused"], "poll reports failure detail");
+
+polled = await bridge.pollGenerationJob({ baseUrl: "https://studio.example.com", workspaceId: "ws-1", jobId: "j1",
+  fetchImpl: async () => jsonResponse(200, { job_id: "j1", status: "running" }),
+  sleepImpl: async () => {}, intervalMs: 1, maxAttempts: 2 });
+equal(polled.state, "timeout", "poll timeout is honest, not success");
+
+const listFallbackFetch = async url => url.includes("/generation-jobs/j1")
+  ? jsonResponse(404, {})
+  : jsonResponse(200, { items: [{ job_id: "j1", status: "completed", output_url: "https://cdn.example.com/out.png" }] });
+polled = await bridge.pollGenerationJob({ baseUrl: "https://studio.example.com", workspaceId: "ws-1", jobId: "j1",
+  fetchImpl: listFallbackFetch, sleepImpl: async () => {}, intervalMs: 1, maxAttempts: 5 });
+equal([polled.state, polled.assets[0].download_url], ["succeeded", "https://cdn.example.com/out.png"], "404 detail falls back to job list");
+
+const blobFetch = (type, size, seen) => async (url, init) => { if (seen) seen.push([url, init.headers]); return {
+  ok: true, status: 200, blob: async () => ({ type, size }) }; };
+let seen = [];
+let downloaded = await bridge.downloadAsset({ baseUrl: "https://studio.example.com", workspaceId: "ws-1", token: "t",
+  asset: { asset_id: "a1" }, fetchImpl: blobFetch("image/png", 1234, seen) });
+equal([downloaded.filename, downloaded.mediaType, seen[0][0], seen[0][1].Authorization],
+  ["ai-studio-a1.png", "image/png", "https://studio.example.com/v1/assets/a1/download?workspace_id=ws-1", "Bearer t"],
+  "download via asset endpoint with token");
+seen = [];
+downloaded = await bridge.downloadAsset({ baseUrl: "https://studio.example.com", workspaceId: "ws-1", token: "t",
+  asset: { asset_id: "a2", download_url: "https://cdn.other.example/a2.png" }, fetchImpl: blobFetch("image/png", 10, seen) });
+equal(seen[0][1], {}, "token is not leaked to a third-party download host");
+for (const [type, size, label] of [["text/html", 10, "non-image rejected"], ["image/png", 0, "empty rejected"],
+  ["image/png", bridge.MAX_ASSET_BYTES + 1, "oversize rejected"]]) {
+  let failed = false;
+  try { await bridge.downloadAsset({ baseUrl: "https://studio.example.com", workspaceId: "ws-1",
+    asset: { asset_id: "a1" }, fetchImpl: blobFetch(type, size) }); } catch (_) { failed = true; }
+  assert(failed, label);
+}
+
+equal(bridge.buildRenderQueueHandoff({ hostedWorkspaceId: "w1", studioJobId: "job-1", editable: true }).uploadPath,
+  "/api/hosted/workspaces/w1/jobs/job-1/studio-assets", "handoff targets the studio media bin");
+equal(bridge.buildRenderQueueHandoff({}).target, "browser-download", "no open studio job means browser download");
+equal(bridge.buildRenderQueueHandoff({ hostedWorkspaceId: "w1", studioJobId: "job-1", editable: false }).target,
+  "browser-download", "locked studio job means browser download");
+
 console.log(JSON.stringify({
   result: "passed",
-  checks: 39,
+  checks: 39 + 22,
   healthOrder: bridge.HEALTH_PATHS,
   defaultBaseUrl: bridge.DEFAULT_BASE_URL,
   generationFields: Object.keys(body)
