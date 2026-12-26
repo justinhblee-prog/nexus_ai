@@ -511,6 +511,92 @@ class SupabaseAdminRestClient:
             raise ValueError("Workspace ID is invalid")
         return self.rpc("list_instagram_reels_deliveries", {"p_workspace_id": value}) or []
 
+    # --- All-channel publish records (publish_reports) ---------------------
+
+    def list_done_coupang_links(self, workspace_id, draft_ids):
+        """Issued Coupang links by slot for the given draft/job ids."""
+        workspace = str(workspace_id or "")
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", workspace):
+            raise ValueError("Workspace ID is invalid")
+        links = {}
+        for draft_id in list(draft_ids or [])[:8]:
+            value = str(draft_id or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9._:-]{1,200}", value):
+                continue
+            rows = self._call("GET", "coupang_link_requests", params={
+                "select": "slot_index,short_url",
+                "workspace_id": f"eq.{workspace}",
+                "draft_id": f"eq.{value}",
+                "status": "eq.done",
+                "order": "slot_index.asc",
+                "limit": "50",
+            }) or []
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                try:
+                    slot = int(row.get("slot_index"))
+                except (TypeError, ValueError):
+                    continue
+                url = str(row.get("short_url") or "").strip()
+                if 1 <= slot <= 50 and url and slot not in links:
+                    links[slot] = url
+        return links
+
+    def record_publish_report(self, workspace_id, report, job_id=None):
+        """Insert one executor outcome into publish_reports (service role).
+
+        ``report`` is a publish_reporting.build_publish_report payload. The
+        row owner is the job creator when a job id is known, otherwise the
+        workspace owner, because publish_reports.user_id is NOT NULL.
+        """
+        workspace = str(workspace_id or "")
+        if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}", workspace):
+            raise ValueError("Workspace ID is invalid")
+        if not isinstance(report, dict):
+            raise ValueError("Publish report is invalid")
+        user_id = None
+        if job_id:
+            rows = self._call("GET", "shorts_jobs", params={
+                "select": "created_by",
+                "workspace_id": f"eq.{workspace}",
+                "job_id": f"eq.{job_id}",
+                "limit": "1",
+            }) or []
+            if rows and isinstance(rows[0], dict):
+                user_id = rows[0].get("created_by")
+        if not user_id:
+            rows = self._call("GET", "workspaces", params={
+                "select": "owner_id",
+                "workspace_id": f"eq.{workspace}",
+                "limit": "1",
+            }) or []
+            if rows and isinstance(rows[0], dict):
+                user_id = rows[0].get("owner_id")
+        if not user_id:
+            raise SupabaseAdminError("Publish report owner could not be resolved")
+        coupang_links = report.get("coupang_links") or []
+        if not coupang_links:
+            done = self.list_done_coupang_links(
+                workspace, [report.get("post_id"), str(job_id or "")]
+            )
+            coupang_links = [done[slot] for slot in sorted(done)]
+        rows = self._call("POST", "publish_reports", payload={
+            "workspace_id": workspace,
+            "user_id": user_id,
+            "post_id": str(report.get("post_id") or "")[:200],
+            "channel": str(report.get("channel") or report.get("platform") or ""),
+            "status": str(report.get("status") or ""),
+            "title": str(report.get("title") or "")[:300],
+            "editor_url": str(report.get("editor_url") or report.get("url") or "")[:2048],
+            "saved_at": report.get("saved_at"),
+            "error": str(report.get("error") or "")[:1000],
+            "category": str(report.get("category") or "")[:120],
+            "coupang_links": list(coupang_links)[:50],
+            "published_at": report.get("published_at") or report.get("saved_at"),
+        }, prefer="return=representation") or []
+        return bool(rows)
+
     def download_storage_object(self, storage_key):
         if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):
             raise ValueError("Storage key is invalid")

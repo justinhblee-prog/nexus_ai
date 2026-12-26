@@ -168,7 +168,14 @@ def main() -> None:
     # allowlist so ordinary feature PRs still cannot open against it.
     release_integration_head = head_ref.startswith("integration/nexus-release-main-")
     # Explicitly commissioned publish-reports PR (#282) targets main as a Draft.
-    commissioned_main_head = head_ref == "feat/publish-reports-all-channels-20261226"
+    # Its producer follow-up stacks on the #282 branch, then retargets main
+    # after #282 merges, so both bases are commissioned for that head only.
+    commissioned_main_head = head_ref in {
+        "feat/publish-reports-all-channels-20261226",
+        "feat/publish-report-producers-20261226",
+    }
+    if head_ref == "feat/publish-report-producers-20261226":
+        allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
     if base_ref == "main" and (release_integration_head or commissioned_main_head):
         pass
     elif base_ref not in allowed_base_refs:

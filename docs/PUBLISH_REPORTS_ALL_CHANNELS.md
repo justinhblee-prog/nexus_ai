@@ -12,7 +12,7 @@
   "platform": "tistory | naver_blog | youtube | tiktok | instagram | threads",
   "title": "제목",
   "url": "https://...",
-  "status": "published | failed | draft_saved",
+  "status": "published | uploaded_private | inbox_delivered | failed | draft_saved",
   "category": "카테고리",
   "coupang_links": ["링크 코드 또는 URL"],
   "published_at": "2026-12-26T00:00:00+09:00",
@@ -58,3 +58,22 @@ NEXUS_API_KEY=nxk_... python3 scripts/backfill_publish_reports.py \
 - 포스터 v5 자리표시자 검사: `{{LINK_n}}`과 `{{COUPANG_LINK_n}}` 모두 차단
 
 CI 재실행 메모(2026-12-26): Draft 전환 후 Supabase 마이그레이션 replay/lint와 Workers Builds를 다시 확인합니다.
+
+## 실행기 자동 기록 (생산자 연결)
+
+대시보드가 0으로 남지 않도록 각 실행기가 완료/실패 시 직접 기록합니다.
+기록 실패는 발행을 막지 않고 로그만 남깁니다.
+
+| 실행기 | 성공 상태 | 실패 |
+|---|---|---|
+| YouTube 호스티드 워커·로컬 승인 업로드 | `uploaded_private` (비공개, URL 필수) | `failed` |
+| TikTok 인박스 전달 | `inbox_delivered` (공개 아님) | `failed` |
+| TikTok 상태 조회 | 공개 확인 시 `published`+URL, 인박스면 `inbox_delivered` | `failed` |
+| Instagram Reels | `published`+permalink | `failed` |
+
+- `published`/`uploaded_private`는 URL 없이는 서버·DB·RPC 모두 거부합니다.
+- 채널은 6개 화이트리스트만 허용합니다.
+- 결과 불확실(업로드됐을 수 있음)은 `failed` + `error: outcome_unknown: ...`로 남겨 운영자가 대조합니다.
+- 쿠팡: `done` 링크가 기록 `coupang_links`로 자동 전파되고, 설명문의
+  `{{LINK_n}}`/`{{COUPANG_LINK_n}}`은 발급 링크로 치환됩니다. 미해결 자리표시자가
+  남으면 발행을 차단합니다(동의로 고정된 TikTok/Instagram 문구는 치환 대신 차단·재검토).
