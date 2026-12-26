@@ -1,6 +1,9 @@
 /* Run: node tests/test_publish_status.js */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const require = createRequire(import.meta.url);
 globalThis.NEXUS_NAVER_BLOG = {
@@ -67,5 +70,98 @@ const autoId = lib.buildDraftPayload({ topic: "AI안경", titles: [{ text: "AI�
 assert.ok(autoId.post_id.startsWith("nexus-ai안경-"));
 assert.equal(autoId.images.length, 0);
 assert.equal(autoId.title, "AI안경");
+
+/* Initial load() must keep the server totals (78) instead of recounting the capped 50-row list. */
+{
+  const workspaceHtml = readFileSync(fileURLToPath(new URL("../workspace.html", import.meta.url)), "utf8");
+  const loadSource = workspaceHtml.split("\n").find((line) => line.startsWith("async function load(){"));
+  assert.ok(loadSource, "workspace.html load() must be a single extractable line");
+  assert.ok(workspaceHtml.includes("publishTotals:payload.publishTotals??null"), "cache hydration keeps publishTotals");
+
+  const reports = Array.from({ length: 50 }, (_, i) => ({ post_id: "p" + i, channel: "tistory", status: "published" }));
+  const serverTotals = {
+    summary: { draft_saved: 0, published: 78, uploaded_private: 0, inbox_delivered: 0, failed: 0, total: 78 },
+    by_channel: { tistory: { published: 78, total: 78, today_published: 0 } },
+    today: { published: 0, failed: 0, uploaded_private: 0, inbox_delivered: 0, total: 0 }
+  };
+  let renderedTotals = null;
+  const baseApi = async (url) => {
+    if (url.endsWith("/publish/report")) return { items: reports, ...serverTotals };
+    if (url.endsWith("/channels")) return { items: [] };
+    if (url.endsWith("/overview") || url.endsWith("/analytics") || url.endsWith("/trends")) return {};
+    return { items: [] };
+  };
+  const sandbox = {
+    console,
+    window: { clearTimeout() {}, setTimeout() { return 0; } },
+    api: baseApi,
+    active: { workspace_id: "ws-test" },
+    data: { overview: {}, channels: [], jobs: [], publishReports: [], publishTotals: null },
+    loadRequestId: 0, loadRecoveryTimer: null, lastSuccessfulLoadAt: null,
+    setTopRefreshBusy() {}, $() { return null; }, say() {}, setSyncBadge() {},
+    allowNetworkOverlay() {}, writeWorkspaceDataCache() {},
+    render() { renderedTotals = sandbox.data.publishTotals; },
+    renderTopics() {}, renderTrends() {},
+    loadGlobalIntelligence: async () => {}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(loadSource, sandbox);
+  await sandbox.load();
+  assert.equal(sandbox.data.publishReports.length, 50, "the visible list keeps the capped 50 rows");
+  assert.equal(sandbox.data.publishTotals && sandbox.data.publishTotals.summary.total, 78, "initial load() stores server totals (78), not the 50-row recount");
+  assert.equal(sandbox.data.publishTotals.by_channel, serverTotals.by_channel);
+  assert.equal(sandbox.data.publishTotals.today, serverTotals.today);
+  assert.equal(renderedTotals && renderedTotals.summary.total, 78, "the first render after load() sees 78");
+
+  const previousTotals = sandbox.data.publishTotals;
+  sandbox.api = async (url) => {
+    if (url.endsWith("/publish/report")) throw new Error("report timeout");
+    return { items: [] };
+  };
+  await sandbox.load();
+  assert.equal(sandbox.data.publishTotals, previousTotals, "a failed report refresh keeps the previous totals");
+}
+
+/* Analytics publish report prefers the server totals (78) over the capped list and falls back when absent. */
+{
+  const consoleV3Source = readFileSync(fileURLToPath(new URL("../frontend/nexus-console-v3.js", import.meta.url)), "utf8");
+  const host = { innerHTML: "" };
+  const store = new Map();
+  const sandbox = {
+    console,
+    Element: class {},
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
+    requestAnimationFrame: (cb) => cb(),
+    addEventListener() {},
+    location: { origin: "https://example.test" },
+    document: {
+      getElementById: (id) => (id === "analytics-publish-report" ? host : null),
+      querySelector: (sel) => (sel === ".view.active" ? { id: "view-analytics" } : null),
+      querySelectorAll: () => [],
+      addEventListener() {},
+      dispatchEvent() {},
+      createElement: () => ({ style: {}, dataset: {}, classList: { add() {}, toggle() {} }, setAttribute() {} })
+    },
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } },
+    setTimeout, clearTimeout
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(consoleV3Source, sandbox);
+
+  const reports50 = Array.from({ length: 50 }, (_, i) => ({ post_id: "p" + i, channel: "tistory", status: "published", title: "t" + i }));
+  const totals78 = {
+    summary: { draft_saved: 0, published: 78, uploaded_private: 0, inbox_delivered: 0, failed: 0, total: 78 },
+    by_channel: { tistory: { published: 60, total: 60 }, naver_blog: { published: 18, total: 18 } },
+    today: { published: 0, failed: 0, uploaded_private: 0, inbox_delivered: 0, total: 0 }
+  };
+  const baseData = { analytics: {}, channels: [], jobs: [], publishReports: reports50 };
+  sandbox.NexusConsoleV3.init({ state: () => ({ data: { ...baseData, publishTotals: totals78 } }) });
+  assert.match(host.innerHTML, /발행 완료 <strong>78<\/strong>/, "analytics shows the server total 78");
+  assert.match(host.innerHTML, /<td>티스토리<\/td><td class="num">60<\/td><td class="num">0<\/td><td class="num">0<\/td><td class="num">60<\/td>/, "analytics channel table uses server by_channel totals");
+  host.innerHTML = "";
+  sandbox.NexusConsoleV3.init({ state: () => ({ data: { ...baseData, publishTotals: null } }) });
+  assert.match(host.innerHTML, /발행 완료 <strong>50<\/strong>/, "analytics falls back to counting the report list without totals");
+}
 
 console.log("NEXUS_PUBLISH_STATUS: all checks passed");

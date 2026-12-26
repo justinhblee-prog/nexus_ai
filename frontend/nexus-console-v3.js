@@ -474,15 +474,29 @@
     var reports = Array.isArray(data.publishReports) ? data.publishReports : [];
     var jobs = Array.isArray(data.jobs) ? data.jobs : [];
     var overview = data.overview || {};
+    // Server totals cover all publish records; the list itself is capped by the API limit.
+    var totals = data.publishTotals && data.publishTotals.summary ? data.publishTotals : null;
     var counts = { published: 0, draft_saved: 0, failed: 0 };
-    reports.forEach(function (r) { if (counts[r.status] != null) counts[r.status] += 1; });
     var byChannel = {};
-    reports.forEach(function (r) {
-      var key = String(r.channel || "naver_blog");
-      if (!byChannel[key]) byChannel[key] = { published: 0, draft_saved: 0, failed: 0, total: 0 };
-      byChannel[key].total += 1;
-      if (byChannel[key][r.status] != null) byChannel[key][r.status] += 1;
-    });
+    if (totals) {
+      counts.published = Number(totals.summary.published || 0);
+      counts.draft_saved = Number(totals.summary.draft_saved || 0);
+      counts.failed = Number(totals.summary.failed || 0);
+      var buckets = totals.by_channel || {};
+      Object.keys(buckets).forEach(function (key) {
+        var b = buckets[key] || {};
+        var published = Number(b.published || 0), draft = Number(b.draft_saved || 0), failed = Number(b.failed || 0);
+        byChannel[key] = { published: published, draft_saved: draft, failed: failed, total: Number(b.total != null ? b.total : published + draft + failed + Number(b.uploaded_private || 0) + Number(b.inbox_delivered || 0)) };
+      });
+    } else {
+      reports.forEach(function (r) { if (counts[r.status] != null) counts[r.status] += 1; });
+      reports.forEach(function (r) {
+        var key = String(r.channel || "naver_blog");
+        if (!byChannel[key]) byChannel[key] = { published: 0, draft_saved: 0, failed: 0, total: 0 };
+        byChannel[key].total += 1;
+        if (byChannel[key][r.status] != null) byChannel[key][r.status] += 1;
+      });
+    }
     var statusLabel = { published: "발행 완료", draft_saved: "임시저장", failed: "실패" };
     var statusTone = { published: "is-green", draft_saved: "is-amber", failed: "is-rose" };
     var channelRows = Object.keys(byChannel).map(function (key) {
