@@ -51,8 +51,10 @@ if (-not (Test-Cdp)) {
   }
 }
 Write-Host "[nexus] Chrome CDP $Port ready."
-if (Test-Path $PosterScript) {
-  & python $PosterScript @args
-  exit $LASTEXITCODE
+if (-not (Test-Path $PosterScript)) {
+  # A missing poster means nothing was posted; never report this as ready/success.
+  Write-Error "[nexus] Poster script not found at $PosterScript; nothing was posted. Restore scripts/naver_blog_auto_poster.py or pass -PosterScript."
+  exit 1
 }
-Write-Host "[nexus] Poster script not found at $PosterScript; Chrome is ready for manual run."
+& python $PosterScript @args
+exit $LASTEXITCODE
