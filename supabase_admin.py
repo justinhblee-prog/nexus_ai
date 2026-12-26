@@ -771,6 +771,18 @@ class SupabaseAdminRestClient:
         settings = rows[0].get("settings") if rows else None
         return settings if isinstance(settings, dict) else {}
 
+    def list_job_studio_settings(self, workspace_id, job_ids):
+        """Settings rows for already-authorized jobs; errors propagate to the caller."""
+        return self._call(
+            "GET", "shorts_job_studio_settings",
+            params={
+                "select": "job_id,settings",
+                "workspace_id": f"eq.{workspace_id}",
+                "job_id": "in.(" + ",".join(str(value) for value in job_ids) + ")",
+                "limit": "100",
+            },
+        ) or []
+
     def get_job_creator(self, job_id, workspace_id):
         rows = self._call(
             "GET",

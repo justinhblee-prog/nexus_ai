@@ -275,7 +275,7 @@ class PublishStatusApiAndUiContract(unittest.TestCase):
             "function renderPublishReports(){",
             "async function refreshPublishReports(){",
             "async function registerNaverBlogDraft(){",
-            "window.NexusPublishStatus.renderInto(host,reports)",
+            "window.NexusPublishStatus.renderInto(host,reports,data.publishTotals)",
             "api('/api/hosted/workspaces/'+id+'/publish/report')",
             "node.__nexusPublishReports=data.publishReports||[];",
             "data.publishReports=publishReports;",
@@ -297,7 +297,7 @@ class PublishStatusApiAndUiContract(unittest.TestCase):
             "global.NexusPublishStatus = api",
             "function buildDraftPayload(pkg, options)",
             "function registerDraft(options)",
-            "function renderInto(container, reports)",
+            "function renderInto(container, reports, serverTotals)",
             "/api/hosted/workspaces/\" + workspaceId + \"/naver-blog/drafts\"",
             "/api/hosted/workspaces/\" + workspaceId + \"/publish/report?limit=50\"",
         ):

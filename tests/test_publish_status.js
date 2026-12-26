@@ -28,6 +28,9 @@ assert.equal(totals.summary.published, 1);
 assert.equal(totals.summary.failed, 1);
 assert.equal(totals.by_channel.naver_blog.draft_saved, 1);
 assert.equal(totals.by_channel.tistory.published, 1);
+// Server totals (all records) win over counting the capped list.
+const serverTotals = lib.summarize(Array.from({ length: 78 }, () => ({ channel: "tistory", status: "published" })));
+assert.match(lib.renderMarkup([{ channel: "tistory", status: "published" }], serverTotals), /전체 <b>78<\/b>/);
 
 const markup = lib.renderMarkup(reports);
 assert.ok(markup.includes("data-publish-report-item"));

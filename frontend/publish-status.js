@@ -141,12 +141,13 @@
     );
   }
 
-  function renderMarkup(reports) {
+  function renderMarkup(reports, serverTotals) {
     var list = Array.isArray(reports) ? reports.filter(function (item) { return item && typeof item === "object"; }) : [];
     if (!list.length) {
       return '<div class="empty" data-publish-report-empty>아직 등록 상태 보고가 없습니다. 집 PC 워처가 임시저장·발행 결과를 보내면 여기에 채널별 현황이 표시됩니다.</div>';
     }
-    var totals = summarize(list);
+    // Server totals cover all records; the list itself is capped by the API limit.
+    var totals = serverTotals || summarize(list);
     var summaryMarkup =
       '<div class="publish-report-summary" data-publish-report-summary>' +
         '<span>임시저장 <b>' + totals.summary.draft_saved + '</b></span>' +
@@ -160,7 +161,7 @@
       '</div>' +
       '<div class="publish-channel-summary" data-publish-channel-summary>' +
       CHANNELS.map(function (channel) {
-        var bucket = totals.by_channel[channel];
+        var bucket = totals.by_channel[channel] || { published: 0, today_published: 0 };
         return '<span data-publish-channel-count="' + channel + '">' + esc(CHANNEL_LABELS[channel]) +
           ' 누적 발행 <b>' + bucket.published + '</b> · 오늘 <b>' + bucket.today_published + '</b>' +
           (bucket.uploaded_private ? ' · 비공개 업로드 <b>' + bucket.uploaded_private + '</b>' : '') +
@@ -170,9 +171,9 @@
     return summaryMarkup + '<div class="list" data-publish-report-rows>' + list.map(reportRowMarkup).join("") + '</div>';
   }
 
-  function renderInto(container, reports) {
+  function renderInto(container, reports, serverTotals) {
     if (!container) return;
-    container.innerHTML = renderMarkup(reports);
+    container.innerHTML = renderMarkup(reports, serverTotals);
   }
 
   /* Convert a NEXUS_NAVER_BLOG package (frontend/naver-blog-package.js) into the

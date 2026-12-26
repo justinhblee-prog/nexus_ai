@@ -2056,7 +2056,7 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["등록 현황을 불러오지 못했습니다. ("] = "Could not load registration status. ("; dictionaries.ja["등록 현황을 불러오지 못했습니다. ("] = "登録状況を読み込めませんでした。(";
   dictionaries.en["발행 대기열 등록"] = "Queue for publishing"; dictionaries.ja["발행 대기열 등록"] = "公開待ちに登録";
   dictionaries.en["보고 대기"] = "Waiting for report"; dictionaries.ja["보고 대기"] = "報告待ち";
-  dictionaries.en["발행 등록 현황 (네이버·티스토리)"] = "Publish registration status (Naver · Tistory)"; dictionaries.ja["발행 등록 현황 (네이버·티스토리)"] = "公開登録状況（NAVER・Tistory）";
+  dictionaries.en["발행 등록 현황 (전 채널)"] = "Publish registration status (all channels)"; dictionaries.ja["발행 등록 현황 (전 채널)"] = "公開登録状況（全チャンネル）";
   dictionaries.en["집 PC 워처와 티스토리에서 보고된 임시저장·발행·실패 상태를 채널별로 표시합니다."] = "Shows draft-saved, published and failed registration reports per channel from the home-PC watcher and Tistory."; dictionaries.ja["집 PC 워처와 티스토리에서 보고된 임시저장·발행·실패 상태를 채널별로 표시합니다."] = "自宅PCウォッチャーとTistoryから報告された下書き・公開・失敗の状態をチャンネル別に表示します。";
   dictionaries.en["아직 등록 상태 보고가 없습니다."] = "No registration report yet."; dictionaries.ja["아직 등록 상태 보고가 없습니다."] = "登録状態の報告はまだありません。";
   dictionaries.en["아직 등록 상태 보고가 없습니다. 집 PC 워처가 임시저장·발행 결과를 보내면 여기에 채널별 현황이 표시됩니다."] = "No registration report yet. Draft-saved or published results from the home-PC watcher will appear here per channel."; dictionaries.ja["아직 등록 상태 보고가 없습니다. 집 PC 워처가 임시저장·발행 결과를 보내면 여기에 채널별 현황이 표시됩니다."] = "登録状態の報告はまだありません。自宅PCウォッチャーが下書き・公開の結果を送ると、ここにチャンネル別の状況が表示されます。";
