@@ -126,7 +126,8 @@ _IDENTITY_COLUMNS = (
 # metrics). Optional during staged rollout: the legacy-projection fallback
 # strips them when the migration has not reached the hosted database yet.
 _COLLECTION_COLUMNS = (
-    "velocity_score,search_track,track,format,duration_seconds,published_at,views"
+    "velocity_score,search_track,track,format,duration_seconds,published_at,views,"
+    "subscriber_count,outlier_ratio,is_auto_music_topic,outlier_eligible"
 )
 _COLLECTION_COLUMN_NAMES = frozenset(_COLLECTION_COLUMNS.split(","))
 

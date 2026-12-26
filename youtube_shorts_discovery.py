@@ -23,8 +23,15 @@ from shorts_trend_taxonomy import classify_shorts_topic
 
 API_URL = "https://www.googleapis.com/youtube/v3/videos"
 SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
+CHANNELS_URL = "https://www.googleapis.com/youtube/v3/channels"
 REQUEST_TIMEOUT = 8
 MAX_RESULTS = 50
+# channels.list accepts up to 50 ids per call and costs 1 quota unit per call,
+# so every distinct channel on a page is resolved in a single batch request.
+CHANNEL_LOOKUP_BATCH = 50
+# YouTube categoryId 10 = Music.  Auto-generated artist channels end in
+# " - Topic" and mostPopular is full of them; both are outlier noise.
+MUSIC_CATEGORY_ID = "10"
 MAX_SHORT_SECONDS = 180
 # mostPopular rows longer than a Short but at most this long are kept as
 # viral clips (live performances, show/drama scenes, flash mobs, ...).
@@ -286,6 +293,130 @@ def sort_by_velocity(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return rows
 
 
+def compute_outlier_ratio(views: Any, subscriber_count: Any) -> float | None:
+    """YouTube Outlier score: views / subscribers, rounded to 2 decimals.
+
+    A hidden, missing or zero subscriber count yields None instead of a
+    fabricated number; the denominator is floored at 1 as specified.
+    """
+    parsed_views = _nonnegative_int(views)
+    parsed_subscribers = _nonnegative_int(subscriber_count)
+    if parsed_views is None or parsed_subscribers is None or parsed_subscribers <= 0:
+        return None
+    return round(parsed_views / max(parsed_subscribers, 1), 2)
+
+
+def is_auto_music_topic(channel_title: Any, category_id: Any) -> bool:
+    """True for YouTube Music auto-generated channels / Music-category videos.
+
+    ``channelTitle`` ending in " - Topic" is an auto-generated artist channel;
+    ``categoryId == "10"`` is the Music category.  Their tiny subscriber count
+    makes views/subscribers explode (e.g. 830k views / 422 subscribers =
+    1972.64x), so rows are flagged while the raw subscriber_count and
+    outlier_ratio stay preserved.
+    """
+    if isinstance(channel_title, str) and channel_title.strip().casefold().endswith(" - topic"):
+        return True
+    return category_id is not None and str(category_id).strip() == MUSIC_CATEGORY_ID
+
+
+def _channel_fields(snippet: Any) -> dict[str, Any]:
+    """Channel identity fields from a video snippet for outlier lookups."""
+    if not isinstance(snippet, dict):
+        snippet = {}
+    channel_id = str(snippet.get("channelId") or "").strip() or None
+    channel_title = str(snippet.get("channelTitle") or "").strip()[:240] or None
+    raw_category = snippet.get("categoryId")
+    category_id = str(raw_category).strip() if raw_category is not None else ""
+    return {
+        "channel_id": channel_id,
+        "channel_title": channel_title,
+        "category_id": category_id or None,
+    }
+
+
+def fetch_channel_subscriber_counts(
+    channel_ids: Any, *, api_key: str | None = None,
+) -> dict[str, int | None]:
+    """Subscriber counts for channel ids via channels.list (part=statistics).
+
+    Ids are de-duplicated and looked up in batches of up to 50 (1 quota unit
+    per batch).  Every requested id is present in the result: a hidden count
+    (``hiddenSubscriberCount=true``), a missing value or zero is None rather
+    than an invented number.  Provider failures are swallowed per batch so
+    this optional enrichment can never break collection.
+    """
+    key = api_key if api_key is not None else os.getenv("NEXUS_YOUTUBE_DATA_API_KEY", "")
+    counts: dict[str, int | None] = {}
+    ordered: list[str] = []
+    for raw in channel_ids or ():
+        channel_id = str(raw or "").strip()
+        if re.fullmatch(r"[A-Za-z0-9_-]{6,64}", channel_id) and channel_id not in counts:
+            counts[channel_id] = None
+            ordered.append(channel_id)
+    if not ordered or not isinstance(key, str) or not key.strip():
+        return counts
+    for start in range(0, len(ordered), CHANNEL_LOOKUP_BATCH):
+        batch = ordered[start:start + CHANNEL_LOOKUP_BATCH]
+        try:
+            response = requests.get(
+                CHANNELS_URL,
+                params={
+                    "part": "statistics",
+                    "id": ",".join(batch),
+                    "key": key.strip(),
+                },
+                timeout=REQUEST_TIMEOUT,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        except (requests.RequestException, ValueError, TypeError):
+            continue
+        items = payload.get("items") if isinstance(payload, dict) else None
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            channel_id = str(item.get("id") or "").strip()
+            if channel_id not in counts:
+                continue
+            stats = item.get("statistics") if isinstance(item.get("statistics"), dict) else {}
+            if stats.get("hiddenSubscriberCount") is True:
+                counts[channel_id] = None
+                continue
+            subscriber_count = _nonnegative_int(stats.get("subscriberCount"))
+            counts[channel_id] = subscriber_count if subscriber_count else None
+    return counts
+
+
+def attach_outlier_scores(
+    rows: list[dict[str, Any]], *, api_key: str | None = None,
+) -> list[dict[str, Any]]:
+    """Add subscriber_count / outlier_ratio and the auto-music noise flag.
+
+    One batched channels.list call resolves every distinct channel in the
+    rows.  Raw subscriber_count and outlier_ratio are kept even for auto
+    music Topic rows; ``is_auto_music_topic`` and ``outlier_eligible`` flag
+    them so the Outlier ranking / Top 10 can exclude that noise.
+    """
+    subscribers = fetch_channel_subscriber_counts(
+        [row.get("channel_id") for row in rows if isinstance(row, dict)],
+        api_key=api_key,
+    )
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        subscriber_count = subscribers.get(row.get("channel_id"))
+        outlier_ratio = compute_outlier_ratio(row.get("views"), subscriber_count)
+        auto_music = is_auto_music_topic(row.get("channel_title"), row.get("category_id"))
+        row["subscriber_count"] = subscriber_count
+        row["outlier_ratio"] = outlier_ratio
+        row["is_auto_music_topic"] = auto_music
+        row["outlier_eligible"] = outlier_ratio is not None and not auto_music
+    return rows
+
+
 def _parse_published_at(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -453,6 +584,7 @@ def fetch_market_viral_search(
         )
         rows.append({
             **classification,
+            **_channel_fields(snippet),
             "region": market,
             "topic": title,
             "source_name": "YouTube shortsSearch",
@@ -474,7 +606,7 @@ def fetch_market_viral_search(
             "source_status": "success",
             "stale": False,
         })
-    return sort_by_velocity(rows), None
+    return sort_by_velocity(attach_outlier_scores(rows, api_key=key)), None
 
 
 def _enabled(value: Any) -> bool:
@@ -604,6 +736,7 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             }
         items.append({
             **classification,
+            **_channel_fields(snippet),
             "region": market,
             "topic": title,
             "source_name": "YouTube mostPopular",
@@ -625,4 +758,4 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             "source_status": "success",
             "stale": False,
         })
-    return sort_by_velocity(items), None
+    return sort_by_velocity(attach_outlier_scores(items, api_key=key)), None
