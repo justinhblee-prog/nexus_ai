@@ -20,9 +20,14 @@
     cancelled: "취소"
   };
   var CHANNEL_LABELS = {
+    tistory: "티스토리",
     naver_blog: "네이버 블로그",
-    tistory: "티스토리"
+    youtube: "YouTube",
+    tiktok: "TikTok",
+    instagram: "Instagram",
+    threads: "Threads"
   };
+  var CHANNELS = ["tistory", "naver_blog", "youtube", "tiktok", "instagram", "threads"];
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (character) {
@@ -89,21 +94,40 @@
       byChannel[channel].total += 1;
       if (Object.prototype.hasOwnProperty.call(byChannel[channel], status) && status !== "total") byChannel[channel][status] += 1;
     });
-    return { summary: summary, by_channel: byChannel };
+    CHANNELS.forEach(function (channel) {
+      if (!byChannel[channel]) byChannel[channel] = { draft_saved: 0, published: 0, failed: 0, total: 0, today_published: 0, today_failed: 0 };
+    });
+    var today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+    var todaySummary = { published: 0, failed: 0, total: 0 };
+    list.forEach(function (report) {
+      var stamp = clean(report.published_at || report.saved_at || report.created_at);
+      var day = "";
+      var parsed = new Date(stamp);
+      if (!Number.isNaN(parsed.getTime())) day = parsed.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
+      if (day !== today) return;
+      todaySummary.total += 1;
+      var status = clean(report.status).toLowerCase();
+      var channel = clean(report.channel || report.platform).toLowerCase() || "naver_blog";
+      if (status === "published" || status === "failed") {
+        todaySummary[status] += 1;
+        if (byChannel[channel]) byChannel[channel]["today_" + status] += 1;
+      }
+    });
+    return { summary: summary, by_channel: byChannel, today: todaySummary };
   }
 
   function reportRowMarkup(report) {
     var status = clean(report.status).toLowerCase();
     var tone = statusTone(status);
-    var url = safeEditorUrl(report.editor_url);
+    var url = safeEditorUrl(report.editor_url || report.url);
     var title = clean(report.title) || "제목 미정";
     var when = formatTime(report.saved_at || report.created_at);
     var error = clean(report.error);
     return (
-      '<div class="item publish-report-item" data-publish-report-item data-publish-status="' + esc(status) + '" data-publish-channel="' + esc(clean(report.channel) || "naver_blog") + '">' +
+      '<div class="item publish-report-item" data-publish-report-item data-publish-status="' + esc(status) + '" data-publish-channel="' + esc(clean(report.channel || report.platform) || "naver_blog") + '">' +
         '<div class="item-main">' +
           '<b>' + esc(title) + '</b>' +
-          '<div class="meta">' + esc(channelLabel(report.channel)) + ' · ' + esc(statusLabel(status)) + (when ? ' · ' + esc(when) : '') +
+          '<div class="meta">' + esc(channelLabel(report.channel || report.platform)) + ' · ' + esc(statusLabel(status)) + (clean(report.category) ? ' · ' + esc(clean(report.category)) : '') + (Array.isArray(report.coupang_links) && report.coupang_links.length ? ' · 쿠팡 링크 ' + report.coupang_links.length + '개' : '') + (when ? ' · ' + esc(when) : '') +
             (error ? ' · ' + esc(error.slice(0, 120)) : '') +
           '</div>' +
         '</div>' +
@@ -125,7 +149,16 @@
         '<span>발행 <b>' + totals.summary.published + '</b></span>' +
         '<span>실패 <b>' + totals.summary.failed + '</b></span>' +
         '<span>전체 <b>' + totals.summary.total + '</b></span>' +
-      '</div>';
+        '<span>오늘 발행 <b>' + totals.today.published + '</b></span>' +
+        '<span>오늘 실패 <b>' + totals.today.failed + '</b></span>' +
+      '</div>' +
+      '<div class="publish-channel-summary" data-publish-channel-summary>' +
+      CHANNELS.map(function (channel) {
+        var bucket = totals.by_channel[channel];
+        return '<span data-publish-channel-count="' + channel + '">' + esc(CHANNEL_LABELS[channel]) +
+          ' 누적 발행 <b>' + bucket.published + '</b> · 오늘 <b>' + bucket.today_published + '</b>' +
+          (bucket.failed ? ' · 실패 <b>' + bucket.failed + '</b>' : '') + '</span>';
+      }).join("") + '</div>';
     return summaryMarkup + '<div class="list" data-publish-report-rows>' + list.map(reportRowMarkup).join("") + '</div>';
   }
 
@@ -232,6 +265,7 @@
   var api = {
     STATUS_LABELS: STATUS_LABELS,
     CHANNEL_LABELS: CHANNEL_LABELS,
+    CHANNELS: CHANNELS,
     statusLabel: statusLabel,
     statusTone: statusTone,
     channelLabel: channelLabel,
