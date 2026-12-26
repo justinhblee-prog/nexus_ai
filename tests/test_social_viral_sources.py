@@ -292,5 +292,32 @@ class SocialSnapshotTests(unittest.TestCase):
         self.assertFalse(snapshot["enabled"])
 
 
+class YozmFeedTests(unittest.TestCase):
+    def test_keeps_meme_entries_with_title_link_and_date_only(self):
+        from social_viral_sources import YOZM_SOURCE, fetch_yozm_source
+        feed = (
+            '<rss version="2.0"><channel>'
+            '<item><title>월간 총정리</title><link>https://yozm.zip/month/2026-12</link></item>'
+            '<item><title>[밈] 테스트 챌린지</title><link>https://yozm.zip/meme/abc</link>'
+            '<description>본문</description></item></channel></rss>'
+        ).encode("utf-8")
+
+        class Response:
+            content = feed
+
+            def raise_for_status(self):
+                return None
+
+        class Session:
+            def get(self, *args, **kwargs):
+                return Response()
+
+        rows, sources = fetch_yozm_source(session=Session())
+        self.assertEqual([row["topic"] for row in rows], ["테스트 챌린지"])
+        self.assertEqual((rows[0]["region"], rows[0]["rank_no"]), ("KR", 1))
+        self.assertNotIn("본문", str(rows[0]))
+        self.assertEqual(sources[YOZM_SOURCE]["item_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -17,6 +17,15 @@ This register distinguishes an available public feed from a licensed commercial 
 | retaildb | The official data request page states product information is supplied as a paid service at KRW 1,000 per barcode plus VAT; data is delivered by request. | Excluded from automated NEXUS collection under the free-only constraint. Do not buy data or scrape restricted data pages. |
 | Public RSS / Hacker News | Public feeds and the documented Hacker News public API are already used by the collector. Availability and per-source errors are recorded separately. | Continue with source attribution, request timeouts, bounded retries, deduplication, and honest source-health states. |
 
+## Short-form and meme sources (reviewed 2026-12-27)
+
+| Provider | What was checked | NEXUS decision |
+|---|---|---|
+| 요즘.zip (yozm.zip) | Publishes a public RSS feed (`/rss.xml`); robots.txt disallows only `/api/`. No terms-of-use page was found. | Collect `/meme/` entries from the RSS only: title, link, date. No article text, no page scraping. Disable with `NEXUS_YOZM_RSS_ENABLED=false`; remove on the operator's request. |
+| viralshooter | Terms forbid scraping, building a competing data set and republishing service data. | Excluded unless written permission is obtained. |
+| 컷마케팅 (cutmarketing.app) | Terms forbid unauthorized collection; its public RSS covers blog posts, not the trend board. | Excluded unless written permission is obtained. |
+| endless.app radar | No public feed found and no permission for collection confirmed. | On hold. |
+
 ## Naver DataLab adapter requirements
 
 The optional adapter is implemented but remains dormant until explicitly configured. Its runtime contract is:

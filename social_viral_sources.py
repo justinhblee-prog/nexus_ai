@@ -88,6 +88,10 @@ LEMMY_SOURCE = "Lemmy 인기글"
 RSS_FEED_URL = "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml"
 RSS_SOURCE = "BBC Entertainment RSS"
 RSS_MAX_BYTES = 1_000_000
+# Korean meme / short-form challenge entries from the site's own public RSS.
+# Only the title, link and date are kept (never the article text).
+YOZM_FEED_URL = "https://yozm.zip/rss.xml"
+YOZM_SOURCE = "요즘.zip 밈 RSS"
 
 
 def _enabled(name: str, default: str = "true") -> bool:
@@ -116,6 +120,10 @@ def lemmy_enabled() -> bool:
 
 def rss_enabled() -> bool:
     return social_viral_enabled() and _enabled("NEXUS_RSS_VIRAL_ENABLED", "true")
+
+
+def yozm_enabled() -> bool:
+    return rss_enabled() and _enabled("NEXUS_YOZM_RSS_ENABLED", "true")
 
 
 def _clean_title(value: Any, limit: int = 200) -> str:
@@ -625,6 +633,25 @@ def _fetch_public_json_source(
         }
 
 
+def fetch_yozm_source(
+    *, session=requests, timeout: float = REQUEST_TIMEOUT, now: str | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Meme entries only; monthly round-up pages are not trends. Never raises."""
+    if not yozm_enabled():
+        return [], {}
+    rows, sources = fetch_rss_source(
+        session=session, timeout=timeout, now=now,
+        url=YOZM_FEED_URL, source_name=YOZM_SOURCE, region="KR",
+    )
+    rows = [row for row in rows if "/meme/" in str(row.get("source_url") or "")]
+    for rank, row in enumerate(rows, 1):
+        row["topic"] = row["topic"].removeprefix("[밈]").strip()
+        row["rank_no"] = row["source_rank"] = rank
+    if YOZM_SOURCE in sources:
+        sources[YOZM_SOURCE]["item_count"] = len(rows)
+    return rows, sources
+
+
 def fetch_social_viral_snapshot(
     *, session=requests, timeout: float = REQUEST_TIMEOUT,
     now: str | None = None, pause: float = 0.0,
@@ -669,6 +696,10 @@ def fetch_social_viral_snapshot(
         rows, health = fetch_rss_source(
             session=session, timeout=timeout, now=created_at,
         )
+        items.extend(rows)
+        sources.update(health)
+    if yozm_enabled():
+        rows, health = fetch_yozm_source(session=session, timeout=timeout, now=created_at)
         items.extend(rows)
         sources.update(health)
 
