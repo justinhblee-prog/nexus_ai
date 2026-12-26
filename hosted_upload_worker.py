@@ -14,6 +14,10 @@ import time
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 from token_vault import TokenVaultError, decrypt_refresh_token, validate_token_vault_config
 from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, GoogleOAuthReauthRequired
+from publish_reporting import (
+    PublishReportError, build_publish_report, extract_coupang_links,
+    record_safely, resolve_coupang_placeholders,
+)
 
 
 logger = logging.getLogger("nexus.hosted_upload_worker")
@@ -36,6 +40,35 @@ def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_se
             logger.warning("YouTube upload heartbeat failed (%s)", type(exc).__name__)
             lost_event.set()
             return
+
+
+def _report_upload_outcome(admin, job, status, *, video_id=None, error="", description=""):
+    """Record the outcome in publish_reports; never break the upload flow.
+
+    A private upload is recorded as ``uploaded_private``, never as the
+    public ``published`` status.
+    """
+    recorder = getattr(admin, "record_publish_report", None)
+    if recorder is None or not isinstance(job, dict):
+        return False
+
+    def _send(_report):
+        return recorder(
+            str(job.get("workspace_id") or ""),
+            build_publish_report(
+                post_id=str(job.get("job_id") or ""),
+                platform="youtube",
+                status=status,
+                title=str(job.get("title") or ""),
+                url=f"https://www.youtube.com/watch?v={video_id}" if video_id else "",
+                category=str(job.get("topic") or ""),
+                coupang_links=extract_coupang_links(description or job.get("script")),
+                error=error,
+            ),
+            job_id=str(job.get("job_id") or ""),
+        )
+
+    return record_safely(_send, {"platform": "youtube", "status": status})
 
 
 def _configured_daily_limit(raw_value=None):
@@ -77,6 +110,7 @@ def process_one_upload(
             admin.finish_shorts_upload(job_id, lease_token, False, error=type(exc).__name__, max_attempts=max_attempts)
         except Exception:
             pass
+        _report_upload_outcome(admin, job, "failed", error=type(exc).__name__)
         logger.warning("Approved job %s lost upload lease before transfer", job_id)
         return True
 
@@ -87,6 +121,7 @@ def process_one_upload(
     )
     heartbeat.start()
     upload_may_exist = False
+    description = str(job.get("script") or "")
     try:
         video_id = job.get("provider_video_id")
         if not video_id:
@@ -99,6 +134,18 @@ def process_one_upload(
             )
             config = (oauth_config_factory or GoogleOAuthConfig.from_env)()
             access_token = config.refresh_access_token(refresh_token)
+            # Coupang propagation: fill issued links into the description;
+            # an unresolved placeholder blocks the upload (definite failure).
+            done_links = {}
+            list_done = getattr(admin, "list_done_coupang_links", None)
+            if list_done is not None:
+                try:
+                    done_links = list_done(
+                        str(job.get("workspace_id") or ""), [job_id]
+                    ) or {}
+                except Exception:  # noqa: BLE001 - placeholder check still runs
+                    done_links = {}
+            description = resolve_coupang_placeholders(description, done_links)
             content = admin.download_storage_object(job["output_storage_key"])
             if not content or len(content) > MAX_UPLOAD_BYTES:
                 raise RuntimeError("rendered media size is outside the upload limit")
@@ -111,7 +158,7 @@ def process_one_upload(
                 access_token,
                 content,
                 job.get("title") or "NEXUS Shorts",
-                job.get("script") or "",
+                description,
                 job["provider_channel_id"],
             )
             if uploaded["privacy_status"] != "private" or uploaded["channel_id"] != job["provider_channel_id"]:
@@ -133,10 +180,17 @@ def process_one_upload(
         )
         if result not in ("published", {"finish_shorts_upload": "published"}):
             raise SupabaseAdminError("Private YouTube upload did not finalize")
+        _report_upload_outcome(
+            admin, job, "uploaded_private", video_id=video_id, description=description
+        )
         logger.info("Approved Shorts job %s uploaded privately to YouTube", job_id)
         return True
     except GoogleOAuthReauthRequired as exc:
         if upload_may_exist:
+            _report_upload_outcome(
+                admin, job, "failed", description=description,
+                error="outcome_unknown: " + type(exc).__name__,
+            )
             logger.error(
                 "YouTube upload outcome for job %s is uncertain; leaving lease to expire for quarantine",
                 job_id,
@@ -157,10 +211,17 @@ def process_one_upload(
             )
         except Exception as finish_exc:
             logger.warning("Could not finalize reauthorization failure for %s (%s)", job_id, type(finish_exc).__name__)
+        _report_upload_outcome(
+            admin, job, "failed", description=description, error=type(exc).__name__
+        )
         logger.warning("YouTube connection for job %s requires reauthorization", job_id)
         return True
     except Exception as exc:
         if upload_may_exist:
+            _report_upload_outcome(
+                admin, job, "failed", description=description,
+                error="outcome_unknown: " + type(exc).__name__,
+            )
             # Do not transition back to approved: that could duplicate a video
             # when YouTube accepted the request but persistence/verification failed.
             logger.error(
@@ -175,6 +236,11 @@ def process_one_upload(
             )
         except Exception as finish_exc:
             logger.warning("Could not finalize YouTube upload failure for %s (%s)", job_id, type(finish_exc).__name__)
+        _report_upload_outcome(
+            admin, job, "failed", description=description,
+            error=(str(exc)[:200] if isinstance(exc, PublishReportError)
+                   else type(exc).__name__),
+        )
         logger.warning("YouTube upload for job %s failed (%s)", job_id, type(exc).__name__)
         return True
     finally:

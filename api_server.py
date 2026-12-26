@@ -88,6 +88,14 @@ from instagram_reels_delivery import (
     InstagramReelsDeliveryError, advance_instagram_reels_delivery, start_instagram_reels_delivery,
 )
 from instagram_reels_publish import fetch_publishing_quota
+from publish_reporting import (
+    PublishReportError,
+    assert_no_unresolved_placeholders as _assert_no_unresolved_coupang,
+    build_publish_report as _build_publish_report,
+    extract_coupang_links as _extract_coupang_links,
+    record_safely as _record_publish_safely,
+    resolve_coupang_placeholders as _resolve_coupang_placeholders,
+)
 from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -149,7 +157,7 @@ WATCHER_API_KEY_PATHS = COUPANG_API_KEY_PATHS | NAVER_WATCHER_API_KEY_PATHS
 _COUPANG_API_KEY_PATTERN = re.compile(r"^nxk_[A-Za-z0-9_-]{40,}$")
 _COUPANG_STATUSES = ("pending", "done", "failed")
 _COUPANG_DRAFT_KEY = re.compile(r"[A-Za-z0-9._:-]{1,200}")
-_LINK_PLACEHOLDER = re.compile(r"\{\{\s*LINK_(\d{1,2})\s*\}\}")
+_LINK_PLACEHOLDER = re.compile(r"\{\{\s*(?:COUPANG_)?LINK_(\d{1,2})\s*\}\}")
 
 
 class CoupangLinkItemReq(BaseModel):
@@ -4730,6 +4738,7 @@ def hosted_tiktok_inbox_delivery(
         raise HTTPException(status_code=400, detail="Explicit per-transfer creator consent is required")
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
+    variant = snapshot = None
     try:
         variant, connection = _hosted_tiktok_inbox_variant_context(
             client, workspace_id, str(variant_id), user_id
@@ -4751,6 +4760,17 @@ def hosted_tiktok_inbox_delivery(
                 "hashtags": req.hashtags,
             },
         )
+        try:
+            _assert_no_unresolved_coupang(snapshot["title"], snapshot["description"])
+        except PublishReportError as exc:
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(variant_id), platform="tiktok", status="failed",
+                title=snapshot["title"], category=_variant_category(variant),
+                coupang_links=_extract_coupang_links(snapshot["description"]),
+                error=str(exc),
+            )
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         config = TikTokOAuthConfig.from_env()
         if not config.inbox_upload_enabled:
             raise HTTPException(status_code=409, detail="TikTok inbox transfer is disabled by the operator")
@@ -4777,6 +4797,14 @@ def hosted_tiktok_inbox_delivery(
             consent_version=TIKTOK_INBOX_CONSENT_VERSION,
             content_sha256=snapshot["content_sha256"],
         )
+        if not result.get("replayed"):
+            # Inbox delivery is not public publication; record it distinctly.
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(variant_id), platform="tiktok", status="inbox_delivered",
+                title=snapshot["title"], category=_variant_category(variant),
+                coupang_links=_extract_coupang_links(snapshot["description"]),
+            )
         return {
             **result,
             "destination_account": connection.get("display_name") or "TikTok account",
@@ -4798,6 +4826,15 @@ def hosted_tiktok_inbox_delivery(
         TikTokOAuthError, TikTokHostedCredentialError, TikTokInboxDeliveryError,
         SupabaseAdminError, ValueError,
     ) as exc:
+        if snapshot is not None:
+            uncertain = isinstance(exc, TikTokInboxDeliveryError)
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(variant_id), platform="tiktok", status="failed",
+                title=snapshot["title"], category=_variant_category(variant),
+                coupang_links=_extract_coupang_links(snapshot["description"]),
+                error=("outcome_unknown: " if uncertain else "") + type(exc).__name__,
+            )
         logger.warning("TikTok inbox delivery stopped (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="TikTok inbox delivery could not be completed safely") from exc
 
@@ -4905,6 +4942,29 @@ def hosted_tiktok_inbox_delivery_reconcile(
             access_token=credentials["access_token"],
             granted_scopes=credentials["granted_scopes"],
         )
+        provider_status = str(result.get("status") or "").upper()
+        public_ids = result.get("publicly_available_post_ids") or []
+        if provider_status == "FAILED":
+            report_status, report_url, report_error = (
+                "failed", "", str(result.get("fail_reason") or "tiktok_failed"))
+        elif provider_status == "PUBLISH_COMPLETE" and public_ids:
+            report_status = "published"
+            report_url = f"https://www.tiktok.com/video/{public_ids[0]}"
+            report_error = ""
+        elif provider_status in ("SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
+            report_status, report_url, report_error = "inbox_delivered", "", ""
+        else:
+            report_status = ""
+        if report_status:
+            context = _hosted_variant_report_context(
+                client, workspace_id, delivery.get("variant_id"))
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(delivery.get("variant_id") or delivery_id),
+                platform="tiktok", status=report_status, url=report_url,
+                title=context["title"], category=context["category"],
+                coupang_links=context["coupang_links"], error=report_error,
+            )
         return {
             **result,
             "publicly_published": bool(result.get("publicly_published", False)),
@@ -5241,6 +5301,7 @@ def hosted_instagram_publish(
         raise HTTPException(status_code=400, detail="Explicit per-post consent to public Instagram publishing is required")
     client = _hosted_rest_client(request)
     user_id = request.state.hosted_user["user_id"]
+    variant = snapshot = None
     try:
         variant, connection = _hosted_instagram_variant_context(client, workspace_id, str(variant_id), user_id)
         preview_snapshot = build_instagram_reels_consent_snapshot(variant, connection["connection_id"])
@@ -5250,6 +5311,17 @@ def hosted_instagram_publish(
             variant, connection["connection_id"],
             reviewed_copy={"description": req.description, "hashtags": req.hashtags},
         )
+        try:
+            _assert_no_unresolved_coupang(snapshot["caption"])
+        except PublishReportError as exc:
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(variant_id), platform="instagram", status="failed",
+                title=snapshot["title"], category=_variant_category(variant),
+                coupang_links=_extract_coupang_links(snapshot["caption"]),
+                error=str(exc),
+            )
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         config = _instagram_publish_config()
         media_prefix = _instagram_signed_media_prefix()
         admin = SupabaseAdminRestClient()
@@ -5293,6 +5365,14 @@ def hosted_instagram_publish(
         InstagramOAuthError, InstagramHostedCredentialError, InstagramReelsDeliveryError,
         SupabaseAdminError, TokenVaultError, ValueError,
     ) as exc:
+        if snapshot is not None:
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(variant_id), platform="instagram", status="failed",
+                title=snapshot["title"], category=_variant_category(variant),
+                coupang_links=_extract_coupang_links(snapshot["caption"]),
+                error=type(exc).__name__,
+            )
         logger.warning("Instagram publish stopped (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Instagram publishing could not be started safely") from exc
 
@@ -5333,8 +5413,10 @@ def hosted_instagram_delivery_advance(workspace_id: str, delivery_id: UUID, requ
     """Check container processing once; publish exactly once when Instagram reports FINISHED."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    delivery = None
     try:
-        _hosted_require_owner_admin(client, workspace_id, request.state.hosted_user["user_id"])
+        _hosted_require_owner_admin(client, workspace_id, user_id)
         admin = SupabaseAdminRestClient()
         delivery = admin.get_instagram_reels_delivery(str(delivery_id))
         if not delivery or delivery.get("workspace_id") != workspace_id:
@@ -5349,7 +5431,7 @@ def hosted_instagram_delivery_advance(workspace_id: str, delivery_id: UUID, requ
             admin, delivery["connection_id"], workspace_id, config,
             decrypt_token=decrypt_refresh_token, encrypt_token=encrypt_refresh_token,
         )
-        return advance_instagram_reels_delivery(
+        result = advance_instagram_reels_delivery(
             admin,
             delivery=delivery,
             access_token=credentials["access_token"],
@@ -5357,6 +5439,26 @@ def hosted_instagram_delivery_advance(workspace_id: str, delivery_id: UUID, requ
             ig_user_id=connection["provider_account_id"],
             graph_version=config.graph_version,
         )
+        if result.get("status") in ("published", "failed", "outcome_unknown"):
+            context = _hosted_variant_report_context(
+                client, workspace_id, delivery.get("variant_id"))
+            if result["status"] == "published":
+                report_status, report_url, report_error = (
+                    "published", str(result.get("permalink") or ""), "")
+            elif result["status"] == "outcome_unknown":
+                report_status, report_url = "failed", ""
+                report_error = "outcome_unknown: instagram_publish"
+            else:
+                report_status, report_url = "failed", ""
+                report_error = f"container_{str(result.get('provider_status') or 'failed').lower()}"
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(delivery.get("variant_id") or delivery_id),
+                platform="instagram", status=report_status, url=report_url,
+                title=context["title"], category=context["category"],
+                coupang_links=context["coupang_links"], error=report_error,
+            )
+        return result
     except HTTPException:
         raise
     except SupabaseRestError as exc:
@@ -5365,6 +5467,18 @@ def hosted_instagram_delivery_advance(workspace_id: str, delivery_id: UUID, requ
         InstagramOAuthError, InstagramHostedCredentialError, InstagramReelsDeliveryError,
         SupabaseAdminError, TokenVaultError, ValueError,
     ) as exc:
+        if (delivery is not None and delivery.get("state") == "container_created"
+                and "temporarily unavailable" not in str(exc)):
+            context = _hosted_variant_report_context(
+                client, workspace_id, delivery.get("variant_id"))
+            _report_executor_outcome(
+                lambda report: _record_hosted_publish_report(client, workspace_id, user_id, report),
+                post_id=str(delivery.get("variant_id") or delivery_id),
+                platform="instagram", status="failed",
+                title=context["title"], category=context["category"],
+                coupang_links=context["coupang_links"],
+                error="outcome_unknown: " + type(exc).__name__,
+            )
         logger.warning("Instagram publish step stopped (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="Instagram publish step could not be completed safely") from exc
 
@@ -6903,6 +7017,20 @@ def approve_job(job_id: int):
                 status_code=409,
                 detail="품질검사 이후 영상 파일이 변경되어 업로드를 차단했습니다. 다시 검수해 주세요.",
             )
+    # Coupang propagation: fill issued links into the description; an
+    # unresolved placeholder blocks the upload instead of going public.
+    done_links = _done_coupang_links_local(f"pipeline-{job_id}", str(job_id))
+    try:
+        description = _resolve_coupang_placeholders(jb["script"] or "", done_links)
+    except PublishReportError as exc:
+        _report_executor_outcome(
+            _record_local_publish_report,
+            post_id=f"pipeline-{job_id}", platform="youtube", status="failed",
+            title=jb["title"],
+            coupang_links=_extract_coupang_links(jb["script"]),
+            error=str(exc),
+        )
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     db = get_db()
     try:
         if not claim_upload(db, job_id):
@@ -6912,7 +7040,7 @@ def approve_job(job_id: int):
         db.close()
     record_event("review.approved", entity_type="pipeline_job", entity_id=job_id,
                  payload={"channel": jb["channel_name"], "approval_source": "api"})
-    ok, msg = yt_uploader.upload_to_youtube(jb["channel_name"], video_path, jb["title"], jb["script"])
+    ok, msg = yt_uploader.upload_to_youtube(jb["channel_name"], video_path, jb["title"], description)
     privacy_unverified = msg.startswith("UPLOAD_CREATED_PRIVACY_UNVERIFIED:") or msg.startswith("UPLOAD_RESULT_UNCERTAIN:")
     video_id, privacy_status = _upload_result_metadata(ok, msg)
     if ok and (not video_id or privacy_status != "private"):
@@ -6933,6 +7061,22 @@ def approve_job(job_id: int):
         db.commit()
     finally:
         db.close()
+    # Private upload is not publication; record it under its own status.
+    if ok:
+        _report_executor_outcome(
+            _record_local_publish_report,
+            post_id=f"pipeline-{job_id}", platform="youtube", status="uploaded_private",
+            title=jb["title"], url=f"https://www.youtube.com/watch?v={video_id}",
+            coupang_links=_extract_coupang_links(description),
+        )
+    else:
+        _report_executor_outcome(
+            _record_local_publish_report,
+            post_id=f"pipeline-{job_id}", platform="youtube", status="failed",
+            title=jb["title"],
+            coupang_links=_extract_coupang_links(description),
+            error=("outcome_unknown: " if privacy_unverified else "") + msg[:200],
+        )
     return {"ok": ok, "msg": msg, "video_id": video_id, "privacy_status": privacy_status}
 
 @app.post("/api/reject/{job_id}")
@@ -7526,8 +7670,11 @@ def hosted_workspace_global_intelligence(
 # resolved from ?workspace_id= or X-Nexus-Workspace.  Workspace-scoped UI
 # routes live under /api/hosted/workspaces/{workspace_id}/... as well.
 # ---------------------------------------------------------------------------
-PUBLISH_REPORT_STATUSES = ("draft_saved", "published", "failed")
-PUBLISH_STATUS_LABELS = {"draft_saved": "임시저장", "published": "발행", "failed": "실패"}
+PUBLISH_REPORT_STATUSES = ("draft_saved", "published", "uploaded_private", "inbox_delivered", "failed")
+PUBLISH_STATUS_LABELS = {
+    "draft_saved": "임시저장", "published": "발행", "uploaded_private": "비공개 업로드",
+    "inbox_delivered": "인박스 전달", "failed": "실패",
+}
 PUBLISH_CHANNELS = ("tistory", "naver_blog", "youtube", "tiktok", "instagram", "threads")
 PUBLISH_CHANNEL_LABELS = {
     "tistory": "티스토리", "naver_blog": "네이버 블로그", "youtube": "YouTube",
@@ -7594,11 +7741,12 @@ def _local_publish_db():
 
 
 def _publish_channel(value) -> str:
+    """Whitelist: only the six dashboard channels may report or queue."""
     channel = str(value or "naver_blog").strip().lower()
-    if not _PUBLISH_CHANNEL_PATTERN.fullmatch(channel):
+    if channel not in PUBLISH_CHANNELS:
         raise HTTPException(
             status_code=422,
-            detail="channel must be a short lowercase identifier such as naver_blog or tistory",
+            detail="channel must be one of " + ", ".join(PUBLISH_CHANNELS),
         )
     return channel
 
@@ -7620,8 +7768,17 @@ def _clean_coupang_links(values) -> list[str]:
 def _publish_report_status(value) -> str:
     status = str(value or "").strip().lower()
     if status not in PUBLISH_REPORT_STATUSES:
-        raise HTTPException(status_code=422, detail="status must be one of draft_saved, published, failed")
+        raise HTTPException(
+            status_code=422,
+            detail="status must be one of " + ", ".join(PUBLISH_REPORT_STATUSES),
+        )
     return status
+
+
+def _validate_publish_report(status: str, editor_url: str) -> None:
+    """A record claiming a reachable artifact must carry its URL."""
+    if status in ("published", "uploaded_private") and not str(editor_url or "").strip():
+        raise HTTPException(status_code=422, detail=f"url is required for status {status}")
 
 
 def _safe_editor_url(value) -> str:
@@ -7748,22 +7905,27 @@ def _latest_reports_by_post_channel(rows: list[dict]) -> list[dict]:
 
 
 def _publish_report_summary(items: list[dict]) -> dict:
-    summary = {"draft_saved": 0, "published": 0, "failed": 0, "total": len(items)}
+    summary = {status: 0 for status in PUBLISH_REPORT_STATUSES}
+    summary["total"] = len(items)
     by_channel = {
-        channel: {"label": PUBLISH_CHANNEL_LABELS[channel], "draft_saved": 0, "published": 0,
-                  "failed": 0, "total": 0, "today_published": 0, "today_failed": 0}
+        channel: {"label": PUBLISH_CHANNEL_LABELS[channel],
+                  **{status: 0 for status in PUBLISH_REPORT_STATUSES},
+                  "total": 0, "today_published": 0, "today_failed": 0,
+                  "today_uploaded_private": 0, "today_inbox_delivered": 0}
         for channel in PUBLISH_CHANNELS
     }
     today = datetime.now(timezone(timedelta(hours=9))).date().isoformat()
-    today_summary = {"published": 0, "failed": 0, "total": 0}
+    today_summary = {"published": 0, "failed": 0, "uploaded_private": 0,
+                     "inbox_delivered": 0, "total": 0}
     for item in items:
         status = item.get("status")
         if status in PUBLISH_REPORT_STATUSES:
             summary[status] += 1
         channel = item.get("channel") or "naver_blog"
         bucket = by_channel.setdefault(
-            channel, {"label": channel, "draft_saved": 0, "published": 0, "failed": 0,
-                      "total": 0, "today_published": 0, "today_failed": 0})
+            channel, {"label": channel, **{status: 0 for status in PUBLISH_REPORT_STATUSES},
+                      "total": 0, "today_published": 0, "today_failed": 0,
+                      "today_uploaded_private": 0, "today_inbox_delivered": 0})
         bucket["total"] += 1
         if status in PUBLISH_REPORT_STATUSES:
             bucket[status] += 1
@@ -7775,9 +7937,10 @@ def _publish_report_summary(items: list[dict]) -> dict:
             day = stamp[:10]
         if day == today:
             today_summary["total"] += 1
-            if status in ("published", "failed"):
+            if status in today_summary and status != "total":
                 today_summary[status] += 1
-                bucket[f"today_{status}"] += 1
+                if f"today_{status}" in bucket:
+                    bucket[f"today_{status}"] += 1
     return {"summary": summary, "by_channel": by_channel, "today": today_summary, "today_date": today}
 
 
@@ -7790,6 +7953,182 @@ def _publish_report_list_response(rows: list[dict], limit: int, history_count: i
     }
     payload.update(_publish_report_summary(latest))
     return payload
+
+
+def _coupang_candidate_ids(*values) -> list[str]:
+    """Draft ids that may own done Coupang links for one publish record.
+
+    Blog post ids look like ``<draft_id>:<channel>`` while the link queue is
+    keyed by the bare draft id, so both spellings are candidates.
+    """
+    candidates: list[str] = []
+    for value in values:
+        text = str(value or "").strip()
+        for candidate in (text, text.split(":", 1)[0]):
+            if candidate and candidate not in candidates and _COUPANG_DRAFT_KEY.fullmatch(candidate):
+                candidates.append(candidate)
+    return candidates[:8]
+
+
+def _done_coupang_links_hosted(client, workspace_id: str, *ids) -> dict[int, str]:
+    """Issued (status=done) Coupang links by slot for the given draft ids."""
+    links: dict[int, str] = {}
+    for draft_id in _coupang_candidate_ids(*ids):
+        try:
+            rows = client.select("coupang_link_requests", {
+                "select": "slot_index,short_url,status",
+                "workspace_id": f"eq.{workspace_id}",
+                "draft_id": f"eq.{draft_id}",
+                "status": "eq.done",
+                "order": "slot_index.asc",
+                "limit": "50",
+            }) or []
+        except Exception:  # noqa: BLE001 - propagation is best-effort
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            try:
+                slot = int(row.get("slot_index"))
+            except (TypeError, ValueError):
+                continue
+            url = str(row.get("short_url") or "").strip()
+            if 1 <= slot <= 50 and url and slot not in links:
+                links[slot] = url
+    return links
+
+
+def _done_coupang_links_local(*ids) -> dict[int, str]:
+    links: dict[int, str] = {}
+    candidates = _coupang_candidate_ids(*ids)
+    if not candidates:
+        return links
+    db = _local_coupang_db()
+    try:
+        for draft_id in candidates:
+            rows = db.execute(
+                "SELECT slot_index, short_url FROM coupang_link_requests "
+                "WHERE draft_id=? AND status='done' ORDER BY slot_index ASC",
+                (draft_id,),
+            ).fetchall()
+            for row in rows:
+                slot = int(row["slot_index"])
+                url = str(row["short_url"] or "").strip()
+                if url and slot not in links:
+                    links[slot] = url
+    finally:
+        db.close()
+    return links
+
+
+def _done_coupang_link_list_hosted(client, workspace_id: str, *ids) -> list[str]:
+    links = _done_coupang_links_hosted(client, workspace_id, *ids)
+    return _clean_coupang_links([links[slot] for slot in sorted(links)])
+
+
+def _done_coupang_link_list_local(*ids) -> list[str]:
+    links = _done_coupang_links_local(*ids)
+    return _clean_coupang_links([links[slot] for slot in sorted(links)])
+
+
+def _with_done_coupang_links(report: dict, done_links: dict[int, str]) -> dict:
+    """Propagate done queue links into a record that carries none yet."""
+    if report.get("coupang_links") or not done_links:
+        return report
+    merged = dict(report)
+    merged["coupang_links"] = _clean_coupang_links(
+        [done_links[slot] for slot in sorted(done_links)]
+    )
+    return merged
+
+
+def _record_hosted_publish_report(client, workspace_id: str, user_id: str, report: dict) -> bool:
+    report = _with_done_coupang_links(
+        report, _done_coupang_links_hosted(client, workspace_id, report.get("post_id"))
+    )
+    rows = client.insert("publish_reports", {
+        "workspace_id": workspace_id,
+        "user_id": user_id,
+        "post_id": report["post_id"],
+        "channel": report["channel"],
+        "status": report["status"],
+        "title": report["title"],
+        "editor_url": report["editor_url"],
+        "saved_at": report["saved_at"],
+        "error": report["error"],
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "category": report["category"],
+        "coupang_links": report["coupang_links"],
+        "published_at": report["published_at"],
+    }) or []
+    return bool(rows)
+
+
+def _record_local_publish_report(report: dict) -> bool:
+    report = _with_done_coupang_links(
+        report, _done_coupang_links_local(report.get("post_id"))
+    )
+    req = PublishReportReq(
+        post_id=report["post_id"], channel=report["channel"], status=report["status"],
+        title=report["title"], editor_url=report["editor_url"],
+        saved_at=report["saved_at"], error=report["error"],
+        platform=report["platform"], url=report["url"], category=report["category"],
+        coupang_links=report["coupang_links"], published_at=report["published_at"],
+    )
+    item = _local_publish_report_save(
+        req, report["channel"], report["status"], report["editor_url"], report["saved_at"]
+    )
+    return bool(item)
+
+
+def _report_executor_outcome(sink, **kwargs) -> bool:
+    """Build + persist one executor outcome; never break the publish."""
+    def _send(_report):
+        return sink(_build_publish_report(**kwargs))
+
+    return _record_publish_safely(_send, {"platform": kwargs.get("platform"),
+                                          "status": kwargs.get("status")})
+
+
+def _variant_category(variant) -> str:
+    metadata = variant.get("metadata") if isinstance(variant, dict) else None
+    content = metadata.get("content") if isinstance(metadata, dict) else None
+    for source in (content, metadata, variant):
+        if isinstance(source, dict):
+            for key in ("category", "topic"):
+                value = str(source.get(key) or "").strip()
+                if value:
+                    return value[:120]
+    return ""
+
+
+def _hosted_variant_report_context(client, workspace_id: str, variant_id) -> dict:
+    """Title/category/Coupang links for a variant, best-effort for reporting."""
+    context = {"title": "", "category": "", "coupang_links": []}
+    if not variant_id:
+        return context
+    try:
+        rows = client.select("shorts_job_platform_variants", {
+            "select": "variant_id,job_id,metadata",
+            "workspace_id": f"eq.{workspace_id}",
+            "variant_id": f"eq.{variant_id}",
+            "limit": "1",
+        }) or []
+    except SupabaseRestError:
+        return context
+    if not rows or not isinstance(rows[0], dict):
+        return context
+    variant = rows[0]
+    metadata = variant.get("metadata") if isinstance(variant.get("metadata"), dict) else {}
+    content = metadata.get("content") if isinstance(metadata.get("content"), dict) else {}
+    context["title"] = str(content.get("title") or "")[:300]
+    context["category"] = _variant_category(variant)
+    context["coupang_links"] = _extract_coupang_links(
+        content.get("description"), content.get("caption"), content.get("title"),
+    ) or _done_coupang_link_list_hosted(
+        client, workspace_id, str(variant_id), str(variant.get("job_id") or "")
+    )
+    return context
 
 
 def _local_naver_blog_manifest(channel: str, limit: int) -> dict:
@@ -7819,13 +8158,15 @@ def _local_publish_report_save(req: PublishReportReq, channel: str, status: str,
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             ("", post_id, channel, status, title, editor_url, saved_at, error, now,
              str(getattr(req, "category", "") or "").strip()[:120],
-             json.dumps(_clean_coupang_links(getattr(req, "coupang_links", [])), ensure_ascii=False),
+             json.dumps(_clean_coupang_links(getattr(req, "coupang_links", []))
+                        or _done_coupang_link_list_local(post_id), ensure_ascii=False),
              _report_saved_at(getattr(req, "published_at", "")) if str(getattr(req, "published_at", "") or "").strip() else saved_at),
         )
-        db.execute(
-            "UPDATE naver_blog_drafts SET status=?, updated_at=? WHERE post_id=? AND channel=?",
-            (status, now, post_id, channel),
-        )
+        if status in ("draft_saved", "published", "failed"):
+            db.execute(
+                "UPDATE naver_blog_drafts SET status=?, updated_at=? WHERE post_id=? AND channel=?",
+                (status, now, post_id, channel),
+            )
         db.commit()
         row = db.execute("SELECT * FROM publish_reports WHERE id=?", (cursor.lastrowid,)).fetchone()
         return _normalize_report_row(dict(row)) if row else {}
@@ -8289,6 +8630,7 @@ def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, reque
     try:
         role = _hosted_workspace_role(client, workspace_id, user_id)
         _require_publish_editor_role(role)
+        _validate_publish_report(status, editor_url)
         rows = client.insert("publish_reports", {
             "workspace_id": workspace_id,
             "user_id": user_id,
@@ -8301,7 +8643,8 @@ def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, reque
             "error": error,
             "created_at": now,
             "category": str(req.category or "").strip()[:120],
-            "coupang_links": _clean_coupang_links(req.coupang_links),
+            "coupang_links": _clean_coupang_links(req.coupang_links)
+            or _done_coupang_link_list_hosted(client, workspace_id, post_id),
             "published_at": _report_saved_at(req.published_at) if str(req.published_at or "").strip() else saved_at,
         }) or []
         if not rows:
@@ -8485,6 +8828,7 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
         raise HTTPException(status_code=422, detail="post_id is required")
     if is_hosted_auth_enabled():
         if getattr(request.state, "watcher_api_key", None):
+            _validate_publish_report(status, editor_url)
             return _hosted_publish_report_create_by_api_key(
                 _validated_watcher_api_key(request), post_id, channel, status,
                 req.title, editor_url, saved_at, req.error,
@@ -8495,6 +8839,7 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
             resolved_workspace, client, role = _resolve_hosted_watcher_workspace(request, workspace_id)
             user_id = request.state.hosted_user["user_id"]
             _require_publish_editor_role(role)
+            _validate_publish_report(status, editor_url)
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             rows = client.insert("publish_reports", {
                 "workspace_id": resolved_workspace,
@@ -8508,7 +8853,8 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
                 "error": str(req.error or "").strip()[:1000],
                 "created_at": now,
                 "category": str(req.category or "").strip()[:120],
-                "coupang_links": _clean_coupang_links(req.coupang_links),
+                "coupang_links": _clean_coupang_links(req.coupang_links)
+                or _done_coupang_link_list_hosted(client, resolved_workspace, post_id),
                 "published_at": _report_saved_at(req.published_at) if str(req.published_at or "").strip() else saved_at,
             }) or []
             if not rows:
@@ -8531,6 +8877,7 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
                     detail="발행 상태 저장소 마이그레이션이 아직 적용되지 않았습니다.",
                 ) from exc
             _hosted_rest_error(exc)
+    _validate_publish_report(status, editor_url)
     item = _local_publish_report_save(req, channel, status, editor_url, saved_at)
     return {"item": item, "storage": "local"}
 
@@ -8676,7 +9023,10 @@ def _normalize_coupang_queue_items(items) -> list[dict]:
 def _replace_coupang_link_placeholder(text: str, slot_index: int, short_url: str) -> str:
     if not text:
         return text
-    return re.sub(r"\{\{\s*LINK_" + str(int(slot_index)) + r"\s*\}\}", lambda _m: short_url, str(text))
+    return re.sub(
+        r"\{\{\s*(?:COUPANG_)?LINK_" + str(int(slot_index)) + r"\s*\}\}",
+        lambda _m: short_url, str(text),
+    )
 
 
 def _apply_coupang_link_to_hosted_drafts(client, workspace_id: str, user_id: str, draft_id: str, slot_index: int, short_url: str, now: str) -> dict:
@@ -8702,7 +9052,7 @@ def _apply_coupang_link_to_hosted_drafts(client, workspace_id: str, user_id: str
                 continue
             updated = dict(block)
             if str(block.get("type") or "") == "cta":
-                match = re.match(r"^(?:LINK_)?(\d{1,2})$", str(block.get("slot") or "").strip(), re.I)
+                match = re.match(r"^(?:(?:COUPANG_)?LINK_)?(\d{1,2})$", str(block.get("slot") or "").strip(), re.I)
                 if match and int(match.group(1)) == int(slot_index):
                     updated["url"] = short_url
                     changed = True

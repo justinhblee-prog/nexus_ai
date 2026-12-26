@@ -232,7 +232,7 @@ class PublishStatusApiAndUiContract(unittest.TestCase):
             'WATCHER_API_KEY_PATHS = COUPANG_API_KEY_PATHS | NAVER_WATCHER_API_KEY_PATHS',
             'hosted_watcher_api = path in NAVER_WATCHER_API_KEY_PATHS',
             "def _resolve_hosted_watcher_workspace(request: Request, workspace_id: str = \"\"):",
-            "PUBLISH_REPORT_STATUSES = (\"draft_saved\", \"published\", \"failed\")",
+            "PUBLISH_REPORT_STATUSES = (\"draft_saved\", \"published\", \"uploaded_private\", \"inbox_delivered\", \"failed\")",
             "NAVER_BLOG_PENDING_STATUSES = (\"pending\", \"queued\", \"ready\", \"draft\", \"approved\")",
             'x-nexus-workspace',
         ):

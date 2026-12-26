@@ -11,6 +11,14 @@
  *   GET  /v1/workspaces                           authenticated workspace list
  *   GET  /v1/assets?workspace_id=&kind=image      authenticated asset list
  *   POST /v1/generation-jobs                      authenticated try-on job
+ *   GET  /v1/generation-jobs/{job_id}             job detail (polled; falls
+ *                                                 back to the job list on 404)
+ *   GET  /v1/assets/{asset_id}/download           generated PNG bytes
+ *
+ * Image try-on PNG only: this repository has no video-generation provider
+ * (no Veo/Runway/Kling/Sora client code), so nothing here creates video.
+ * See docs/AI_STUDIO_RETRIEVAL.md for the contract assumptions and the
+ * parts that could not be verified against a live server without a token.
  */
 (function (global) {
   'use strict';
@@ -48,6 +56,23 @@
     return url.origin + path;
   }
 
+  function isLoopbackHost(hostname) {
+    var host = String(hostname || '').toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  }
+
+  /* https anywhere, http only on loopback (local dev server). Plain http to a
+   * remote host would expose the bearer token and the generated asset. */
+  function isSecureUrl(value) {
+    try {
+      var url = new URL(String(value == null ? '' : value).trim());
+      if (url.username || url.password) return false;
+      return url.protocol === 'https:' || (url.protocol === 'http:' && isLoopbackHost(url.hostname));
+    } catch (_) {
+      return false;
+    }
+  }
+
   function healthUrls(baseUrl) {
     var base = normalizeBaseUrl(baseUrl);
     if (!base) return [];
@@ -80,6 +105,18 @@
     return withWorkspace(baseUrl, '/v1/workspaces');
   }
 
+  function jobDetailUrl(baseUrl, workspaceId, jobId) {
+    if (!workspaceId) throw new Error('AI Studio 작업공간 ID가 필요합니다.');
+    if (!jobId) throw new Error('AI Studio 작업 ID가 필요합니다.');
+    return withWorkspace(baseUrl, '/v1/generation-jobs/' + encodeURIComponent(jobId), workspaceId);
+  }
+
+  function assetDownloadUrl(baseUrl, workspaceId, assetId) {
+    if (!workspaceId) throw new Error('AI Studio 작업공간 ID가 필요합니다.');
+    if (!assetId) throw new Error('AI Studio 자산 ID가 필요합니다.');
+    return withWorkspace(baseUrl, '/v1/assets/' + encodeURIComponent(assetId) + '/download', workspaceId);
+  }
+
   function isHttpUrl(value) {
     var text = String(value == null ? '' : value).trim();
     if (!text) return false;
@@ -101,8 +138,8 @@
     }
     var modelUrl = String(source.modelUrl || '').trim();
     var garmentUrl = String(source.garmentUrl || '').trim();
-    if (!isHttpUrl(modelUrl)) throw new Error('모델 이미지 URL은 http(s) 주소여야 합니다.');
-    if (!isHttpUrl(garmentUrl)) throw new Error('착장 이미지 URL은 http(s) 주소여야 합니다.');
+    if (!isSecureUrl(modelUrl)) throw new Error('모델 이미지 URL은 https 주소여야 합니다 (로컬 개발 서버만 http 허용).');
+    if (!isSecureUrl(garmentUrl)) throw new Error('착장 이미지 URL은 https 주소여야 합니다 (로컬 개발 서버만 http 허용).');
     var category = CATEGORIES.indexOf(source.category) >= 0 ? source.category : 'auto';
     var mode = MODES.indexOf(source.mode) >= 0 ? source.mode : 'balanced';
     var resolution = RESOLUTIONS.indexOf(source.resolution) >= 0 ? source.resolution : '2k';
@@ -211,6 +248,9 @@
     var source = config || {};
     var baseUrl = normalizeBaseUrl(source.baseUrl);
     if (!baseUrl) throw new Error('AI Studio 서버 URL은 http(s) 주소여야 합니다.');
+    if (source.token && !isSecureUrl(baseUrl)) {
+      throw new Error('액세스 토큰은 https 서버에만 보낼 수 있습니다 (로컬 개발 서버만 http 허용).');
+    }
     var local = (storages && storages.localStorage) || null;
     var session = (storages && storages.sessionStorage) || null;
     if (local) local.setItem(CONFIG_KEY, JSON.stringify({ base_url: baseUrl }));
@@ -260,11 +300,16 @@
           continue;
         }
         var body = await response.json().catch(function () { return {}; });
+        if (body && body.ok === false) {
+          /* HTTP 200 with ok:false is a sick server, not a connection. */
+          failures.push({ endpoint: endpoint, status: response.status, message: 'health ok:false' });
+          continue;
+        }
         return {
           connected: true,
           endpoint: endpoint,
           version: body && body.version ? String(body.version) : null,
-          ok: body && body.ok !== false
+          ok: true
         };
       } catch (error) {
         if (timer) clearTimeout(timer);
@@ -277,6 +322,183 @@
       version: null,
       error: describeFailure(failures.length ? failures[failures.length - 1].status : 0),
       failures: failures
+    };
+  }
+
+
+  var JOB_SUCCEEDED = ['succeeded', 'success', 'completed', 'complete', 'done', 'finished'];
+  var JOB_FAILED = ['failed', 'failure', 'error', 'cancelled', 'canceled', 'rejected'];
+  var JOB_RUNNING = ['queued', 'pending', 'running', 'processing', 'in_progress', 'generating', 'created'];
+
+  function classifyJobStatus(job) {
+    var raw = String((job && (job.status || job.stage || job.state)) || '').trim().toLowerCase();
+    if (JOB_SUCCEEDED.indexOf(raw) >= 0) return 'succeeded';
+    if (JOB_FAILED.indexOf(raw) >= 0) return 'failed';
+    if (JOB_RUNNING.indexOf(raw) >= 0) return 'running';
+    return 'unknown';
+  }
+
+  function jobIdOf(job) {
+    return String((job && (job.job_id || job.id)) || '').trim();
+  }
+
+  /* Generated assets ride on the finished job under several field names
+   * depending on server version; collect every plausible reference once. */
+  function extractJobAssets(job) {
+    var found = [];
+    var seen = {};
+    function push(assetId, downloadUrl, filename) {
+      var id = String(assetId || '').trim();
+      var url = String(downloadUrl || '').trim();
+      var key = id || url;
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      found.push({ asset_id: id, download_url: url, filename: String(filename || '').trim() });
+    }
+    function scan(node) {
+      if (!node || typeof node !== 'object') return;
+      push(node.result_asset_id || node.output_asset_id || node.generated_asset_id,
+        node.result_download_url || node.output_download_url, node.result_filename);
+      if (node.asset_id && (node.download_url || node.url)) push(node.asset_id, node.download_url || node.url, node.filename);
+      else if (node.download_url) push('', node.download_url, node.filename);
+      else if (node.output_url) push('', node.output_url, node.filename);
+      ['assets', 'result_assets', 'outputs'].forEach(function (key) {
+        if (Array.isArray(node[key])) node[key].forEach(scan);
+      });
+      if (node.result && typeof node.result === 'object') scan(node.result);
+      if (node.output && typeof node.output === 'object') scan(node.output);
+    }
+    scan(job);
+    if (!found.length && job && job.asset_id) push(job.asset_id, '', job.filename);
+    return found;
+  }
+
+  function defaultSleep(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  async function fetchJson(fetchImpl, url, token) {
+    var response = await fetchImpl(url, {
+      method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+      headers: authHeaders(token)
+    });
+    if (!response.ok) {
+      var error = new Error(describeFailure(response.status));
+      error.status = response.status;
+      throw error;
+    }
+    return response.json();
+  }
+
+  /* Polls one generation job until it succeeds, fails, or the attempt budget
+   * runs out. Detail endpoint first; a 404 there falls back to scanning the
+   * job list (older servers expose only the list). Never fabricates a
+   * terminal state: timeout resolves with state 'timeout'. */
+  async function pollGenerationJob(options) {
+    var settings = options || {};
+    var fetchImpl = settings.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!fetchImpl) throw new Error('이 브라우저에서 작업 상태 확인을 지원하지 않습니다.');
+    var sleep = settings.sleepImpl || defaultSleep;
+    var maxAttempts = Math.max(1, Number(settings.maxAttempts || 60));
+    var intervalMs = Math.max(0, Number(settings.intervalMs == null ? 5000 : settings.intervalMs));
+    var jobId = String(settings.jobId || '').trim();
+    if (!jobId) throw new Error('AI Studio 작업 ID가 필요합니다.');
+    var detailUrl = jobDetailUrl(settings.baseUrl, settings.workspaceId, jobId);
+    var listUrl = jobListUrl(settings.baseUrl, settings.workspaceId, 50);
+    var useList = false;
+    var lastJob = null;
+    for (var attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      var job = null;
+      try {
+        if (useList) {
+          var body = await fetchJson(fetchImpl, listUrl, settings.token);
+          var items = Array.isArray(body) ? body : (body.items || []);
+          job = items.filter(function (item) { return jobIdOf(item) === jobId; })[0] || null;
+          if (!job) throw new Error('AI Studio 작업 목록에서 해당 작업을 찾지 못했습니다.');
+        } else {
+          job = await fetchJson(fetchImpl, detailUrl, settings.token);
+          if (job && job.job && typeof job.job === 'object') job = job.job;
+        }
+      } catch (error) {
+        if (!useList && error && error.status === 404) { useList = true; continue; }
+        throw error;
+      }
+      lastJob = job;
+      var state = classifyJobStatus(job);
+      if (typeof settings.onUpdate === 'function') settings.onUpdate(job, state, attempt);
+      if (state === 'succeeded') return { state: 'succeeded', job: job, assets: extractJobAssets(job), attempts: attempt };
+      if (state === 'failed') {
+        var detail = String(job.error || job.failure_reason || job.message || '').slice(0, 300);
+        return { state: 'failed', job: job, assets: [], attempts: attempt, error: detail || 'AI Studio 생성 작업이 실패했습니다.' };
+      }
+      if (attempt < maxAttempts && intervalMs) await sleep(intervalMs);
+    }
+    return { state: 'timeout', job: lastJob, assets: [], attempts: maxAttempts,
+      error: 'AI Studio 생성 작업이 제한 시간 안에 끝나지 않았습니다. 작업 목록에서 상태를 다시 확인하세요.' };
+  }
+
+  var MAX_ASSET_BYTES = 50 * 1024 * 1024; /* matches the studio-assets upload cap */
+
+  /* Downloads one generated image. A server-provided download_url wins when
+   * it is https (or loopback http); otherwise the asset download endpoint is
+   * addressed with the bearer token. Only PNG/JPEG within the upload cap is
+   * accepted, so the bytes can go straight into the render-queue media bin. */
+  async function downloadAsset(options) {
+    var settings = options || {};
+    var fetchImpl = settings.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!fetchImpl) throw new Error('이 브라우저에서 자산 다운로드를 지원하지 않습니다.');
+    var asset = settings.asset || {};
+    var url = '';
+    var sendToken = false;
+    if (asset.download_url && isSecureUrl(asset.download_url)) {
+      url = asset.download_url;
+      /* Only send the token back to the configured AI Studio origin. */
+      try { sendToken = new URL(url).origin === new URL(normalizeBaseUrl(settings.baseUrl)).origin; } catch (_) { sendToken = false; }
+    } else if (asset.asset_id) {
+      url = assetDownloadUrl(settings.baseUrl, settings.workspaceId, asset.asset_id);
+      sendToken = true;
+    } else {
+      throw new Error('다운로드할 AI Studio 자산 참조가 없습니다.');
+    }
+    if (sendToken && settings.token && !isSecureUrl(url)) {
+      throw new Error('액세스 토큰은 https 서버에만 보낼 수 있습니다 (로컬 개발 서버만 http 허용).');
+    }
+    var response = await fetchImpl(url, {
+      method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store',
+      headers: sendToken ? authHeaders(settings.token) : {}
+    });
+    if (!response.ok) throw new Error(describeFailure(response.status));
+    var blob = await response.blob();
+    var mediaType = String(blob.type || '').split(';')[0].trim().toLowerCase();
+    if (mediaType !== 'image/png' && mediaType !== 'image/jpeg') {
+      throw new Error('AI Studio 결과 자산이 PNG/JPEG 이미지가 아닙니다 (' + (mediaType || '형식 미상') + ').');
+    }
+    if (!blob.size) throw new Error('AI Studio 결과 자산이 비어 있습니다.');
+    if (blob.size > MAX_ASSET_BYTES) throw new Error('AI Studio 결과 자산이 50MB 제한을 초과합니다.');
+    var extension = mediaType === 'image/png' ? 'png' : 'jpg';
+    var filename = String(asset.filename || '').trim();
+    if (!/\.(png|jpe?g)$/i.test(filename)) {
+      filename = 'ai-studio-' + String(asset.asset_id || 'result').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) + '.' + extension;
+    }
+    return { blob: blob, mediaType: mediaType, filename: filename, sizeBytes: blob.size, sourceUrl: url };
+  }
+
+  /* Where a retrieved image goes next. With an editable Studio job open it is
+   * saved into that job's media bin (the render queue renders from there once
+   * the job is approved); without one it is a plain browser download. */
+  function buildRenderQueueHandoff(input) {
+    var source = input || {};
+    var hasJob = Boolean(source.hostedWorkspaceId && source.studioJobId && source.editable);
+    return {
+      target: hasJob ? 'studio-media-bin' : 'browser-download',
+      uploadPath: hasJob
+        ? '/api/hosted/workspaces/' + encodeURIComponent(source.hostedWorkspaceId) +
+          '/jobs/' + encodeURIComponent(source.studioJobId) + '/studio-assets'
+        : null,
+      assetKind: 'image',
+      note: hasJob
+        ? '현재 Studio 작업의 미디어 보관함에 저장되어 타임라인·렌더 큐에서 사용할 수 있습니다.'
+        : '열린 Studio 작업이 없어 브라우저 다운로드로 저장합니다. 렌더 큐에 넣으려면 Studio 작업을 연 뒤 다시 회수하세요.'
     };
   }
 
@@ -318,6 +540,16 @@
     clearConfig: clearConfig,
     authHeaders: authHeaders,
     checkHealth: checkHealth,
+    isLoopbackHost: isLoopbackHost,
+    isSecureUrl: isSecureUrl,
+    jobDetailUrl: jobDetailUrl,
+    assetDownloadUrl: assetDownloadUrl,
+    classifyJobStatus: classifyJobStatus,
+    extractJobAssets: extractJobAssets,
+    pollGenerationJob: pollGenerationJob,
+    downloadAsset: downloadAsset,
+    buildRenderQueueHandoff: buildRenderQueueHandoff,
+    MAX_ASSET_BYTES: MAX_ASSET_BYTES,
     sampleAssets: sampleAssets
   };
 })(window);
