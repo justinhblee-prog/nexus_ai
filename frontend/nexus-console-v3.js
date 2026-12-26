@@ -49,6 +49,7 @@
     instagram: { label: "Instagram", icon: "◎" },
     naver_blog: { label: "네이버 블로그", icon: "N" },
     tistory: { label: "티스토리", icon: "T" },
+    threads: { label: "Threads", icon: "@" },
     facebook: { label: "Facebook", icon: "f" },
     linkedin: { label: "LinkedIn", icon: "in" }
   };

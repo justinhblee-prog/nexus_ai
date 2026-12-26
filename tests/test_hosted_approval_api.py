@@ -255,6 +255,42 @@ class HostedApprovalApiTests(unittest.TestCase):
             )
         self.assertFalse(result["items"][0]["can_review"])
 
+    def _production_list(self, admin_factory):
+        client = Mock()
+        client.select.side_effect = [
+            [{"approval_id": "a1", "job_id": "job-1", "requested_by": DELEGATE_ID, "status": "pending"}],
+            [{"job_id": "job-1", "channel_id": "c1"}],
+            [],
+            [{"production_approval_mode": "delegated"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="editor"
+        ), patch.object(self.api, "SupabaseAdminRestClient", admin_factory), patch.object(
+            self.api, "_hosted_user_has_delegated_authority", return_value=True
+        ) as authority:
+            result = self.api.hosted_production_approvals_list(
+                WORKSPACE_ID, self.request(method="GET"), status="pending"
+            )
+        self.assertNotIn("shorts_job_studio_settings", [call.args[0] for call in client.select.call_args_list])
+        return result, authority
+
+    def test_production_queue_reads_studio_settings_server_side(self):
+        admin = Mock()
+        admin.return_value.list_job_studio_settings.return_value = [
+            {"job_id": "job-1", "settings": {"trend_context": {"region": "kr"}}}
+        ]
+        result, authority = self._production_list(admin)
+        admin.return_value.list_job_studio_settings.assert_called_once_with(WORKSPACE_ID, ["job-1"])
+        self.assertEqual(authority.call_args.args[3]["country_code"], "KR")
+        self.assertTrue(result["items"][0]["can_review"])
+
+    def test_production_queue_does_not_delegate_when_settings_are_unavailable(self):
+        admin = Mock(side_effect=self.api.SupabaseAdminError("missing configuration", 503))
+        result, authority = self._production_list(admin)
+        self.assertEqual(result["count"], 1)
+        self.assertFalse(result["items"][0]["can_review"])
+        authority.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

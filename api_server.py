@@ -2267,11 +2267,16 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
             "limit": "100",
         }) or []
-        settings = client.select("shorts_job_studio_settings", {
-            "select": "job_id,settings", "workspace_id": f"eq.{workspace_id}",
-            "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
-            "limit": "100",
-        }) or []
+        # authenticated has no SELECT on studio settings (service_role only). Read them
+        # server-side, limited to jobs the member's own RLS-scoped query returned.
+        settings = []
+        settings_available = True
+        visible_job_ids = [str(row["job_id"]) for row in jobs]
+        if visible_job_ids:
+            try:
+                settings = SupabaseAdminRestClient().list_job_studio_settings(workspace_id, visible_job_ids)
+            except SupabaseAdminError:
+                settings_available = False
         variants = client.select("shorts_job_platform_variants", {
             "select": "job_id,platform_id,target_channel_id", "workspace_id": f"eq.{workspace_id}",
             "job_id": "in.(" + ",".join(job_ids) + ")" if job_ids else "eq.00000000-0000-0000-0000-000000000000",
@@ -2303,7 +2308,8 @@ def hosted_production_approvals_list(workspace_id: str, request: Request, status
                 "category": str(context.get("category") or ""),
             }
             can_review = role in ("owner", "admin")
-            if not can_review and mode == "delegated":
+            # Without settings the country/category scope is unknown: do not delegate.
+            if not can_review and mode == "delegated" and settings_available:
                 can_review = _hosted_user_has_delegated_authority(client, workspace_id, user_id, job_scope)
             items.append({**approval, "job": job, "can_review": can_review and approval.get("status") == "pending"
                           and str(approval.get("requested_by")) != str(user_id)})
@@ -7945,12 +7951,13 @@ def _publish_report_summary(items: list[dict]) -> dict:
 
 
 def _publish_report_list_response(rows: list[dict], limit: int, history_count: int | None = None) -> dict:
-    latest = _latest_reports_by_post_channel(rows)[:limit]
+    latest = _latest_reports_by_post_channel(rows)
     payload = {
-        "items": latest,
+        "items": latest[:limit],
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "history_count": int(history_count if history_count is not None else len(rows)),
     }
+    # Counts cover every fetched record; ``limit`` only trims the listed items.
     payload.update(_publish_report_summary(latest))
     return payload
 

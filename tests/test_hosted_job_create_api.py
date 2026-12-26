@@ -19,6 +19,15 @@ CHANNEL_ID = UUID("33333333-3333-4333-8333-333333333333")
 IDEMPOTENCY_KEY = "job-create-20261201-0001"
 
 
+def _settings_admin():
+    admin = Mock()
+    admin.list_job_studio_settings.return_value = [{
+        "job_id": "77777777-7777-4777-8777-777777777777",
+        "settings": {"trend_context": {"region": "KR", "category": "Technology"}},
+    }]
+    return admin
+
+
 class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -539,6 +548,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 self.request_body(value)
 
 
+    @patch("api_server.SupabaseAdminRestClient", new=_settings_admin)
     def test_production_approval_queue_blocks_requester_and_allows_scoped_delegate(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
         other_user = "66666666-6666-4666-8666-666666666666"
@@ -553,7 +563,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             approvals,
             [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
               "title": "Queue test", "stage": "production_approval_pending", "created_by": other_user}],
-            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
@@ -570,7 +579,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
             approvals,
             [{"job_id": job_id, "channel_id": str(CHANNEL_ID), "topic": "Queue test",
               "title": "Queue test", "stage": "production_approval_pending", "created_by": USER_ID}],
-            [{"job_id": job_id, "settings": {"trend_context": {"region": "KR", "category": "Technology"}}}],
             [{"job_id": job_id, "platform_id": "youtube", "target_channel_id": str(CHANNEL_ID)}],
             [{"production_approval_mode": "delegated"}],
         ]
@@ -581,6 +589,7 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertFalse(result["items"][0]["can_review"])
 
 
+    @patch("api_server.SupabaseAdminRestClient", new=_settings_admin)
     def test_production_approval_queue_scopes_all_variant_target_channels(self):
         approval_id = "55555555-5555-4555-8555-555555555555"
         other_user = "66666666-6666-4666-8666-666666666666"
@@ -600,10 +609,6 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
                 "job_id": job_id, "channel_id": primary_channel,
                 "topic": "Multi-channel scope", "title": "Multi-channel scope",
                 "stage": "production_approval_pending", "created_by": other_user,
-            }],
-            [{
-                "job_id": job_id,
-                "settings": {"trend_context": {"region": "KR", "category": "Technology"}},
             }],
             [
                 {"job_id": job_id, "platform_id": "youtube", "target_channel_id": target_channels[0]},
