@@ -3,11 +3,17 @@
 -- Existing migrations/tables/RPCs are extended, not recreated.
 
 ALTER TABLE public.publish_reports
-  ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT ''
-    CHECK (char_length(category) <= 120),
-  ADD COLUMN IF NOT EXISTS coupang_links jsonb NOT NULL DEFAULT '[]'::jsonb
-    CHECK (jsonb_typeof(coupang_links) = 'array' AND jsonb_array_length(coupang_links) <= 50),
+  ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS coupang_links jsonb NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS published_at timestamptz;
+
+ALTER TABLE public.publish_reports
+  DROP CONSTRAINT IF EXISTS publish_reports_category_check,
+  DROP CONSTRAINT IF EXISTS publish_reports_coupang_links_check;
+ALTER TABLE public.publish_reports
+  ADD CONSTRAINT publish_reports_category_check CHECK (char_length(category) <= 120),
+  ADD CONSTRAINT publish_reports_coupang_links_check
+    CHECK (jsonb_typeof(coupang_links) = 'array' AND jsonb_array_length(coupang_links) <= 50);
 
 UPDATE public.publish_reports SET published_at = saved_at WHERE published_at IS NULL;
 
