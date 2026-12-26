@@ -56,3 +56,5 @@ NEXUS_API_KEY=nxk_... python3 scripts/backfill_publish_reports.py \
 - Chrome 9222가 안 열리면 죽은 `nexus_naver_chrome` 프로세스와 `Singleton*` 잠금을 정리하고
   Chrome을 직접 기동한 뒤 45초 CDP 폴링, 실패 시 원인 출력
 - 포스터 v5 자리표시자 검사: `{{LINK_n}}`과 `{{COUPANG_LINK_n}}` 모두 차단
+
+CI 재실행 메모(2026-12-26): Draft 전환 후 Supabase 마이그레이션 replay/lint와 Workers Builds를 다시 확인합니다.
