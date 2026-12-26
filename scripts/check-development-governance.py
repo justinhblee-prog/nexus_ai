@@ -162,6 +162,9 @@ def main() -> None:
         "feat/nexus-shorts-music-approval-integrated-20261216",
         # Explicit stack base for the integrated audience-interest and Studio runtime candidate.
         "feat/nexus-integrated-studio-subtitle-runtime-20261216",
+        # Explicit stack base for the trend field-propagation follow-up (PR #285
+        # stacked on the gathering overhaul, PR #283).
+        "feat/trend-gathering-overhaul-20261226",
     }
     # A release-integration PR may target main directly: its only effect is to stage the
     # integration candidate for a human-approved main merge. main itself stays out of the
