@@ -3784,3 +3784,15 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root button.ngd-cloud-word.is-picked::after{content:"✓";position:absolute;top:-8px;right:-6px;width:18px;height:18px;border-radius:50%;background:#6c4cf1;color:#fff;font-size:12px;line-height:18px;text-align:center}
 #global-intelligence-root button.ngd-cloud-word.is-none{opacity:.55}
 #global-intelligence-root .ngd-post .ngd-tm-open{position:static!important;inset:auto!important;opacity:1!important;display:inline-flex;align-items:center;width:auto;height:auto;white-space:nowrap;padding:5px 12px;border-radius:999px;border:1px solid #6c4cf1;color:#5b3fd8;background:#fff;font-weight:800;font-size:12px;text-decoration:none}
+
+/* packed word cloud (positions computed in JS) */
+#global-intelligence-root .ngd-cloud{position:relative;display:block;overflow:hidden;padding:0;min-height:260px}
+#global-intelligence-root .ngd-cloud:not([data-laid]) .ngd-cloud-word{visibility:hidden}
+#global-intelligence-root button.ngd-cloud-word{position:absolute;left:0;top:0;display:block;white-space:nowrap;line-height:1.12;padding:0 5px;border-width:2px;max-width:none;overflow-wrap:normal;margin:0}
+#global-intelligence-root button.ngd-cloud-word[hidden]{display:none}
+#global-intelligence-root button.ngd-cloud-word b{display:inline;font-weight:800}
+#global-intelligence-root button.ngd-cloud-word small{display:none}
+#global-intelligence-root button.ngd-cloud-word.has-sub small{display:inline;margin-left:6px;font-size:.36em;font-weight:700;color:#6b6a85}
+
+#global-intelligence-root button.ngd-cloud-word{white-space:normal;text-align:center;line-height:1.05;padding:1px 4px;border-width:2px}
+#global-intelligence-root button.ngd-cloud-word.has-sub small{display:none}
