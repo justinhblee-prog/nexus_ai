@@ -2975,10 +2975,10 @@
     root.__nexusKpiClose = closeKpiDetailView;
     root.__nexusKpiReopen = () => { const kind = root.dataset.kpiDetail; if (kind && kpiDetails[kind]) applyKpiDetailView(kind); };
 
-    const ngiTabKeys = ["map", "dash", "feed", "trending", "ops"];
-    const activeNgTab = ngiTabKeys.includes(String(root.dataset.ngiTab || "")) ? String(root.dataset.ngiTab) : "map";
+    const ngiTabKeys = ["hot", "map", "dash", "feed", "trending", "ops"];
+    const activeNgTab = ngiTabKeys.includes(String(root.dataset.ngiTab || "")) ? String(root.dataset.ngiTab) : "hot";
     const dashboardMarkup = (() => {
-      const DEFAULT_FILTER = { q: "", inc: "", exc: "", from: "", to: "", country: "", off: [], gran: "day", hide: [], tab: "volume" };
+      const DEFAULT_FILTER = { q: "", inc: "", exc: "", from: "", to: "", country: "", off: [], gran: "day", hide: [], tab: "volume", win: "48" };
       const readFilter = () => { try { return { ...DEFAULT_FILTER, ...JSON.parse(root.dataset.ngdFilter || "{}") }; } catch (_) { return { ...DEFAULT_FILTER }; } };
       const trendDate = (trend) => String(trend?.observed_at || trend?.created_at || "").slice(0, 10);
       const trendCountry = (trend) => String(trend?.country_code || trend?.region || "").trim().toUpperCase();
@@ -3019,9 +3019,10 @@
       const allBuckets = [...new Map(trends.map((trend) => { const d = sourceBucketDef(trend); return [d.id, d]; })).values()];
       const colorOf = (id) => PALETTE[Math.max(0, allBuckets.findIndex((d) => d.id === id)) % PALETTE.length];
       const buildBody = (f) => {
+        if (f.tab === "related") f = { ...f, tab: "boxes" };
         const rows = trends.filter((trend) => matches(trend, f));
         const total = rows.length;
-        const TABS = [["volume", tr("언급량")], ["related", tr("연관어")], ["channels", tr("채널별 반응")], ["posts", tr("원문")], ["lookup", tr("직접 조회")]];
+        const TABS = [["volume", tr("언급량")], ["boxes", tr("화제 박스")], ["channels", tr("채널별 반응")], ["posts", tr("원문")], ["lookup", tr("직접 조회")]];
         const tabsNav = `<div class="ngd-tabs" role="tablist">${TABS.map(([key, label]) => `<button type="button" role="tab" class="ngd-tab${f.tab === key ? " is-active" : ""}${key === "lookup" ? " is-lookup" : ""}" aria-selected="${f.tab === key}" data-ngd-act="tab:${key}">${esc(label)}</button>`).join("")}</div>`;
         if (f.tab === "lookup") return `${tabsNav}${lookupPane()}`;
         const empty = `<p class="ngd-empty">${esc(tr("조건에 맞는 수집 데이터가 없습니다."))}</p>`;
@@ -3077,12 +3078,85 @@
         const countryMap = new Map();
         rows.forEach((trend) => { const code = trendCountry(trend); if (code) countryMap.set(code, (countryMap.get(code) || 0) + 1); });
         const countries = [...countryMap.entries()].sort((a, b) => b[1] - a[1]);
-        if (f.tab === "related") {
-          const top = keywords.slice(0, 30);
-          const maxK = top.length ? top[0][1] : 1;
-          const cloud = top.map(([word, count]) => `<button type="button" class="ngd-word ngd-set" data-ngd-set="q:${esc(word)}" style="font-size:${(13 + count / maxK * 22).toFixed(0)}px;opacity:${(0.55 + count / maxK * 0.45).toFixed(2)}" title="${number(count)}${esc(tr("건"))}">${esc(word)}</button>`).join("");
-          const kwRows = keywords.slice(0, 12).map(([word, count], i) => bar(i + 1, esc(word), count, keywords[0][1], "", `q:${word}`)).join("");
-          return `${tabsNav}<div class="ngd-split ngd-split-even"><section class="ngd-card"><h3>${esc(tr("연관어 구름"))}</h3><div class="ngd-cloud">${cloud || empty}</div><p class="ngd-note">${esc(tr("단어를 누르면 그 단어로 조회합니다."))}</p></section><section class="ngd-card"><h3>${esc(tr("인기 키워드"))}</h3><ol class="ngd-chlist">${kwRows || empty}</ol></section></div>`;
+        if (f.tab === "boxes") {
+          /* 화제 박스: one box = one collected item, size = how far it spread (views, else the source's own score),
+             compared only inside its own source. Items without a number stay small and say so; nothing is invented. */
+          const koUnits = String(document.documentElement.lang || "ko").toLowerCase().startsWith("ko");
+          const compact = (n) => {
+            const v = Number(n);
+            if (!Number.isFinite(v)) return "—";
+            if (koUnits) { if (v >= 1e8) return `${(v / 1e8).toFixed(1)}억`; if (v >= 1e4) return `${(v / 1e4).toFixed(v >= 1e5 ? 0 : 1)}만`; return number(v); }
+            if (v >= 1e9) return `${(v / 1e9).toFixed(1)}B`; if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`; if (v >= 1e3) return `${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}K`; return number(v);
+          };
+          const ageHoursOf = (trend) => {
+            const direct = trendAgeHours(trend);
+            if (direct !== null) return direct;
+            const ms = Date.parse(trend?.observed_at || trend?.created_at || "");
+            return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 3600000) : null;
+          };
+          const winHours = f.win === "all" ? 0 : (Number(f.win) || 48);
+          let pool = rows;
+          let fellBack = false;
+          if (winHours) { const inWin = rows.filter((trend) => { const h = ageHoursOf(trend); return h !== null && h <= winHours; }); if (inWin.length) pool = inWin; else fellBack = true; }
+          const measured = pool.map((trend) => {
+            const views = trendViewsCount(trend);
+            const score = Number(trend?.source_score);
+            const kind = views !== null ? "views" : (Number.isFinite(score) && score > 0 ? "score" : "none");
+            const raw = kind === "views" ? views : (kind === "score" ? score : null);
+            return { trend, kind, raw, bucket: sourceBucketDef(trend).id };
+          });
+          const maxOf = new Map();
+          measured.forEach((m) => { if (m.raw === null) return; const key = `${m.bucket}|${m.kind}`; const v = m.kind === "views" ? Math.log10(1 + m.raw) : m.raw; maxOf.set(key, Math.max(maxOf.get(key) || 0, v)); });
+          measured.forEach((m) => {
+            if (m.raw === null) { m.w = 0.05; return; }
+            const v = m.kind === "views" ? Math.log10(1 + m.raw) : m.raw;
+            const peak = maxOf.get(`${m.bucket}|${m.kind}`) || 1;
+            m.w = 0.1 + 0.9 * Math.min(1, v / peak);
+          });
+          const shown = measured.slice().sort((a, b) => b.w - a.w).slice(0, 30);
+          const totalW = Math.max(1e-6, shown.reduce((sum, m) => sum + m.w, 0));
+          const VW = 100, VH = 54;
+          shown.forEach((m) => { m.a = m.w / totalW * VW * VH; });
+          const placed = [];
+          { let rest = shown.slice(); let x = 0, y = 0, w = VW, h = VH;
+            const worst = (row, side) => { const sum = row.reduce((acc, m) => acc + m.a, 0); const mx = Math.max(...row.map((m) => m.a)); const mn = Math.min(...row.map((m) => m.a)); return Math.max(side * side * mx / (sum * sum), sum * sum / (side * side * mn)); };
+            while (rest.length) {
+              const side = Math.min(w, h); const row = [rest[0]]; let k = 1;
+              while (k < rest.length && worst(row.concat(rest[k]), side) <= worst(row, side)) { row.push(rest[k]); k += 1; }
+              const sum = row.reduce((acc, m) => acc + m.a, 0);
+              if (w >= h) { const rw = sum / h; let cy = y; row.forEach((m) => { const ih = m.a / rw; placed.push({ m, x, y: cy, w: rw, h: ih }); cy += ih; }); x += rw; w -= rw; }
+              else { const rh = sum / w; let cx = x; row.forEach((m) => { const iw = m.a / rh; placed.push({ m, x: cx, y, w: iw, h: rh }); cx += iw; }); y += rh; h -= rh; }
+              rest = rest.slice(k);
+            } }
+          const normTopic = (value) => String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+          const sourcesOfTopic = new Map();
+          trends.forEach((trend) => { const key = normTopic(trend.topic); if (!key) return; const set = sourcesOfTopic.get(key) || new Set(); set.add(String(trend.source_name || trend.source || "").trim().toLowerCase() || "?"); sourcesOfTopic.set(key, set); });
+          const evidenceOf = (m) => {
+            const trend = m.trend;
+            const checks = [
+              [Boolean(safeUrl(trend.source_url)), tr("원문 주소가 있음")],
+              [m.kind !== "none", tr("조회수·점수 수치가 있음")],
+              [(sourcesOfTopic.get(normTopic(trend.topic)) || new Set()).size >= 2, tr("둘 이상의 출처에서 관측됨")],
+              [(trend.outlier_eligible === true && Number(trend.outlier_ratio) >= 3) || isMeaningfulGrowth(Number(trend.velocity_pct)), tr("평소보다 크게 터짐(Outlier·급상승)")]
+            ];
+            return { got: checks.filter((c) => c[0]).length, total: checks.length, lines: checks.map((c) => `${c[0] ? "✓" : "✗"} ${c[1]}`) };
+          };
+          const picked = root.__ngdSel instanceof Set ? root.__ngdSel : new Set();
+          const pickBox = (trend, extra) => { const idx = trends.indexOf(trend); return idx < 0 ? "" : `<label class="ngd-pick${extra || ""}" title="${esc(tr("여러 개를 골라 한 번에 제작 요청"))}"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"></label>`; };
+          const valueText = (m) => m.kind === "views" ? `${tr("조회수")} ${compact(m.raw)}` : (m.kind === "score" ? `${esc(m.trend.source_score_label || tr("출처 점수"))} ${number(m.raw)}` : tr("집계 없음"));
+          const outlierTag = (trend) => trend.outlier_eligible === true && Number.isFinite(Number(trend.outlier_ratio)) ? `<em class="ngd-tm-out">×${number(Math.round(Number(trend.outlier_ratio) * 10) / 10)}</em>` : "";
+          const agoText = (trend) => { const h = ageHoursOf(trend); if (h === null) return ""; return h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`; };
+          const openLink = (trend) => { const url = safeUrl(trend.source_url); const href = url || `https://www.google.com/search?q=${encodeURIComponent(String(trend.topic || ""))}`; return `<a class="ngd-tm-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("원문 보기"))}">↗</a>`; };
+          const boxes = placed.map(({ m, x, y, w, h }) => {
+            const trend = m.trend; const area = w * h;
+            const cls = area < 40 ? " is-xs" : (area < 140 ? " is-sm" : "");
+            const fs = Math.max(11, Math.min(22, 10 + Math.sqrt(area) * 0.55)).toFixed(1);
+            const name = String(trend.topic || "");
+            return `<div class="ngd-tm-box${cls}${m.kind === "none" ? " is-none" : ""}" style="left:${x.toFixed(2)}%;top:${(y / VH * 100).toFixed(2)}%;width:${w.toFixed(2)}%;height:${(h / VH * 100).toFixed(2)}%;--c:${colorOf(m.bucket)};--fs:${fs}px" title="${esc(`${name}\n${valueText(m).replace(/<[^>]+>/g, "")}\n${tr("근거")} ${evidenceOf(m).got}/${evidenceOf(m).total}`)}"><div class="ngd-tm-in">${cls.includes("is-xs") ? "" : pickBox(trend, " is-box")}<strong>${esc(shortTopic(name, 40))}</strong><span class="ngd-tm-val">${valueText(m)}${outlierTag(trend)}</span><small>${esc(sourceBucketDef(trend).label)}${agoText(trend) ? ` · ${esc(agoText(trend))}` : ""}</small>${openLink(trend)}</div></div>`;
+          }).join("");
+          const wins = [["24", tr("최근 24시간")], ["48", tr("최근 48시간")], ["168", tr("최근 7일")], ["all", tr("전체 기간")]];
+          const listRows = shown.slice(0, 10).map((m, i) => { const trend = m.trend; const idx = trends.indexOf(trend); return `<li class="ngd-post">${pickBox(trend)}<span class="ngd-ch-rank">${i + 1}</span><span class="ngd-dot-ch" style="background:${colorOf(m.bucket)}"></span><div class="ngd-post-main"><strong>${esc(shortTopic(String(trend.topic || ""), 60))}</strong><small>${esc(sourceBucketDef(trend).label)} · ${valueText(m)}${agoText(trend) ? ` · ${esc(agoText(trend))}` : ""}</small><small class="ngd-evid" title="${esc(evidenceOf(m).lines.join("\n"))}">${esc(tr("근거"))} ${evidenceOf(m).got}/${evidenceOf(m).total} · ${esc(evidenceOf(m).lines.map((line) => line.replace(/^✓ |^✗ /, (mk) => mk)).filter((line) => line.startsWith("✓")).map((line) => line.slice(2)).join(" · ") || tr("근거 부족"))}</small></div>${idx >= 0 ? `<button type="button" class="btn primary sm ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button>` : ""}${sourceLinkMarkup(trend)}</li>`; }).join("");
+          return `${tabsNav}<section class="ngd-card ngd-card-wide"><div class="ngd-card-head"><h3>${esc(tr("화제 박스"))} <small class="ngd-note">${number(shown.length)} / ${number(pool.length)}${esc(tr("건"))}</small></h3><div class="ngd-seg">${wins.map(([key, label]) => `<button type="button" class="${String(f.win || "48") === key ? "is-active" : ""}" data-ngd-act="win:${key}">${esc(label)}</button>`).join("")}</div></div>${fellBack ? `<p class="ngd-note">${esc(tr("선택한 기간에 항목이 없어 전체 기간을 보여줍니다."))}</p>` : ""}<div class="ngd-tm" role="img" aria-label="${esc(tr("화제 박스"))}">${boxes}</div><p class="ngd-note">${esc(tr("박스 크기는 조회수(없으면 출처 점수)를 같은 출처 안에서 비교한 값입니다. 숫자가 없는 항목은 작게 표시합니다."))}</p></section><section class="ngd-card ngd-card-wide"><div class="ngd-card-head"><h3>${esc(tr("상위 화제"))}</h3><div class="ngd-bulk" data-ngd-bulk><span data-ngd-bulk-count>${picked.size ? `${number(picked.size)}${esc(tr("개 선택"))}` : esc(tr("제작할 항목을 골라 주세요"))}</span><button type="button" class="btn sm" data-ngd-bulk-all>${esc(tr("상위 10개 선택"))}</button><button type="button" class="btn sm" data-ngd-bulk-clear>${esc(tr("선택 해제"))}</button><button type="button" class="btn primary sm" data-ngd-bulk-run${picked.size ? "" : " disabled"}>${esc(tr("선택 항목 제작 요청"))}</button></div></div><p class="ngd-note">${esc(tr("근거는 참고용입니다. 제작 요청은 승인 대기로 들어가고, 검토하는 사람이 맞다고 하면 제작으로 넘어갑니다."))}</p><p class="ngd-note" data-ngd-bulk-status aria-live="polite"></p><ul class="ngd-posts">${listRows}</ul></section>`;
         }
         if (f.tab === "channels") {
           const KINDS = [["video", tr("영상(유튜브·틱톡)"), "#6c4cf1"], ["blog", tr("블로그(검색·쇼핑)"), "#a79bea"], ["search", tr("검색·뉴스"), "#d8d2f7"]];
@@ -3116,6 +3190,7 @@
         <div class="ngd-lookup-result" data-ngd-lookup-result aria-live="polite">${root.__ngdLookupHtml || ""}</div>
       </section>`;
       root.__ngdBuild = buildBody;
+      root.__ngdTrendsRef = trends;
       const f0 = readFilter();
       const countryOpts = [["", tr("전체 국가")], ...[...new Set(trends.map(trendCountry).filter(Boolean))].map((code) => [code, `${flagEmoji(code)} ${marketNameOf(code) || code}`])];
       const optionsOf = (pairs, current) => pairs.map(([value, label]) => `<option value="${esc(value)}"${String(value) === String(current) ? " selected" : ""}>${esc(label)}</option>`).join("");
@@ -3140,6 +3215,51 @@
         <div class="ngd-body" data-ngd-body>${buildBody(f0)}</div>
       </div>`;
     })();
+    /* 화제 — the first screen: what is actually going viral right now (global or per country, Top 5/10). */
+    const hotState = () => ({ n: root.dataset.ngiHotN === "5" ? 5 : 10, c: String(root.dataset.ngiHotC || "") });
+    const hotMarkup = () => {
+      const st = hotState();
+      const cc = (trend) => String(trend?.country_code || trend?.region || "").trim().toUpperCase();
+      const hoursOf = (trend) => { const d = trendAgeHours(trend); if (d !== null) return d; const ms = Date.parse(trend?.observed_at || trend?.created_at || ""); return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 3600000) : null; };
+      const counts = new Map();
+      trends.forEach((trend) => { const c = cc(trend); if (c) counts.set(c, (counts.get(c) || 0) + 1); });
+      const countryList = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      let pool = trends.filter((trend) => !st.c || cc(trend) === st.c);
+      const fresh = pool.filter((trend) => { const h = hoursOf(trend); return h !== null && h <= 48; });
+      const usedFresh = fresh.length > 0;
+      if (usedFresh) pool = fresh;
+      const measured = pool.map((trend) => {
+        const views = trendViewsCount(trend);
+        const score = Number(trend?.source_score);
+        const kind = views !== null ? "views" : (Number.isFinite(score) && score > 0 ? "score" : "none");
+        const raw = kind === "views" ? views : (kind === "score" ? score : null);
+        const bucket = sourceBucketDef(trend).id;
+        return { trend, kind, raw, bucket };
+      });
+      const peak = new Map();
+      measured.forEach((m) => { if (m.raw === null) return; const k = `${m.bucket}|${m.kind}`; const v = m.kind === "views" ? Math.log10(1 + m.raw) : m.raw; peak.set(k, Math.max(peak.get(k) || 0, v)); });
+      measured.forEach((m) => { if (m.raw === null) { m.w = 0; return; } const v = m.kind === "views" ? Math.log10(1 + m.raw) : m.raw; m.w = Math.min(1, v / (peak.get(`${m.bucket}|${m.kind}`) || 1)) + (Number(m.trend.outlier_ratio) >= 3 ? 0.25 : 0); });
+      const top = measured.slice().sort((a, b) => b.w - a.w).slice(0, st.n);
+      const norm = (value) => String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+      const srcOf = new Map();
+      trends.forEach((trend) => { const k = norm(trend.topic); if (!k) return; const set = srcOf.get(k) || new Set(); set.add(String(trend.source_name || trend.source || "").trim().toLowerCase() || "?"); srcOf.set(k, set); });
+      const evid = (m) => { const t = m.trend; const checks = [Boolean(safeUrl(t.source_url)), m.kind !== "none", (srcOf.get(norm(t.topic)) || new Set()).size >= 2, (t.outlier_eligible === true && Number(t.outlier_ratio) >= 3) || isMeaningfulGrowth(Number(t.velocity_pct))]; return checks.filter(Boolean).length; };
+      const compactNum = (n) => { const v = Number(n); if (!Number.isFinite(v)) return "—"; if (v >= 1e8) return `${(v / 1e8).toFixed(1)}억`; if (v >= 1e4) return `${(v / 1e4).toFixed(v >= 1e5 ? 0 : 1)}만`; return number(v); };
+      const picked = root.__ngdSel instanceof Set ? root.__ngdSel : new Set();
+      const rows = top.map((m, i) => {
+        const t = m.trend; const idx = trends.indexOf(t);
+        const url = safeUrl(t.source_url) || `https://www.google.com/search?q=${encodeURIComponent(String(t.topic || ""))}`;
+        const val = m.kind === "views" ? `${tr("조회수")} ${compactNum(m.raw)}` : (m.kind === "score" ? `${esc(t.source_score_label || tr("출처 점수"))} ${number(m.raw)}` : tr("집계 없음"));
+        const h = hoursOf(t); const ago = h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
+        const e = evid(m);
+        return `<li class="ngd-post"><label class="ngd-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"></label><span class="ngd-ch-rank">${i + 1}</span><div class="ngd-post-main"><strong>${esc(shortTopic(String(t.topic || ""), 40))}</strong><small>${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""} · ${val}</small></div><span class="ngd-evid is-${e}" title="${esc(tr("근거"))}">${esc(tr("근거"))} ${e}/4</span><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><a class="ngd-tm-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("원문 보기"))}">↗</a></li>`;
+      }).join("");
+      const chip = (attr, val, label, on) => `<button type="button" class="ngd-chip${on ? " is-on" : ""}" ${attr}="${esc(val)}">${label}</button>`;
+      const countryChips = chip("data-hot-c", "", esc(tr("전체")), !st.c) + countryList.map(([c]) => chip("data-hot-c", c, `${flagEmoji(c)} ${esc(marketNameOf(c) || c)}`, st.c === c)).join("");
+      const scopeLabel = st.c ? (marketNameOf(st.c) || st.c) : tr("전체");
+      return `<section class="ngd-card ngd-card-wide ngi-hot"><div class="ngd-card-head"><h3>${esc(tr("지금 가장 화제"))} <small class="ngd-note">${esc(scopeLabel)} · Top ${st.n}${usedFresh ? ` · ${esc(tr("최근 48시간"))}` : ""}</small></h3><div class="ngd-seg">${chip("data-hot-n", "5", "Top 5", st.n === 5)}${chip("data-hot-n", "10", "Top 10", st.n === 10)}</div></div><div class="ngd-seg ngi-hot-scope">${countryChips}</div>${rows ? `<ol class="ngd-posts">${rows}</ol>` : `<p class="ngd-empty">${esc(tr("집계 없음"))}</p>`}<div class="ngd-bulk"><span data-ngd-bulk-count>${picked.size ? `${picked.size}${esc(tr("개 선택"))}` : esc(tr("제작할 항목을 골라 주세요"))}</span><button type="button" class="ngd-chip" data-ngd-bulk-all>${esc(tr("상위 10 전체 선택"))}</button><button type="button" class="ngd-chip" data-ngd-bulk-clear>${esc(tr("선택 해제"))}</button><button type="button" class="ngd-make" data-ngd-bulk-run${picked.size ? "" : " disabled"}>${esc(tr("선택 항목 제작 요청"))}</button><span data-ngd-bulk-status role="status"></span></div></section>`;
+    };
+    root.__ngiHotRender = () => { const pane = root.querySelector('[data-ngi-pane="hot"]'); if (!pane) return; pane.innerHTML = hotMarkup(); window.NEXUS_I18N?.apply?.(pane); };
     const ngiPaneAttrs = (key) => `data-ngi-pane="${key}"${activeNgTab === key ? "" : " hidden"}`;
     const ngiTabAttrs = (key) => `data-ngi-tab="${key}" aria-selected="${activeNgTab === key ? "true" : "false"}" class="ngi-subtab${activeNgTab === key ? " is-active" : ""}"`;
     root.innerHTML = `
@@ -3148,12 +3268,14 @@
         ${kpiMarkup}
         <!-- Tabs sit above every pane (map included) so switching never moves them. -->
         <nav class="ngi-subtabs" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
+          <button type="button" role="tab" ${ngiTabAttrs("hot")}>${esc(tr("화제"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("map")}>${esc(tr("지도 보기"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("dash")}>${esc(tr("수집 대시보드"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("feed")}>${esc(tr("전체 목록"))} <b>${number(trends.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("trending")}>${esc(tr("수익 기회"))} <b>${number(trendingRows.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("ops")}>${esc(tr("작업·활동"))}</button>
         </nav>
+        <div class="ngi-pane ngi-pane-hot" ${ngiPaneAttrs("hot")}>${hotMarkup()}</div>
         <div class="ngi-command" ${ngiPaneAttrs("map")}>
           <div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>
         </div>
@@ -3207,7 +3329,7 @@
       </section>`;
     if (root.dataset.kpiDetail) root.__nexusKpiReopen?.();
     root.__nexusSetTab = (tab) => {
-      const next = ngiTabKeys.includes(String(tab || "")) ? String(tab) : "map";
+      const next = ngiTabKeys.includes(String(tab || "")) ? String(tab) : "hot";
       root.dataset.ngiTab = next;
       const shell = root.querySelector(".ngi-shell");
       if (shell) shell.dataset.ngiActiveTab = next;
@@ -3595,7 +3717,7 @@
              appear/disappear, so shift the scroll by however far the bar moved. */
           const bar = ngiTabButton.closest(".ngi-subtabs");
           const before = bar ? bar.getBoundingClientRect().top : null;
-          root.__nexusSetTab?.(String(ngiTabButton.dataset.ngiTab || "map"));
+          root.__nexusSetTab?.(String(ngiTabButton.dataset.ngiTab || "hot"));
           if (bar && before !== null) {
             const delta = bar.getBoundingClientRect().top - before;
             if (Math.abs(delta) > 1) {
@@ -3614,7 +3736,16 @@
         const kpiChip = event.target.closest("button.ngi-kpi-card[data-kpi-detail]");
         if (kpiChip) {
           event.preventDefault();
+          const curTab = root.querySelector(".ngi-shell")?.dataset.ngiActiveTab;
+          if (curTab && curTab !== "map") { root.__nexusSetTab?.("map"); if (root.dataset.kpiDetail === String(kpiChip.dataset.kpiDetail || "")) { root.__nexusKpiReopen?.(); return; } }
           root.__nexusKpiToggle?.(String(kpiChip.dataset.kpiDetail || ""));
+          return;
+        }
+        const hotBtn = event.target.closest("[data-hot-n], [data-hot-c]");
+        if (hotBtn) {
+          if (hotBtn.hasAttribute("data-hot-n")) root.dataset.ngiHotN = String(hotBtn.getAttribute("data-hot-n"));
+          else root.dataset.ngiHotC = String(hotBtn.getAttribute("data-hot-c") || "");
+          root.__ngiHotRender?.();
           return;
         }
         if (event.target.closest("[data-kpi-close]")) {
@@ -4291,6 +4422,7 @@
         }
       });
     };
+    root.__ngiSelectHandler = (trend, options) => { if (options && options.bulk) return onSelect?.(trend, options); showPropagation(trend); return onSelect?.(trend); };
     root.querySelectorAll("[data-select]").forEach((el) => el.addEventListener("click", () => {
       const trend = trends[Number(el.dataset.select)];
       showPropagation(trend);
@@ -4380,9 +4512,10 @@
     resetTitleTranslationQueue();
     applyRefreshedAccessToken = (next) => { accessToken = next; };
     translationContext = { url: apiBase + "/api/hosted/workspaces/" + encodeURIComponent(workspaceId) + "/translate", accessToken };
-    const selectTrend = (trend) => {
-      root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
-      if (typeof onSelect === "function") onSelect(trend);
+    const selectTrend = (trend, options) => {
+      if (!(options && options.bulk)) root.dispatchEvent(new CustomEvent("nexus:trend-selected", { bubbles: true, detail: { trend } }));
+      if (typeof onSelect === "function") return onSelect(trend, options);
+      return undefined;
     };
     let requestSequence = 0;
     let currentRegion = "", currentData = null, lastGlobalPayload = null;
@@ -4859,7 +4992,7 @@
     root.__ngdCtx = { baseUrl, accessToken, data: () => currentData };
     if (!root.__ngdBound) { root.__ngdBound = true;
     /* 통합 분석: 수집 데이터 필터(이미 받은 데이터만 다시 계산) + 직접 조회(NAVER DataLab, 저장 안 함) */
-    const NGD_DEFAULT = { q: "", inc: "", exc: "", from: "", to: "", country: "", off: [], gran: "day", hide: [], tab: "volume" };
+    const NGD_DEFAULT = { q: "", inc: "", exc: "", from: "", to: "", country: "", off: [], gran: "day", hide: [], tab: "volume", win: "48" };
     const ngdRead = () => { try { return { ...NGD_DEFAULT, ...JSON.parse(root.dataset.ngdFilter || "{}") }; } catch (_) { return { ...NGD_DEFAULT }; } };
     const ngdApply = (filter) => {
       root.dataset.ngdFilter = JSON.stringify(filter);
@@ -4880,6 +5013,18 @@
       const t = event.target;
       if (!t.closest) return;
       if (t.closest("[data-ngd-field], [data-ngd-ch]")) { ngdApply(ngdFromDom()); return; }
+      const pick = t.closest("[data-ngd-pick]");
+      if (pick) {
+        const set = root.__ngdSel instanceof Set ? root.__ngdSel : (root.__ngdSel = new Set());
+        const idx = Number(pick.getAttribute("data-ngd-pick"));
+        if (pick.checked) set.add(idx); else set.delete(idx);
+        root.querySelectorAll(`[data-ngd-pick="${idx}"]`).forEach((el) => { el.checked = pick.checked; });
+        const label = null; root.querySelectorAll("[data-ngd-bulk-count]").forEach((lab) => { lab.textContent = (root.__ngdSel instanceof Set && root.__ngdSel.size) ? `${root.__ngdSel.size}${(window.NEXUS_I18N?.translate?.("개 선택") || "개 선택")}` : (window.NEXUS_I18N?.translate?.("제작할 항목을 골라 주세요") || "제작할 항목을 골라 주세요"); });
+        const tt = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
+        if (label) label.textContent = set.size ? `${set.size}${tt("개 선택")}` : tt("제작할 항목을 골라 주세요");
+        root.querySelectorAll("[data-ngd-bulk-run]").forEach((run) => { run.disabled = !set.size; });
+        return;
+      }
       const hide = t.closest("[data-ngd-hide]");
       if (hide) {
         const f = ngdRead(); const id = hide.getAttribute("data-ngd-hide");
@@ -4902,12 +5047,56 @@
         const f = ngdFromDom();
         if (kind === "tab") f.tab = value;
         else if (kind === "gran") f.gran = value;
+        else if (kind === "win") f.win = value;
         else if (kind === "preset") {
           const from = root.querySelector('[data-ngd-field="from"]'), to = root.querySelector('[data-ngd-field="to"]');
           if (value === "all") { f.from = ""; f.to = ""; } else { const now = new Date(); f.to = ngdYmd(now); f.from = ngdYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (Number(value) - 1))); }
           if (from) from.value = f.from; if (to) to.value = f.to;
         }
         ngdApply(f);
+        return;
+      }
+      const syncPicks = () => {
+        const set = root.__ngdSel instanceof Set ? root.__ngdSel : (root.__ngdSel = new Set());
+        root.querySelectorAll("[data-ngd-pick]").forEach((el) => { el.checked = set.has(Number(el.getAttribute("data-ngd-pick"))); });
+        const label = null; root.querySelectorAll("[data-ngd-bulk-count]").forEach((lab) => { lab.textContent = (root.__ngdSel instanceof Set && root.__ngdSel.size) ? `${root.__ngdSel.size}${(window.NEXUS_I18N?.translate?.("개 선택") || "개 선택")}` : (window.NEXUS_I18N?.translate?.("제작할 항목을 골라 주세요") || "제작할 항목을 골라 주세요"); });
+        const t = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
+        if (label) label.textContent = set.size ? `${set.size}${t("개 선택")}` : t("제작할 항목을 골라 주세요");
+        root.querySelectorAll("[data-ngd-bulk-run]").forEach((run) => { run.disabled = !set.size; });
+      };
+      if (event.target.closest("[data-ngd-bulk-clear]")) { root.__ngdSel = new Set(); syncPicks(); return; }
+      if (event.target.closest("[data-ngd-bulk-all]")) {
+        const set = root.__ngdSel instanceof Set ? root.__ngdSel : (root.__ngdSel = new Set());
+        root.querySelectorAll(".ngd-posts [data-ngd-pick]").forEach((el) => set.add(Number(el.getAttribute("data-ngd-pick"))));
+        syncPicks(); return;
+      }
+      const bulkRun = event.target.closest("[data-ngd-bulk-run]");
+      if (bulkRun) {
+        const ids = [...(root.__ngdSel instanceof Set ? root.__ngdSel : [])].slice(0, 10);
+        if (!ids.length || typeof root.__ngiSelectHandler !== "function") return;
+        const t = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
+        const status = (bulkRun.closest("[data-ngi-pane]") || root).querySelector("[data-ngd-bulk-status]");
+        bulkRun.disabled = true;
+        (async () => {
+          let pending = 0, approved = 0, failed = 0, lastError = "";
+          for (let i = 0; i < ids.length; i += 1) {
+            const trend = Array.isArray(root.__ngdTrendsRef) ? root.__ngdTrendsRef[ids[i]] : null;
+            if (!trend) { failed += 1; continue; }
+            if (status) status.textContent = `${i + 1}/${ids.length} ${t("요청 중…")}`;
+            let result = null;
+            try { result = await root.__ngiSelectHandler(trend, { bulk: true, last: i === ids.length - 1 }); } catch (error) { result = { ok: false, error: String(error && error.message || error) }; }
+            if (result && result.ok) { if (result.status === "approved") approved += 1; else pending += 1; } else { failed += 1; if (result && result.error) lastError = result.error; }
+          }
+          if (status) status.textContent = `${t("요청 결과")}: ${t("승인 대기")} ${pending} · ${t("바로 승인됨")} ${approved} · ${t("실패")} ${failed}${lastError ? ` (${lastError})` : ""}${approved ? ` — ${t("승인된 항목은 다시 선택하면 Studio로 넘어갑니다.")}` : ""}`;
+          if (!failed) root.__ngdSel = new Set();
+          syncPicks();
+        })();
+        return;
+      }
+      const make = event.target.closest("[data-ngd-make]");
+      if (make) {
+        const picked = Array.isArray(root.__ngdTrendsRef) ? root.__ngdTrendsRef[Number(make.getAttribute("data-ngd-make"))] : null;
+        if (picked && typeof root.__ngiSelectHandler === "function") root.__ngiSelectHandler(picked);
         return;
       }
       const setter = event.target.closest("[data-ngd-set]");
