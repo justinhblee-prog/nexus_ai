@@ -1416,7 +1416,15 @@
     // curated_fallback=true so the UI labels it 폴백). Normalize only its display
     // status so the existing freshness filters keep including it; stale rows are
     // untouched and never become fresh.
-    const allTrends = (Array.isArray(data.trends) ? data.trends : []).map((trend) => {
+    const hotExtra = (() => {
+      const base = Array.isArray(data.trends) ? data.trends : [];
+      const extra = root.__ngiHotExtraRows instanceof Map ? [...root.__ngiHotExtraRows.values()].flat() : [];
+      if (!extra.length) return base;
+      const keyOf = (t) => `${t?.region || t?.country_code || ""}|${t?.source_name || t?.source || ""}|${String(t?.topic || "").trim().toLowerCase()}`;
+      const seen = new Set(base.map(keyOf));
+      return base.concat(extra.filter((t) => { const k = keyOf(t); if (!t || seen.has(k)) return false; seen.add(k); return true; }));
+    })();
+    const allTrends = hotExtra.map((trend) => {
       if (!trend || typeof trend !== "object") return trend;
       let next = String(trend.source_status || "").trim().toLowerCase() === "fallback"
         ? { ...trend, source_status: "success", curated_fallback: true }
@@ -3391,7 +3399,7 @@
         sortedAll.forEach((m) => { const c = cc(m.trend) || "?"; const a = g.get(c) || []; a.push(m); g.set(c, a); });
         return [...g.entries()].map(([c, list]) => { const l = list.slice(0, st.n); return { c, list: l, sum: l.reduce((x, m) => x + m.w, 0) }; }).sort((a, b) => b.sum - a.sum);
       })();
-      const groupsMarkup = countryGroups.map((g, gi) => `<details class="ngd-cty"${gi < 2 ? " open" : ""}><summary>${flagEmoji(g.c)} ${esc(marketNameOf(g.c) || g.c)} <small>${g.list.length}</small></summary><ol class="ngd-posts">${g.list.map((m, i) => rowOf(m, i)).join("")}</ol></details>`).join("");
+      const groupsMarkup = countryGroups.map((g, gi) => `<details class="ngd-cty"${gi < 2 ? " open" : ""}><summary>${flagEmoji(g.c)} ${esc(marketNameOf(g.c) || g.c)} <small>${g.list.length}/${st.n}</small>${g.list.length < st.n && g.c !== "GLOBAL" && g.c !== "?" ? `<button type="button" class="ngd-link-c ngd-more" data-hot-more="${esc(g.c)}">${esc(tr("이 나라 Top 더 불러오기"))}</button>` : ""}</summary><ol class="ngd-posts">${g.list.map((m, i) => rowOf(m, i)).join("")}</ol></details>`).join("");
       if (!root.__ngiHotQueriedAt) root.__ngiHotQueriedAt = new Date();
       const qAt = root.__ngiHotQueriedAt; const qLabel = `${String(qAt.getHours()).padStart(2, "0")}:${String(qAt.getMinutes()).padStart(2, "0")}`;
       const chip = (attr, val, label, on) => `<button type="button" class="ngd-chip${on ? " is-on" : ""}" ${attr}="${esc(val)}">${label}</button>`;
@@ -3455,7 +3463,28 @@
       }, 6500);
       root.addEventListener("change", (event) => { if (event.target?.matches?.("[data-ngd-pick]")) setTimeout(() => root.__ngiHotMark?.(), 0); });
     }
-    root.__ngiHotRender = () => { const pane = root.querySelector('[data-ngi-pane="hot"]'); if (!pane) return; root.__ngiHotPend = null; pane.innerHTML = hotMarkup(); window.NEXUS_I18N?.apply?.(pane); };
+          root.__ngiHotQuery = async () => {
+        const pend = root.__ngiHotPend || {};
+        if ("n" in pend) root.dataset.ngiHotN = pend.n;
+        if ("c" in pend) root.dataset.ngiHotC = pend.c;
+        if ("h" in pend) root.dataset.ngiHotH = pend.h;
+        root.__ngiHotPend = null;
+        root.__ngiHotQueriedAt = new Date();
+        root.__ngiHotRender?.();
+        const c = String(root.dataset.ngiHotC || "").toUpperCase();
+        if (c && c !== "GLOBAL" && typeof root.__nexusFetchRegion === "function") {
+          const seq = (root.__ngiHotSeq = (root.__ngiHotSeq || 0) + 1);
+          const btn = root.querySelector("[data-hot-run]"); if (btn) btn.disabled = true;
+          try {
+            const payload = await root.__nexusFetchRegion(c);
+            const rows = (Array.isArray(payload?.trends) ? payload.trends : []).filter((t) => String(t?.region || t?.country_code || "").toUpperCase() === c);
+            if (seq === root.__ngiHotSeq) { (root.__ngiHotExtraRows instanceof Map ? root.__ngiHotExtraRows : (root.__ngiHotExtraRows = new Map())).set(c, rows); }
+          } catch (_) {}
+          if (btn) btn.disabled = false;
+        }
+        try { root.__nexusRefreshIntelligence?.(); } catch (_) {}
+      };
+      root.__ngiHotRender = () => { const pane = root.querySelector('[data-ngi-pane="hot"]'); if (!pane) return; root.__ngiHotPend = null; pane.innerHTML = hotMarkup(); window.NEXUS_I18N?.apply?.(pane); };
     const ngiPaneAttrs = (key) => `data-ngi-pane="${key}"${activeNgTab === key ? "" : " hidden"}`;
     const ngiTabAttrs = (key) => `data-ngi-tab="${key}" aria-selected="${activeNgTab === key ? "true" : "false"}" class="ngi-subtab${activeNgTab === key ? " is-active" : ""}"`;
     root.innerHTML = `
@@ -3942,17 +3971,9 @@
         const evBtn = event.target.closest("[data-ngd-evid]");
         if (evBtn) { const det = evBtn.closest("li")?.querySelector(".ngd-evid-detail"); if (det) { det.hidden = !det.hidden; evBtn.setAttribute("aria-expanded", String(!det.hidden)); } return; }
         const runBtn = event.target.closest("[data-hot-run]");
-        if (runBtn) {
-          const pend = root.__ngiHotPend || {};
-          if ("n" in pend) root.dataset.ngiHotN = pend.n;
-          if ("c" in pend) root.dataset.ngiHotC = pend.c;
-          if ("h" in pend) root.dataset.ngiHotH = pend.h;
-          root.__ngiHotPend = null;
-          root.__ngiHotQueriedAt = new Date();
-          root.__ngiHotRender?.();
-          try { root.__nexusRefreshIntelligence?.(); } catch (_) {}
-          return;
-        }
+        if (runBtn) { root.__ngiHotQuery?.(); return; }
+        const moreBtn = event.target.closest("[data-hot-more]");
+        if (moreBtn) { root.__ngiHotPend = { ...(root.__ngiHotPend || {}), c: String(moreBtn.getAttribute("data-hot-more") || "") }; root.__ngiHotQuery?.(); return; }
         const goBtn = event.target.closest("[data-hot-go]");
         if (goBtn) {
           const kind = goBtn.getAttribute("data-hot-go");
@@ -4830,6 +4851,7 @@
       if (!region) writeIntelligenceCache(workspaceId, payload);
       return payload;
     };
+    root.__nexusFetchRegion = (code) => fetchIntelligence(String(code || "").trim().toUpperCase());
     const notifySync = (text, state = "ok") => {
       try { root.dispatchEvent(new CustomEvent("nexus:intelligence-sync", { bubbles: true, detail: { text, state } })); } catch (_) {}
     };
