@@ -3536,3 +3536,40 @@ body.ngi-map-expanded{overflow:hidden}
 #global-intelligence-root .ngi-map-projection button:hover,#global-intelligence-root .ngi-map-projection button:focus-visible{opacity:1;outline:none;background:color-mix(in srgb,var(--ngi-map-control-ink,#bfe6ff) 14%,transparent)}
 #global-intelligence-root .ngi-map-projection button[aria-pressed="true"]{opacity:1;background:color-mix(in srgb,var(--ngi-map-control-ink,#bfe6ff) 22%,transparent)}
 #global-intelligence-root .ngi-market-map.is-map-expanded .ngi-map-projection{left:56px;bottom:16px}
+
+/* 2026-12-27 — Sometrend-style light cards for the discovery dashboard (clean-light only) */
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-section,
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-intel-drawer,
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-map-detail,
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngd-card,
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngd-kpi{
+  background:#fff!important;border:1px solid var(--line)!important;border-radius:20px!important;
+  box-shadow:0 6px 24px -16px rgba(80,70,160,.22)!important}
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-subtabs .ngi-subtab[aria-selected="true"]{
+  background:color-mix(in srgb,var(--accent) 12%,#fff)!important;border-color:transparent!important;color:var(--accent)!important;box-shadow:none!important}
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-subtabs .ngi-subtab[aria-selected="true"] b{color:var(--accent)!important}
+
+/* 수집 대시보드 탭 (Sometrend 통합 분석 스타일) */
+#global-intelligence-root .ngd{display:grid;gap:16px}
+#global-intelligence-root .ngd-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#global-intelligence-root .ngd-kpi{display:grid;gap:4px;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:20px}
+#global-intelligence-root .ngd-kpi-label{font-size:12px;color:var(--muted)}
+#global-intelligence-root .ngd-kpi-value{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#global-intelligence-root .ngd-kpi-sub{font-size:12px;color:var(--accent);font-weight:600}
+#global-intelligence-root .ngd-grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
+#global-intelligence-root .ngd-card{padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:20px}
+#global-intelligence-root .ngd-card h3{margin:0 0 12px;font-size:15px;color:var(--text)}
+#global-intelligence-root .ngd-chlist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#global-intelligence-root .ngd-ch{display:grid;grid-template-columns:20px minmax(0,110px) 1fr auto;align-items:center;gap:10px;font-size:13px;color:var(--text)}
+#global-intelligence-root .ngd-ch-rank{color:var(--muted);font-weight:700}
+#global-intelligence-root .ngd-ch-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#global-intelligence-root .ngd-ch-bar{height:8px;border-radius:999px;background:var(--inset);overflow:hidden}
+#global-intelligence-root .ngd-ch-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+#global-intelligence-root .ngd-chart{width:100%;height:auto}
+#global-intelligence-root .ngd-grid{stroke:var(--line);stroke-width:1}
+#global-intelligence-root .ngd-area{fill:color-mix(in srgb,var(--accent) 12%,transparent)}
+#global-intelligence-root .ngd-line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
+#global-intelligence-root .ngd-dot{fill:#fff;stroke:var(--accent);stroke-width:2}
+#global-intelligence-root .ngd-axis{fill:var(--muted);font-size:11px}
+#global-intelligence-root .ngd-empty{color:var(--muted);font-size:13px}
+@media(max-width:900px){#global-intelligence-root .ngd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngd-grid-2{grid-template-columns:1fr}}

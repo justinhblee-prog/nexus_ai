@@ -280,39 +280,39 @@
 :root[data-layout][data-nexus-theme="clean-light"] #pipeline .statline span{color:var(--accent)!important}
 
 /* --- 9. light theme, full-screen pass (2026-12-20) -------------------------
-   The map keeps its original navy "night globe" skin inside the light page:
+   The map uses a soft lavender light skin matching the page:
    the map variables are re-declared on the map frame (and the expanded map),
    so the canvas palette reader picks the dark values. Map chrome that older
    layers painted navy (chips, tags, refresh/expand buttons, loading strip)
    follows the light surface tokens instead. */
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-map-frame,
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-market-map.is-map-expanded{
-  /* ocean + atmosphere */
-  --ngi-map-ocean-1:#0a2033;--ngi-map-ocean-2:#05101e;--ngi-map-ocean-3:#03080f;
-  --ngi-map-nebula-a:#2678c8;--ngi-map-nebula-b:#6e50dc;--ngi-map-star-alpha:.55;
+  /* ocean + atmosphere: soft lavender sphere (Sometrend-style light) */
+  --ngi-map-ocean-1:#fafaff;--ngi-map-ocean-2:#efeffb;--ngi-map-ocean-3:#e4e4f6;
+  --ngi-map-nebula-a:#ddd8fb;--ngi-map-nebula-b:#ece9fd;--ngi-map-star-alpha:0;
   /* continent silhouettes */
-  --ngi-map-land-1:#f2fffb;--ngi-map-land-2:#a8fbe4;--ngi-map-land-3:#58d8c8;
-  --ngi-map-land-alpha:.9;--ngi-map-land-glow:#6affdd;--ngi-map-coast:#e8fffa;
-  --ngi-map-shape-fill:rgba(72,126,176,.10);--ngi-map-shape-line:rgba(122,190,226,.62);
-  /* particle tint anchors (kept multi-hue like the reference artwork) */
-  --ngi-map-tint-mint:#7cffcd;--ngi-map-tint-cool:#4ef0e8;--ngi-map-tint-cyan:#56bef0;
-  --ngi-map-tint-violet:#b496ff;--ngi-map-tint-warm:#dcf59b;
-  --ngi-map-dot:#f0fffb;--ngi-map-dot-alpha:.22;
+  --ngi-map-land-1:#e3def9;--ngi-map-land-2:#c9c0f3;--ngi-map-land-3:#a79bea;
+  --ngi-map-land-alpha:.9;--ngi-map-land-glow:#d6cff8;--ngi-map-coast:#6c4cf1;
+  --ngi-map-shape-fill:rgba(108,76,241,.07);--ngi-map-shape-line:rgba(108,76,241,.35);
+  /* particle tint anchors */
+  --ngi-map-tint-mint:#8b78ee;--ngi-map-tint-cool:#7f8cf0;--ngi-map-tint-cyan:#6aa4f2;
+  --ngi-map-tint-violet:#a78bfa;--ngi-map-tint-warm:#f3c26b;
+  --ngi-map-dot:#8b78ee;--ngi-map-dot-alpha:.34;
   /* hubs + arcs */
-  --ngi-map-hub:#5ff2d0;--ngi-map-hub-core:#ffe9cc;
-  --ngi-map-arc-a:#6ee0ff;--ngi-map-arc-b:#a8bcff;--ngi-map-arc-network:#8fa8ff;
-  --ngi-map-arc-focus:#ffb45c;--ngi-map-arc-focus-2:#ffe0a6;
+  --ngi-map-hub:#6c4cf1;--ngi-map-hub-core:#f59e0b;
+  --ngi-map-arc-a:#6c4cf1;--ngi-map-arc-b:#a78bfa;--ngi-map-arc-network:#8b5cf6;
+  --ngi-map-arc-focus:#f59e0b;--ngi-map-arc-focus-2:#d97706;
   /* chrome: frame, labels, panels, pills, legends, controls */
-  --ngi-map-frame:radial-gradient(ellipse at 50% 46%,#0c2b46 0%,#061728 62%,#030c16 100%);
-  --ngi-map-frame-line:color-mix(in srgb,var(--accent,#4d8dff) 26%,#1d3550);
-  --ngi-map-ink:#eaf6ff;--ngi-map-ink-soft:#8fb6d4;--ngi-map-label-ink:#8fc4e4;
-  --ngi-map-panel-bg:#081a2cf2;--ngi-map-panel-line:#2f6d9c;
-  --ngi-map-pill-bg:#0b1f33e6;--ngi-map-pill-line:#2a4d72;--ngi-map-pill-ink:#9fdcff;
-  --ngi-map-legend-bg:#04101ce6;--ngi-map-legend-line:#1c3149;--ngi-map-legend-ink:#88a6c4;
-  --ngi-map-control-bg:#07121eee;--ngi-map-control-line:#21415f;--ngi-map-control-ink:#bfe6ff;
-  --ngi-map-canvas-filter:saturate(1.12) brightness(1.06);
-  --ngi-map-expanded-bg:radial-gradient(ellipse at 50% 38%,#0d2b49 0%,transparent 66%),linear-gradient(150deg,#08131f,#050b14);
-  --ngi-map-status-observed:#6cf6d8;--ngi-map-status-stale:#ffd68f;--ngi-map-status-selected:#b79bff;
+  --ngi-map-frame:radial-gradient(ellipse at 50% 46%,#ffffff 0%,#f4f3fd 62%,#ebe9f9 100%);
+  --ngi-map-frame-line:#e4e2f5;
+  --ngi-map-ink:#1f2037;--ngi-map-ink-soft:#6b6d85;--ngi-map-label-ink:#4b3fb5;
+  --ngi-map-panel-bg:#ffffffee;--ngi-map-panel-line:#e4e2f5;
+  --ngi-map-pill-bg:#ffffffee;--ngi-map-pill-line:#e4e2f5;--ngi-map-pill-ink:#6c4cf1;
+  --ngi-map-legend-bg:#ffffffee;--ngi-map-legend-line:#e4e2f5;--ngi-map-legend-ink:#6b6d85;
+  --ngi-map-control-bg:#ffffffee;--ngi-map-control-line:#e4e2f5;--ngi-map-control-ink:#4b3fb5;
+  --ngi-map-canvas-filter:none;
+  --ngi-map-expanded-bg:radial-gradient(ellipse at 50% 38%,#ffffff 0%,transparent 66%),linear-gradient(150deg,#f7f6fe,#ebe9f9);
+  --ngi-map-status-observed:#6c4cf1;--ngi-map-status-stale:#d97706;--ngi-map-status-selected:#f59e0b;
 }
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-channel-chip,
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-shorts-cat-chip,
@@ -554,7 +554,7 @@ html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-state.is-observed{background:color-mix(in srgb,var(--green) 12%,var(--panel))!important;color:var(--green)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-globe{color:#e6f4ff!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-filter-reset{background:var(--panel)!important;color:var(--accent)!important;border-color:var(--line)!important}
-:root[data-layout][data-nexus-theme="clean-light"] .ngi-map-frame .ngi-filter-reset{background:rgba(255,255,255,.08)!important;color:#dbeafe!important;border-color:#93c5fd66!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-map-frame .ngi-filter-reset{background:color-mix(in srgb,var(--accent) 8%,#fff)!important;color:var(--accent)!important;border-color:color-mix(in srgb,var(--accent) 30%,#fff)!important}
 :root[data-layout][data-nexus-theme] .flow-bridge .flow-step-arrow{opacity:1}
 /* Deep Blue accent (#4d8dff) is too light for white 12px text: dark label. */
 :root[data-layout][data-nexus-theme="deep-blue"] .ngi-subtab.is-active,
@@ -602,7 +602,7 @@ html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]
    now carries a mini screen: page colour, a panel bar, text line, accent. */
 :root[data-layout] .theme-choice i{width:34px!important;height:22px!important;border-radius:6px!important;border:1px solid #94a3b866!important;flex:0 0 auto}
 :root[data-layout] .theme-choice[data-theme-choice="modern-dark"] i{background:linear-gradient(#34d399,#34d399) 5px 14px/14px 4px no-repeat,linear-gradient(#9aa6b4,#9aa6b4) 5px 9px/20px 2px no-repeat,linear-gradient(#1f232b,#1f232b) 3px 3px/26px 15px no-repeat,#121417!important}
-:root[data-layout] .theme-choice[data-theme-choice="clean-light"] i{background:linear-gradient(#1e40af,#1e40af) 5px 14px/14px 4px no-repeat,linear-gradient(#475569,#475569) 5px 9px/20px 2px no-repeat,linear-gradient(#ffffff,#ffffff) 3px 3px/26px 15px no-repeat,#e2e8f0!important}
+:root[data-layout] .theme-choice[data-theme-choice="clean-light"] i{background:linear-gradient(#6c4cf1,#1e40af) 5px 14px/14px 4px no-repeat,linear-gradient(#475569,#475569) 5px 9px/20px 2px no-repeat,linear-gradient(#ffffff,#ffffff) 3px 3px/26px 15px no-repeat,#e2e8f0!important}
 :root[data-layout] .theme-choice[data-theme-choice="warm-amber"] i{background:linear-gradient(#f0b23f,#f0b23f) 5px 14px/14px 4px no-repeat,linear-gradient(#b6a894,#b6a894) 5px 9px/20px 2px no-repeat,linear-gradient(#2c2926,#2c2926) 3px 3px/26px 15px no-repeat,#1b1917!important}
 :root[data-layout] .theme-choice[data-theme-choice="deep-blue"] i{background:linear-gradient(#4d8dff,#4d8dff) 5px 14px/14px 4px no-repeat,linear-gradient(#a3b1c6,#a3b1c6) 5px 9px/20px 2px no-repeat,linear-gradient(#111a2e,#111a2e) 3px 3px/26px 15px no-repeat,#050811!important}
 :root[data-layout] .theme-choice span{display:inline!important}
@@ -610,55 +610,8 @@ html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]
 
 /* 2026-12-27 — Sometrend-style clean light: lavender-gray page, white rounded cards,
    hairline borders, one purple accent. Scoped to clean-light only. */
-:root[data-layout][data-nexus-theme="clean-light"] .card,
-:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-section,
-:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-intel-drawer,
-:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-map-detail,
-:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngd-card,
-:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngd-kpi{
+:root[data-layout][data-nexus-theme="clean-light"] .card{
   background:#fff!important;border:1px solid var(--line)!important;border-radius:20px!important;
   box-shadow:0 6px 24px -16px rgba(80,70,160,.22)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .sidebar{background:#fff!important;border-color:var(--line)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .btn:not(.primary){background:#fff;border-color:var(--line)}
-:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-subtabs .ngi-subtab[aria-selected="true"]{
-  background:color-mix(in srgb,var(--accent) 12%,#fff)!important;border-color:transparent!important;color:var(--accent)!important;box-shadow:none!important}
-:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-subtabs .ngi-subtab[aria-selected="true"] b{color:var(--accent)!important}
-/* map plate: soft lavender sphere, purple-grey land, single accent hubs */
-:root[data-nexus-theme="clean-light"] #global-intelligence-root{
-  --ngi-map-ocean-1:#fafaff;--ngi-map-ocean-2:#efeffb;--ngi-map-ocean-3:#e4e4f6;
-  --ngi-map-nebula-a:#ddd8fb;--ngi-map-nebula-b:#ece9fd;
-  --ngi-map-land-1:#e3def9;--ngi-map-land-2:#c9c0f3;--ngi-map-land-3:#a79bea;
-  --ngi-map-land-glow:#d6cff8;--ngi-map-coast:#6c4cf1;
-  --ngi-map-shape-fill:rgba(108,76,241,.07);--ngi-map-shape-line:rgba(108,76,241,.35);
-  --ngi-map-dot:#8b78ee;--ngi-map-hub:#6c4cf1;--ngi-map-hub-core:#f59e0b;
-  --ngi-map-arc-a:#6c4cf1;--ngi-map-arc-b:#a78bfa;--ngi-map-arc-network:#8b5cf6;
-  --ngi-map-frame:radial-gradient(ellipse at 50% 46%,#ffffff 0%,#f4f3fd 62%,#ebe9f9 100%);
-  --ngi-map-frame-line:#e4e2f5;--ngi-map-ink:#1f2037;--ngi-map-ink-soft:#6b6d85;--ngi-map-label-ink:#4b3fb5;
-  --ngi-map-panel-line:#e4e2f5;--ngi-map-pill-line:#e4e2f5;--ngi-map-pill-ink:#6c4cf1;
-  --ngi-map-status-observed:#6c4cf1;--ngi-map-status-selected:#f59e0b;
-}
-
-/* 수집 대시보드 탭 (Sometrend 통합 분석 스타일) */
-#global-intelligence-root .ngd{display:grid;gap:16px}
-#global-intelligence-root .ngd-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-#global-intelligence-root .ngd-kpi{display:grid;gap:4px;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:20px}
-#global-intelligence-root .ngd-kpi-label{font-size:12px;color:var(--muted)}
-#global-intelligence-root .ngd-kpi-value{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#global-intelligence-root .ngd-kpi-sub{font-size:12px;color:var(--accent);font-weight:600}
-#global-intelligence-root .ngd-grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px}
-#global-intelligence-root .ngd-card{padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:20px}
-#global-intelligence-root .ngd-card h3{margin:0 0 12px;font-size:15px;color:var(--text)}
-#global-intelligence-root .ngd-chlist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-#global-intelligence-root .ngd-ch{display:grid;grid-template-columns:20px minmax(0,110px) 1fr auto;align-items:center;gap:10px;font-size:13px;color:var(--text)}
-#global-intelligence-root .ngd-ch-rank{color:var(--muted);font-weight:700}
-#global-intelligence-root .ngd-ch-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#global-intelligence-root .ngd-ch-bar{height:8px;border-radius:999px;background:var(--inset);overflow:hidden}
-#global-intelligence-root .ngd-ch-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
-#global-intelligence-root .ngd-chart{width:100%;height:auto}
-#global-intelligence-root .ngd-grid{stroke:var(--line);stroke-width:1}
-#global-intelligence-root .ngd-area{fill:color-mix(in srgb,var(--accent) 12%,transparent)}
-#global-intelligence-root .ngd-line{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
-#global-intelligence-root .ngd-dot{fill:#fff;stroke:var(--accent);stroke-width:2}
-#global-intelligence-root .ngd-axis{fill:var(--muted);font-size:11px}
-#global-intelligence-root .ngd-empty{color:var(--muted);font-size:13px}
-@media(max-width:900px){#global-intelligence-root .ngd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngd-grid-2{grid-template-columns:1fr}}
