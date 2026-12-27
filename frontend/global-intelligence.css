@@ -3616,3 +3616,24 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 .ngd-post-main strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ngd-post-main small{color:var(--muted,#6b6d85);font-size:12px}
 @media (max-width:900px){.ngd-grid-3{grid-template-columns:1fr}}
+
+/* 2026-12-27 dashboard filters + direct lookup */
+.ngd-section-head{display:flex;align-items:center;gap:12px;margin:4px 0 12px}
+.ngd-section-head h2{margin:0;font-size:18px}
+.ngd-badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(108,76,241,.1);color:var(--accent,#6c4cf1)}
+.ngd-badge.is-collected{background:rgba(16,185,129,.12);color:#0f8f68}
+.ngd-note{margin:0 0 12px;color:var(--muted,#6b6d85);font-size:13px}
+.ngd-filterbar,.ngd-lookup-form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.ngd-filterbar select,.ngd-filterbar input,.ngd-lookup-form select,.ngd-lookup-form input{font:inherit;font-size:13px;padding:8px 12px;border-radius:12px;border:1px solid var(--line,#ececf6);background:var(--panel,#fff);color:var(--text,#1f2037)}
+.ngd-filterbar input{min-width:160px}
+.ngd-lookup-form input[name=q]{flex:1;min-width:220px}
+.ngd-lookup{margin-top:28px;padding-top:20px;border-top:1px dashed var(--line,#ececf6)}
+.ngd-card-wide{margin-top:16px}
+.ngd-set{font:inherit;background:none;border:0;padding:0;cursor:pointer;color:inherit;text-align:left}
+.ngd-set:hover{color:var(--accent,#6c4cf1);text-decoration:underline}
+.ngd-stacks{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ngd-stack{display:grid;grid-template-columns:110px 1fr 30px;gap:10px;align-items:center;font-size:13px}
+.ngd-stack-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:#f0effa}
+.ngd-stack-bar i{display:block;height:100%}
+.ngd-legend-wide li small{color:var(--muted,#6b6d85);font-size:12px;margin-left:6px}
+.ngd-legend-wide{margin-top:12px}
