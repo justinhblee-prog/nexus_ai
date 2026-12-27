@@ -3848,3 +3848,26 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root .ngd-link-go{display:flex;gap:8px;flex-wrap:wrap}
 #global-intelligence-root .ngd-link-go .ngd-chip{background:rgba(255,255,255,.9);color:#2a2750}
 #global-intelligence-root .ngd-link-judge{margin:4px 0;font-size:12.5px;font-weight:700}
+#global-intelligence-root .ngd-runrow{align-items:center;gap:10px;flex-wrap:wrap}
+#global-intelligence-root .ngd-runrow .ngd-run{margin-left:auto}
+#global-intelligence-root .ngd-seg button.is-on{background:var(--ngd-accent,#4a3fd6);color:#fff}
+#global-intelligence-root .ngd-hist{margin:10px 0;padding:14px;border-radius:14px;background:rgba(127,127,160,.08)}
+#global-intelligence-root .ngd-hist[hidden]{display:none}
+#global-intelligence-root .ngd-hist-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+#global-intelligence-root .ngd-hist-head span{opacity:.75;font-size:12.5px}
+#global-intelligence-root .ngd-hist-head .ngd-switch{margin-left:auto}
+#global-intelligence-root .ngd-hist-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+#global-intelligence-root .ngd-hist-card{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.6);display:flex;flex-direction:column;gap:2px;min-width:0}
+#global-intelligence-root .ngd-hist-card small{font-size:11.5px;opacity:.7}
+#global-intelligence-root .ngd-hist-card b{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#global-intelligence-root .ngd-hist-card span{font-size:12px;opacity:.75}
+#global-intelligence-root .ngd-hist-chart{width:100%;height:auto;display:block}
+#global-intelligence-root .hb-bar{fill:var(--ngd-accent,#4a3fd6);opacity:.85}
+#global-intelligence-root .hb-unk{stroke:currentColor;opacity:.35;stroke-dasharray:3 3;stroke-width:2}
+#global-intelligence-root .hb-axis{stroke:currentColor;opacity:.25}
+#global-intelligence-root .hb-lab{font-size:11px;fill:currentColor;opacity:.7}
+#global-intelligence-root .ngd-hist-src{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px}
+#global-intelligence-root .ngd-hist-src li{display:inline-flex;gap:6px;align-items:baseline}
+#global-intelligence-root .ngd-hist-note{margin:8px 0 0;font-size:12px;opacity:.8}
+#global-intelligence-root .ngd-hist-note.is-err{color:#c0392b;opacity:1}
+@media (max-width:640px){#global-intelligence-root .ngd-hist-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}

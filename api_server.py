@@ -7556,6 +7556,45 @@ def _hosted_kr_search_shopping_snapshot() -> dict:
         return {}
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/intelligence/history")
+def hosted_workspace_intelligence_history(
+    workspace_id: str, request: Request, date_from: str = Query("", alias="from"),
+    date_to: str = Query("", alias="to"), granularity: str = "day", region: str = "",
+    source: str = "", q: str = "",
+):
+    """Read-only collected-observation history for the collection dashboard.
+
+    Counts are collected observation rows (never mention counts or ratios). Empty
+    buckets are null (unknown). Nothing is written, cached or merged across sources.
+    """
+    _validate_workspace_id(workspace_id)
+    import hosted_history
+    try:
+        end = hosted_history.parse_day(date_to, "to") if date_to else datetime.now(timezone(timedelta(hours=9))).date()
+        start = hosted_history.parse_day(date_from, "from") if date_from else end - timedelta(days=6)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    selected_region = str(region or "").strip().upper()
+    if selected_region and not (2 <= len(selected_region) <= 8 and selected_region.isalnum()):
+        raise HTTPException(status_code=422, detail="region is not valid")
+    if len(str(source or "")) > 120:
+        raise HTTPException(status_code=422, detail="source is too long")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        try:
+            return hosted_history.load_history(
+                client, start, end, str(granularity or "day").strip().lower(),
+                region=selected_region, source=str(source or "").strip(), q=q,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/intelligence")
 def hosted_workspace_global_intelligence(
     workspace_id: str, request: Request, limit: int = 100, region: str = "",
