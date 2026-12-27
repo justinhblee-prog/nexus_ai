@@ -2182,6 +2182,7 @@
       revenueChipCounts.set(key, (revenueChipCounts.get(key) || 0) + 1);
     });
     const revenueFilterMarkup = `<div class="ngi-revenue-filter" data-revenue-filter data-category-scope="${activeChannelPurpose === "blog" ? "blog" : "shorts"}" role="group" aria-label="${esc(tr(activeChannelPurpose === "blog" ? "블로그 카테고리 필터" : "수익 카테고리 필터"))}">
+        <details class="ngi-revenue-more" data-revenue-more><summary>${esc(tr("카테고리"))}: <b>${esc(activeRevenueCategory ? tr((filterCategories.find((item) => item.key === activeRevenueCategory) || {}).label || "전체") : tr("전체"))}</b></summary>
         <div class="ngi-revenue-chips">
           <button type="button" class="ngi-revenue-chip${activeRevenueCategory ? "" : " is-active"}" data-revenue-category="" aria-pressed="${activeRevenueCategory ? "false" : "true"}">${esc(tr("전체"))}</button>
           ${filterCategories.map((item) => {
@@ -2189,7 +2190,7 @@
             const count = revenueChipCounts.get(item.key) || 0;
             return `<button type="button" class="ngi-revenue-chip${active ? " is-active" : ""}" data-revenue-category="${esc(item.key)}" aria-pressed="${active ? "true" : "false"}" title="${esc(tr(item.description))}"><span aria-hidden="true">${esc(item.emoji)}</span> ${esc(tr(item.label))} <b>${number(count)}</b></button>`;
           }).join("")}
-        </div>
+        </div></details>
         <div class="ngi-revenue-tools">
           <span class="ngi-revenue-count" aria-live="polite">${countLabel(trends.length, "개 신호")}</span>
           <button type="button" class="ngi-opportunity-toggle${opportunityOnly ? " is-active" : ""}" data-revenue-opportunity-toggle aria-pressed="${opportunityOnly ? "true" : "false"}" title="${esc(tr("💰 제휴 적합 · 🎬 쇼츠 적합 등 수익화 가능 트렌드만 표시합니다"))}">💰 ${esc(tr("수익형만"))} <b>${number(opportunityCount)}</b></button>
