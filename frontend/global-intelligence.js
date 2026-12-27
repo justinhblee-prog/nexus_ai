@@ -3260,6 +3260,24 @@
         const g = groups.get(k) || { topic: m.trend.topic, w: 0, seen: new Map() };
         g.w += m.w; const h = hoursOf(m.trend) || 0; const prev = g.seen.get(c); if (prev === undefined || h > prev) g.seen.set(c, h); groups.set(k, g);
       });
+      /* Server-computed cross-market topics (normalized exact title seen in 2+ markets, from the
+         observation history) feed the spread model so arcs do not depend on the ranked slice. */
+      (Array.isArray(data?.cross_market_topics) ? data.cross_market_topics : []).forEach((xt) => {
+        const k = norm(xt?.topic); if (!k) return;
+        const seen = new Map();
+        (Array.isArray(xt.market_evidence) ? xt.market_evidence : []).forEach((ev) => {
+          const c = String(ev?.region || "").toUpperCase(); if (!c || c === "GLOBAL" || !latLonPoint(c)) return;
+          const ms = Date.parse(ev?.recorded_at || ""); const h = Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 3600000) : 0;
+          const prev = seen.get(c); if (prev === undefined || h > prev) seen.set(c, h);
+        });
+        if (seen.size < 2) return;
+        const g = groups.get(k) || { topic: xt.topic, w: 0, seen: new Map() };
+        seen.forEach((h, c) => {
+          const prev = g.seen.get(c); if (prev === undefined || h > prev) g.seen.set(c, h);
+          if (!byCountry.has(c)) byCountry.set(c, { c, sum: 0.15, n: 0, hot: false });
+        });
+        g.w += seen.size; groups.set(k, g);
+      });
       const stateOf = (m) => {
         const t = m.trend;
         if (m.kind === "none") return ["is-measuring", tr("측정 중")];
@@ -3313,6 +3331,32 @@
         const num = m.kind === "views" ? `${tr("조회수")} ${compactNum(m.raw)}` : (m.kind === "score" ? `${esc(t.source_score_label || tr("출처 점수"))} ${number(m.raw)}` : "");
         return `<button type="button" class="ngd-cloud-word${i === 0 ? " is-active" : ""}${picked.has(idx) ? " is-picked" : ""}${m.kind === "none" ? " is-none" : ""}" data-hot-spot="${i}" data-idx="${idx}" data-rel="${rel.toFixed(3)}" style="--c:${HOT_PAL[Math.max(0, bucketIds.indexOf(m.bucket)) % HOT_PAL.length]};opacity:${(0.62 + 0.38 * rel).toFixed(2)}" title="${esc(String(t.topic || ""))}"><b>${esc(shortTopic(String(t.topic || ""), 30))}</b>${num ? `<small>${num}</small>` : ""}</button>`;
       }).join("");
+      const linkMarkup = (t) => {
+        const k = norm(t.topic); if (!k) return "";
+        const rows = trends.filter((x) => !isCuratedTrend(x) && norm(x.topic) === k);
+        const byC = new Map();
+        rows.forEach((x) => {
+          const c = cc(x) || "?"; const h = hoursOf(x);
+          const o = byC.get(c) || { c, h: null, views: null };
+          if (h !== null && (o.h === null || h > o.h)) o.h = h;
+          const v = trendViewsCount(x); if (v !== null) o.views = Math.max(o.views || 0, v);
+          byC.set(c, o);
+        });
+        (groups.get(k)?.seen || new Map()).forEach((h, c) => { if (!byC.has(c)) byC.set(c, { c, h, views: null }); });
+        const list = [...byC.values()].sort((a, b) => (b.h ?? -1) - (a.h ?? -1));
+        const srcs = [...new Set(rows.map((x) => String(x.source_name || x.source || "").trim()).filter(Boolean))];
+        const agoOf = (h) => h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
+        const path = list.map((o) => `<li><button type="button" class="ngd-link-c" data-hot-go="map" data-cc="${esc(o.c)}">${flagEmoji(o.c)} ${esc(marketNameOf(o.c) || o.c)}</button>${o.h === null ? "" : `<small>${esc(agoOf(o.h))}</small>`}${o.views !== null ? `<small>${esc(tr("조회수"))} ${esc(compactNum(o.views))}</small>` : ""}</li>`).join("");
+        const hs = list.map((o) => o.h).filter((h) => h !== null);
+        const vs = list.map((o) => o.views).filter((v) => v !== null);
+        const judge = [
+          `${list.length}${tr("개국 관측")}`,
+          hs.length ? `${tr("최초 관측")} ${agoOf(Math.max(...hs))}` : "",
+          vs.length ? `${tr("최대 조회수")} ${compactNum(Math.max(...vs))}` : `${tr("조회수")} ${tr("측정 중")}`,
+          `${tr("출처")} ${srcs.length}${tr("곳")}`,
+        ].filter(Boolean).join(" · ");
+        return `<div class="ngd-link"><strong>${esc(tr("연결 정보"))}</strong><p class="ngd-link-judge">${esc(tr("제작 판단"))}: ${esc(judge)}</p><ol class="ngd-link-path">${path}</ol><p class="ngd-link-src">${esc(tr("출처"))}: ${esc(srcs.join(", ") || "—")}</p><div class="ngd-link-go"><button type="button" class="ngd-chip" data-hot-go="map" data-cc="${esc(cc(t))}">${esc(tr("지도에서 보기"))}</button><button type="button" class="ngd-chip" data-hot-go="dash" data-q="${esc(String(t.topic || ""))}">${esc(tr("수집 대시보드에서 보기"))}</button></div></div>`;
+      };
       const heroes = top.map((m, i) => {
         const t = m.trend; const idx = trends.indexOf(t);
         const rawUrl = safeUrl(t.source_url);
@@ -3322,7 +3366,7 @@
         const h = hoursOf(t); const ago = h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
         const out = t.outlier_eligible === true && Number.isFinite(Number(t.outlier_ratio)) ? `<em class="ngd-hero-out">×${number(Math.round(Number(t.outlier_ratio) * 10) / 10)} ${esc(tr("평소 대비"))}</em>` : "";
         const meta = `${stateBadge(m)} ${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(String(t.source_name || t.source || "—"))} · ${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""}`;
-        return `<article class="ngd-hero"><div class="ngd-hero-top"><span class="ngd-hero-rank">#${i + 1}<small> / ${top.length}</small></span><span class="ngd-hero-step"><button type="button" data-hot-step="-1" aria-label="${esc(tr("이전"))}">‹</button><button type="button" data-hot-step="1" aria-label="${esc(tr("다음"))}">›</button></span></div><h4 class="ngd-hero-title" data-ko-original="${esc(String(t.topic || ""))}">${esc(shortTopic(String(t.topic || ""), 90))}</h4><div class="ngd-hero-num"><b>${esc(big)}</b><span>${esc(bigLabel)}</span>${out}</div><p class="ngd-hero-meta">${meta}</p><ul class="ngd-hero-evid">${evidLines(m)}</ul><div class="ngd-hero-actions"><a class="ngd-hero-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(rawUrl ? tr("원문 보기") : tr("검색으로 확인"))} ↗</a><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><label class="ngd-hero-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""}><span>${esc(tr("선택"))}</span></label></div></article>`;
+        return `<article class="ngd-hero"><div class="ngd-hero-top"><span class="ngd-hero-rank">#${i + 1}<small> / ${top.length}</small></span><span class="ngd-hero-step"><button type="button" data-hot-step="-1" aria-label="${esc(tr("이전"))}">‹</button><button type="button" data-hot-step="1" aria-label="${esc(tr("다음"))}">›</button></span></div><h4 class="ngd-hero-title" data-ko-original="${esc(String(t.topic || ""))}">${esc(shortTopic(String(t.topic || ""), 90))}</h4><div class="ngd-hero-num"><b>${esc(big)}</b><span>${esc(bigLabel)}</span>${out}</div><p class="ngd-hero-meta">${meta}</p><ul class="ngd-hero-evid">${evidLines(m)}</ul>${linkMarkup(t)}<div class="ngd-hero-actions"><a class="ngd-hero-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(rawUrl ? tr("원문 보기") : tr("검색으로 확인"))} ↗</a><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><label class="ngd-hero-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""}><span>${esc(tr("선택"))}</span></label></div></article>`;
       });
       root.__ngiHotHeroes = heroes;
       root.__ngiHotAutoN = top.length;
@@ -3901,6 +3945,21 @@
           root.__ngiHotQueriedAt = new Date();
           root.__ngiHotRender?.();
           try { root.__nexusRefreshIntelligence?.(); } catch (_) {}
+          return;
+        }
+        const goBtn = event.target.closest("[data-hot-go]");
+        if (goBtn) {
+          const kind = goBtn.getAttribute("data-hot-go");
+          if (kind === "map") {
+            root.querySelector('[data-ngi-tab="map"]')?.click();
+            const c = String(goBtn.getAttribute("data-cc") || "").toUpperCase();
+            if (c && c !== "GLOBAL" && c !== "?") setTimeout(() => root.querySelector(`[data-map-country="${c}"]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true })), 200);
+          } else if (kind === "dash") {
+            root.querySelector('[data-ngi-tab="dash"]')?.click();
+            const q = root.querySelector('[data-ngd-field="q"]'); const from = root.querySelector('[data-ngd-field="from"]');
+            if (from) { const d = new Date(Date.now() - 7 * 86400000); from.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+            if (q) { q.value = goBtn.getAttribute("data-q") || ""; q.dispatchEvent(new Event("input", { bubbles: true })); }
+          }
           return;
         }
         const hotBtn = event.target.closest("[data-hot-n], [data-hot-c], [data-hot-h]");
