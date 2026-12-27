@@ -3598,3 +3598,21 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 .ngi-revenue-more>summary::after{content:" \25BE"}
 .ngi-revenue-more[open]>.ngi-revenue-chips{position:absolute;z-index:20;top:calc(100% + 6px);left:0;display:flex;flex-wrap:wrap;gap:6px;min-width:280px;max-width:420px;padding:12px;border-radius:16px;background:var(--panel,#fff);box-shadow:0 10px 30px rgba(31,32,55,.14)}
 .ngi-map-column .ngi-topic-chip .ngi-platform-badge,.ngi-map-column .ngi-topic-chip .ngi-channel-badge,.ngi-map-column .ngi-topic-chip .ngi-topic-original{display:none}
+
+/* 2026-12-27 richer collection dashboard */
+.ngd-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.ngd-grid-2+.ngd-grid-3,.ngd-grid-3+.ngd-grid-2{margin-top:16px}
+.ngd-donut-wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.ngd-donut{width:132px;height:132px;flex:none}
+.ngd-donut-num{font-size:20px;font-weight:700;fill:var(--text,#1f2037)}
+.ngd-legend{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13px;flex:1;min-width:140px}
+.ngd-legend li{display:flex;align-items:center;gap:8px}
+.ngd-legend i{width:10px;height:10px;border-radius:50%;flex:none}
+.ngd-legend b{margin-left:auto;font-weight:600}
+.ngd-posts{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ngd-post{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line,#ececf6)}
+.ngd-post:last-child{border-bottom:0}
+.ngd-post-main{min-width:0;display:grid;gap:2px}
+.ngd-post-main strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngd-post-main small{color:var(--muted,#6b6d85);font-size:12px}
+@media (max-width:900px){.ngd-grid-3{grid-template-columns:1fr}}

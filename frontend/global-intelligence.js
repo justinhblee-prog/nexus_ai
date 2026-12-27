@@ -3010,6 +3010,27 @@
           ${labels.map((i) => `<text x="${x(i).toFixed(1)}" y="176" text-anchor="${i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"}" class="ngd-axis">${esc(days[i].date.slice(5))}</text>`).join("")}
         </svg>`;
       })() : `<p class="ngd-empty">${esc(tr("이력 대기 중"))}</p>`;
+      const bar = (rank, name, count, max, extra) => `<li class="ngd-ch"><span class="ngd-ch-rank">${rank}</span><span class="ngd-ch-name">${name}</span><span class="ngd-ch-bar"><i style="width:${(count / max * 100).toFixed(1)}%"></i></span><b>${extra || number(count)}</b></li>`;
+      const kwMap = new Map();
+      trends.forEach((trend) => { (typeof tokenizeTrendTopic === "function" ? tokenizeTrendTopic(trend?.topic) : []).forEach((word) => { if (String(word).length > 1) kwMap.set(word, (kwMap.get(word) || 0) + 1); }); });
+      const keywords = [...kwMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const kwRows = keywords.map(([word, count], i) => bar(i + 1, esc(word), count, keywords[0][1])).join("");
+      const countryMap = new Map();
+      trends.forEach((trend) => { const code = String(trend?.country_code || trend?.region || "").trim().toUpperCase(); if (code) countryMap.set(code, (countryMap.get(code) || 0) + 1); });
+      const countries = [...countryMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const countryRows = countries.map(([code, count], i) => bar(i + 1, `${flagEmoji(code)} ${esc(marketNameOf(code) || code)}`, count, countries[0][1])).join("");
+      const kindCount = { video: 0, blog: 0, search: 0 };
+      trends.forEach((trend) => { kindCount[channelPurposeOf(trend)] = (kindCount[channelPurposeOf(trend)] || 0) + 1; });
+      const kinds = [["video", tr("영상(유튜브·틱톡)"), "#6c4cf1"], ["blog", tr("블로그(검색·쇼핑)"), "#a79bea"], ["search", tr("검색·뉴스"), "#d8d2f7"]].map(([key, label, color]) => ({ key, label, color, count: kindCount[key] || 0 }));
+      const kindTotal = Math.max(1, kinds.reduce((sum, k) => sum + k.count, 0));
+      let acc = 0;
+      const donut = `<svg class="ngd-donut" viewBox="0 0 120 120" role="img" aria-label="${esc(tr("콘텐츠 유형 비중"))}"><circle cx="60" cy="60" r="44" fill="none" stroke="#f0effa" stroke-width="18"/>${kinds.filter((k) => k.count).map((k) => { const frac = k.count / kindTotal; const seg = `<circle cx="60" cy="60" r="44" fill="none" stroke="${k.color}" stroke-width="18" stroke-dasharray="${(frac * 276.46).toFixed(2)} 276.46" stroke-dashoffset="${(-acc * 276.46).toFixed(2)}" transform="rotate(-90 60 60)"><title>${esc(k.label)} ${number(k.count)}</title></circle>`; acc += frac; return seg; }).join("")}<text x="60" y="58" text-anchor="middle" class="ngd-donut-num">${number(total)}</text><text x="60" y="74" text-anchor="middle" class="ngd-axis">${esc(tr("총 수집량"))}</text></svg>`;
+      const donutLegend = `<ul class="ngd-legend">${kinds.map((k) => `<li><i style="background:${k.color}"></i>${esc(k.label)}<b>${number(k.count)} · ${Math.round(k.count / kindTotal * 100)}%</b></li>`).join("")}</ul>`;
+      const movers = trends.filter((trend) => isMeaningfulGrowth(Number(trend?.velocity_pct))).slice().sort((a, b) => Number(b.velocity_pct) - Number(a.velocity_pct)).slice(0, 5);
+      const moverRows = movers.map((trend, i) => bar(i + 1, esc(shortTopic(String(trend.topic || ""), 26)), Math.abs(Number(trend.velocity_pct)), Math.max(1, Math.abs(Number(movers[0].velocity_pct))), `${Number(trend.velocity_pct) >= 0 ? "▲" : "▼"} ${Math.abs(Number(trend.velocity_pct)).toFixed(1)}%`)).join("");
+      const latest = trends.slice().sort((a, b) => (Date.parse(b?.observed_at || b?.created_at || "") || 0) - (Date.parse(a?.observed_at || a?.created_at || "") || 0)).slice(0, 8);
+      const latestRows = latest.map((trend) => `<li class="ngd-post"><div class="ngd-post-main"><strong>${esc(String(trend.topic || tr("제목 미정")))}</strong><small>${esc(trend.source_name || trend.source || tr("출처 미확인"))} · ${esc(recordedTimeLabel(trend.observed_at || trend.created_at))}${trend.country_code ? ` · ${flagEmoji(trend.country_code)} ${esc(marketNameOf(trend.country_code) || trend.country_code)}` : ""}</small></div>${sourceLinkMarkup(trend)}</li>`).join("");
+      const empty = `<p class="ngd-empty">${esc(tr("수집된 데이터가 없습니다."))}</p>`;
       return `<div class="ngd">
         <div class="ngd-kpis">
           ${kpi(tr("총 수집량"), number(total))}
@@ -3021,6 +3042,15 @@
         <div class="ngd-grid-2">
           <section class="ngd-card"><h3>${esc(tr("채널별 수집량"))}</h3><ol class="ngd-chlist">${chRows || `<li class="ngd-empty">${esc(tr("수집된 채널이 없습니다."))}</li>`}</ol></section>
           <section class="ngd-card"><h3>${esc(tr("날짜별 추이"))}</h3>${chart}</section>
+        </div>
+        <div class="ngd-grid-3">
+          <section class="ngd-card"><h3>${esc(tr("인기 키워드"))}</h3><ol class="ngd-chlist">${kwRows || empty}</ol></section>
+          <section class="ngd-card"><h3>${esc(tr("국가별 수집량"))}</h3><ol class="ngd-chlist">${countryRows || empty}</ol></section>
+          <section class="ngd-card"><h3>${esc(tr("콘텐츠 유형 비중"))}</h3><div class="ngd-donut-wrap">${donut}${donutLegend}</div></section>
+        </div>
+        <div class="ngd-grid-2">
+          <section class="ngd-card"><h3>${esc(tr("급상승 TOP 5"))}</h3><ol class="ngd-chlist">${moverRows || `<li class="ngd-empty">${esc(tr("상승률은 실측 시계열이 연결된 경우에만 표시합니다."))}</li>`}</ol></section>
+          <section class="ngd-card"><h3>${esc(tr("최근 수집 콘텐츠"))}</h3><ul class="ngd-posts">${latestRows || empty}</ul></section>
         </div>
       </div>`;
     })();
