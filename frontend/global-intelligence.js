@@ -3508,8 +3508,23 @@
         const focus = event.target.closest("[data-detail-focus]");
         if (focus && !focus.disabled) {
           const code = String(focus.dataset.detailFocus || "").trim().toUpperCase();
-          const marker = code ? root.querySelector(`.ngi-map-point[data-map-country="${code}"]`) : null;
-          if (marker) marker.click();
+          if (!code) return;
+          const marker = root.querySelector(`.ngi-map-point[data-map-country="${code}"]`);
+          /* The dots are SVG <g> nodes: SVGElement has no click(), so dispatch a real event. */
+          if (marker) { marker.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); return; }
+          /* No hub dot (country outside the configured markets): focus its outline — center the
+             flat map on the country anchor, or turn the globe to it, and bring the map into view. */
+          const shape = root.querySelector(`.ngi-world-map path.ngi-country-shape[data-map-country="${code}"]`);
+          if (!shape) return;
+          if (mapProjection() === "globe") {
+            const globeHandle = root.querySelector("[data-globe-map]")?.__nexusGlobeHandle;
+            globeHandle?.stopAutoRotate?.();
+            syncGlobeAutoRotateButton(root, false);
+            globeHandle?.select?.(code);
+          } else {
+            root.querySelector("[data-dot-map]")?.__nexusMapHandle?.focus?.(code);
+          }
+          root.querySelector(".ngi-map-frame")?.scrollIntoView?.({ block: "center", behavior: "smooth" });
         }
       });
     }
@@ -4229,6 +4244,8 @@
            badge, brief KPIs and its "Top trends" list are reset for this country. */
         const flag = detail.querySelector(".ngi-detail-flag");
         if (flag) flag.textContent = flagEmoji(code);
+        const globeButton = detail.querySelector(".ngi-detail-globe");
+        if (globeButton) { globeButton.dataset.detailFocus = code; globeButton.disabled = false; }
         const stateBadge = detail.querySelector(".ngi-detail-state");
         if (stateBadge) { stateBadge.className = "ngi-detail-state is-unconfigured"; stateBadge.dataset.i18n = "수집 대상 아님"; stateBadge.textContent = tr("수집 대상 아님"); }
         detail.querySelectorAll("[data-market-brief], .ngi-detail-kpis, .ngi-market-platforms, .ngi-market-spread, .ngi-signal-timeline, .ngi-market-insight").forEach((node) => node.remove());

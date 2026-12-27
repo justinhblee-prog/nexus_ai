@@ -552,7 +552,7 @@ html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-kpi-top-go{color:var(--muted)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-state{background:var(--inset)!important;border-color:var(--line)!important;color:var(--muted)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-state.is-observed{background:color-mix(in srgb,var(--green) 12%,var(--panel))!important;color:var(--green)!important}
-:root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-globe{color:var(--accent)!important}
+:root[data-layout][data-nexus-theme="clean-light"] .ngi-detail-globe{color:#e6f4ff!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-filter-reset{background:var(--panel)!important;color:var(--accent)!important;border-color:var(--line)!important}
 :root[data-layout][data-nexus-theme="clean-light"] .ngi-map-frame .ngi-filter-reset{background:rgba(255,255,255,.08)!important;color:#dbeafe!important;border-color:#93c5fd66!important}
 :root[data-layout][data-nexus-theme] .flow-bridge .flow-step-arrow{opacity:1}
