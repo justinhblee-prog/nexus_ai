@@ -975,9 +975,10 @@ def test_market_selection_stops_active_map_day_replay():
     assert source.count('root.dispatchEvent(new CustomEvent("nexus:market-selection"') == 2
     assert '      root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: normalizedRegion } }));' in source
     assert source.index('root.dispatchEvent(new CustomEvent("nexus:market-selection"') < source.index("currentRegion = normalizedRegion;")
-    # Every selection route (pointer, keyboard, delegated early handler) funnels an
-    # unconfigured country into the one branch that handles outside coverage.
-    assert source.count("selectUnconfiguredMarket(code);") == 3
+    # Every selection route (pointer, keyboard, delegated early handler, and the 확산
+    # 트렌드 chip's __nexusSelectCountry hook) funnels an unconfigured country into the
+    # one branch that handles outside coverage.
+    assert source.count("selectUnconfiguredMarket(code);") == 4
     assert source.count("if (NEXUS_MARKET_COORDINATES[code]) load(code);") == 2
     assert source.count("else selectUnconfiguredMarket(code);") == 2
     assert 'root.dispatchEvent(new CustomEvent("nexus:market-selection", { detail: { region: code } }))' in source
