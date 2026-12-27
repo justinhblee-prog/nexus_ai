@@ -164,4 +164,380 @@ assert.equal(autoId.title, "AI안경");
   assert.match(host.innerHTML, /발행 완료 <strong>50<\/strong>/, "analytics falls back to counting the report list without totals");
 }
 
+/* ---------------------------------------------------------------------------
+ * Scalable panel: channel chips, search, date grouping and 더 보기 pagination
+ * ------------------------------------------------------------------------- */
+const NOW = new Date("2026-12-27T09:00:00+09:00");
+
+function makeReport(overrides) {
+  return {
+    post_id: "p",
+    channel: "tistory",
+    status: "published",
+    title: "글",
+    editor_url: "",
+    error: "",
+    saved_at: "2026-12-27T08:00:00+09:00",
+    ...(overrides || {})
+  };
+}
+
+function channelBucket(total, published) {
+  return { draft_saved: 0, published: published == null ? total : published, uploaded_private: 0, inbox_delivered: 0, failed: 0, total };
+}
+
+const totals78 = {
+  summary: { draft_saved: 3, published: 70, uploaded_private: 2, inbox_delivered: 1, failed: 2, total: 78 },
+  by_channel: {
+    tistory: channelBucket(23, 21),
+    naver_blog: channelBucket(22, 20),
+    youtube: channelBucket(21, 19),
+    tiktok: channelBucket(8, 7),
+    instagram: channelBucket(3, 2),
+    threads: channelBucket(1, 1)
+  },
+  today: { published: 4, failed: 1, uploaded_private: 0, inbox_delivered: 0, total: 6 }
+};
+
+/* 50-row initial slice covering every channel, newest first. */
+const slice50 = [];
+for (let i = 0; i < 50; i += 1) {
+  const channel = i < 20 ? "tistory" : i < 36 ? "naver_blog" : i < 46 ? "youtube" : i < 49 ? "tiktok" : "threads";
+  slice50.push(makeReport({
+    post_id: "p" + i,
+    channel,
+    status: i % 7 === 0 ? "failed" : "published",
+    title: i === 3 ? "경량패딩 추천 3선" : i === 12 ? "가습기 비교" : "글 " + i,
+    saved_at: new Date(NOW.getTime() - i * 3600 * 1000).toISOString()
+  }));
+}
+
+/* 1. Channel chips expose server publishTotals.by_channel counts. */
+{
+  const state = lib.buildViewState(slice50, totals78);
+  const html = lib.renderPanelMarkup(state);
+  for (const [key, label, count] of [
+    ["", "전체", 78], ["tistory", "티스토리", 23], ["naver_blog", "네이버 블로그", 22], ["youtube", "YouTube", 21],
+    ["tiktok", "TikTok", 8], ["instagram", "Instagram", 3], ["threads", "Threads", 1]
+  ]) {
+    assert.ok(
+      html.includes(`data-publish-channel-filter="${key}"`),
+      `channel chip ${key} must render`
+    );
+    assert.ok(
+      html.includes(`${label} <b data-publish-chip-count>${count}</b>`),
+      `channel chip ${label} must show server count ${count}`
+    );
+  }
+  assert.ok(html.includes('data-publish-action="channel"'), "chips are channel filter buttons");
+  assert.match(html, /class="publish-chip is-active" aria-pressed="true" data-publish-action="channel" data-publish-channel-filter=""/);
+  assert.ok(html.includes("data-publish-search"), "search input must render");
+}
+
+/* 2. Channel filter: local when the channel rows are already in memory, otherwise fetch by channel. */
+{
+  const calls = [];
+  const state = lib.buildViewState(slice50, totals78);
+  const threads = await lib.selectChannel("threads", {
+    state,
+    loadPage: async (params) => { calls.push(params); return { items: [], total: 0 }; }
+  });
+  assert.equal(calls.length, 0, "a channel whose rows are all in the initial slice needs no request");
+  assert.equal(threads.items.length, 1);
+  assert.equal(threads.items[0].channel, "threads");
+  assert.equal(state.channel, "threads");
+  let html = lib.renderPanelMarkup(state);
+  assert.ok(!html.includes('data-publish-channel="tistory"'), "channel filter hides other channels");
+  assert.match(html, /aria-pressed="true" data-publish-action="channel" data-publish-channel-filter="threads"/);
+
+  const tistoryRows = Array.from({ length: 23 }, (_, i) => makeReport({ post_id: "t" + i, channel: "tistory", title: "티스토리 글 " + i }));
+  const filtered = await lib.selectChannel("tistory", {
+    state,
+    loadPage: async (params) => {
+      calls.push(params);
+      return { items: tistoryRows, total: 23, offset: 0, limit: 50, has_more: false, summary: { total: 23 } };
+    }
+  });
+  assert.deepEqual(calls, [{ channel: "tistory", limit: 50, offset: 0 }], "a truncated channel is fetched with ?channel=&limit=&offset=0");
+  assert.equal(filtered.items.length, 23);
+  assert.equal(filtered.hasMore, false);
+  html = lib.renderPanelMarkup(state);
+  assert.ok(html.includes("티스토리 글 22"));
+  assert.ok(!html.includes("data-publish-channel=\"naver_blog\""));
+  assert.ok(html.includes("티스토리 <b data-publish-chip-count>23</b>"), "chip count keeps the server total");
+
+  await lib.selectChannel("tistory", { state, loadPage: async () => { throw new Error("should not refetch"); } });
+  assert.equal(calls.length, 1, "a fetched channel dataset is cached");
+
+  await lib.selectChannel("", { state, loadPage: async () => { throw new Error("should not fetch all"); } });
+  assert.equal(state.channel, "");
+  assert.equal(state.datasets[""].items.length, 50);
+}
+
+/* 2b. Channel fetch failure shows an error + retry button and keeps the channel selected. */
+{
+  const errorState = lib.buildViewState(slice50, totals78);
+  const errored = await lib.selectChannel("instagram", {
+    state: errorState,
+    loadPage: async () => { throw new Error("network down"); }
+  });
+  assert.equal(errored.error, "network down");
+  assert.equal(errorState.channel, "instagram");
+  const html = lib.renderPanelMarkup(errorState);
+  assert.ok(html.includes("network down"));
+  assert.ok(html.includes("다시 불러오기"));
+}
+
+/* 3. Search filters title/channel/slug/status (multi-word AND, case-insensitive). */
+{
+  assert.ok(lib.matchesQuery(makeReport({ title: "경량패딩 추천", channel: "naver_blog", post_id: "nexus-winter-padding" }), "패딩"));
+  assert.ok(lib.matchesQuery(makeReport({ channel: "naver_blog" }), "NAVER"), "channel key matches case-insensitively");
+  assert.ok(lib.matchesQuery(makeReport({ channel: "naver_blog" }), "네이버"), "channel label matches");
+  assert.ok(lib.matchesQuery(makeReport({ post_id: "nexus-humidifier-review" }), "humidifier"), "slug/post_id matches");
+  assert.ok(lib.matchesQuery(makeReport({ post_id: "x", editor_url: "https://example.tistory.com/entry/겨울-자동차-배터리" }), "배터리"), "editor url slug matches");
+  assert.ok(lib.matchesQuery(makeReport({ status: "failed" }), "실패"), "status label matches");
+  assert.ok(lib.matchesQuery(makeReport({ title: "경량패딩 추천", channel: "naver_blog" }), "패딩 네이버"), "tokens are ANDed");
+  assert.ok(!lib.matchesQuery(makeReport({ title: "가습기" }), "자동차"));
+
+  const state = lib.buildViewState(slice50, totals78);
+  lib.setQuery("가습기", { state });
+  let html = lib.renderPanelMarkup(state);
+  assert.ok(html.includes("가습기 비교"));
+  assert.ok(!html.includes("경량패딩 추천 3선"), "non-matching rows are hidden while searching");
+  assert.ok(html.includes('value="가습기"'), "search input keeps the query");
+  assert.match(html, /<span class="muted publish-result-count" data-publish-result-count>표시 1 \/ 불러온 50 · 전체 78<\/span>/);
+
+  lib.setQuery("없는검색어", { state });
+  html = lib.renderPanelMarkup(state);
+  assert.ok(html.includes("data-publish-empty-filter"));
+  assert.ok(html.includes("검색 조건에 맞는 발행 기록이 없습니다."));
+
+  lib.setQuery('\"><script>alert(1)</script>', { state });
+  html = lib.renderPanelMarkup(state);
+  assert.ok(!html.includes("<script>alert(1)</script>"), "query is escaped in the input value");
+}
+
+/* 4. Date grouping: 오늘 / 어제 / 최근 7일 / 이전 with KST day boundaries. */
+{
+  assert.equal(lib.dateGroupKey("2026-12-27T00:10:00+09:00", NOW), "today");
+  assert.equal(lib.dateGroupKey("2026-12-26T15:30:00+00:00", NOW), "today", "KST midnight boundary belongs to today");
+  assert.equal(lib.dateGroupKey("2026-12-26T14:30:00+00:00", NOW), "yesterday", "23:30 KST the day before is yesterday");
+  assert.equal(lib.dateGroupKey("2026-12-21T03:00:00+09:00", NOW), "week", "6 days ago is within the last 7 days");
+  assert.equal(lib.dateGroupKey("2026-12-20T23:59:00+09:00", NOW), "older", "7 days ago falls into 이전");
+  assert.equal(lib.dateGroupKey("", NOW), "older", "undated records fall into 이전");
+  assert.equal(lib.dateGroupKey("not-a-date", NOW), "older");
+
+  const dated = [
+    makeReport({ post_id: "today-1", title: "오늘 글", saved_at: "2026-12-27T08:00:00+09:00" }),
+    makeReport({ post_id: "yday-1", title: "어제 글", saved_at: "2026-12-26T20:00:00+09:00" }),
+    makeReport({ post_id: "week-1", title: "주간 글", saved_at: "2026-12-23T10:00:00+09:00" }),
+    makeReport({ post_id: "old-1", title: "이전 글 A", saved_at: "2026-12-10T10:00:00+09:00" }),
+    makeReport({ post_id: "old-2", title: "이전 글 B", saved_at: "2026-11-30T10:00:00+09:00" })
+  ];
+  const grouped = lib.groupReportsByDate(dated, NOW);
+  assert.deepEqual(grouped.map((group) => [group.key, group.items.length]), [["today", 1], ["yesterday", 1], ["week", 1], ["older", 2]]);
+
+  const state = lib.buildViewState(dated, lib.summarize(dated));
+  state.now = NOW;
+  let html = lib.renderPanelMarkup(state);
+  assert.match(html, /<details class="publish-group" data-publish-group="today" open>/);
+  assert.match(html, /<summary class="publish-group-summary"><span>오늘<\/span> <b>1<\/b>건<\/summary>/);
+  assert.match(html, /<details class="publish-group" data-publish-group="yesterday">/);
+  assert.match(html, /<details class="publish-group" data-publish-group="week">/);
+  assert.match(html, /<details class="publish-group" data-publish-group="older">/);
+  assert.match(html, /<span>이전<\/span> <b>2<\/b>건/);
+  assert.ok(html.indexOf('data-publish-group="today"') < html.indexOf('data-publish-group="older"'), "groups render newest first");
+
+  lib.toggleGroup("older", true, { state });
+  lib.toggleGroup("today", false, { state });
+  html = lib.renderPanelMarkup(state);
+  assert.match(html, /<details class="publish-group" data-publish-group="older" open>/);
+  assert.match(html, /<details class="publish-group" data-publish-group="today">/);
+
+  lib.setQuery("이전 글", { state });
+  html = lib.renderPanelMarkup(state);
+  assert.match(html, /<details class="publish-group" data-publish-group="older" open>/, "search results expand their group");
+  assert.ok(html.includes("이전 글 A") && html.includes("이전 글 B"));
+
+  const onlyOld = lib.buildViewState([makeReport({ saved_at: "2026-12-01T10:00:00+09:00" })]);
+  onlyOld.now = NOW;
+  assert.match(lib.renderPanelMarkup(onlyOld), /<details class="publish-group" data-publish-group="older" open>/, "the latest non-empty group is open even when it is 이전");
+}
+
+/* 5. 더 보기 paging: offset advances, rows append, button hides at the end, failures retry. */
+{
+  const state = lib.buildViewState(slice50, totals78);
+  state.now = NOW;
+  let html = lib.renderPanelMarkup(state);
+  assert.match(html, /data-publish-action="load-more">더 보기 \(남은 28건\)<\/button>/);
+  assert.match(html, /표시 50 \/ 불러온 50 · 전체 78/);
+
+  const calls = [];
+  const extra = Array.from({ length: 28 }, (_, i) => makeReport({
+    post_id: "p" + (50 + i),
+    channel: "tistory",
+    title: "옛글 " + i,
+    saved_at: new Date(NOW.getTime() - (50 + i) * 3600 * 1000).toISOString()
+  }));
+  const result = await lib.loadMore({
+    state,
+    loadPage: async (params) => {
+      calls.push(params);
+      return { items: extra, total: 78, offset: 50, limit: 100, has_more: false, summary: { total: 78 } };
+    }
+  });
+  assert.deepEqual(calls, [{ channel: "", limit: 100, offset: 50 }], "더 보기 requests the next offset with a larger limit");
+  assert.equal(result.items.length, 78);
+  assert.equal(result.offset, 78);
+  assert.equal(result.hasMore, false);
+  html = lib.renderPanelMarkup(state);
+  assert.ok(!html.includes('data-publish-action="load-more"'), "더 보기 disappears once every row is loaded");
+  assert.match(html, /표시 78 \/ 불러온 78 · 전체 78/);
+  assert.ok(html.includes("옛글 27"));
+  assert.match(html, /<details class="publish-group" data-publish-group="week" open>/, "the group that received new rows opens");
+
+  await lib.loadMore({ state, loadPage: async () => { throw new Error("should not request"); } });
+  assert.equal(calls.length, 1);
+
+  const channelTotals = {
+    summary: { ...totals78.summary, total: 120 },
+    by_channel: { ...totals78.by_channel, tistory: channelBucket(120, 110) },
+    today: totals78.today
+  };
+  const channelState = lib.buildViewState(slice50, channelTotals);
+  channelState.now = NOW;
+  const firstPage = Array.from({ length: 50 }, (_, i) => makeReport({ post_id: "c" + i, channel: "tistory" }));
+  const channelCalls = [];
+  const loaded = await lib.selectChannel("tistory", {
+    state: channelState,
+    loadPage: async (params) => {
+      channelCalls.push(params);
+      return { items: firstPage, total: 120, offset: 0, limit: 50, has_more: true, summary: { total: 120 } };
+    }
+  });
+  assert.equal(loaded.hasMore, true);
+  assert.equal(loaded.total, 120);
+  assert.match(lib.renderPanelMarkup(channelState), /더 보기 \(남은 70건\)/);
+  const restPage = Array.from({ length: 70 }, (_, i) => makeReport({ post_id: "c" + (50 + i), channel: "tistory" }));
+  const done = await lib.loadMore({
+    state: channelState,
+    loadPage: async (params) => {
+      channelCalls.push(params);
+      return { items: restPage, total: 120, offset: 50, limit: 100, has_more: false, summary: { total: 120 } };
+    }
+  });
+  assert.deepEqual(channelCalls, [
+    { channel: "tistory", limit: 50, offset: 0 },
+    { channel: "tistory", limit: 100, offset: 50 }
+  ]);
+  assert.equal(done.items.length, 120);
+  assert.equal(done.hasMore, false);
+  assert.ok(!lib.renderPanelMarkup(channelState).includes('data-publish-action="load-more"'));
+
+  const failState = lib.buildViewState(slice50, totals78);
+  failState.now = NOW;
+  const failed = await lib.loadMore({ state: failState, loadPage: async () => { throw new Error("timeout"); } });
+  assert.equal(failed.error, "timeout");
+  assert.equal(failed.items.length, 50, "loaded rows survive a failed page");
+  assert.equal(failed.hasMore, true);
+  const failHtml = lib.renderPanelMarkup(failState);
+  assert.ok(failHtml.includes("timeout"));
+  assert.ok(failHtml.includes("다시 불러오기"));
+  const retryCalls = [];
+  await lib.loadMore({
+    state: failState,
+    loadPage: async (params) => { retryCalls.push(params); return { items: extra, total: 78, offset: 50, has_more: false, summary: { total: 78 } }; }
+  });
+  assert.deepEqual(retryCalls, [{ channel: "", limit: 100, offset: 50 }]);
+  assert.equal(failState.datasets[""].error, "");
+}
+
+/* 6. fetchPublishReports keeps the legacy ?limit=50 URL and adds offset/channel. */
+{
+  const originalFetch = globalThis.fetch;
+  const urls = [];
+  globalThis.fetch = async (url) => { urls.push(String(url)); return { ok: true, json: async () => ({ items: [] }) }; };
+  try {
+    await lib.fetchPublishReports({ workspaceId: "ws 1", accessToken: "tok" });
+    await lib.fetchPublishReports({ workspaceId: "ws 1", channel: "tistory", limit: 100, offset: 50 });
+    await lib.fetchPublishReports({ workspaceId: "ws 1", limit: 500, offset: -3 });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(urls[0], "/api/hosted/workspaces/ws%201/publish/report?limit=50");
+  assert.equal(urls[1], "/api/hosted/workspaces/ws%201/publish/report?limit=100&offset=50&channel=tistory");
+  assert.equal(urls[2], "/api/hosted/workspaces/ws%201/publish/report?limit=200", "limit is capped at the API maximum 200");
+}
+
+/* 7. Host binding: chip click, search input, 더 보기 click and details toggle. */
+{
+  function fakeHost() {
+    const listeners = {};
+    return {
+      innerHTML: "",
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+      dispatch(type, event) { (listeners[type] || []).forEach((fn) => fn(event)); }
+    };
+  }
+  function fakeTarget(attrs) {
+    return { ...attrs, getAttribute: (name) => (Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null), parentElement: null };
+  }
+  lib.resetPanel();
+  const calls = [];
+  const host = fakeHost();
+  lib.configure({
+    workspaceId: "ws-live",
+    accessToken: "tok",
+    loadPage: async (params) => {
+      calls.push(params);
+      if (params.channel === "tistory") {
+        return { items: Array.from({ length: 23 }, (_, i) => makeReport({ post_id: "t" + i, channel: "tistory", title: "티스토리 " + i })), total: 23, offset: 0, has_more: false, summary: { total: 23 } };
+      }
+      return { items: [makeReport({ post_id: "more-1", channel: "threads", title: "더 불러온 글" })], total: 79, offset: 50, has_more: false, summary: { total: 79 } };
+    }
+  });
+  lib.renderInto(host, slice50, totals78);
+  const state = lib.getPanelState();
+  assert.equal(state.workspaceId, "ws-live");
+  assert.ok(host.innerHTML.includes('data-publish-search'));
+  assert.equal(state.datasets[""].hasMore, true);
+
+  host.dispatch("click", {
+    target: fakeTarget({ "data-publish-action": "channel", "data-publish-channel-filter": "tistory" }),
+    preventDefault() {}
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(calls[0], { channel: "tistory", limit: 50, offset: 0 });
+  assert.equal(state.channel, "tistory");
+  assert.equal(state.datasets.tistory.items.length, 23);
+  assert.ok(host.innerHTML.includes("티스토리 22"));
+
+  host.dispatch("input", { target: fakeTarget({ "data-publish-search": "", value: "티스토리 7" }) });
+  assert.equal(state.query, "티스토리 7");
+  assert.ok(host.innerHTML.includes('value="티스토리 7"'));
+  host.dispatch("keydown", { target: fakeTarget({ "data-publish-search": "" }), key: "Escape", preventDefault() {} });
+  assert.equal(state.query, "");
+
+  host.dispatch("click", {
+    target: fakeTarget({ "data-publish-action": "channel", "data-publish-channel-filter": "" }),
+    preventDefault() {}
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(state.channel, "");
+  const before = calls.length;
+  host.dispatch("click", { target: fakeTarget({ "data-publish-action": "load-more" }), preventDefault() {} });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(calls[before], { channel: "", limit: 100, offset: 50 });
+  assert.equal(state.datasets[""].items.length, 51);
+  assert.ok(host.innerHTML.includes("더 불러온 글"));
+
+  host.dispatch("toggle", { target: { getAttribute: (name) => (name === "data-publish-group" ? "week" : null), open: true } });
+  assert.equal(state.open.week, true);
+
+  // Rendering again with a fresh first slice merges instead of dropping paged rows.
+  lib.renderInto(host, slice50, totals78);
+  assert.equal(state.datasets[""].items.length, 51, "paged-in rows survive a dashboard refresh");
+  lib.resetPanel();
+}
+
 console.log("NEXUS_PUBLISH_STATUS: all checks passed");
