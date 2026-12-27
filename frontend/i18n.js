@@ -1277,6 +1277,7 @@
   dictionaries.en["제작 승인 대기"] = "Awaiting production approval"; dictionaries.ja["제작 승인 대기"] = "制作承認待ち";
   dictionaries.en["배포 승인 대기"] = "Awaiting publish approval"; dictionaries.ja["배포 승인 대기"] = "公開承認待ち";
   dictionaries.en["의뢰됨"] = "Requested"; dictionaries.ja["의뢰됨"] = "依頼済み";
+  dictionaries.en["Studio로 이어가기"] = "Continue in Studio"; dictionaries.ja["Studio로 이어가기"] = "Studioで続ける";
   dictionaries.en["이 나라 Top 더 불러오기"] = "Load more for this country"; dictionaries.ja["이 나라 Top 더 불러오기"] = "この国をもっと読み込む";
   dictionaries.en["오늘 가져온 데이터만 분석"] = "Analyze only today's loaded data"; dictionaries.ja["오늘 가져온 데이터만 분석"] = "今日取得したデータのみ分析";
   dictionaries.en["주평균"] = "Weekly average"; dictionaries.ja["주평균"] = "週平均";
