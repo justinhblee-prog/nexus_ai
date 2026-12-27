@@ -137,6 +137,73 @@ class AutoApprovalRuleApiTests(unittest.TestCase):
         self.assertIn("REVOKE ALL ON FUNCTION public.auto_approve_workspace_trend(uuid) FROM PUBLIC, anon;", sql)
         self.assertIn("public_trend_signals", sql, "rank and evidence must be recomputed server side")
 
+    # ---- production start -------------------------------------------------
+    def _create_job(self, create_result, auto_result=None, auto_error=None, with_trend=True):
+        client = Mock()
+        client.select.return_value = [{
+            "approval_id": str(APPROVAL_ID), "topic": "AI agents", "region": "KR", "category": "",
+            "source_name": "", "source_url": "", "status": "approved",
+        }]
+        calls = []
+
+        def rpc(name, params):
+            calls.append(name)
+            if name == "auto_approve_workspace_production":
+                if auto_error:
+                    raise auto_error
+                return auto_result
+            return create_result
+
+        client.rpc.side_effect = rpc
+        settings = {"trend_context": {"trend_approval_id": str(APPROVAL_ID), "region": "KR"}} if with_trend else None
+        body = self.api.HostedJobCreateReq(
+            channel_id=UUID("33333333-3333-4333-8333-333333333333"),
+            idempotency_key="job-create-20261227-0001", topic="AI agents", studio_settings=settings,
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client), patch.object(
+            self.api, "_require_workspace_member", return_value="owner"
+        ):
+            result = self.api.hosted_create_job(WORKSPACE_ID, body, self.request())
+        return result, calls
+
+    PENDING_JOB = {"job_id": "77777777-7777-4777-8777-777777777777", "stage": "production_approval_pending",
+                   "production_approval_status": "pending", "studio_settings_saved": True}
+
+    def test_production_start_is_auto_approved_for_an_approved_trend(self):
+        result, calls = self._create_job(
+            dict(self.PENDING_JOB),
+            {"auto": True, "job": {"job_id": self.PENDING_JOB["job_id"], "stage": "queued"}},
+        )
+        self.assertIn("auto_approve_workspace_production", calls)
+        self.assertTrue(result["production_auto_approved"])
+        self.assertEqual(result["job"]["stage"], "queued")
+        self.assertEqual(result["job"]["production_approval_status"], "approved")
+
+    def test_production_start_stays_pending_when_the_rule_does_not_apply(self):
+        result, _ = self._create_job(dict(self.PENDING_JOB), {"auto": False, "reason": "rule_disabled"})
+        self.assertFalse(result["production_auto_approved"])
+        self.assertEqual(result["job"]["stage"], "production_approval_pending")
+        self.assertEqual(result["job"]["production_auto_reason"], "rule_disabled")
+
+    def test_missing_production_migration_keeps_the_job_pending(self):
+        result, _ = self._create_job(dict(self.PENDING_JOB), auto_error=self.RestError(404, "missing function"))
+        self.assertFalse(result["production_auto_approved"])
+        self.assertEqual(result["job"]["stage"], "production_approval_pending")
+
+    def test_jobs_without_a_trend_never_attempt_auto_approval(self):
+        result, calls = self._create_job(dict(self.PENDING_JOB), with_trend=False)
+        self.assertNotIn("auto_approve_workspace_production", calls)
+        self.assertFalse(result["production_auto_approved"])
+
+    def test_production_migration_never_touches_final_review_or_publishing(self):
+        sql = (MIGRATION.parent / "20261227233000_nexus_auto_production_start.sql").read_text(encoding="utf-8")
+        self.assertIn("'production_start'", sql)
+        self.assertNotIn("final_review", sql)
+        self.assertNotIn("approval_status =", sql)  # shorts_jobs final-review column is never written
+        self.assertNotIn("'published'", sql)
+        self.assertIn("status = 'approved'", sql)  # only from an approved trend approval
+        self.assertIn("auto_production_start boolean NOT NULL DEFAULT false", sql)
+
 
 if __name__ == "__main__":
     unittest.main()
