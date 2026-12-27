@@ -4343,13 +4343,14 @@ function ensureAutoRuleCard(){
  let card=document.getElementById('auto-approval-rule-card');if(card)return card;
  const gov=document.querySelector('.approval-governance');if(!gov||!gov.parentNode)return null;
  card=document.createElement('div');card.id='auto-approval-rule-card';card.className='card section';
- card.innerHTML='<div class="view-head"><div><h3>자동 승인 규칙 · 1차 트렌드 선정</h3><p class="muted">규칙에 맞는 제작 요청만 1차 승인이 자동 처리됩니다. 근거·순위는 서버가 수집 데이터로 다시 계산하며, 최종 검수와 게시는 항상 사람이 승인합니다.</p></div><span class="pill" id="auto-rule-state">확인 중</span></div>'
+ card.innerHTML='<div class="view-head"><div><h3>자동 승인 규칙 · 1차 트렌드 선정·제작 시작</h3><p class="muted">규칙에 맞는 제작 요청만 1차 승인(과 선택 시 제작 시작)이 자동 처리됩니다. 근거·순위는 서버가 수집 데이터로 다시 계산하며, 최종 검수와 게시는 항상 사람이 승인합니다.</p></div><span class="pill" id="auto-rule-state">확인 중</span></div>'
  +'<div class="three"><div class="setting"><label><input type="checkbox" id="auto-rule-enabled"> 자동 승인 사용 (끄면 즉시 정지)</label></div>'
  +'<div class="setting"><label for="auto-rule-scope">범위</label><select id="auto-rule-scope"><option value="global_top">전체 Top N</option><option value="country_top">나라별 Top N</option></select></div>'
  +'<div class="setting"><label for="auto-rule-topn">Top N</label><select id="auto-rule-topn"><option value="5">Top 5</option><option value="10">Top 10</option></select></div>'
  +'<div class="setting"><label for="auto-rule-countries">대상 국가 (나라별, 쉼표 구분 · 비우면 전체)</label><input id="auto-rule-countries" placeholder="KR, US, JP"></div>'
  +'<div class="setting"><label for="auto-rule-evidence">근거 하한 (4개 중)</label><select id="auto-rule-evidence"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>'
  +'<div class="setting"><label for="auto-rule-cap">하루 한도 (건)</label><input id="auto-rule-cap" type="number" min="1" max="50"></div>'
+ +'<div class="setting"><label><input type="checkbox" id="auto-rule-prod"> 제작 시작도 자동 승인 (승인된 트렌드에서 만든 작업만)</label></div>'
  +'<div class="setting"><label for="auto-rule-banned">제외 카테고리 (쉼표 구분)</label><input id="auto-rule-banned" placeholder="Politics, Adult"></div></div>'
  +'<div class="toolbar section"><button class="btn primary" type="button" id="auto-rule-save">규칙 저장</button><span class="muted" id="auto-rule-used"></span></div>';
  gov.after(card);
@@ -4363,8 +4364,8 @@ async function loadAutoRule(){
   const r=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/auto-approval-rule'),u=r.rule||{};
   $('auto-rule-enabled').checked=!!u.enabled;$('auto-rule-scope').value=u.scope||'global_top';$('auto-rule-topn').value=String(u.top_n||10);
   $('auto-rule-countries').value=(u.countries||[]).join(', ');$('auto-rule-evidence').value=String(u.min_evidence||3);
-  $('auto-rule-cap').value=u.daily_cap||10;$('auto-rule-banned').value=(u.banned_categories||[]).join(', ');
-  ['auto-rule-enabled','auto-rule-scope','auto-rule-topn','auto-rule-countries','auto-rule-evidence','auto-rule-cap','auto-rule-banned','auto-rule-save'].forEach(k=>$(k).disabled=!r.can_manage);
+  $('auto-rule-cap').value=u.daily_cap||10;$('auto-rule-banned').value=(u.banned_categories||[]).join(', ');$('auto-rule-prod').checked=!!u.auto_production_start;
+  ['auto-rule-enabled','auto-rule-scope','auto-rule-topn','auto-rule-countries','auto-rule-evidence','auto-rule-cap','auto-rule-banned','auto-rule-prod','auto-rule-save'].forEach(k=>$(k).disabled=!r.can_manage);
   state.textContent=u.enabled?'사용 중':'꺼짐';state.className='pill '+(u.enabled?'green':'amber');
   $('auto-rule-used').textContent='최근 24시간 자동 승인 '+(r.used_today||0)+' / '+(u.daily_cap||10)+'건'+(r.can_manage?'':' · 변경은 소유자·관리자만 가능');
  }catch(e){state.textContent='규칙 API 연결 실패';state.className='pill amber';$('auto-rule-used').textContent=e.message||''}
@@ -4372,7 +4373,7 @@ async function loadAutoRule(){
 async function saveAutoRule(){
  const btn=$('auto-rule-save');btn.disabled=true;
  const list=id=>$(id).value.split(',').map(x=>x.trim()).filter(Boolean);
- try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/auto-approval-rule',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('auto-rule-enabled').checked,scope:$('auto-rule-scope').value,top_n:Number($('auto-rule-topn').value),countries:list('auto-rule-countries'),min_evidence:Number($('auto-rule-evidence').value),daily_cap:Number($('auto-rule-cap').value),banned_categories:list('auto-rule-banned')})});
+ try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/auto-approval-rule',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:$('auto-rule-enabled').checked,scope:$('auto-rule-scope').value,top_n:Number($('auto-rule-topn').value),countries:list('auto-rule-countries'),min_evidence:Number($('auto-rule-evidence').value),daily_cap:Number($('auto-rule-cap').value),banned_categories:list('auto-rule-banned'),auto_production_start:$('auto-rule-prod').checked})});
   say('자동 승인 규칙을 저장했습니다.');await loadAutoRule()}catch(e){say('자동 승인 규칙 저장 실패: '+e.message,true)}finally{btn.disabled=false}
 }
 async function createApprovalDelegation(event){

@@ -597,6 +597,7 @@ class HostedAutoApprovalRuleReq(BaseModel):
     min_evidence: int = Field(default=3, ge=1, le=4)
     daily_cap: int = Field(default=10, ge=1, le=50)
     banned_categories: list[str] = Field(default_factory=list, max_length=60)
+    auto_production_start: bool = False
 
     class Config:
         extra = "forbid"
@@ -2506,7 +2507,7 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
 
 _AUTO_RULE_DEFAULTS = {
     "enabled": False, "scope": "global_top", "top_n": 10, "countries": [],
-    "min_evidence": 3, "daily_cap": 10, "banned_categories": [],
+    "min_evidence": 3, "daily_cap": 10, "banned_categories": [], "auto_production_start": False,
 }
 
 
@@ -2519,7 +2520,7 @@ def hosted_auto_approval_rule_get(workspace_id: str, request: Request):
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
         rows = client.select("workspace_auto_approval_rules", {
-            "select": "enabled,scope,top_n,countries,min_evidence,daily_cap,banned_categories,updated_by,updated_at",
+            "select": "enabled,scope,top_n,countries,min_evidence,daily_cap,banned_categories,auto_production_start,updated_by,updated_at",
             "workspace_id": f"eq.{workspace_id}", "limit": "1",
         }) or []
         used_today = 0
@@ -3420,7 +3421,27 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             raise HTTPException(status_code=403, detail="Workspace job creation was denied")
         if studio_settings is not None and job.get("studio_settings_saved") is not True:
             raise HTTPException(status_code=503, detail="Studio voice and scene settings could not be confirmed")
-        return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
+        auto_production = None
+        pending_trend = ((studio_settings or {}).get("trend_context") or {}).get("trend_approval_id") if isinstance(studio_settings, dict) else None
+        if job.get("production_approval_status") == "pending" and pending_trend:
+            # Production start may be auto-approved by the workspace rule when the job came from an approved trend.
+            # Final review and publishing always remain human decisions.
+            try:
+                auto_result = client.rpc("auto_approve_workspace_production", {"p_job_id": str(job["job_id"]), "p_trend_approval_id": str(pending_trend)})
+                if isinstance(auto_result, list):
+                    auto_result = auto_result[0] if auto_result else {}
+                if isinstance(auto_result, dict) and auto_result.get("auto") and isinstance(auto_result.get("job"), dict):
+                    job = {**job, **auto_result["job"], "production_approval_status": "approved"}
+                    auto_production = True
+                elif isinstance(auto_result, dict):
+                    auto_production = False
+                    job = {**job, "production_auto_reason": str(auto_result.get("reason") or "pending")}
+            except SupabaseRestError:
+                job = {**job, "production_auto_reason": "auto_approval_unavailable"}
+        response = {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
+        if auto_production:
+            response["production_auto_approved"] = True
+        return response
     except HTTPException:
         raise
     except SupabaseRestError as exc:
