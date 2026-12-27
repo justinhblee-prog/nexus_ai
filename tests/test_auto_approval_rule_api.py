@@ -181,19 +181,19 @@ class AutoApprovalRuleApiTests(unittest.TestCase):
 
     def test_production_start_stays_pending_when_the_rule_does_not_apply(self):
         result, _ = self._create_job(dict(self.PENDING_JOB), {"auto": False, "reason": "rule_disabled"})
-        self.assertFalse(result["production_auto_approved"])
+        self.assertFalse(result.get("production_auto_approved", False))
         self.assertEqual(result["job"]["stage"], "production_approval_pending")
         self.assertEqual(result["job"]["production_auto_reason"], "rule_disabled")
 
     def test_missing_production_migration_keeps_the_job_pending(self):
         result, _ = self._create_job(dict(self.PENDING_JOB), auto_error=self.RestError(404, "missing function"))
-        self.assertFalse(result["production_auto_approved"])
+        self.assertFalse(result.get("production_auto_approved", False))
         self.assertEqual(result["job"]["stage"], "production_approval_pending")
 
     def test_jobs_without_a_trend_never_attempt_auto_approval(self):
         result, calls = self._create_job(dict(self.PENDING_JOB), with_trend=False)
         self.assertNotIn("auto_approve_workspace_production", calls)
-        self.assertFalse(result["production_auto_approved"])
+        self.assertFalse(result.get("production_auto_approved", False))
 
     def test_production_migration_never_touches_final_review_or_publishing(self):
         sql = (MIGRATION.parent / "20261227233000_nexus_auto_production_start.sql").read_text(encoding="utf-8")

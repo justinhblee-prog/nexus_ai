@@ -3438,7 +3438,10 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     job = {**job, "production_auto_reason": str(auto_result.get("reason") or "pending")}
             except SupabaseRestError:
                 job = {**job, "production_auto_reason": "auto_approval_unavailable"}
-        return {"job": job, "idempotent_replay": bool(job.get("idempotent_replay")), "production_auto_approved": bool(auto_production)}
+        response = {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
+        if auto_production:
+            response["production_auto_approved"] = True
+        return response
     except HTTPException:
         raise
     except SupabaseRestError as exc:
