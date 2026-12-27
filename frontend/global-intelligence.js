@@ -3197,11 +3197,17 @@
           <input type="date" data-ngd-field="from" value="${esc(f0.from)}" aria-label="${esc(tr("시작일"))}"><span class="ngd-tilde">~</span><input type="date" data-ngd-field="to" value="${esc(f0.to)}" aria-label="${esc(tr("종료일"))}">
           <div class="ngd-seg">${presets.map(([key, label]) => `<button type="button" data-ngd-act="preset:${key}">${esc(label)}</button>`).join("")}</div>
         </div>
+        <div class="ngd-cond-row ngd-runrow">
+          <div class="ngd-seg">${[["day", tr("일별")], ["week", tr("주별")], ["month", tr("월별")]].map(([key, label]) => `<button type="button" data-ngd-gran-pend="${key}" class="${f0.gran === key ? "is-on" : ""}">${esc(label)}</button>`).join("")}</div>
+          <label class="ngd-switch ngd-local"><span>${esc(tr("오늘 가져온 데이터만 분석"))}</span><input type="checkbox" data-ngd-local><i></i></label>
+          <button type="button" class="ngd-hot-run ngd-run" data-ngd-run>${esc(tr("조회"))}</button>
+        </div>
         <div class="ngd-cond-row ngd-switches">${allBuckets.map((b) => `<label class="ngd-switch"><span>${esc(b.label)}</span><input type="checkbox" data-ngd-ch="${esc(b.id)}"${f0.off.includes(b.id) ? "" : " checked"}><i style="--c:${colorOf(b.id)}"></i></label>`).join("")}</div>
       </section>`;
       return `<div class="ngd" data-ngd>
         <div class="ngd-title"><h2>${esc(tr("통합 분석"))}</h2><p>${esc(tr("수집된 트렌드의 언급량·연관어·채널 반응을 한 화면에서 확인합니다."))}</p></div>
         ${condition}
+        <div class="ngd-hist" data-ngd-hist${root.__ngdHistHtml ? "" : " hidden"}>${root.__ngdHistHtml || ""}</div>
         <div class="ngd-body" data-ngd-body>${buildBody(f0)}</div>
       </div>`;
     })();
@@ -5240,10 +5246,82 @@
     };
     const ngdPad = (n) => String(n).padStart(2, "0");
     const ngdYmd = (d) => `${d.getFullYear()}-${ngdPad(d.getMonth() + 1)}-${ngdPad(d.getDate())}`;
+    const ngdTt = (copy) => window.NEXUS_I18N?.translate?.(copy) || copy;
+    const ngdSetHist = (html) => {
+      root.__ngdHistHtml = html;
+      const box = root.querySelector("[data-ngd-hist]");
+      if (box) { box.innerHTML = html; box.hidden = !html; window.NEXUS_I18N?.apply?.(box); }
+    };
+    const ngdMarkDirty = (on) => root.querySelectorAll("[data-ngd-run]").forEach((b) => b.classList.toggle("is-dirty", on));
+    const ngdHistMarkup = (res, asIndex) => {
+      const series = Array.isArray(res?.series) ? res.series : [];
+      const num = (n) => (n === null || n === undefined ? "\u2014" : Number(n).toLocaleString());
+      const peakTotal = Number(res?.peak?.total) || 0;
+      const avgLabel = { day: ngdTt("일평균"), week: ngdTt("주평균"), month: ngdTt("월평균") }[res?.granularity] || ngdTt("일평균");
+      const top = res?.top_source;
+      const topShare = top && res.total_observations ? Math.round((top.count / res.total_observations) * 100) : null;
+      const cards = `<div class="ngd-hist-cards">
+        <div class="ngd-hist-card"><small>${esc(ngdTt("총 수집 관측 건수"))}</small><b>${esc(num(res?.total_observations))}</b></div>
+        <div class="ngd-hist-card"><small>${esc(ngdTt("피크 구간"))}</small><b>${esc(res?.peak?.bucket || "\u2014")}</b><span>${esc(res?.peak ? num(res.peak.total) : "")}</span></div>
+        <div class="ngd-hist-card"><small>${esc(avgLabel)}</small><b>${esc(num(res?.average_per_bucket))}</b></div>
+        <div class="ngd-hist-card"><small>${esc(ngdTt("최다 출처"))}</small><b>${esc(top?.name || "\u2014")}</b><span>${top ? esc(num(top.count)) + (topShare !== null ? " \u00b7 " + topShare + "%" : "") : ""}</span></div>
+      </div>`;
+      const W = 800, H = 200, padL = 46, padB = 24, padT = 10;
+      const n = Math.max(1, series.length); const bw = (W - padL) / n; const ymax = asIndex ? 100 : Math.max(1, peakTotal);
+      const bars = series.map((pt, i) => {
+        const x = padL + i * bw + bw * 0.15; const w = Math.max(1, bw * 0.7);
+        if (pt.total === null || pt.total === undefined) return `<g><title>${esc(pt.bucket)} \u00b7 ${esc(ngdTt("알 수 없음(수집 없음)"))}</title><line class="hb-unk" x1="${x.toFixed(1)}" x2="${(x + w).toFixed(1)}" y1="${H - padB}" y2="${H - padB}"/></g>`;
+        const v = asIndex && peakTotal ? (pt.total / peakTotal) * 100 : pt.total; const h = Math.max(1, ((H - padB - padT) * v) / ymax);
+        return `<g><title>${esc(pt.bucket)} \u00b7 ${esc(num(pt.total))}${asIndex ? " (" + Math.round(v) + ")" : ""}</title><rect class="hb-bar" x="${x.toFixed(1)}" y="${(H - padB - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2"/></g>`;
+      }).join("");
+      const pick = [0, Math.floor((series.length - 1) / 2), series.length - 1].filter((v, i, a) => series.length && a.indexOf(v) === i);
+      const xl = pick.map((i) => `<text class="hb-lab" x="${(padL + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(String(series[i].bucket).slice(5))}</text>`).join("");
+      const chart = series.length ? `<svg class="ngd-hist-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ngdTt("수집 관측 건수"))}"><text class="hb-lab" x="${padL - 6}" y="${padT + 8}" text-anchor="end">${esc(asIndex ? "100" : num(ymax))}</text><text class="hb-lab" x="${padL - 6}" y="${H - padB}" text-anchor="end">0</text><line class="hb-axis" x1="${padL}" x2="${W}" y1="${H - padB}" y2="${H - padB}"/>${bars}${xl}</svg>` : "";
+      const totals = Object.entries(res?.source_totals || {}).slice(0, 6);
+      const sum = Number(res?.total_observations) || 0;
+      const srcList = totals.length ? `<ul class="ngd-hist-src">${totals.map(([name, c]) => `<li><span>${esc(name)}</span><b>${esc(num(c))}</b>${sum ? `<small>${Math.round((c / sum) * 100)}%</small>` : ""}</li>`).join("")}</ul>` : "";
+      const warn = res?.truncated ? `<p class="ngd-hist-note is-err">${esc(ngdTt("조회 건수가 많아 일부만 집계했습니다."))}</p>` : "";
+      return `<div class="ngd-hist-head"><strong>${esc(ngdTt("수집 관측 건수"))}</strong><span>${esc(res?.from || "")} ~ ${esc(res?.to || "")}</span><label class="ngd-switch"><span>${esc(ngdTt("지수로 보기(피크=100)"))}</span><input type="checkbox" data-ngd-idx${asIndex ? " checked" : ""}><i></i></label></div>${cards}${chart}${srcList}${warn}<p class="ngd-hist-note">${esc(ngdTt("언급량이 아니라 우리가 수집한 신호(행) 수입니다. 수집이 없던 구간은 0이 아니라 '알 수 없음'입니다."))}</p>`;
+    };
+    const ngdRun = async () => {
+      const f = ngdFromDom();
+      const pend = root.querySelector("[data-ngd-gran-pend].is-on"); if (pend) f.gran = pend.getAttribute("data-ngd-gran-pend");
+      const local = !!root.querySelector("[data-ngd-local]")?.checked;
+      ngdMarkDirty(false);
+      if (local) {
+        const t = ngdYmd(new Date()); f.from = t; f.to = t;
+        root.querySelectorAll('[data-ngd-field="from"], [data-ngd-field="to"]').forEach((el) => { el.value = t; });
+        ngdApply(f);
+        ngdSetHist(`<p class="ngd-hist-note">${esc(ngdTt("오늘 가져온 데이터만 분석 중입니다. 서버를 다시 부르지 않습니다."))}</p>`);
+        return;
+      }
+      ngdApply(f);
+      if (sampleData && typeof sampleData === "object") { ngdSetHist(`<p class="ngd-hist-note">${esc(ngdTt("샘플 데이터에서는 서버 조회를 하지 않습니다."))}</p>`); return; }
+      const to = f.to || ngdYmd(new Date());
+      const floor = ngdYmd(new Date(new Date(to + "T00:00:00").getTime() - 91 * 86400000));
+      const from = (!f.from || f.from < floor) ? floor : f.from;
+      const seq = (root.__ngdRunSeq = (root.__ngdRunSeq || 0) + 1);
+      ngdSetHist(`<p class="ngd-hist-note">${esc(ngdTt("서버에서 조회 중…"))}</p>`);
+      try {
+        const url = new URL(baseUrl + "/history", window.location.origin);
+        url.searchParams.set("from", from); url.searchParams.set("to", to); url.searchParams.set("granularity", f.gran || "day");
+        if (/^[A-Za-z]{2,8}$/.test(String(f.country || ""))) url.searchParams.set("region", String(f.country).toUpperCase());
+        if (f.q) url.searchParams.set("q", f.q);
+        const resp = await fetchWithDeadline(url.toString(), { credentials: "include", headers: { Accept: "application/json", Authorization: "Bearer " + accessToken } });
+        if (!resp.ok) throw new Error("history " + resp.status);
+        const res = await resp.json();
+        if (seq !== root.__ngdRunSeq) return;
+        root.__ngdHist = { res };
+        ngdSetHist(ngdHistMarkup(res, false));
+      } catch (_) {
+        if (seq === root.__ngdRunSeq) ngdSetHist(`<p class="ngd-hist-note is-err">${esc(ngdTt("조회하지 못했습니다. 잠시 뒤 다시 시도해 주세요."))}</p>`);
+      }
+    };
     root.addEventListener("input", (event) => {
       const t = event.target;
       if (!t.closest) return;
-      if (t.closest("[data-ngd-field], [data-ngd-ch]")) { ngdApply(ngdFromDom()); return; }
+      if (t.closest("[data-ngd-idx]")) { if (root.__ngdHist?.res) ngdSetHist(ngdHistMarkup(root.__ngdHist.res, !!t.checked)); return; }
+      if (t.closest("[data-ngd-field], [data-ngd-ch], [data-ngd-local]")) { ngdMarkDirty(true); return; }
       const pick = t.closest("[data-ngd-pick]");
       if (pick) {
         const set = root.__ngdSel instanceof Set ? root.__ngdSel : (root.__ngdSel = new Set());
@@ -5264,11 +5342,23 @@
       }
       if (t.closest("[data-ngd-lookup-form] [name=q]")) root.__ngdLookupQuery = String(t.value || "");
     });
+    root.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && event.target?.closest?.("[data-ngd-field]")) { event.preventDefault(); ngdRun(); }
+    });
     root.addEventListener("click", (event) => {
+      if (event.target.closest("[data-ngd-run]")) { ngdRun(); return; }
+      const granBtn = event.target.closest("[data-ngd-gran-pend]");
+      if (granBtn) {
+        granBtn.parentElement.querySelectorAll("[data-ngd-gran-pend]").forEach((b) => b.classList.toggle("is-on", b === granBtn));
+        ngdMarkDirty(true);
+        return;
+      }
       if (event.target.closest("[data-ngd-reset]")) {
         root.querySelectorAll("[data-ngd-field]").forEach((el) => { el.value = ""; });
         root.querySelectorAll("[data-ngd-ch]").forEach((el) => { el.checked = true; });
+        root.querySelectorAll("[data-ngd-local]").forEach((el) => { el.checked = false; });
         ngdApply({ ...NGD_DEFAULT, tab: ngdRead().tab });
+        ngdSetHist(""); ngdMarkDirty(false);
         return;
       }
       const act = event.target.closest("[data-ngd-act]");
@@ -5283,6 +5373,8 @@
           const from = root.querySelector('[data-ngd-field="from"]'), to = root.querySelector('[data-ngd-field="to"]');
           if (value === "all") { f.from = ""; f.to = ""; } else { const now = new Date(); f.to = ngdYmd(now); f.from = ngdYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (Number(value) - 1))); }
           if (from) from.value = f.from; if (to) to.value = f.to;
+          ngdMarkDirty(true);
+          return;
         }
         ngdApply(f);
         return;
