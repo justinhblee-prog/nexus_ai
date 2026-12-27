@@ -4362,10 +4362,12 @@ async function loadGlobalIntelligence(forceRefresh){
    pipeline:{overview:data.overview,jobs:data.jobs,trendApprovals:data.trendApprovals,renderQueue:data.renderQueue},
    forceRefresh:Boolean(forceRefresh),
    onNavigate:view=>go(view),
-   onSelect:async trend=>{
-    if(samplePreview){say('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.');return;}
+   onSelect:async (trend,options)=>{
+    const bulk=Boolean(options&&options.bulk);
+    if(samplePreview){if(bulk)return {ok:false,error:'DEMO'};say('DEMO 샘플 미리보기입니다. 실제 승인·제작 요청은 전송하지 않습니다.');return;}
     if(!['owner','admin','editor'].includes(active.member_role)){
-     say('트렌드 승인 요청 권한이 없습니다. 워크스페이스 관리자에게 요청하세요.',true);
+      if(bulk)return {ok:false,error:'권한 없음'};
+      say('트렌드 승인 요청 권한이 없습니다. 워크스페이스 관리자에게 요청하세요.',true);
      return;
     }
     try{
@@ -4380,7 +4382,8 @@ async function loadGlobalIntelligence(forceRefresh){
        source_url:trend.source_url||''
       })
      });
-     const approval=result.approval||{};
+      const approval=result.approval||{};
+      if(bulk){if(options.last){Promise.resolve().then(()=>loadApprovalGovernance(true)).then(()=>load()).catch(()=>{});}return {ok:true,status:approval.status||'pending'};}
      if(approval.status==='approved'){
       $('topic').value=trend.topic;
       $('studio-title').value=trend.topic;
@@ -4405,7 +4408,7 @@ async function loadGlobalIntelligence(forceRefresh){
       await loadApprovalGovernance(true);
       await load();
      }
-    }catch(error){say('트렌드 승인 요청 실패: '+error.message,true)}
+    }catch(error){if(bulk)return {ok:false,error:error.message};say('트렌드 승인 요청 실패: '+error.message,true)}
    }
   });
  }catch(error){say('Global Intelligence Radar 조회 실패: '+error.message,true)}
