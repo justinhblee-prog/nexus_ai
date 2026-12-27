@@ -3221,7 +3221,31 @@
     })();
     /* 화제 — the first screen: what is actually going viral right now (global or per country, Top 5/10). */
     const hotState = () => ({ n: root.dataset.ngiHotN === "5" ? 5 : 10, c: String(root.dataset.ngiHotC || ""), h: [6, 12, 24, 48].includes(Number(root.dataset.ngiHotH)) ? Number(root.dataset.ngiHotH) : 0 });
-    const hotMarkup = () => {
+    const prodBadge = (t) => {
+        const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+        const key = norm(t.topic);
+        if (!key) return "";
+        const region = String(t.country_code || "GLOBAL").toUpperCase();
+        const job = jobs.find((j) => norm(j.topic) === key || norm(j.title) === key);
+        const approval = approvals.find((a) => norm(a.topic) === key && String(a.region || "GLOBAL").toUpperCase() === region) || approvals.find((a) => norm(a.topic) === key);
+        let label = "", tone = "";
+        if (job) {
+          const stage = String(job.stage || "").toLowerCase();
+          const ap = String(job.approval_status || "").toLowerCase();
+          if (ap === "rejected" || stage === "cancelled") { label = tr("반려"); tone = "rej"; }
+          else if (stage === "published" || stage === "uploaded") { label = tr("배포됨"); tone = "done"; }
+          else if (stage === "review_pending") { label = tr("배포 승인 대기"); tone = "wait"; }
+          else if (stage === "production_approval_pending") { label = tr("제작 승인 대기"); tone = "wait"; }
+          else { label = tr("제작 중"); tone = "run"; }
+        } else if (approval) {
+          const st = String(approval.status || "").toLowerCase();
+          if (st === "rejected") { label = tr("반려"); tone = "rej"; }
+          else if (st === "approved") { label = tr("의뢰됨"); tone = "run"; }
+          else { label = tr("승인 대기"); tone = "wait"; }
+        }
+        return label ? `<span class="ngd-prod is-${tone}" role="status">${esc(label)}</span>` : "";
+      };
+      const hotMarkup = () => {
       const st = hotState();
       const cc = (trend) => String(trend?.country_code || trend?.region || "").trim().toUpperCase();
       const hoursOf = (trend) => { const d = trendAgeHours(trend); if (d !== null) return d; const ms = Date.parse(trend?.observed_at || trend?.created_at || ""); return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 3600000) : null; };
@@ -3380,7 +3404,7 @@
         const h = hoursOf(t); const ago = h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
         const out = t.outlier_eligible === true && Number.isFinite(Number(t.outlier_ratio)) ? `<em class="ngd-hero-out">×${number(Math.round(Number(t.outlier_ratio) * 10) / 10)} ${esc(tr("평소 대비"))}</em>` : "";
         const meta = `${stateBadge(m)} ${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(String(t.source_name || t.source || "—"))} · ${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""}`;
-        return `<article class="ngd-hero"><div class="ngd-hero-top"><span class="ngd-hero-rank">#${i + 1}<small> / ${top.length}</small></span><span class="ngd-hero-step"><button type="button" data-hot-step="-1" aria-label="${esc(tr("이전"))}">‹</button><button type="button" data-hot-step="1" aria-label="${esc(tr("다음"))}">›</button></span></div><h4 class="ngd-hero-title" data-ko-original="${esc(String(t.topic || ""))}">${esc(shortTopic(String(t.topic || ""), 90))}</h4><div class="ngd-hero-num"><b>${esc(big)}</b><span>${esc(bigLabel)}</span>${out}</div><p class="ngd-hero-meta">${meta}</p><ul class="ngd-hero-evid">${evidLines(m)}</ul>${linkMarkup(t)}<div class="ngd-hero-actions"><a class="ngd-hero-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(rawUrl ? tr("원문 보기") : tr("검색으로 확인"))} ↗</a><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><label class="ngd-hero-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""}><span>${esc(tr("선택"))}</span></label></div></article>`;
+        return `<article class="ngd-hero"><div class="ngd-hero-top"><span class="ngd-hero-rank">#${i + 1}<small> / ${top.length}</small></span><span class="ngd-hero-step"><button type="button" data-hot-step="-1" aria-label="${esc(tr("이전"))}">‹</button><button type="button" data-hot-step="1" aria-label="${esc(tr("다음"))}">›</button></span></div><h4 class="ngd-hero-title" data-ko-original="${esc(String(t.topic || ""))}">${esc(shortTopic(String(t.topic || ""), 90))}</h4><div class="ngd-hero-num"><b>${esc(big)}</b><span>${esc(bigLabel)}</span>${out}</div><p class="ngd-hero-meta">${meta}</p><ul class="ngd-hero-evid">${evidLines(m)}</ul>${linkMarkup(t)}<div class="ngd-hero-actions"><a class="ngd-hero-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(rawUrl ? tr("원문 보기") : tr("검색으로 확인"))} ↗</a>${prodBadge(t) || `<button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button>`}<label class="ngd-hero-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""}><span>${esc(tr("선택"))}</span></label></div></article>`;
       });
       root.__ngiHotHeroes = heroes;
       root.__ngiHotAutoN = top.length;
@@ -3391,7 +3415,7 @@
         const val = m.kind === "views" ? `${tr("조회수")} ${compactNum(m.raw)}` : (m.kind === "score" ? `${esc(t.source_score_label || tr("출처 점수"))} ${number(m.raw)}` : tr("집계 없음"));
         const h = hoursOf(t); const ago = h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
         const e = evid(m);
-        return `<li class="ngd-post"><label class="ngd-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"></label><span class="ngd-ch-rank">${i + 1}</span>${stateBadge(m)}<div class="ngd-post-main"><strong data-ko-original="${esc(String(t.topic || ""))}">${esc(shortTopic(String(t.topic || ""), 40))}</strong><small>${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""} · ${val}</small></div><button type="button" class="ngd-evid is-${e}" data-ngd-evid aria-expanded="false" title="${esc(tr("근거 자세히"))}">${esc(tr("근거"))} ${e}/4 ▾</button><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><a class="ngd-tm-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("원문 보기"))}">${esc(tr("원문 보기"))} ↗</a><div class="ngd-evid-detail" hidden><p><b>${esc(tr("출처"))}</b> ${esc(String(t.source_name || t.source || "—"))} · ${val}${ago ? ` · ${esc(ago)}` : ""}</p><ul>${evidLines(m)}</ul></div></li>`;
+        return `<li class="ngd-post"><label class="ngd-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"></label><span class="ngd-ch-rank">${i + 1}</span>${stateBadge(m)}<div class="ngd-post-main"><strong data-ko-original="${esc(String(t.topic || ""))}">${esc(shortTopic(String(t.topic || ""), 40))}</strong><small>${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""} · ${val}</small></div><button type="button" class="ngd-evid is-${e}" data-ngd-evid aria-expanded="false" title="${esc(tr("근거 자세히"))}">${esc(tr("근거"))} ${e}/4 ▾</button>${prodBadge(t) || `<button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button>`}<a class="ngd-tm-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("원문 보기"))}">${esc(tr("원문 보기"))} ↗</a><div class="ngd-evid-detail" hidden><p><b>${esc(tr("출처"))}</b> ${esc(String(t.source_name || t.source || "—"))} · ${val}${ago ? ` · ${esc(ago)}` : ""}</p><ul>${evidLines(m)}</ul></div></li>`;
       };
       const rows = top.map(rowOf).join("");
       const countryGroups = st.c ? [] : (() => {
