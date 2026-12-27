@@ -1272,6 +1272,13 @@
   dictionaries.en["기준 기록 이후 "] = "Since baseline: "; dictionaries.ja["기준 기록 이후 "] = "基準記録から";
   dictionaries.en["분"] = "min"; dictionaries.ja["분"] = "分";
   dictionaries.en["시간"] = "h"; dictionaries.ja["시간"] = "時間";
+  dictionaries.en["개국 관측"] = "countries seen"; dictionaries.ja["개국 관측"] = "か国で観測";
+  dictionaries.en["최대 조회수"] = "Max views"; dictionaries.ja["최대 조회수"] = "最大再生数";
+  dictionaries.en["제작 판단"] = "Production check"; dictionaries.ja["제작 판단"] = "制作判断";
+  dictionaries.en["곳"] = " sources"; dictionaries.ja["곳"] = "件";
+  dictionaries.en["연결 정보"] = "Connections"; dictionaries.ja["연결 정보"] = "つながり情報";
+  dictionaries.en["지도에서 보기"] = "View on map"; dictionaries.ja["지도에서 보기"] = "地図で見る";
+  dictionaries.en["수집 대시보드에서 보기"] = "View in collection dashboard"; dictionaries.ja["수집 대시보드에서 보기"] = "収集ダッシュボードで見る";
   dictionaries.en["조회"] = "Search"; dictionaries.ja["조회"] = "照会";
   dictionaries.en["급상승"] = "Surging"; dictionaries.ja["급상승"] = "急上昇";
   dictionaries.en["다국가 확산"] = "Spreading across countries"; dictionaries.ja["다국가 확산"] = "複数国で拡大中";
