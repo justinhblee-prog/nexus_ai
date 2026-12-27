@@ -3830,3 +3830,10 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root .ngi-hot-bar .ngi-hot-time{margin:0}
 #global-intelligence-root .ngi-hot-time .ngd-note{margin:0 8px 0 4px}
 #global-intelligence-root .ngd-hot-run{margin-left:auto;border:0;cursor:pointer;border-radius:999px;padding:9px 26px;font:inherit;font-weight:800;background:var(--accent,#6c4cf1);color:#fff}
+#global-intelligence-root .ngd-cty{margin:8px 0;border:1px solid var(--line,#e6e4f2);border-radius:12px;background:var(--surface,#fff)}
+#global-intelligence-root .ngd-cty>summary{cursor:pointer;padding:10px 14px;font-weight:800;list-style:none;display:flex;align-items:center;gap:8px}
+#global-intelligence-root .ngd-cty>summary::-webkit-details-marker{display:none}
+#global-intelligence-root .ngd-cty>summary::after{content:"\25BE";margin-left:auto;color:#8a89a6}
+#global-intelligence-root .ngd-cty[open]>summary::after{content:"\25B4"}
+#global-intelligence-root .ngd-cty>summary small{color:#8a89a6;font-weight:700}
+#global-intelligence-root .ngd-cty .ngd-posts{margin:0;padding:0 8px 8px}
