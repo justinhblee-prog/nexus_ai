@@ -3689,3 +3689,18 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 .ngd-condition .ngd-chip-input input{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;width:120px;min-width:0;border-radius:0}
 .ngd-condition .ngd-chip-input.is-primary input{width:150px}
 .ngd-kpi-sub{color:var(--muted,#6b6d85)!important}
+
+/* 2026-12-27 - map chrome follows the map theme tokens (tooltip, control panel, replay controls).
+   Fallbacks keep the original dark navy look wherever a theme does not define --ngi-map-*. */
+#global-intelligence-root .ngi-arc-tip{background:var(--ngi-map-panel-bg,rgba(8,20,44,.96));border-color:var(--ngi-map-panel-line,#63d9ff);color:var(--ngi-map-ink,#e2e8f0)}
+#global-intelligence-root .ngi-arc-tip strong{color:var(--ngi-map-ink,#fff)}
+#global-intelligence-root .ngi-arc-tip span{color:var(--ngi-map-label-ink,#7dd3fc)}
+#global-intelligence-root .ngi-arc-tip small{color:var(--ngi-map-tip-warn,#fde68a)}
+#global-intelligence-root .ngi-map-controls{background:var(--ngi-map-panel-bg,linear-gradient(120deg,#0a1626,#070f1b));border-color:var(--ngi-map-panel-line,#1d3149)}
+#global-intelligence-root .ngi-replay-head strong{color:var(--ngi-map-ink,#cfe4f7)}
+#global-intelligence-root .ngi-replay-head small,#global-intelligence-root .ngi-control-span{color:var(--ngi-map-ink-soft,#728aa4)}
+#global-intelligence-root .ngi-replay-toggle{background:var(--ngi-map-control-bg,linear-gradient(140deg,#16354f,#0c1e30));border-color:var(--ngi-map-control-line,#2a5480);color:var(--ngi-map-control-ink,#bfe9ff)}
+#global-intelligence-root .ngi-replay-toggle:hover{background:color-mix(in srgb,var(--ngi-map-control-bg,#1b4566) 80%,var(--ngi-map-control-ink,#fff))}
+#global-intelligence-root .ngi-control-range{background:var(--ngi-map-control-bg,#0a1a2b);border-color:var(--ngi-map-control-line,#22405f);color:var(--ngi-map-ink,#cfe6f8)}
+#global-intelligence-root .ngi-control-range .ngi-control-calendar{color:var(--ngi-map-ink-soft,#5f8fb6)}
+:root[data-layout][data-nexus-theme="clean-light"] #global-intelligence-root .ngi-arc-tip{--ngi-map-tip-warn:#b45309;box-shadow:0 10px 26px -12px rgba(80,70,160,.35)}
