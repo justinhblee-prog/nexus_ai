@@ -3474,7 +3474,7 @@ body.ngi-map-expanded{overflow:hidden}
 #global-intelligence-root .ngi-collected-check{flex:0 0 auto;margin-right:2px}
 #global-intelligence-root .ngi-collected-batch-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;position:sticky;top:0;z-index:2;padding:6px 8px;border-radius:10px;background:var(--panel)}
 #global-intelligence-root .ngi-collected-batch-hint{font-size:11px;color:var(--muted)}
-:root[data-layout] #global-intelligence-root .ngi-collected-row{grid-template-columns:22px 26px minmax(0,1fr) auto auto!important}
+:root[data-layout] #global-intelligence-root .ngi-collected-row{grid-template-columns:22px 26px minmax(0,1fr) auto auto auto!important}
 :root[data-layout] #global-intelligence-root .ngi-collected-row > .ngi-collected-main{text-align:left;justify-self:stretch}
 :root[data-layout] #global-intelligence-root .ngi-collected-row .ngi-collected-title,:root[data-layout] #global-intelligence-root .ngi-collected-row .ngi-collected-meta{justify-content:flex-start}
 :root[data-layout] #global-intelligence-root .ngi-collected-row .ngi-collected-studio{width:auto!important;justify-self:end}
@@ -3731,3 +3731,26 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root .ngd-bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 #global-intelligence-root .ngd-evid{display:block;margin-top:2px;color:var(--muted);font-size:11px}
 #global-intelligence-root .ngd-posts .ngd-pick{margin-right:2px}
+
+/* 화제 first screen: size = viral weight, visible selection, evidence detail */
+#global-intelligence-root .ngd-cloud{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;padding:14px 12px;margin:8px 0 2px;border:1px solid #e6e3f7;border-radius:14px;background:#faf9ff;line-height:1.15}
+#global-intelligence-root .ngd-cloud-word{position:relative;display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:2px 8px;border-radius:10px;border:2px solid transparent;color:var(--c,#6c4cf1);cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+#global-intelligence-root .ngd-cloud-word b{font-weight:800;letter-spacing:-.02em}
+#global-intelligence-root .ngd-cloud-word small{font-size:11px;font-weight:700;color:#6b6a85}
+#global-intelligence-root .ngd-cloud-word input{position:absolute;opacity:0;pointer-events:none}
+#global-intelligence-root .ngd-cloud-word:hover{background:#efecff}
+#global-intelligence-root .ngd-cloud-word:has(input:checked),#global-intelligence-root .ngd-cloud-word.is-picked{border-color:#6c4cf1;background:#e9e4ff;box-shadow:0 0 0 3px rgba(108,76,241,.25)}
+#global-intelligence-root .ngd-cloud-word:has(input:checked)::after{content:"✓";position:absolute;top:-8px;right:-6px;width:18px;height:18px;border-radius:50%;background:#6c4cf1;color:#fff;font-size:12px;line-height:18px;text-align:center}
+#global-intelligence-root .ngd-cloud-note{margin:2px 2px 8px;font-size:11.5px;color:#6b6a85}
+#global-intelligence-root .ngd-post{flex-wrap:wrap}
+#global-intelligence-root .ngd-post:has(input[data-ngd-pick]:checked){background:#efeaff;box-shadow:inset 4px 0 0 #6c4cf1;border-radius:10px}
+#global-intelligence-root .ngd-pick input:checked{accent-color:#6c4cf1;transform:scale(1.25)}
+#global-intelligence-root .ngd-chip.is-on{background:#6c4cf1;color:#fff;border-color:#6c4cf1;font-weight:800;box-shadow:0 0 0 3px rgba(108,76,241,.22)}
+#global-intelligence-root .ngd-chip.is-on::before{content:"✓ ";font-weight:800}
+#global-intelligence-root button.ngd-evid{cursor:pointer;border:1px solid currentColor;background:transparent;font:inherit;font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px}
+#global-intelligence-root .ngd-evid-detail{flex:1 1 100%;grid-column:1/-1;width:100%;box-sizing:border-box;margin:4px 0 2px 30px;padding:8px 12px;border-radius:10px;background:#f4f2ff;font-size:12px;color:#3d3b57}
+#global-intelligence-root .ngd-evid-detail[hidden]{display:none}
+#global-intelligence-root .ngd-evid-detail p{margin:0 0 4px}
+#global-intelligence-root .ngd-evid-detail ul{margin:0;padding:0;list-style:none;display:grid;gap:2px}
+#global-intelligence-root .ngd-evid-detail li.is-ok{color:#0f7a5b}
+#global-intelligence-root .ngd-evid-detail li.is-no{color:#9a8f9f}
