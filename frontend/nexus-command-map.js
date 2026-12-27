@@ -1845,7 +1845,7 @@
       if (selected || (live && p.z > 0.35)) {
         ctx.font = `${selected ? 700 : 600} ${selected ? 12 : 10}px Inter, system-ui, sans-serif`;
         ctx.textAlign = "left"; ctx.textBaseline = "middle";
-        const label = selected ? nameOf(code) : code;
+        const label = nameOf(code);
         ctx.lineWidth = 3;
         ctx.strokeStyle = hexToRgba(palette.ocean3, 0.85);
         ctx.strokeText(label, p.x + 7, p.y - 7);

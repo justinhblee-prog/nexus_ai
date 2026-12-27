@@ -2952,8 +2952,55 @@
     root.__nexusKpiClose = closeKpiDetailView;
     root.__nexusKpiReopen = () => { const kind = root.dataset.kpiDetail; if (kind && kpiDetails[kind]) applyKpiDetailView(kind); };
 
-    const ngiTabKeys = ["map", "feed", "trending", "ops"];
+    const ngiTabKeys = ["map", "dash", "feed", "trending", "ops"];
     const activeNgTab = ngiTabKeys.includes(String(root.dataset.ngiTab || "")) ? String(root.dataset.ngiTab) : "map";
+    const dashboardMarkup = (() => {
+      const total = trends.length;
+      const days = timeline.map((point) => ({ date: point.date, value: Number(point.observation_count) }));
+      const dayTotal = days.reduce((sum, d) => sum + d.value, 0);
+      const peak = days.reduce((best, d) => (!best || d.value > best.value ? d : best), null);
+      const avg = days.length ? dayTotal / days.length : null;
+      const channelMap = new Map();
+      trends.forEach((trend) => {
+        const name = String(trend?.source_name || trend?.source || "").trim() || tr("기타");
+        channelMap.set(name, (channelMap.get(name) || 0) + 1);
+      });
+      const channels = [...channelMap.entries()].sort((a, b) => b[1] - a[1]);
+      const topChannel = channels[0];
+      const keywordCount = (typeof tokenizeTrendTopic === "function")
+        ? new Set(trends.flatMap((trend) => tokenizeTrendTopic(trend?.topic))).size : null;
+      const kpi = (label, value, sub) => `<div class="ngd-kpi"><span class="ngd-kpi-label">${esc(label)}</span><strong class="ngd-kpi-value">${value}</strong>${sub ? `<span class="ngd-kpi-sub">${esc(sub)}</span>` : ""}</div>`;
+      const maxCh = Math.max(1, ...channels.map((c) => c[1]));
+      const chRows = channels.slice(0, 8).map(([name, count], i) => `<li class="ngd-ch"><span class="ngd-ch-rank">${i + 1}</span><span class="ngd-ch-name">${esc(name)}</span><span class="ngd-ch-bar"><i style="width:${(count / maxCh * 100).toFixed(1)}%"></i></span><b>${number(count)}</b></li>`).join("");
+      const chart = days.length ? (() => {
+        const w = 720, top = 16, bottom = 150, h = bottom - top;
+        const maxV = Math.max(1, ...days.map((d) => d.value));
+        const x = (i) => days.length === 1 ? w / 2 : i * w / (days.length - 1);
+        const y = (d) => bottom - d.value / maxV * h;
+        const pts = days.map((d, i) => `${x(i).toFixed(1)},${y(d).toFixed(1)}`);
+        const labels = [0, Math.floor((days.length - 1) / 2), days.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+        return `<svg class="ngd-chart" viewBox="0 0 ${w} 190" role="img" aria-label="${esc(tr("날짜별 언급량 추이"))}">
+          ${[16, 83, 150].map((gy) => `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" class="ngd-grid"/>`).join("")}
+          <polygon points="${pts.join(" ")} ${w},${bottom} 0,${bottom}" class="ngd-area"/>
+          <polyline points="${pts.join(" ")}" class="ngd-line"/>
+          ${days.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(d).toFixed(1)}" r="3.5" class="ngd-dot"><title>${esc(d.date)} · ${number(d.value)}</title></circle>`).join("")}
+          ${labels.map((i) => `<text x="${x(i).toFixed(1)}" y="176" text-anchor="${i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"}" class="ngd-axis">${esc(days[i].date.slice(5))}</text>`).join("")}
+        </svg>`;
+      })() : `<p class="ngd-empty">${esc(tr("이력 대기 중"))}</p>`;
+      return `<div class="ngd">
+        <div class="ngd-kpis">
+          ${kpi(tr("총 수집량"), number(total))}
+          ${kpi(tr("피크일"), peak ? esc(peak.date.slice(5)) : "—", peak ? number(peak.value) : "")}
+          ${kpi(tr("일평균"), avg === null ? "—" : number(Math.round(avg)))}
+          ${kpi(tr("최다 채널"), topChannel ? esc(topChannel[0]) : "—", topChannel ? number(topChannel[1]) : "")}
+          ${kpi(tr("키워드 볼륨"), keywordCount === null ? "—" : number(keywordCount))}
+        </div>
+        <div class="ngd-grid-2">
+          <section class="ngd-card"><h3>${esc(tr("채널별 수집량"))}</h3><ol class="ngd-chlist">${chRows || `<li class="ngd-empty">${esc(tr("수집된 채널이 없습니다."))}</li>`}</ol></section>
+          <section class="ngd-card"><h3>${esc(tr("날짜별 추이"))}</h3>${chart}</section>
+        </div>
+      </div>`;
+    })();
     const ngiPaneAttrs = (key) => `data-ngi-pane="${key}"${activeNgTab === key ? "" : " hidden"}`;
     const ngiTabAttrs = (key) => `data-ngi-tab="${key}" aria-selected="${activeNgTab === key ? "true" : "false"}" class="ngi-subtab${activeNgTab === key ? " is-active" : ""}"`;
     root.innerHTML = `
@@ -2963,6 +3010,7 @@
         <!-- Tabs sit above every pane (map included) so switching never moves them. -->
         <nav class="ngi-subtabs" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
           <button type="button" role="tab" ${ngiTabAttrs("map")}>${esc(tr("지도 보기"))}</button>
+          <button type="button" role="tab" ${ngiTabAttrs("dash")}>${esc(tr("수집 대시보드"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("feed")}>${esc(tr("전체 목록"))} <b>${number(trends.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("trending")}>${esc(tr("수익 기회"))} <b>${number(trendingRows.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("ops")}>${esc(tr("작업·활동"))}</button>
@@ -2970,6 +3018,7 @@
         <div class="ngi-command" ${ngiPaneAttrs("map")}>
           <div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>
         </div>
+        <div class="ngi-pane ngi-pane-dash" ${ngiPaneAttrs("dash")}>${dashboardMarkup}</div>
         <div class="ngi-pane ngi-pane-feed" ${ngiPaneAttrs("feed")}>${collectedFeedMarkup}</div>
         <div class="ngi-pane ngi-trend-pane" ${ngiPaneAttrs("trending")}>
           ${trendingMarkup}
