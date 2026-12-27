@@ -1536,6 +1536,16 @@
         width = 0; // force highlight list + static layer rebuild
         ensureSize();
         if (prefersReduced) paint(0);
+      },
+      /* Center the view on a country anchor (configured hub or outline anchor) so the
+         detail panel's "지도에서 국가 보기" can bring a dot-less country (e.g. RU) into focus. */
+      focus(code) {
+        const point = resolvePoint(code);
+        if (!point) return false;
+        ensureSize();
+        const k = 2.2;
+        setGoal({ k, tx: width / 2 - (point.x / VIEW_WIDTH) * width * k, ty: height / 2 - (point.y / VIEW_HEIGHT) * height * k });
+        return true;
       }
     };
     canvas.__nexusMapHandle = handle;
