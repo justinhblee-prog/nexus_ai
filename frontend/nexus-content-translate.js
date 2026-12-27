@@ -55,7 +55,9 @@
   var CARD_RULES = [
     { card: ".item.trend", title: ".item-main > b", actions: ".toolbar" },
     { card: ".ngi-collected-row", title: ".ngi-collected-title strong", actions: null },
-    { card: ".ngi-trending-item", title: "strong", actions: null }
+    { card: ".ngi-trending-item", title: "strong", actions: null },
+    { card: ".ngd-post", title: ".ngd-post-main > strong", actions: ".ngd-post-main", append: true },
+    { card: ".ngd-hero", title: ".ngd-hero-title", actions: ".ngd-hero-actions", append: true }
   ];
   function titleText(el) {
     if (!el) return "";
@@ -89,7 +91,8 @@
     btn.setAttribute("data-no-translate", "");
     var host = c.rule.actions ? c.card.querySelector(c.rule.actions) : null;
     var studio = host ? null : c.card.querySelector("[data-studio-draft], .ngi-collected-studio, .ngi-trending-actions button, .ngi-trend-actions button");
-    if (host) host.insertBefore(btn, host.firstChild);
+    if (host && c.rule.append) host.appendChild(btn);
+    else if (host) host.insertBefore(btn, host.firstChild);
     else if (studio && studio.parentElement) studio.parentElement.insertBefore(btn, studio);
     else c.card.appendChild(btn);
     return btn;
