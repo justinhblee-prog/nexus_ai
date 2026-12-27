@@ -3573,3 +3573,16 @@ body.ngi-map-expanded{overflow:hidden}
 #global-intelligence-root .ngd-axis{fill:var(--muted);font-size:11px}
 #global-intelligence-root .ngd-empty{color:var(--muted);font-size:13px}
 @media(max-width:900px){#global-intelligence-root .ngd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#global-intelligence-root .ngd-grid-2{grid-template-columns:1fr}}
+
+/* 2026-12-27 list consistency: source links + working filter chips */
+.ngi-src-link{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--accent,#6c4cf1);text-decoration:none;padding:4px 10px;border-radius:999px;background:rgba(108,76,241,.08);white-space:nowrap}
+.ngi-src-link:hover{background:rgba(108,76,241,.16)}
+.ngi-src-link.is-search{color:var(--muted,#6b6d85);background:rgba(107,109,133,.1)}
+.ngi-activity-row small .ngi-src-link{padding:0;background:none}
+button.ngi-source-chip,button.ngi-shorts-cat-chip{font:inherit;cursor:pointer}
+button.ngi-source-chip:disabled,button.ngi-shorts-cat-chip:disabled{cursor:default;opacity:.55}
+button.ngi-source-chip.is-active,button.ngi-shorts-cat-chip.is-active{background:var(--accent,#6c4cf1);color:#fff;border-color:var(--accent,#6c4cf1)}
+button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:#fff}
+.ngi-collected-filterbar{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px}
+.ngi-collected-filterbar[hidden]{display:none}
+.ngi-collected-row[hidden]{display:none}
