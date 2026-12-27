@@ -1272,6 +1272,16 @@
   dictionaries.en["기준 기록 이후 "] = "Since baseline: "; dictionaries.ja["기준 기록 이후 "] = "基準記録から";
   dictionaries.en["분"] = "min"; dictionaries.ja["분"] = "分";
   dictionaries.en["시간"] = "h"; dictionaries.ja["시간"] = "時間";
+  dictionaries.en["조회"] = "Search"; dictionaries.ja["조회"] = "照会";
+  dictionaries.en["급상승"] = "Surging"; dictionaries.ja["급상승"] = "急上昇";
+  dictionaries.en["다국가 확산"] = "Spreading across countries"; dictionaries.ja["다국가 확산"] = "複数国で拡大中";
+  dictionaries.en["측정 중"] = "Measuring"; dictionaries.ja["측정 중"] = "計測中";
+  dictionaries.en["관측"] = "Observed"; dictionaries.ja["관측"] = "観測";
+  dictionaries.en["시간 범위"] = "Time range"; dictionaries.ja["시간 범위"] = "時間範囲";
+  dictionaries.en["나라별 화제 확산 지도"] = "Trend spread map by country"; dictionaries.ja["나라별 화제 확산 지도"] = "国別の話題拡散マップ";
+  dictionaries.en["지도에 올릴 국가별 신호가 아직 없습니다."] = "No per-country signals to map yet."; dictionaries.ja["지도에 올릴 국가별 신호가 아직 없습니다."] = "地図に載せる国別シグナルはまだありません。";
+  dictionaries.en["개 이동 경로"] = " spread paths"; dictionaries.ja["개 이동 경로"] = "本の拡散経路";
+  dictionaries.en["원 크기 = 관측된 화제의 상대 세기, 붉은 원 = 급상승 신호, 선 = 같은 주제가 여러 나라에서 관측된 순서(먼저 → 나중). 수집이 하루 몇 차례라 시간 차이는 대략적입니다."] = "Circle size = relative strength of what was observed, red = surge signal, line = order in which the same topic was observed across countries (earlier → later). Collection runs a few times a day, so timing differences are approximate."; dictionaries.ja["원 크기 = 관측된 화제의 상대 세기, 붉은 원 = 급상승 신호, 선 = 같은 주제가 여러 나라에서 관측된 순서(먼저 → 나중). 수집이 하루 몇 차례라 시간 차이는 대략적입니다."] = "円の大きさ = 観測された話題の相対的な強さ、赤 = 急上昇シグナル、線 = 同じ話題が各国で観測された順序(先 → 後)。収集は1日数回のため、時間差はおおよそです。";
   dictionaries.en["시장 간 매칭 기준"] = "Cross-market matching method"; dictionaries.ja["시장 간 매칭 기준"] = "市場間の照合基準";
   dictionaries.en["의미 기반 주제 군집이나 전파 인과관계가 아닙니다."] = "This is not a semantic topic cluster or evidence of propagation causality."; dictionaries.ja["의미 기반 주제 군집이나 전파 인과관계가 아닙니다."] = "これは意味に基づくトピック群や伝播の因果関係を示すものではありません。";
   dictionaries.en["출처 연결"] = "Source link"; dictionaries.ja["출처 연결"] = "情報源リンク";
