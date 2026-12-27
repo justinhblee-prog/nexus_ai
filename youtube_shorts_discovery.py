@@ -335,6 +335,79 @@ def _channel_fields(snippet: Any) -> dict[str, Any]:
     }
 
 
+# --- API quota meter (free tier alert) -------------------------------------
+# YouTube Data API v3 has no usage endpoint, so the collector counts its own
+# calls: search.list = 100 units, videos.list / channels.list = 1 unit.  One
+# collector run is projected to a day (NEXUS_TREND_RUNS_PER_DAY, default 4 =
+# every 6 hours) and compared with NEXUS_YOUTUBE_DAILY_QUOTA_UNITS (default
+# 10,000, the free daily quota).  The report is informational: it never fails a
+# run and never changes what is collected.
+QUOTA_DEFAULT_DAILY_LIMIT = 10000
+QUOTA_DEFAULT_RUNS_PER_DAY = 4
+QUOTA_WARN_PCT = 80.0
+_QUOTA: dict[str, int] = {"units": 0, "calls": 0}
+
+
+def _quota_add(units: int) -> None:
+    _QUOTA["units"] += int(units)
+    _QUOTA["calls"] += 1
+
+
+def quota_reset() -> None:
+    _QUOTA["units"] = 0
+    _QUOTA["calls"] = 0
+
+
+def _positive_int_env(env: Any, name: str, default: int) -> int:
+    try:
+        value = int(str(env.get(name) or "").strip() or default)
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def quota_report(env: Any = None) -> dict[str, Any]:
+    env = os.environ if env is None else env
+    limit = _positive_int_env(env, "NEXUS_YOUTUBE_DAILY_QUOTA_UNITS", QUOTA_DEFAULT_DAILY_LIMIT)
+    runs = _positive_int_env(env, "NEXUS_TREND_RUNS_PER_DAY", QUOTA_DEFAULT_RUNS_PER_DAY)
+    units, calls = _QUOTA["units"], _QUOTA["calls"]
+    projected = units * runs
+    pct = round(projected * 100.0 / limit, 1)
+    level = "over" if pct >= 100.0 else ("warn" if pct >= QUOTA_WARN_PCT else "ok")
+    return {
+        "units_this_run": units, "calls_this_run": calls, "runs_per_day": runs,
+        "projected_daily_units": projected, "daily_limit_units": limit,
+        "projected_daily_pct": pct, "level": level,
+    }
+
+
+def emit_quota_report(env: Any = None, out: Any = None) -> dict[str, Any] | None:
+    """Print the meter (and a GitHub Actions annotation at >=80% / >=100%)."""
+    report = quota_report(env)
+    if report["calls_this_run"] == 0:
+        return None
+    emit = out or print
+    line = (
+        f"YouTube quota meter: {report['units_this_run']} units / {report['calls_this_run']} calls this run; "
+        f"projected {report['projected_daily_units']} of {report['daily_limit_units']} units per day "
+        f"({report['projected_daily_pct']}%)"
+    )
+    emit(line)
+    if report["level"] == "over":
+        emit(f"::error title=YouTube free quota exceeded::{line}. Reduce markets per scan or enable a paid quota (needs explicit budget approval).")
+    elif report["level"] == "warn":
+        emit(f"::warning title=YouTube free quota above 80%::{line}")
+    summary_path = (os.environ if env is None else env).get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        try:
+            with open(summary_path, "a", encoding="utf-8") as handle:
+                handle.write(f"### YouTube quota meter\n\n{line}\n")
+        except OSError:
+            pass
+    return report
+
+
+
 def fetch_channel_subscriber_counts(
     channel_ids: Any, *, api_key: str | None = None,
 ) -> dict[str, int | None]:
@@ -359,6 +432,7 @@ def fetch_channel_subscriber_counts(
     for start in range(0, len(ordered), CHANNEL_LOOKUP_BATCH):
         batch = ordered[start:start + CHANNEL_LOOKUP_BATCH]
         try:
+            _quota_add(1)
             response = requests.get(
                 CHANNELS_URL,
                 params={
@@ -498,6 +572,7 @@ def fetch_market_viral_search(
     published_after = (instant - timedelta(days=SEARCH_PUBLISHED_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     language = VIRAL_SEARCH_LANGUAGES.get(market, "en")
     try:
+        _quota_add(100)
         response = requests.get(
             SEARCH_URL,
             params={
@@ -541,6 +616,7 @@ def fetch_market_viral_search(
     if not video_ids:
         return [], None
     try:
+        _quota_add(1)
         detail_response = requests.get(
             API_URL,
             params={
@@ -675,6 +751,7 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         return [], "api_key_missing"
 
     try:
+        _quota_add(1)
         response = requests.get(
             API_URL,
             params={

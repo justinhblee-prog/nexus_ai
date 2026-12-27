@@ -208,6 +208,22 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     return len(payload)
 
 
+def _quota_reset() -> None:
+    try:
+        import youtube_shorts_discovery
+        youtube_shorts_discovery.quota_reset()
+    except Exception:  # the meter must never affect collection
+        logger.debug("quota meter reset skipped", exc_info=True)
+
+
+def _emit_quota_report() -> None:
+    try:
+        import youtube_shorts_discovery
+        youtube_shorts_discovery.emit_quota_report()
+    except Exception:  # the meter must never affect collection
+        logger.debug("quota meter report skipped", exc_info=True)
+
+
 def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
     configured_path = db_path or os.getenv("NEXUS_TREND_RADAR_DB_PATH") or trend_radar.DB_PATH
     trend_radar.DB_PATH = configured_path
@@ -219,6 +235,7 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
         admin = SupabaseAdminRestClient()
     result = {}
     cycle_errors = []
+    _quota_reset()
     for period in ("daily", "weekly"):
         try:
             scanner(period)
@@ -233,6 +250,7 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
         except Exception as exc:
             cycle_errors.append((period, "persistence", exc))
             logger.warning("Trend persistence failed for %s (%s)", period, type(exc).__name__)
+    _emit_quota_report()
     if cycle_errors:
         failed_periods = ", ".join(f"{period} {stage}" for period, stage, _ in cycle_errors)
         raise RuntimeError(f"Trend collection cycle failed: {failed_periods}") from cycle_errors[0][2]
