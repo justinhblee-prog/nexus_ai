@@ -3879,3 +3879,6 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root .ngi-hot .ngd-cty>summary{display:flex;align-items:center;gap:8px}
 #global-intelligence-root .ngi-hot .ngd-more{margin-left:auto;font-size:12px;padding:3px 10px}
 @media (max-width:760px){#global-intelligence-root .ngi-hot .ngd-post{flex-wrap:wrap}#global-intelligence-root .ngi-hot .ngd-post>.ngd-post-main{flex:1 1 100%}}
+
+.ngd-prod{display:inline-flex;align-items:center;flex:none;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--ngi-chip,#eef1f6);color:var(--ngi-ink-2,#4a5568)}
+.ngd-prod.is-run{background:#e6f0ff;color:#1d4ed8}.ngd-prod.is-wait{background:#fff4dd;color:#9a5b00}.ngd-prod.is-done{background:#e2f6ea;color:#17803d}.ngd-prod.is-rej{background:#fde8e8;color:#b42318}

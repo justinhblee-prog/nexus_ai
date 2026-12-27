@@ -4461,7 +4461,7 @@ async function loadGlobalIntelligence(forceRefresh){
       $('studio-script').focus();
       say('1차 승인된 글로벌 트렌드를 AI Content Studio 제작 브리프에 연결했습니다. 채널과 제작 내용을 확인한 뒤 시작하세요.');
      }else{
-      say('트렌드 1차 승인 요청을 등록했습니다. Operations에서 별도 승인 후 이 항목을 다시 선택하면 Studio로 전달됩니다.');
+      {const why=result.idempotent_replay?'이미 요청된 항목이라':({rule_disabled:'자동 승인 규칙이 꺼져 있어',rank_below_top_n:'나라별 Top 10 밖이라',evidence_below_minimum:'근거가 부족해',not_in_collected_store:'수집된 순위에서 찾지 못해',daily_cap_reached:'오늘 자동 승인 한도에 도달해',banned_category:'제외 카테고리라',country_out_of_scope:'자동 승인 대상 나라가 아니라',rule_owner_inactive:'규칙 소유자 권한이 없어',auto_approval_unavailable:'자동 승인 기능을 쓸 수 없어'}[result.auto_reason]||'자동 승인 조건에 맞지 않아');say('트렌드 요청이 등록되었습니다. '+why+' 사람 승인 대기 중이며, 승인되면 같은 항목에서 바로 Studio로 이어집니다.');}
       await loadApprovalGovernance(true);
       await load();
      }
