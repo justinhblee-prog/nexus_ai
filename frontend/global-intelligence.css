@@ -3871,3 +3871,11 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root .ngd-hist-note{margin:8px 0 0;font-size:12px;opacity:.8}
 #global-intelligence-root .ngd-hist-note.is-err{color:#c0392b;opacity:1}
 @media (max-width:640px){#global-intelligence-root .ngd-hist-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#global-intelligence-root .ngi-hot .ngd-post{flex-wrap:nowrap;align-items:center}
+#global-intelligence-root .ngi-hot .ngd-post>.ngd-post-main{flex:1 1 0;min-width:0}
+#global-intelligence-root .ngi-hot .ngd-post>.ngd-post-main small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#global-intelligence-root .ngi-hot .ngd-post>.ngd-evid,#global-intelligence-root .ngi-hot .ngd-post>.ngd-make,#global-intelligence-root .ngi-hot .ngd-post>.ngd-tm-open,#global-intelligence-root .ngi-hot .ngd-post>.nx-tr-btn{flex:none;margin-left:0;white-space:nowrap}
+#global-intelligence-root .ngi-hot .ngd-post>.ngd-evid{margin-left:auto}
+#global-intelligence-root .ngi-hot .ngd-cty>summary{display:flex;align-items:center;gap:8px}
+#global-intelligence-root .ngi-hot .ngd-more{margin-left:auto;font-size:12px;padding:3px 10px}
+@media (max-width:760px){#global-intelligence-root .ngi-hot .ngd-post{flex-wrap:wrap}#global-intelligence-root .ngi-hot .ngd-post>.ngd-post-main{flex:1 1 100%}}
