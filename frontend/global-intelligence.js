@@ -3327,19 +3327,28 @@
       root.__ngiHotHeroes = heroes;
       root.__ngiHotAutoN = top.length;
       root.dataset.ngiHotSpot = "0";
-      const rows = top.map((m, i) => {
+      const rowOf = (m, i) => {
         const t = m.trend; const idx = trends.indexOf(t);
         const url = safeUrl(t.source_url) || `https://www.google.com/search?q=${encodeURIComponent(String(t.topic || ""))}`;
         const val = m.kind === "views" ? `${tr("조회수")} ${compactNum(m.raw)}` : (m.kind === "score" ? `${esc(t.source_score_label || tr("출처 점수"))} ${number(m.raw)}` : tr("집계 없음"));
         const h = hoursOf(t); const ago = h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
         const e = evid(m);
         return `<li class="ngd-post"><label class="ngd-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"></label><span class="ngd-ch-rank">${i + 1}</span>${stateBadge(m)}<div class="ngd-post-main"><strong data-ko-original="${esc(String(t.topic || ""))}">${esc(shortTopic(String(t.topic || ""), 40))}</strong><small>${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""} · ${val}</small></div><button type="button" class="ngd-evid is-${e}" data-ngd-evid aria-expanded="false" title="${esc(tr("근거 자세히"))}">${esc(tr("근거"))} ${e}/4 ▾</button><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><a class="ngd-tm-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("원문 보기"))}">${esc(tr("원문 보기"))} ↗</a><div class="ngd-evid-detail" hidden><p><b>${esc(tr("출처"))}</b> ${esc(String(t.source_name || t.source || "—"))} · ${val}${ago ? ` · ${esc(ago)}` : ""}</p><ul>${evidLines(m)}</ul></div></li>`;
-      }).join("");
+      };
+      const rows = top.map(rowOf).join("");
+      const countryGroups = st.c ? [] : (() => {
+        const g = new Map();
+        sortedAll.forEach((m) => { const c = cc(m.trend) || "?"; const a = g.get(c) || []; a.push(m); g.set(c, a); });
+        return [...g.entries()].map(([c, list]) => { const l = list.slice(0, st.n); return { c, list: l, sum: l.reduce((x, m) => x + m.w, 0) }; }).sort((a, b) => b.sum - a.sum);
+      })();
+      const groupsMarkup = countryGroups.map((g, gi) => `<details class="ngd-cty"${gi < 2 ? " open" : ""}><summary>${flagEmoji(g.c)} ${esc(marketNameOf(g.c) || g.c)} <small>${g.list.length}</small></summary><ol class="ngd-posts">${g.list.map((m, i) => rowOf(m, i)).join("")}</ol></details>`).join("");
+      if (!root.__ngiHotQueriedAt) root.__ngiHotQueriedAt = new Date();
+      const qAt = root.__ngiHotQueriedAt; const qLabel = `${String(qAt.getHours()).padStart(2, "0")}:${String(qAt.getMinutes()).padStart(2, "0")}`;
       const chip = (attr, val, label, on) => `<button type="button" class="ngd-chip${on ? " is-on" : ""}" ${attr}="${esc(val)}">${label}</button>`;
       const countryChips = chip("data-hot-c", "", esc(tr("전체")), !st.c) + countryList.map(([c]) => chip("data-hot-c", c, `${flagEmoji(c)} ${esc(marketNameOf(c) || c)}`, st.c === c)).join("");
       const timeChips = chip("data-hot-h", "0", esc(tr("자동")), !st.h) + [6, 12, 24, 48].map((h) => chip("data-hot-h", String(h), `${h}${esc(tr("시간"))}`, st.h === h)).join("");
       const scopeLabel = st.c ? (marketNameOf(st.c) || st.c) : tr("전체");
-      return `<section class="ngd-card ngd-card-wide ngi-hot"><div class="ngd-card-head"><h3>${esc(tr("지금 가장 화제"))} <small class="ngd-note">${esc(scopeLabel)} · Top ${st.n}${usedFresh ? ` · ${esc(freshHours === 24 ? tr("최근 24시간") : (freshHours === 48 ? tr("최근 48시간") : `${freshHours}${tr("시간")}`))}` : ""}</small></h3><div class="ngd-seg">${chip("data-hot-n", "5", "Top 5", st.n === 5)}${chip("data-hot-n", "10", "Top 10", st.n === 10)}</div></div><div class="ngd-seg ngi-hot-scope">${countryChips}</div><div class="ngi-hot-bar"><div class="ngd-seg ngi-hot-time"><span class="ngd-note">${esc(tr("시간 범위"))}</span>${timeChips}</div><button type="button" class="ngd-hot-run" data-hot-run>${esc(tr("조회"))}</button></div>${spreadMarkup}${cloud ? `<div class="ngd-hero-wrap" data-hot-hero>${heroes[0] || ""}</div><p class="ngd-cloud-note">${curatedSkipped ? ` ${esc(tr("측정되지 않은 큐레이션 항목은 제외했습니다"))} (${curatedSkipped})` : ""}</p>` : ""}${rows ? `<ol class="ngd-posts">${rows}</ol>` : `<p class="ngd-empty">${esc(tr("집계 없음"))}</p>`}<div class="ngd-bulk"><span data-ngd-bulk-count>${picked.size ? `${picked.size}${esc(tr("개 선택"))}` : esc(tr("제작할 항목을 골라 주세요"))}</span><button type="button" class="ngd-chip" data-ngd-bulk-all>${esc(tr("상위 10 전체 선택"))}</button><button type="button" class="ngd-chip" data-ngd-bulk-clear>${esc(tr("선택 해제"))}</button><button type="button" class="ngd-make" data-ngd-bulk-run${picked.size ? "" : " disabled"}>${esc(tr("선택 항목 제작 요청"))}</button><span data-ngd-bulk-status role="status"></span></div></section>`;
+      return `<section class="ngd-card ngd-card-wide ngi-hot"><div class="ngd-card-head"><h3>${esc(tr("지금 가장 화제"))} <small class="ngd-note">${esc(scopeLabel)} · Top ${st.n} · ${qLabel} ${esc(tr("조회"))}${usedFresh ? ` · ${esc(freshHours === 24 ? tr("최근 24시간") : (freshHours === 48 ? tr("최근 48시간") : `${freshHours}${tr("시간")}`))}` : ""}</small></h3><div class="ngd-seg">${chip("data-hot-n", "5", "Top 5", st.n === 5)}${chip("data-hot-n", "10", "Top 10", st.n === 10)}</div></div><div class="ngd-seg ngi-hot-scope">${countryChips}</div><div class="ngi-hot-bar"><div class="ngd-seg ngi-hot-time"><span class="ngd-note">${esc(tr("시간 범위"))}</span>${timeChips}</div><button type="button" class="ngd-hot-run" data-hot-run>${esc(tr("조회"))}</button></div>${spreadMarkup}${cloud ? `<div class="ngd-hero-wrap" data-hot-hero>${heroes[0] || ""}</div><p class="ngd-cloud-note">${curatedSkipped ? ` ${esc(tr("측정되지 않은 큐레이션 항목은 제외했습니다"))} (${curatedSkipped})` : ""}</p>` : ""}${st.c ? (rows ? `<ol class="ngd-posts">${rows}</ol>` : `<p class="ngd-empty">${esc(tr("집계 없음"))}</p>`) : (groupsMarkup || `<p class="ngd-empty">${esc(tr("집계 없음"))}</p>`)}<div class="ngd-bulk"><span data-ngd-bulk-count>${picked.size ? `${picked.size}${esc(tr("개 선택"))}` : esc(tr("제작할 항목을 골라 주세요"))}</span><button type="button" class="ngd-chip" data-ngd-bulk-all>${esc(tr("상위 10 전체 선택"))}</button><button type="button" class="ngd-chip" data-ngd-bulk-clear>${esc(tr("선택 해제"))}</button><button type="button" class="ngd-make" data-ngd-bulk-run${picked.size ? "" : " disabled"}>${esc(tr("선택 항목 제작 요청"))}</button><span data-ngd-bulk-status role="status"></span></div></section>`;
     };
     const ngiCloudLayout = (box) => {
       const W = Math.floor(box.clientWidth); if (W < 80) return;
@@ -3889,7 +3898,9 @@
           if ("c" in pend) root.dataset.ngiHotC = pend.c;
           if ("h" in pend) root.dataset.ngiHotH = pend.h;
           root.__ngiHotPend = null;
+          root.__ngiHotQueriedAt = new Date();
           root.__ngiHotRender?.();
+          try { root.__nexusRefreshIntelligence?.(); } catch (_) {}
           return;
         }
         const hotBtn = event.target.closest("[data-hot-n], [data-hot-c], [data-hot-h]");
