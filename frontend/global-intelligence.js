@@ -3369,7 +3369,7 @@
           vs.length ? `${tr("최대 조회수")} ${compactNum(Math.max(...vs))}` : `${tr("조회수")} ${tr("측정 중")}`,
           `${tr("출처")} ${srcs.length}${tr("곳")}`,
         ].filter(Boolean).join(" · ");
-        return `<div class="ngd-link"><strong>${esc(tr("연결 정보"))}</strong><p class="ngd-link-judge">${esc(tr("제작 판단"))}: ${esc(judge)}</p><ol class="ngd-link-path">${path}</ol><p class="ngd-link-src">${esc(tr("출처"))}: ${esc(srcs.join(", ") || "—")}</p><div class="ngd-link-go"><button type="button" class="ngd-chip" data-hot-go="map" data-cc="${esc(cc(t))}">${esc(tr("지도에서 보기"))}</button><button type="button" class="ngd-chip" data-hot-go="dash" data-q="${esc(String(t.topic || ""))}">${esc(tr("수집 대시보드에서 보기"))}</button></div></div>`;
+        return `<div class="ngd-link"><strong>${esc(tr("연결 정보"))}</strong><p class="ngd-link-judge">${esc(tr("제작 판단"))}: ${esc(judge)}</p><ol class="ngd-link-path">${path}</ol><p class="ngd-link-src">${esc(tr("출처"))}: ${esc(srcs.join(", ") || "—")}</p><div class="ngd-link-go"><button type="button" class="ngd-chip" data-hot-go="map" data-cc="${esc(cc(t))}">${esc(tr("지도에서 보기"))}</button><button type="button" class="ngd-chip" data-hot-go="dash" data-q="${esc(String(t.topic || ""))}" data-cc="${esc(cc(t))}">${esc(tr("수집 대시보드에서 보기"))}</button></div></div>`;
       };
       const heroes = top.map((m, i) => {
         const t = m.trend; const idx = trends.indexOf(t);
@@ -3983,9 +3983,16 @@
             if (c && c !== "GLOBAL" && c !== "?") setTimeout(() => root.querySelector(`[data-map-country="${c}"]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true })), 200);
           } else if (kind === "dash") {
             root.querySelector('[data-ngi-tab="dash"]')?.click();
-            const q = root.querySelector('[data-ngd-field="q"]'); const from = root.querySelector('[data-ngd-field="from"]');
-            if (from) { const d = new Date(Date.now() - 7 * 86400000); from.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
-            if (q) { q.value = goBtn.getAttribute("data-q") || ""; q.dispatchEvent(new Event("input", { bubbles: true })); }
+            /* Like a "분석하기" deep link: fill the conditions and run the query right away. */
+            const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+            const setField = (name, value) => { const el = root.querySelector(`[data-ngd-field="${name}"]`); if (el) el.value = value; };
+            setField("q", goBtn.getAttribute("data-q") || "");
+            setField("from", ymd(new Date(Date.now() - 6 * 86400000)));
+            setField("to", ymd(new Date()));
+            const cSel = root.querySelector('[data-ngd-field="country"]'); const wantC = String(goBtn.getAttribute("data-cc") || "").toUpperCase();
+            if (cSel) cSel.value = [...cSel.options].some((o) => o.value === wantC) ? wantC : "";
+            const localBox = root.querySelector("[data-ngd-local]"); if (localBox) localBox.checked = false;
+            root.querySelector("[data-ngd-run]")?.click();
           }
           return;
         }
