@@ -182,6 +182,9 @@ def main() -> None:
         # YouTube Outlier score (views / subscribers) + auto-music noise guard,
         # commissioned directly on main (Draft PR until user approval).
         "feat/youtube-outlier-score-20261227",
+        # Client-side trend freshness / min-views / views-per-hour filters and
+        # live summary stats on the discovery list, commissioned directly on main.
+        "feat/trend-freshness-velocity-stats-20261227",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}

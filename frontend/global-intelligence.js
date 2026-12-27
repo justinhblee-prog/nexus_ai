@@ -15,6 +15,87 @@
   const countLabel = (value, unitKey) => `${number(value)}${activeLocale() === "en" ? " " : ""}${tr(unitKey)}`;
   const signalCount = (value) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
   const isFreshSignal = (trend) => trend?.stale !== true && String(trend?.source_status || "").trim().toLowerCase() === "success";
+  /* Viral freshness / acceleration filters (client-side only; zero DB change).
+     - Freshness is measured against published_at; a missing/invalid timestamp is
+       excluded whenever a strict window is selected.
+     - viewsPerHour = views / max(1, hoursSincePublished) so a brand-new upload
+       never divides by zero and the score matches the collector's 1h age floor.
+     - Missing views or publish time yields null (never a fabricated 0). */
+  const TREND_FRESHNESS_WINDOWS = Object.freeze({ "24h": 24, "48h": 48, "7d": 168 });
+  const TREND_MIN_VIEW_OPTIONS = Object.freeze([5000, 50000, 100000]);
+  const trendPublishedMs = (trend) => {
+    const raw = trend?.published_at;
+    if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") return null;
+    const ms = typeof raw === "number" ? raw : Date.parse(String(raw));
+    return Number.isFinite(ms) ? ms : null;
+  };
+  const trendViewsCount = (trend) => {
+    const raw = trend?.views;
+    if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  const trendAgeHours = (trend, nowMs = Date.now()) => {
+    const published = trendPublishedMs(trend);
+    if (published === null) return null;
+    return Math.max(0, (nowMs - published) / 3600000);
+  };
+  const trendViewsPerHour = (trend, nowMs = Date.now()) => {
+    const views = trendViewsCount(trend);
+    const ageHours = trendAgeHours(trend, nowMs);
+    if (views === null || ageHours === null) return null;
+    return views / Math.max(1, ageHours);
+  };
+  const trendMatchesFreshness = (trend, windowKey, nowMs = Date.now()) => {
+    const maxHours = TREND_FRESHNESS_WINDOWS[String(windowKey || "")];
+    if (!maxHours) return true;
+    const ageHours = trendAgeHours(trend, nowMs);
+    return ageHours !== null && ageHours <= maxHours;
+  };
+  const trendMatchesMinViews = (trend, minViews) => {
+    const floor = Number(minViews);
+    if (!Number.isFinite(floor) || floor <= 0) return true;
+    const views = trendViewsCount(trend);
+    return views !== null && views >= floor;
+  };
+  const trendOutlierScore = (trend) => {
+    if (trend?.outlier_eligible !== true) return null;
+    const raw = trend?.outlier_ratio;
+    if (raw === null || raw === undefined || raw === "" || typeof raw === "boolean") return null;
+    const ratio = Number(raw);
+    return Number.isFinite(ratio) && ratio >= 0 ? ratio : null;
+  };
+  /* Summary stats for the visible (filtered) rows. Zero-match is reported honestly:
+     averageOutlier / maxVelocity are null (rendered as an em dash) when nothing
+     eligible was measured. */
+  const summarizeTrendMetrics = (items, nowMs = Date.now()) => {
+    const list = Array.isArray(items) ? items.filter((item) => item && typeof item === "object") : [];
+    let within24h = 0;
+    let outlierEligible = 0;
+    let outlierSum = 0;
+    let velocityMeasured = 0;
+    let maxVelocity = null;
+    list.forEach((item) => {
+      const ageHours = trendAgeHours(item, nowMs);
+      if (ageHours !== null && ageHours <= 24) within24h += 1;
+      const outlier = trendOutlierScore(item);
+      if (outlier !== null) { outlierEligible += 1; outlierSum += outlier; }
+      const velocity = trendViewsPerHour(item, nowMs);
+      if (velocity !== null) {
+        velocityMeasured += 1;
+        if (maxVelocity === null || velocity > maxVelocity) maxVelocity = velocity;
+      }
+    });
+    return {
+      visible: list.length,
+      total: list.length,
+      within24h,
+      outlierEligible,
+      averageOutlier: outlierEligible ? outlierSum / outlierEligible : null,
+      velocityMeasured,
+      maxVelocity: velocityMeasured ? maxVelocity : null
+    };
+  };
   const normalizeTopic = (value) => String(value ?? "").trim().replace(/\s+/g, " ").toLowerCase();
   const tokenizeTrendTopic = (value) => {
     const topic = String(value ?? "").normalize("NFKC").trim();
@@ -1491,11 +1572,13 @@
       const direction = Number.isFinite(delta) ? (delta >= 0 ? "up" : "down") : "flat";
       const opportunity = opportunityOf(trend);
       const monetizable = Boolean(opportunity.affiliate_fit || opportunity.shorts_fit);
+      const velocityPerHour = trendViewsPerHour(trend);
+      const velocityRounded = velocityPerHour === null ? null : Math.round(velocityPerHour * 100) / 100;
       return `<article class="ngi-trend${monetizable ? " is-monetizable" : ""}" data-index="${index}" data-opportunity="${monetizable ? esc(opportunity.recommended_format) : "general"}">
         <div class="ngi-trend-top"><span class="ngi-country">${esc(trend.country_code || "전 세계")}</span>${platformBadge(classifyTrendPlatform(trend))}<span class="ngi-source">${esc(trend.source || "출처 미확인")}</span></div>
         <h3>${trendTitleMarkup({ ...trend, topic: trend.topic || "제목 미확인" })}</h3>
         ${monetizable ? `<div class="ngi-opportunity" data-opportunity-card="${esc(opportunity.recommended_format)}">${opportunityBadgeMarkup(trend)} ${opportunityFormatMarkup(trend)}<p class="ngi-opportunity-reason" data-opportunity-reason>${esc(tr(opportunity.opportunity_reason))}</p></div>` : ""}
-        ${trend.outlier_eligible === true && Number.isFinite(Number(trend.outlier_ratio)) ? `<span class="ngi-fact-tag is-metric" data-outlier-badge title="${esc(tr("조회수 ÷ 채널 구독자 수"))}">Outlier ${number(Math.round(Number(trend.outlier_ratio) * 100) / 100)}x</span>` : ""}
+        ${trend.outlier_eligible === true && Number.isFinite(Number(trend.outlier_ratio)) ? `<span class="ngi-fact-tag is-metric" data-outlier-badge title="${esc(tr("조회수 ÷ 채널 구독자 수"))}">Outlier ${number(Math.round(Number(trend.outlier_ratio) * 100) / 100)}x</span>` : ""}${velocityRounded === null ? "" : `<span class="ngi-fact-tag is-velocity" data-velocity-badge data-velocity-value="${velocityRounded}" title="${esc(tr("조회수 ÷ 게시 후 경과 시간(최소 1시간)"))}">${esc(number(velocityRounded))} v/h</span>`}
         <div class="ngi-interest-meta"><span class="ngi-interest-category">${esc(shortsInterestCategoryLabel(trend.content_category || "unclassified"))}</span><span class="ngi-interest-status">${esc(shortsEvidenceStatusLabel(trend.shorts_recommendation_status || "review_required"))}</span></div>
         <p class="ngi-interest-reason">${esc(trend.shorts_recommendation_reason || tr("관심 분야와 영상 성과 근거를 확인해야 합니다."))}</p>
         <p>${esc(trend.category || "카테고리 미분류")} · ${esc(trend.source_status || "출처 상태 미확인")}${trend.stale ? " · 이전 관측" : ""}</p>
@@ -2565,7 +2648,8 @@
       : compactStateLine("카테고리별 신호 분포", "집계된 카테고리 신호가 없습니다");
     const trendListSection = `<div class="ngi-trend-panel">
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">${esc(tr("출처 기반 트렌드 탐색"))}</span><h3>${esc(tr("수집된 트렌드 신호"))}</h3></div><span>${countLabel(total, "개 신호")}</span></div>
-        <div class="ngi-toolbar"><label>${esc(tr("정렬"))} <select data-sort="outlier"><option value="">${esc(tr("기본 순서"))}</option><option value="outlier">${esc(tr("Outlier 높은 순"))}</option></select></label><label><input type="checkbox" data-filter="no-topic"> ${esc(tr("자동 음원(- Topic) 제외"))}</label><label>${esc(tr("국가"))} <select data-filter="country"><option value="">${esc(tr("전체 국가"))}</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("카테고리"))} <select data-filter="category"><option value="">${esc(tr("전체 카테고리"))}</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("관심 분야"))} <select data-filter="interest"><option value="">${esc(tr("전체 관심 분야"))}</option>${[...new Set(trends.map(t=>t.content_category || "unclassified"))].sort().map(c=>`<option value="${esc(c)}">${esc(shortsInterestCategoryLabel(c))}</option>`).join("")}</select></label><label>${esc(tr("Shorts 검증"))} <select data-filter="shorts"><option value="">${esc(tr("전체 검증 상태"))}</option>${[...new Set(trends.map(t=>t.shorts_recommendation_status || "review_required"))].sort().map(status=>`<option value="${esc(status)}">${esc(shortsEvidenceStatusLabel(status))}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>${esc(tr("필터 초기화"))}</button></div>
+        <div class="ngi-toolbar"><label>${esc(tr("정렬"))} <select data-sort="outlier"><option value="">${esc(tr("기본 순서"))}</option><option value="outlier">${esc(tr("Outlier 높은 순"))}</option><option value="velocity">${esc(tr("초반 폭발 순 (views/hr)"))}</option></select></label><label><input type="checkbox" data-filter="no-topic"> ${esc(tr("자동 음원(- Topic) 제외"))}</label><label>${esc(tr("게시 시간"))} <select data-filter="freshness"><option value="">${esc(tr("전체"))}</option><option value="24h">${esc(tr("24시간 이내"))}</option><option value="48h">${esc(tr("48시간 이내"))}</option><option value="7d">${esc(tr("7일 이내"))}</option></select></label><label>${esc(tr("최소 조회수"))} <select data-filter="min-views"><option value="">${esc(tr("전체"))}</option><option value="5000">5,000+</option><option value="50000">50,000+</option><option value="100000">100,000+</option></select></label><label>${esc(tr("국가"))} <select data-filter="country"><option value="">${esc(tr("전체 국가"))}</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("카테고리"))} <select data-filter="category"><option value="">${esc(tr("전체 카테고리"))}</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("관심 분야"))} <select data-filter="interest"><option value="">${esc(tr("전체 관심 분야"))}</option>${[...new Set(trends.map(t=>t.content_category || "unclassified"))].sort().map(c=>`<option value="${esc(c)}">${esc(shortsInterestCategoryLabel(c))}</option>`).join("")}</select></label><label>${esc(tr("Shorts 검증"))} <select data-filter="shorts"><option value="">${esc(tr("전체 검증 상태"))}</option>${[...new Set(trends.map(t=>t.shorts_recommendation_status || "review_required"))].sort().map(status=>`<option value="${esc(status)}">${esc(shortsEvidenceStatusLabel(status))}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>${esc(tr("필터 초기화"))}</button></div>
+        <div class="ngi-trend-stats" data-filter-stats aria-live="polite"></div>
         <div class="ngi-grid">${cards || compactStateLine("수집된 트렌드 신호", "표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.")}<div class="ngi-filter-empty" role="status" hidden>${esc(tr("조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요."))}</div></div>
         <footer class="ngi-foot">${esc(tr("국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다."))}</footer>
       </div>`;
@@ -3233,11 +3317,32 @@
     const filterEmpty = root.querySelector(".ngi-filter-empty");
     const outlierSort = root.querySelector('[data-sort="outlier"]');
     const noTopicFilter = root.querySelector('[data-filter="no-topic"]');
+    const freshnessFilter = root.querySelector('[data-filter="freshness"]');
+    const minViewsFilter = root.querySelector('[data-filter="min-views"]');
+    const trendStatsStrip = root.querySelector("[data-filter-stats]");
+    const rateNumber = (value) => new Intl.NumberFormat(activeLocale(), { maximumFractionDigits: 1 }).format(Number(value));
+    const paintTrendStats = (visibleItems) => {
+      if (!trendStatsStrip) return;
+      const summary = summarizeTrendMetrics(visibleItems);
+      const outlierText = summary.averageOutlier === null ? "—" : `${summary.averageOutlier.toFixed(1)}x`;
+      const velocityText = summary.maxVelocity === null ? "—" : `${rateNumber(Math.round(summary.maxVelocity))} views/hr`;
+      trendStatsStrip.dataset.visible = String(summary.visible);
+      trendStatsStrip.dataset.total = String(trends.length);
+      trendStatsStrip.innerHTML = `<span data-stat="visible" data-visible="${summary.visible}" data-total="${trends.length}">${esc(tr("표시"))} <b>${number(summary.visible)}</b> / ${esc(tr("전체"))} <b>${number(trends.length)}</b>${esc(tr("건"))}</span>`
+        + `<span data-stat="freshness" data-value="${summary.within24h}">${esc(tr("24h 이내"))} <b>${number(summary.within24h)}</b>${esc(tr("건"))}</span>`
+        + `<span data-stat="outlier" data-value="${summary.averageOutlier === null ? "" : summary.averageOutlier.toFixed(2)}">${esc(tr("평균 Outlier"))} <b>${esc(outlierText)}</b></span>`
+        + `<span data-stat="velocity" data-value="${summary.maxVelocity === null ? "" : Math.round(summary.maxVelocity * 100) / 100}">${esc(tr("최고 속도"))} <b>${esc(velocityText)}</b></span>`;
+    };
     const applySort = () => {
       // Ineligible or unmeasured signals keep their original order after scored ones.
       const score = (card) => {
         const item = trends[Number(card.dataset.index)];
-        return outlierSort.value && item.outlier_eligible === true ? Number(item.outlier_ratio) || 0 : -1;
+        if (outlierSort.value === "outlier") return item.outlier_eligible === true ? Number(item.outlier_ratio) || 0 : -1;
+        if (outlierSort.value === "velocity") {
+          const velocity = trendViewsPerHour(item);
+          return velocity === null ? -1 : velocity;
+        }
+        return -1;
       };
       [...root.querySelectorAll(".ngi-trend")]
         .sort((a, b) => score(b) - score(a) || Number(a.dataset.index) - Number(b.dataset.index))
@@ -3249,17 +3354,24 @@
       const interest = interestFilter.value;
       const shortsStatus = shortsFilter.value;
       const noTopic = noTopicFilter.checked;
+      const freshness = freshnessFilter ? freshnessFilter.value : "";
+      const minViews = minViewsFilter ? minViewsFilter.value : "";
+      const nowMs = Date.now();
       let visible = 0;
+      const visibleItems = [];
       root.querySelectorAll(".ngi-trend").forEach((card) => {
         const item = trends[Number(card.dataset.index)];
         card.hidden = Boolean((country && item.country_code !== country) || (category && item.category !== category)
           || (interest && (item.content_category || "unclassified") !== interest)
           || (shortsStatus && (item.shorts_recommendation_status || "review_required") !== shortsStatus)
-          || (noTopic && item.is_auto_music_topic === true));
-        if (!card.hidden) visible += 1;
+          || (noTopic && item.is_auto_music_topic === true)
+          || (freshness && !trendMatchesFreshness(item, freshness, nowMs))
+          || (minViews && !trendMatchesMinViews(item, minViews)));
+        if (!card.hidden) { visible += 1; visibleItems.push(item); }
       });
       filterSummary.textContent = `${countLabel(visible, "개 표시")} / ${tr("조회된")} ${number(trends.length)} ${tr("개")} · ${tr("전체 관측")} ${number(total)} ${tr("개")}`;
-      resetFilters.hidden = !country && !category && !interest && !shortsStatus && !noTopic;
+      paintTrendStats(visibleItems);
+      resetFilters.hidden = !country && !category && !interest && !shortsStatus && !noTopic && !freshness && !minViews && !outlierSort.value;
       filterEmpty.hidden = trends.length === 0 || visible > 0;
     };
     root.__nexusApplyTrendFilters = applyFilters;
@@ -3268,13 +3380,17 @@
     interestFilter.addEventListener("change", applyFilters);
     shortsFilter.addEventListener("change", applyFilters);
     noTopicFilter.addEventListener("change", applyFilters);
-    outlierSort.addEventListener("change", applySort);
+    freshnessFilter?.addEventListener("change", applyFilters);
+    minViewsFilter?.addEventListener("change", applyFilters);
+    outlierSort.addEventListener("change", () => { applySort(); applyFilters(); });
     resetFilters.addEventListener("click", () => {
       countryFilter.value = "";
       categoryFilter.value = "";
       interestFilter.value = "";
       shortsFilter.value = "";
       noTopicFilter.checked = false;
+      if (freshnessFilter) freshnessFilter.value = "";
+      if (minViewsFilter) minViewsFilter.value = "";
       outlierSort.value = "";
       applySort();
       applyFilters();
@@ -4683,5 +4799,11 @@
     if (translationContext) translationContext.accessToken = next;
   };
   window.NexusGlobalIntelligence = { mount, render, setAccessToken };
+  window.NEXUS_TREND_FILTER_METRICS = {
+    FRESHNESS_WINDOWS: TREND_FRESHNESS_WINDOWS,
+    MIN_VIEW_OPTIONS: TREND_MIN_VIEW_OPTIONS,
+    trendPublishedMs, trendViewsCount, trendAgeHours, trendViewsPerHour,
+    trendMatchesFreshness, trendMatchesMinViews, trendOutlierScore, summarizeTrendMetrics
+  };
   window.NEXUS_REVENUE_OPPORTUNITY = { classify: opportunityOf, isMonetizable: isMonetizableTrend, badgeMarkup: opportunityBadgeMarkup };
 })();
