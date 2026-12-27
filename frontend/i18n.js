@@ -2331,6 +2331,12 @@ dictionaries.en["글자 크기는 조회수·출처 점수 비중입니다"] = "
 dictionaries.ja["글자 크기는 조회수·출처 점수 비중입니다"] = "文字サイズは再生数・出典スコアの比率です";
 dictionaries.en["측정되지 않은 큐레이션 항목은 제외했습니다"] = "Unmeasured curated items are excluded";
 dictionaries.ja["측정되지 않은 큐레이션 항목은 제외했습니다"] = "計測されていないキュレーション項目は除外しました";
+dictionaries.en["평소 대비"] = "vs usual";
+dictionaries.ja["평소 대비"] = "通常比";
+dictionaries.en["검색으로 확인"] = "Check via search";
+dictionaries.ja["검색으로 확인"] = "検索で確認";
+dictionaries.en["집계 수치 없음"] = "No measured number";
+dictionaries.ja["집계 수치 없음"] = "計測値なし";
 dictionaries.en["연관어"] = "Related terms"; dictionaries.ja["연관어"] = "関連語";
   dictionaries.en["연관어 구름"] = "Related-term cloud"; dictionaries.ja["연관어 구름"] = "関連語クラウド";
   dictionaries.en["원문"] = "Source posts"; dictionaries.ja["원문"] = "原文";

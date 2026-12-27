@@ -3225,7 +3225,7 @@
       const hoursOf = (trend) => { const d = trendAgeHours(trend); if (d !== null) return d; const ms = Date.parse(trend?.observed_at || trend?.created_at || ""); return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 3600000) : null; };
       const counts = new Map();
       trends.forEach((trend) => { const c = cc(trend); if (c) counts.set(c, (counts.get(c) || 0) + 1); });
-      const countryList = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const countryList = [...counts.entries()].sort((a, b) => (b[0] === "GLOBAL") - (a[0] === "GLOBAL") || b[1] - a[1]).slice(0, 9);
       let pool = trends.filter((trend) => (!st.c || cc(trend) === st.c) && !isCuratedTrend(trend));
       const curatedSkipped = trends.filter((trend) => (!st.c || cc(trend) === st.c) && isCuratedTrend(trend)).length;
       const within = (limit) => pool.filter((trend) => { const h = hoursOf(trend); return h !== null && h <= limit; });
@@ -3261,26 +3261,57 @@
       const HOT_PAL = ["#6c4cf1", "#0f9d75", "#d9822b", "#d6458f", "#2f7fd8", "#6b7280"];
       const bucketIds = [...new Set(top.map((m) => m.bucket))];
       const topMax = Math.max(1e-6, ...top.map((m) => m.w));
-      const cloud = top.map((m) => {
+      const cloud = top.map((m, i) => {
         const t = m.trend; const idx = trends.indexOf(t); if (idx < 0) return "";
         const rel = Math.min(1, m.w / topMax);
         const fs = (14 + 34 * Math.pow(rel, 1.4)).toFixed(1);
         const num = m.kind === "views" ? `${tr("조회수")} ${compactNum(m.raw)}` : (m.kind === "score" ? `${esc(t.source_score_label || tr("출처 점수"))} ${number(m.raw)}` : "");
-        return `<label class="ngd-cloud-word${picked.has(idx) ? " is-picked" : ""}" style="font-size:${fs}px;--c:${HOT_PAL[Math.max(0, bucketIds.indexOf(m.bucket)) % HOT_PAL.length]}" title="${esc(String(t.topic || ""))}"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"><b>${esc(shortTopic(String(t.topic || ""), 24))}</b>${num ? `<small>${num}</small>` : ""}</label>`;
+        return `<button type="button" class="ngd-cloud-word${i === 0 ? " is-active" : ""}${picked.has(idx) ? " is-picked" : ""}${m.kind === "none" ? " is-none" : ""}" data-hot-spot="${i}" data-idx="${idx}" style="font-size:${fs}px;--c:${HOT_PAL[Math.max(0, bucketIds.indexOf(m.bucket)) % HOT_PAL.length]}" title="${esc(String(t.topic || ""))}"><b>${esc(shortTopic(String(t.topic || ""), 24))}</b>${num ? `<small>${num}</small>` : ""}</button>`;
       }).join("");
+      const heroes = top.map((m, i) => {
+        const t = m.trend; const idx = trends.indexOf(t);
+        const rawUrl = safeUrl(t.source_url);
+        const href = rawUrl || `https://www.google.com/search?q=${encodeURIComponent(String(t.topic || ""))}`;
+        const big = m.kind === "views" ? compactNum(m.raw) : (m.kind === "score" ? number(m.raw) : "—");
+        const bigLabel = m.kind === "views" ? tr("조회수") : (m.kind === "score" ? (t.source_score_label || tr("출처 점수")) : tr("집계 수치 없음"));
+        const h = hoursOf(t); const ago = h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
+        const out = t.outlier_eligible === true && Number.isFinite(Number(t.outlier_ratio)) ? `<em class="ngd-hero-out">×${number(Math.round(Number(t.outlier_ratio) * 10) / 10)} ${esc(tr("평소 대비"))}</em>` : "";
+        const meta = `${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(String(t.source_name || t.source || "—"))} · ${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""}`;
+        return `<article class="ngd-hero"><div class="ngd-hero-top"><span class="ngd-hero-rank">#${i + 1}<small> / ${top.length}</small></span><span class="ngd-hero-step"><button type="button" data-hot-step="-1" aria-label="${esc(tr("이전"))}">‹</button><button type="button" data-hot-step="1" aria-label="${esc(tr("다음"))}">›</button></span></div><h4 class="ngd-hero-title">${esc(shortTopic(String(t.topic || ""), 90))}</h4><div class="ngd-hero-num"><b>${esc(big)}</b><span>${esc(bigLabel)}</span>${out}</div><p class="ngd-hero-meta">${meta}</p><ul class="ngd-hero-evid">${evidLines(m)}</ul><div class="ngd-hero-actions"><a class="ngd-hero-open" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(rawUrl ? tr("원문 보기") : tr("검색으로 확인"))} ↗</a><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><label class="ngd-hero-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""}><span>${esc(tr("선택"))}</span></label></div></article>`;
+      });
+      root.__ngiHotHeroes = heroes;
+      root.dataset.ngiHotSpot = "0";
       const rows = top.map((m, i) => {
         const t = m.trend; const idx = trends.indexOf(t);
         const url = safeUrl(t.source_url) || `https://www.google.com/search?q=${encodeURIComponent(String(t.topic || ""))}`;
         const val = m.kind === "views" ? `${tr("조회수")} ${compactNum(m.raw)}` : (m.kind === "score" ? `${esc(t.source_score_label || tr("출처 점수"))} ${number(m.raw)}` : tr("집계 없음"));
         const h = hoursOf(t); const ago = h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
         const e = evid(m);
-        return `<li class="ngd-post"><label class="ngd-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"></label><span class="ngd-ch-rank">${i + 1}</span><div class="ngd-post-main"><strong>${esc(shortTopic(String(t.topic || ""), 40))}</strong><small>${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""} · ${val}</small></div><button type="button" class="ngd-evid is-${e}" data-ngd-evid aria-expanded="false" title="${esc(tr("근거 자세히"))}">${esc(tr("근거"))} ${e}/4 ▾</button><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><a class="ngd-tm-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("원문 보기"))}">↗</a><div class="ngd-evid-detail" hidden><p><b>${esc(tr("출처"))}</b> ${esc(String(t.source_name || t.source || "—"))} · ${val}${ago ? ` · ${esc(ago)}` : ""}</p><ul>${evidLines(m)}</ul></div></li>`;
+        return `<li class="ngd-post"><label class="ngd-pick"><input type="checkbox" data-ngd-pick="${idx}"${picked.has(idx) ? " checked" : ""} aria-label="${esc(tr("선택"))}"></label><span class="ngd-ch-rank">${i + 1}</span><div class="ngd-post-main"><strong>${esc(shortTopic(String(t.topic || ""), 40))}</strong><small>${cc(t) ? `${flagEmoji(cc(t))} ${esc(marketNameOf(cc(t)) || cc(t))} · ` : ""}${esc(sourceBucketDef(t).label || "")}${ago ? ` · ${esc(ago)}` : ""} · ${val}</small></div><button type="button" class="ngd-evid is-${e}" data-ngd-evid aria-expanded="false" title="${esc(tr("근거 자세히"))}">${esc(tr("근거"))} ${e}/4 ▾</button><button type="button" class="ngd-make" data-ngd-make="${idx}">${esc(tr("제작 요청"))}</button><a class="ngd-tm-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(tr("원문 보기"))}">${esc(tr("원문 보기"))} ↗</a><div class="ngd-evid-detail" hidden><p><b>${esc(tr("출처"))}</b> ${esc(String(t.source_name || t.source || "—"))} · ${val}${ago ? ` · ${esc(ago)}` : ""}</p><ul>${evidLines(m)}</ul></div></li>`;
       }).join("");
       const chip = (attr, val, label, on) => `<button type="button" class="ngd-chip${on ? " is-on" : ""}" ${attr}="${esc(val)}">${label}</button>`;
       const countryChips = chip("data-hot-c", "", esc(tr("전체")), !st.c) + countryList.map(([c]) => chip("data-hot-c", c, `${flagEmoji(c)} ${esc(marketNameOf(c) || c)}`, st.c === c)).join("");
       const scopeLabel = st.c ? (marketNameOf(st.c) || st.c) : tr("전체");
-      return `<section class="ngd-card ngd-card-wide ngi-hot"><div class="ngd-card-head"><h3>${esc(tr("지금 가장 화제"))} <small class="ngd-note">${esc(scopeLabel)} · Top ${st.n}${usedFresh ? ` · ${esc(freshHours === 24 ? tr("최근 24시간") : tr("최근 48시간"))}` : ""}</small></h3><div class="ngd-seg">${chip("data-hot-n", "5", "Top 5", st.n === 5)}${chip("data-hot-n", "10", "Top 10", st.n === 10)}</div></div><div class="ngd-seg ngi-hot-scope">${countryChips}</div>${cloud ? `<div class="ngd-cloud" aria-label="${esc(tr("글자 크기는 조회수·출처 점수 비중입니다"))}">${cloud}</div><p class="ngd-cloud-note">${esc(tr("글자 크기는 조회수·출처 점수 비중입니다"))}${curatedSkipped ? ` · ${esc(tr("측정되지 않은 큐레이션 항목은 제외했습니다"))} (${curatedSkipped})` : ""}</p>` : ""}${rows ? `<ol class="ngd-posts">${rows}</ol>` : `<p class="ngd-empty">${esc(tr("집계 없음"))}</p>`}<div class="ngd-bulk"><span data-ngd-bulk-count>${picked.size ? `${picked.size}${esc(tr("개 선택"))}` : esc(tr("제작할 항목을 골라 주세요"))}</span><button type="button" class="ngd-chip" data-ngd-bulk-all>${esc(tr("상위 10 전체 선택"))}</button><button type="button" class="ngd-chip" data-ngd-bulk-clear>${esc(tr("선택 해제"))}</button><button type="button" class="ngd-make" data-ngd-bulk-run${picked.size ? "" : " disabled"}>${esc(tr("선택 항목 제작 요청"))}</button><span data-ngd-bulk-status role="status"></span></div></section>`;
+      return `<section class="ngd-card ngd-card-wide ngi-hot"><div class="ngd-card-head"><h3>${esc(tr("지금 가장 화제"))} <small class="ngd-note">${esc(scopeLabel)} · Top ${st.n}${usedFresh ? ` · ${esc(freshHours === 24 ? tr("최근 24시간") : tr("최근 48시간"))}` : ""}</small></h3><div class="ngd-seg">${chip("data-hot-n", "5", "Top 5", st.n === 5)}${chip("data-hot-n", "10", "Top 10", st.n === 10)}</div></div><div class="ngd-seg ngi-hot-scope">${countryChips}</div>${cloud ? `<div class="ngd-hero-wrap" data-hot-hero>${heroes[0] || ""}</div><div class="ngd-cloud" aria-label="${esc(tr("글자 크기는 조회수·출처 점수 비중입니다"))}">${cloud}</div><p class="ngd-cloud-note">${esc(tr("글자 크기는 조회수·출처 점수 비중입니다"))}${curatedSkipped ? ` · ${esc(tr("측정되지 않은 큐레이션 항목은 제외했습니다"))} (${curatedSkipped})` : ""}</p>` : ""}${rows ? `<ol class="ngd-posts">${rows}</ol>` : `<p class="ngd-empty">${esc(tr("집계 없음"))}</p>`}<div class="ngd-bulk"><span data-ngd-bulk-count>${picked.size ? `${picked.size}${esc(tr("개 선택"))}` : esc(tr("제작할 항목을 골라 주세요"))}</span><button type="button" class="ngd-chip" data-ngd-bulk-all>${esc(tr("상위 10 전체 선택"))}</button><button type="button" class="ngd-chip" data-ngd-bulk-clear>${esc(tr("선택 해제"))}</button><button type="button" class="ngd-make" data-ngd-bulk-run${picked.size ? "" : " disabled"}>${esc(tr("선택 항목 제작 요청"))}</button><span data-ngd-bulk-status role="status"></span></div></section>`;
     };
+    root.__ngiHotMark = () => { const set = root.__ngdSel instanceof Set ? root.__ngdSel : new Set(); root.querySelectorAll(".ngd-cloud-word").forEach((w) => w.classList.toggle("is-picked", set.has(Number(w.dataset.idx)))); root.querySelectorAll("[data-hot-hero] [data-ngd-pick]").forEach((el) => { el.checked = set.has(Number(el.getAttribute("data-ngd-pick"))); }); };
+    root.__ngiHotShow = (i, manual) => {
+      const hs = root.__ngiHotHeroes || []; const wrap = root.querySelector("[data-hot-hero]"); if (!hs.length || !wrap) return;
+      const n = ((i % hs.length) + hs.length) % hs.length; root.dataset.ngiHotSpot = String(n);
+      wrap.innerHTML = hs[n]; window.NEXUS_I18N?.apply?.(wrap);
+      root.querySelectorAll(".ngd-cloud-word").forEach((w) => w.classList.toggle("is-active", Number(w.dataset.hotSpot) === n));
+      root.__ngiHotMark();
+      if (manual) root.__ngiHotPausedUntil = Date.now() + 20000;
+    };
+    if (!root.__ngiHotTimer) {
+      root.__ngiHotTimer = setInterval(() => {
+        const hs = root.__ngiHotHeroes || []; if (hs.length < 2 || document.hidden) return;
+        if (!root.querySelector('[data-ngi-pane="hot"]:not([hidden]) [data-hot-hero]')) return;
+        if (Date.now() < (root.__ngiHotPausedUntil || 0) || root.querySelector(".ngd-hero-wrap:hover")) return;
+        root.__ngiHotShow(Number(root.dataset.ngiHotSpot || 0) + 1, false);
+      }, 6500);
+      root.addEventListener("change", (event) => { if (event.target?.matches?.("[data-ngd-pick]")) setTimeout(() => root.__ngiHotMark?.(), 0); });
+    }
     root.__ngiHotRender = () => { const pane = root.querySelector('[data-ngi-pane="hot"]'); if (!pane) return; pane.innerHTML = hotMarkup(); window.NEXUS_I18N?.apply?.(pane); };
     const ngiPaneAttrs = (key) => `data-ngi-pane="${key}"${activeNgTab === key ? "" : " hidden"}`;
     const ngiTabAttrs = (key) => `data-ngi-tab="${key}" aria-selected="${activeNgTab === key ? "true" : "false"}" class="ngi-subtab${activeNgTab === key ? " is-active" : ""}"`;
@@ -3763,6 +3794,8 @@
           root.__nexusKpiToggle?.(String(kpiChip.dataset.kpiDetail || ""));
           return;
         }
+        const spotBtn = event.target.closest("[data-hot-spot], [data-hot-step]");
+        if (spotBtn) { const cur = Number(root.dataset.ngiHotSpot || 0); root.__ngiHotShow(spotBtn.hasAttribute("data-hot-spot") ? Number(spotBtn.getAttribute("data-hot-spot")) : cur + Number(spotBtn.getAttribute("data-hot-step")), true); return; }
         const evBtn = event.target.closest("[data-ngd-evid]");
         if (evBtn) { const det = evBtn.closest("li")?.querySelector(".ngd-evid-detail"); if (det) { det.hidden = !det.hidden; evBtn.setAttribute("aria-expanded", String(!det.hidden)); } return; }
         const hotBtn = event.target.closest("[data-hot-n], [data-hot-c]");
