@@ -3798,6 +3798,8 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root button.ngd-cloud-word.has-sub small{display:none}
 
 /* translate button/line inside the viral tab */
-#global-intelligence-root .ngd-post-main .nx-tr-btn,#global-intelligence-root .ngd-hero-actions .nx-tr-btn{font-size:11px;padding:2px 9px;margin-top:3px;width:auto}
+#global-intelligence-root .ngd-post > .nx-tr-btn,#global-intelligence-root .ngd-hero-actions .nx-tr-btn{font-size:11px;padding:4px 11px;width:auto;flex:none;white-space:nowrap;display:inline-flex}
+#global-intelligence-root .ngd-post > .nx-tr-btn{margin-left:auto}
+#global-intelligence-root .ngd-post > .nx-tr-btn + .ngd-make{margin-left:0}
 #global-intelligence-root .ngd-hero-actions .nx-tr-btn{margin-top:0}
 #global-intelligence-root .ngd-post-main .nx-tr-line,#global-intelligence-root .ngd-hero .nx-tr-line{font-size:12px;color:var(--muted,#6b7280);margin-top:2px;line-height:1.35;word-break:break-word}
