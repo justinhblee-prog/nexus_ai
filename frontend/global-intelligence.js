@@ -3260,6 +3260,24 @@
         const g = groups.get(k) || { topic: m.trend.topic, w: 0, seen: new Map() };
         g.w += m.w; const h = hoursOf(m.trend) || 0; const prev = g.seen.get(c); if (prev === undefined || h > prev) g.seen.set(c, h); groups.set(k, g);
       });
+      /* Server-computed cross-market topics (normalized exact title seen in 2+ markets, from the
+         observation history) feed the spread model so arcs do not depend on the ranked slice. */
+      (Array.isArray(data?.cross_market_topics) ? data.cross_market_topics : []).forEach((xt) => {
+        const k = norm(xt?.topic); if (!k) return;
+        const seen = new Map();
+        (Array.isArray(xt.market_evidence) ? xt.market_evidence : []).forEach((ev) => {
+          const c = String(ev?.region || "").toUpperCase(); if (!c || c === "GLOBAL" || !latLonPoint(c)) return;
+          const ms = Date.parse(ev?.recorded_at || ""); const h = Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 3600000) : 0;
+          const prev = seen.get(c); if (prev === undefined || h > prev) seen.set(c, h);
+        });
+        if (seen.size < 2) return;
+        const g = groups.get(k) || { topic: xt.topic, w: 0, seen: new Map() };
+        seen.forEach((h, c) => {
+          const prev = g.seen.get(c); if (prev === undefined || h > prev) g.seen.set(c, h);
+          if (!byCountry.has(c)) byCountry.set(c, { c, sum: 0.15, n: 0, hot: false });
+        });
+        g.w += seen.size; groups.set(k, g);
+      });
       const stateOf = (m) => {
         const t = m.trend;
         if (m.kind === "none") return ["is-measuring", tr("측정 중")];
@@ -3324,6 +3342,7 @@
           const v = trendViewsCount(x); if (v !== null) o.views = Math.max(o.views || 0, v);
           byC.set(c, o);
         });
+        (groups.get(k)?.seen || new Map()).forEach((h, c) => { if (!byC.has(c)) byC.set(c, { c, h, views: null }); });
         const list = [...byC.values()].sort((a, b) => (b.h ?? -1) - (a.h ?? -1));
         const srcs = [...new Set(rows.map((x) => String(x.source_name || x.source || "").trim()).filter(Boolean))];
         const agoOf = (h) => h === null ? "" : (h < 48 ? `${Math.max(1, Math.round(h))}${tr("시간 전")}` : `${Math.round(h / 24)}${tr("일 전")}`);
