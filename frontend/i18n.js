@@ -2337,6 +2337,8 @@ dictionaries.en["검색으로 확인"] = "Check via search";
 dictionaries.ja["검색으로 확인"] = "検索で確認";
 dictionaries.en["집계 수치 없음"] = "No measured number";
 dictionaries.ja["집계 수치 없음"] = "計測値なし";
+dictionaries.en["색은 출처 종류"] = "Color = source type";
+dictionaries.ja["색은 출처 종류"] = "色は出典の種類";
 dictionaries.en["연관어"] = "Related terms"; dictionaries.ja["연관어"] = "関連語";
   dictionaries.en["연관어 구름"] = "Related-term cloud"; dictionaries.ja["연관어 구름"] = "関連語クラウド";
   dictionaries.en["원문"] = "Source posts"; dictionaries.ja["원문"] = "原文";
