@@ -7691,6 +7691,10 @@ NAVER_BLOG_DRAFT_STATUSES = NAVER_BLOG_PENDING_STATUSES + (
     "draft_saved", "published", "failed", "cancelled",
 )
 _PUBLISH_CHANNEL_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+# Publish report history is read in pages so the registration-status panel can
+# page through 1,000+ records (offset/limit) without a single capped query.
+PUBLISH_REPORT_ROW_PAGE = 500
+PUBLISH_REPORT_MAX_ROWS = 10000
 
 
 def _ensure_local_column(db, table: str, column: str, ddl: str):
@@ -7950,16 +7954,58 @@ def _publish_report_summary(items: list[dict]) -> dict:
     return {"summary": summary, "by_channel": by_channel, "today": today_summary, "today_date": today}
 
 
-def _publish_report_list_response(rows: list[dict], limit: int, history_count: int | None = None) -> dict:
+def _publish_report_list_response(
+    rows: list[dict],
+    limit: int,
+    history_count: int | None = None,
+    offset: int = 0,
+) -> dict:
     latest = _latest_reports_by_post_channel(rows)
+    total = len(latest)
+    start = max(0, int(offset or 0))
+    page = latest[start:start + limit]
     payload = {
-        "items": latest[:limit],
+        "items": page,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "history_count": int(history_count if history_count is not None else len(rows)),
+        "total": total,
+        "offset": start,
+        "limit": limit,
+        "has_more": start + len(page) < total,
     }
-    # Counts cover every fetched record; ``limit`` only trims the listed items.
+    # Counts cover every latest record, not just the requested page.
     payload.update(_publish_report_summary(latest))
     return payload
+
+
+def _validate_publish_report_offset(offset: int) -> int:
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0 or offset > 100000:
+        raise HTTPException(status_code=422, detail="offset must be between 0 and 100000")
+    return offset
+
+
+def _hosted_publish_report_rows(client, workspace_id: str, channel: str = "") -> list[dict]:
+    """Read publish_reports history in pages instead of a single 500-row cap."""
+    base_query = {
+        "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at,category,coupang_links,published_at",
+        "workspace_id": f"eq.{workspace_id}",
+        "order": "saved_at.desc,created_at.desc,report_id.desc",
+    }
+    if channel:
+        base_query["channel"] = f"eq.{channel}"
+    rows: list[dict] = []
+    start = 0
+    while start < PUBLISH_REPORT_MAX_ROWS:
+        page_size = min(PUBLISH_REPORT_ROW_PAGE, PUBLISH_REPORT_MAX_ROWS - start)
+        query = dict(base_query)
+        query["limit"] = str(page_size)
+        query["offset"] = str(start)
+        batch = [row for row in (client.select("publish_reports", query) or []) if isinstance(row, dict)]
+        rows.extend(batch)
+        if len(batch) < page_size:
+            break
+        start += page_size
+    return rows
 
 
 def _coupang_candidate_ids(*values) -> list[str]:
@@ -8181,21 +8227,22 @@ def _local_publish_report_save(req: PublishReportReq, channel: str, status: str,
         db.close()
 
 
-def _local_publish_report_list(channel: str, limit: int) -> dict:
+def _local_publish_report_list(channel: str, limit: int, offset: int = 0) -> dict:
     db = _local_publish_db()
     try:
         if channel:
             rows = [dict(row) for row in db.execute(
-                "SELECT * FROM publish_reports WHERE channel=? ORDER BY saved_at DESC, id DESC LIMIT 500",
-                (channel,),
+                "SELECT * FROM publish_reports WHERE channel=? ORDER BY saved_at DESC, id DESC LIMIT ?",
+                (channel, PUBLISH_REPORT_MAX_ROWS),
             ).fetchall()]
             total_rows = db.execute("SELECT COUNT(*) FROM publish_reports WHERE channel=?", (channel,)).fetchone()[0]
         else:
             rows = [dict(row) for row in db.execute(
-                "SELECT * FROM publish_reports ORDER BY saved_at DESC, id DESC LIMIT 500"
+                "SELECT * FROM publish_reports ORDER BY saved_at DESC, id DESC LIMIT ?",
+                (PUBLISH_REPORT_MAX_ROWS,),
             ).fetchall()]
             total_rows = db.execute("SELECT COUNT(*) FROM publish_reports").fetchone()[0]
-        return _publish_report_list_response(rows, limit, history_count=total_rows)
+        return _publish_report_list_response(rows, limit, history_count=total_rows, offset=offset)
     finally:
         db.close()
 
@@ -8306,16 +8353,18 @@ def _hosted_publish_report_create_by_api_key(
     }
 
 
-def _hosted_publish_reports_by_api_key(watcher_key: str, channel: str, limit: int) -> dict:
+def _hosted_publish_reports_by_api_key(watcher_key: str, channel: str, limit: int, offset: int = 0) -> dict:
+    # The RPC returns the newest ``p_limit`` rows, so ask for enough to reach the offset.
+    rpc_limit = min(200, offset + limit)
     try:
         result = SupabaseAnonRpcClient().rpc("publish_reports_by_api_key", {
-            "p_key": watcher_key, "p_channel": channel, "p_limit": limit,
+            "p_key": watcher_key, "p_channel": channel, "p_limit": rpc_limit,
         })
     except SupabaseRestError as exc:
         _watcher_publish_rpc_error(exc)
     payload = result if isinstance(result, dict) else {}
     rows = [row for row in (payload.get("items") or []) if isinstance(row, dict)]
-    response = _publish_report_list_response(rows, limit)
+    response = _publish_report_list_response(rows, limit, offset=offset)
     response["auth"] = "api_key"
     response["workspace_id"] = payload.get("workspace_id")
     return response
@@ -8679,25 +8728,24 @@ def hosted_publish_report_create(workspace_id: str, req: PublishReportReq, reque
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/publish/report")
-def hosted_publish_report_list(workspace_id: str, request: Request, channel: str = "", limit: int = 50):
+def hosted_publish_report_list(
+    workspace_id: str,
+    request: Request,
+    channel: str = "",
+    limit: int = 50,
+    offset: int = 0,
+):
     _validate_workspace_id(workspace_id)
     if limit < 1 or limit > 200:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+    _validate_publish_report_offset(offset)
     normalized_channel = _publish_channel(channel) if str(channel or "").strip() else ""
     user_id = request.state.hosted_user["user_id"]
     client = _hosted_rest_client(request)
     try:
         _require_workspace_member(client, workspace_id, user_id)
-        query = {
-            "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at,category,coupang_links,published_at",
-            "workspace_id": f"eq.{workspace_id}",
-            "order": "saved_at.desc,created_at.desc,report_id.desc",
-            "limit": "500",
-        }
-        if normalized_channel:
-            query["channel"] = f"eq.{normalized_channel}"
-        rows = client.select("publish_reports", query) or []
-        return _publish_report_list_response([row for row in rows if isinstance(row, dict)], limit)
+        rows = _hosted_publish_report_rows(client, workspace_id, normalized_channel)
+        return _publish_report_list_response(rows, limit, offset=offset)
     except HTTPException:
         raise
     except SupabaseRestError as exc:
@@ -8890,28 +8938,21 @@ def publish_report_create(req: PublishReportReq, request: Request, workspace_id:
 
 
 @app.get("/api/publish/report")
-def publish_report_list(request: Request, workspace_id: str = "", channel: str = "", limit: int = 50):
+def publish_report_list(request: Request, workspace_id: str = "", channel: str = "", limit: int = 50, offset: int = 0):
     """Latest registration status per draft/channel for the dashboard and watcher."""
     if limit < 1 or limit > 200:
         raise HTTPException(status_code=422, detail="limit must be between 1 and 200")
+    _validate_publish_report_offset(offset)
     normalized_channel = _publish_channel(channel) if str(channel or "").strip() else ""
     if is_hosted_auth_enabled():
         if getattr(request.state, "watcher_api_key", None):
             return _hosted_publish_reports_by_api_key(
-                _validated_watcher_api_key(request), normalized_channel, limit
+                _validated_watcher_api_key(request), normalized_channel, limit, offset
             )
         try:
             resolved_workspace, client, _role = _resolve_hosted_watcher_workspace(request, workspace_id)
-            query = {
-                "select": "report_id,post_id,channel,status,title,editor_url,saved_at,error,created_at,category,coupang_links,published_at",
-                "workspace_id": f"eq.{resolved_workspace}",
-                "order": "saved_at.desc,created_at.desc,report_id.desc",
-                "limit": "500",
-            }
-            if normalized_channel:
-                query["channel"] = f"eq.{normalized_channel}"
-            rows = client.select("publish_reports", query) or []
-            return _publish_report_list_response([row for row in rows if isinstance(row, dict)], limit)
+            rows = _hosted_publish_report_rows(client, resolved_workspace, normalized_channel)
+            return _publish_report_list_response(rows, limit, offset=offset)
         except HTTPException:
             raise
         except SupabaseRestError as exc:
@@ -8921,7 +8962,7 @@ def publish_report_list(request: Request, workspace_id: str = "", channel: str =
                     detail="발행 상태 저장소 마이그레이션이 아직 적용되지 않았습니다.",
                 ) from exc
             _hosted_rest_error(exc)
-    return _local_publish_report_list(normalized_channel, limit)
+    return _local_publish_report_list(normalized_channel, limit, offset)
 
 
 # ---------------------------------------------------------------------------

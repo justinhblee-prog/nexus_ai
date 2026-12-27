@@ -150,6 +150,54 @@ class LocalNaverBlogPublishTests(unittest.TestCase):
         naver_only = self.api.publish_report_list(self.request(), channel="naver_blog")
         self.assertEqual([row["post_id"] for row in naver_only["items"]], ["post-1"])
 
+    def test_report_list_offset_pagination_and_validation(self):
+        for index in range(1, 6):
+            self.api.publish_report_create(
+                self.api.PublishReportReq(
+                    post_id=f"post-{index}", channel="tistory", status="published",
+                    title=f"글 {index}", editor_url=f"https://example.tistory.com/{index}",
+                    saved_at=f"2026-12-18T0{index}:00:00Z",
+                ),
+                self.request(),
+            )
+        first = self.api.publish_report_list(self.request(), limit=2, offset=0)
+        self.assertEqual([row["post_id"] for row in first["items"]], ["post-5", "post-4"])
+        self.assertEqual(first["total"], 5)
+        self.assertEqual(first["offset"], 0)
+        self.assertEqual(first["limit"], 2)
+        self.assertTrue(first["has_more"])
+        self.assertEqual(first["summary"]["total"], 5)
+
+        second = self.api.publish_report_list(self.request(), limit=2, offset=2)
+        self.assertEqual([row["post_id"] for row in second["items"]], ["post-3", "post-2"])
+        self.assertEqual(second["offset"], 2)
+        self.assertTrue(second["has_more"])
+        # Counts cover every record, not just the requested page.
+        self.assertEqual(second["summary"]["total"], 5)
+        self.assertEqual(second["by_channel"]["tistory"]["total"], 5)
+
+        last = self.api.publish_report_list(self.request(), limit=2, offset=4)
+        self.assertEqual([row["post_id"] for row in last["items"]], ["post-1"])
+        self.assertFalse(last["has_more"])
+
+        beyond = self.api.publish_report_list(self.request(), limit=2, offset=10)
+        self.assertEqual(beyond["items"], [])
+        self.assertFalse(beyond["has_more"])
+        self.assertEqual(beyond["total"], 5)
+
+        filtered = self.api.publish_report_list(self.request(), channel="tistory", limit=1, offset=1)
+        self.assertEqual([row["post_id"] for row in filtered["items"]], ["post-4"])
+        self.assertEqual(filtered["total"], 5)
+        self.assertEqual(filtered["by_channel"]["tistory"]["total"], 5)
+
+        for bad_offset in (-1, 100001):
+            with self.subTest(offset=bad_offset), self.assertRaises(HTTPException) as raised:
+                self.api.publish_report_list(self.request(), offset=bad_offset)
+            self.assertEqual(raised.exception.status_code, 422)
+        with self.assertRaises(HTTPException) as raised:
+            self.api.publish_report_list(self.request(), limit=0)
+        self.assertEqual(raised.exception.status_code, 422)
+
     def test_report_and_draft_inputs_are_validated(self):
         bad_cases = [
             dict(post_id="p", status="unknown"),
@@ -258,6 +306,87 @@ class HostedNaverBlogPublishTests(unittest.TestCase):
         client.update.assert_called_once()
         self.assertEqual(client.update.call_args.args[0], "naver_blog_drafts")
         self.assertEqual(client.update.call_args.args[2]["status"], "draft_saved")
+
+    def test_hosted_report_list_supports_offset_channel_and_full_counts(self):
+        rows = [
+            {"report_id": "r-1", "post_id": "post-1", "channel": "naver_blog", "status": "failed",
+             "title": "가습기", "editor_url": "", "saved_at": "2026-12-18T01:00:00+00:00",
+             "error": "timeout", "created_at": "2026-12-18T01:00:00+00:00"},
+            {"report_id": "r-2", "post_id": "post-2", "channel": "tistory", "status": "published",
+             "title": "비니", "editor_url": "https://example.tistory.com/1", "saved_at": "2026-12-18T02:00:00+00:00",
+             "error": "", "created_at": "2026-12-18T02:00:00+00:00"},
+            {"report_id": "r-3", "post_id": "post-3", "channel": "tistory", "status": "published",
+             "title": "패딩", "editor_url": "https://example.tistory.com/2", "saved_at": "2026-12-18T03:00:00+00:00",
+             "error": "", "created_at": "2026-12-18T03:00:00+00:00"},
+        ]
+        client = Mock()
+        client.select.side_effect = [[{"role": "viewer"}], rows]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            page = self.api.hosted_publish_report_list(WORKSPACE_ID, self.request(), limit=1, offset=1)
+        self.assertEqual([row["post_id"] for row in page["items"]], ["post-2"])
+        self.assertEqual(page["total"], 3)
+        self.assertEqual(page["offset"], 1)
+        self.assertEqual(page["limit"], 1)
+        self.assertTrue(page["has_more"])
+        # Counts cover every fetched record, not only the page.
+        self.assertEqual(page["summary"]["total"], 3)
+        self.assertEqual(page["summary"]["published"], 2)
+        self.assertEqual(page["by_channel"]["tistory"]["total"], 2)
+        report_query = client.select.call_args_list[1].args[1]
+        self.assertEqual(report_query["limit"], str(self.api.PUBLISH_REPORT_ROW_PAGE))
+        self.assertEqual(report_query["offset"], "0")
+        self.assertNotIn("channel", report_query)
+
+        channel_client = Mock()
+        channel_client.select.side_effect = [[{"role": "viewer"}], [rows[1], rows[2]]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=channel_client):
+            channel_page = self.api.hosted_publish_report_list(
+                WORKSPACE_ID, self.request(), channel="tistory", limit=1, offset=1
+            )
+        self.assertEqual([row["post_id"] for row in channel_page["items"]], ["post-2"])
+        self.assertEqual(channel_page["total"], 2)
+        self.assertEqual(channel_page["by_channel"]["tistory"]["total"], 2)
+        self.assertEqual(channel_client.select.call_args_list[1].args[1]["channel"], "eq.tistory")
+
+        with patch.object(self.api, "_hosted_rest_client", return_value=channel_client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_publish_report_list(WORKSPACE_ID, self.request(), offset=-1)
+        self.assertEqual(raised.exception.status_code, 422)
+
+    def test_hosted_report_list_reads_publish_history_beyond_one_page(self):
+        first_batch = [
+            {"report_id": f"r-{i}", "post_id": f"post-{i}", "channel": "tistory", "status": "published",
+             "title": f"글 {i}", "editor_url": f"https://example.tistory.com/{i}",
+             "saved_at": f"2026-12-18T00:00:{i % 60:02d}.{i:06d}+00:00", "error": "",
+             "created_at": f"2026-12-18T00:00:{i % 60:02d}.{i:06d}+00:00"}
+            for i in range(self.api.PUBLISH_REPORT_ROW_PAGE)
+        ]
+        tail_batch = [
+            {"report_id": f"r-tail-{i}", "post_id": f"post-tail-{i}", "channel": "tistory", "status": "published",
+             "title": f"옛글 {i}", "editor_url": "", "saved_at": "2026-12-01T00:00:00+00:00",
+             "error": "", "created_at": "2026-12-01T00:00:00+00:00"}
+            for i in range(5)
+        ]
+        client = Mock()
+        client.select.side_effect = [[{"role": "viewer"}], first_batch, tail_batch]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            page = self.api.hosted_publish_report_list(
+                WORKSPACE_ID, self.request(), channel="tistory", limit=10,
+                offset=self.api.PUBLISH_REPORT_ROW_PAGE,
+            )
+        page_size = self.api.PUBLISH_REPORT_ROW_PAGE
+        self.assertEqual(page["total"], page_size + 5)
+        self.assertEqual(page["offset"], page_size)
+        self.assertEqual(page["has_more"], False)
+        self.assertEqual(len(page["items"]), 5)
+        self.assertEqual({row["post_id"] for row in page["items"]}, {f"post-tail-{i}" for i in range(5)})
+        self.assertEqual(page["summary"]["total"], page_size + 5)
+        queries = [call.args[1] for call in client.select.call_args_list[1:]]
+        self.assertEqual(
+            [(query["limit"], query["offset"]) for query in queries],
+            [(str(page_size), "0"), (str(page_size), str(page_size))],
+        )
+        self.assertTrue(all(query["channel"] == "eq.tistory" for query in queries))
 
     def test_hosted_report_list_collapses_latest_and_requires_editor_for_write(self):
         client = Mock()
