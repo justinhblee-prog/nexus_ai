@@ -278,3 +278,32 @@ class TranslationEndpointTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_long_pipe_title_is_translated_piece_by_piece_when_whole_is_unchanged(monkeypatch):
+    import hosted_translation as ht
+
+    ht.clear_cache()
+    source = "KING: Tu Mil Jaaye (Lyrical)|Shah Rukh Khan,Deepika"
+
+    def fake(text, target, timeout):
+        if text == source:
+            return source  # provider detected the wrong language and changed nothing
+        return {"Tu Mil Jaaye": "\ub108\ub97c \ub9cc\ub098\uba74", "Lyrical": "\uc11c\uc815"}.get(text, text)
+
+    monkeypatch.setattr(ht, "_request_translation", fake)
+    items = ht.translate_texts([source], "ko", budget_seconds=2.0)
+    assert items[0]["translated"] is True
+    assert "\ub108\ub97c \ub9cc\ub098\uba74" in items[0]["text"] and "\uc11c\uc815" in items[0]["text"]
+    assert items[0]["text"].startswith("KING:") and "Shah Rukh Khan,Deepika" in items[0]["text"]
+    ht.clear_cache()
+
+
+def test_title_without_separators_is_left_as_the_provider_returned_it(monkeypatch):
+    import hosted_translation as ht
+
+    ht.clear_cache()
+    monkeypatch.setattr(ht, "_request_translation", lambda text, target, timeout: text)
+    items = ht.translate_texts(["Taylor Swift"], "ko", budget_seconds=1.0)
+    assert items[0]["text"] == "Taylor Swift"
+    ht.clear_cache()

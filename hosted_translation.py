@@ -18,6 +18,7 @@ sites keep the original title.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import difflib
 import json
 import os
 import re
@@ -140,6 +141,55 @@ def _request_translation(text: str, target: str, timeout: float) -> str | None:
         return _parse_response(response.read())
 
 
+_SEGMENT_SPLIT = re.compile(r"(\s*[|\uff5c]\s*|:\s+|\s*[()\uff08\uff09]\s*)")
+_MAX_SEGMENTS = 6
+
+
+def _mostly_unchanged(source: str, value: str | None) -> bool:
+    if not value:
+        return False
+    return difflib.SequenceMatcher(None, source.casefold(), value.casefold()).ratio() >= 0.85
+
+
+def _refine_with_segments(source: str, value: str | None, target: str, deadline: float) -> str | None:
+    """Retry long "Song (Lyrical)|Artist, Artist" style titles piece by piece.
+
+    The provider often returns such a title unchanged (it detects the wrong
+    language because of the names). Translating each piece separately lets the
+    real words be translated while names stay as they are. Only used when the
+    first result is nearly identical to the source; otherwise ``value`` is kept.
+    """
+    if not _mostly_unchanged(source, value):
+        return value
+    parts = _SEGMENT_SPLIT.split(source)
+    if len(parts) < 3:
+        return value
+    out: list[str] = []
+    changed = False
+    used = 0
+    for part in parts:
+        text = part.strip()
+        if _SEGMENT_SPLIT.fullmatch(part) or len(text) < 3 or (text.isupper() and len(text) <= 14) or not re.search(r"[^\W\d_]", text, re.UNICODE) or used >= _MAX_SEGMENTS:
+            out.append(part)
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0.2:
+            out.append(part)
+            continue
+        used += 1
+        try:
+            piece = _request_translation(text, target, min(0.8, remaining))
+        except Exception:  # noqa: BLE001 - fail-open: keep the original piece
+            piece = None
+        if piece and piece.casefold() != text.casefold():
+            changed = True
+            out.append(piece)
+        else:
+            out.append(part)
+    refined = "".join(out).strip()
+    return refined if changed and refined else value
+
+
 def translate_text(text: str, target: str = "ko", timeout: float = 1.2) -> str | None:
     """Translate one short text. Returns None when the provider failed."""
     source = str(text or "").strip()[:MAX_TEXT_LENGTH]
@@ -152,6 +202,7 @@ def translate_text(text: str, target: str = "ko", timeout: float = 1.2) -> str |
         return None
     try:
         value = _request_translation(source, target, timeout)
+        value = _refine_with_segments(source, value, target, time.monotonic() + 2.0)
     except Exception:  # noqa: BLE001 - provider/network failures must stay fail-open
         value = None
     _cache_put(target, source, value)
@@ -214,6 +265,7 @@ def translate_texts(
                 return index, source, None, "budget_exhausted"
             try:
                 value = _request_translation(source, target, min(1.2, remaining))
+                value = _refine_with_segments(source, value, target, deadline)
             except Exception:  # noqa: BLE001
                 value = None
             _cache_put(target, source, value)
