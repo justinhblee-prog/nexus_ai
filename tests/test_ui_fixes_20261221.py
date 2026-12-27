@@ -77,7 +77,7 @@ def test_menu_tabs_and_theme_picker_fixes():
     # menu hover uses the theme panel, not the old navy #0e1c2e
     assert ".nav button:not(.is-group-active):not(.active):hover" in css
     # theme picker shows a mini screen per theme
-    assert '.theme-choice[data-theme-choice="clean-light"] i{background:linear-gradient(#1e40af' in css
+    assert '.theme-choice[data-theme-choice="clean-light"] i{background:linear-gradient(#6c4cf1' in css
     # discovery tabs render above the map pane and tab clicks never scrollIntoView
     assert gi.index('<nav class="ngi-subtabs"') < gi.index('<div class="ngi-command" ${ngiPaneAttrs("map")}>')
     assert 'root.querySelector(".ngi-trending")?.scrollIntoView?.({ block: "nearest" })' not in gi

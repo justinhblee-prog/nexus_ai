@@ -1190,7 +1190,7 @@
       return `<button type="button" class="ngi-topic-label is-${role}" data-topic-market="${esc(code)}" data-map-country="${esc(code)}" aria-label="${esc(`${market.name || code} · ${tr("시장 분석 보기")}`)}" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%" title="${esc(titleAttr)}">
         <span class="ngi-topic-label-role" aria-hidden="true">${role === "origin" ? "◉" : "↗"}</span>
         <span class="ngi-topic-label-pin" aria-hidden="true"></span>
-        <strong>${esc(code)}</strong>${badge ? `<b${growth ? "" : " class=\"is-score\""}>${esc(badge)}</b>` : ""}
+        <strong>${esc(localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === String(code).toUpperCase())) || market.name || code)}</strong>${badge ? `<b${growth ? "" : " class=\"is-score\""}>${esc(badge)}</b>` : ""}
         <span class="ngi-topic-label-topic" data-ko-source="${esc(translationKey(focus.topic))}" data-ko-mode="replace">${esc(topicText)}</span>
       </button>`;
     }).join("");
@@ -2182,6 +2182,7 @@
       revenueChipCounts.set(key, (revenueChipCounts.get(key) || 0) + 1);
     });
     const revenueFilterMarkup = `<div class="ngi-revenue-filter" data-revenue-filter data-category-scope="${activeChannelPurpose === "blog" ? "blog" : "shorts"}" role="group" aria-label="${esc(tr(activeChannelPurpose === "blog" ? "블로그 카테고리 필터" : "수익 카테고리 필터"))}">
+        <details class="ngi-revenue-more" data-revenue-more><summary>${esc(tr("카테고리"))}: <b>${esc(activeRevenueCategory ? tr((filterCategories.find((item) => item.key === activeRevenueCategory) || {}).label || "전체") : tr("전체"))}</b></summary>
         <div class="ngi-revenue-chips">
           <button type="button" class="ngi-revenue-chip${activeRevenueCategory ? "" : " is-active"}" data-revenue-category="" aria-pressed="${activeRevenueCategory ? "false" : "true"}">${esc(tr("전체"))}</button>
           ${filterCategories.map((item) => {
@@ -2189,7 +2190,7 @@
             const count = revenueChipCounts.get(item.key) || 0;
             return `<button type="button" class="ngi-revenue-chip${active ? " is-active" : ""}" data-revenue-category="${esc(item.key)}" aria-pressed="${active ? "true" : "false"}" title="${esc(tr(item.description))}"><span aria-hidden="true">${esc(item.emoji)}</span> ${esc(tr(item.label))} <b>${number(count)}</b></button>`;
           }).join("")}
-        </div>
+        </div></details>
         <div class="ngi-revenue-tools">
           <span class="ngi-revenue-count" aria-live="polite">${countLabel(trends.length, "개 신호")}</span>
           <button type="button" class="ngi-opportunity-toggle${opportunityOnly ? " is-active" : ""}" data-revenue-opportunity-toggle aria-pressed="${opportunityOnly ? "true" : "false"}" title="${esc(tr("💰 제휴 적합 · 🎬 쇼츠 적합 등 수익화 가능 트렌드만 표시합니다"))}">💰 ${esc(tr("수익형만"))} <b>${number(opportunityCount)}</b></button>
@@ -2224,7 +2225,7 @@
         <g class="ngi-map-hubs" aria-hidden="true">${calloutMarkets.map((point) => `<circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="34" fill="url(#ngi-map-hub-glow)"/>`).join("")}</g>
         <g class="ngi-map-estimated-routes" data-map-estimated-routes aria-hidden="true">${estimatedRoutesMarkup}</g>
         <g class="ngi-map-callouts">${calloutMarkup}</g>
-        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-hit" r="17" aria-hidden="true"/><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes></g>
+        <g class="ngi-map-points">${mapPoints.map((point) => `<g class="ngi-map-point is-${esc(point.status)}${point.code === selectedRegion ? " is-selected" : ""}" data-map-country="${esc(point.code)}" role="button" tabindex="0" aria-pressed="${point.code === selectedRegion}" aria-label="${esc(point.name)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})"><circle class="ngi-map-hit" r="17" aria-hidden="true"/><circle class="ngi-map-pulse" r="13"/><circle class="ngi-map-dot" r="6"/><text x="10" y="-9">${esc(localizedCountryName(NEXUS_WORLD_COUNTRIES.find((item) => item.code === String(point.code).toUpperCase())) || point.name || point.code)}</text><title>${esc(point.name)}</title></g>`).join("")}</g><g class="ngi-map-propagation-routes" data-map-propagation-routes></g>
         <text class="ngi-map-label" x="115" y="275">${esc(tr("아메리카"))}</text><text class="ngi-map-label" x="475" y="55">${esc(tr("유럽·아프리카"))}</text><text class="ngi-map-label" x="770" y="300">${esc(tr("아시아·태평양"))}</text>
       </svg><div class="ngi-map-replay-overlay" data-map-replay-overlay aria-live="polite"><span>${esc(tr("관측 이력 재생 대기"))}</span><strong>—</strong><small>${esc(tr("날짜를 선택하면 해당 날짜에 관측된 시장이 지도에서 강조됩니다."))}</small></div><canvas class="ngi-globe-map" data-globe-map aria-label="${esc(tr("지구본 지도"))}"></canvas><div class="ngi-topic-labels" data-topic-labels>${topicLabelsMarkupFromLayout(pillLayout)}</div></div>${mapBubbleMarkup}${routeLegendMarkup}${platformLegendMarkup}<div class="ngi-map-zoom" role="group" aria-label="${esc(tr("지도 확대·축소"))}"><button type="button" data-map-zoom="in" aria-label="${esc(tr("확대"))}" title="${esc(tr("확대"))}">+</button><button type="button" data-map-zoom="out" aria-label="${esc(tr("축소"))}" title="${esc(tr("축소"))}">−</button><button type="button" data-map-zoom="reset" aria-label="${esc(tr("원래 배율로"))}" title="${esc(tr("원래 배율로"))}">↺</button></div><div class="ngi-map-projection" role="group" aria-label="${esc(tr("지도 보기 방식"))}"><button type="button" data-map-projection="flat" aria-pressed="true">${esc(tr("평면"))}</button><button type="button" data-map-projection="globe" aria-pressed="false">${esc(tr("지구본"))}</button><button type="button" data-globe-autorotate aria-pressed="true" title="${esc(tr("지구본 자동 회전 켜기/끄기"))}">${esc(tr("자동 회전"))}</button></div></div>
         <div class="ngi-map-legend"><span class="is-observed">${esc(tr("최신 신호 관측"))}</span><span class="is-stale">${esc(tr("과거 신호만 있음"))}</span><span class="is-scanned">${esc(tr("수집 완료 · 신호 없음"))}</span><span class="is-failed">${esc(tr("수집 실패"))}</span><span class="is-idle">${esc(tr("수집 대상 미설정"))}</span><span class="is-not-observed">${esc(tr("수집 대상 · 아직 미관측"))}</span></div>
@@ -2419,6 +2420,15 @@
         rows.push({ key, trend });
         return rows;
       }, []);
+    /* 2026-12-27: every list row (전체 목록 / 수익 기회 / 작업·활동) opens the same
+       way - the original source when we have its URL, otherwise a web search for it. */
+    const sourceLinkMarkup = (trend) => {
+      const url = safeUrl(trend && trend.source_url);
+      if (url) return `<a class="ngi-src-link" data-source-open href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(tr("원문 보기"))} ↗</a>`;
+      const query = [trend && trend.topic, trend && (trend.source_name || trend.source)].filter(Boolean).join(" ");
+      if (!query) return "";
+      return `<a class="ngi-src-link is-search" data-source-search href="https://www.google.com/search?q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" title="${esc(tr("원문 주소가 없어 검색으로 연결합니다"))}">${esc(tr("검색으로 찾기"))} ↗</a>`;
+    };
     const trendingRows = (() => {
       const limit = 10;
       const picked = [];
@@ -2462,6 +2472,7 @@
                 <span class="ngi-trending-market">${flagEmoji(trend.country_code)} ${esc(marketNameOf(trend.country_code))}</span>
                 ${isMeaningfulGrowth(velocity) ? `<em title="${esc(tr("실측 시계열 변화율"))}" class="${velocity >= 0 ? "is-up" : "is-down"}">${velocity >= 0 ? "▲" : "▼"} ${Math.abs(velocity).toFixed(1)}%</em>` : ""}
                 ${series ? miniSparkline(series.totals.map((value) => value === null ? 0 : value), "mint", 76, 22) : ""}
+                ${sourceLinkMarkup(trend)}
                 <button type="button" class="ngi-trending-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(String(trend.country_code || "").toUpperCase())}" data-studio-category="${esc(trend.content_category || trend.revenue_category || trend.category || "")}" data-studio-source="${esc(trend.source_name || trend.source || "")}" data-studio-url="${esc(trend.source_url || "")}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(trendEvidenceLine(trend))}">${esc(tr("스튜디오 제작"))} →</button>
               </div>
             </div>
@@ -2496,7 +2507,7 @@
         const tone = published ? "is-green" : failed ? "is-rose" : review ? "is-amber" : "is-cyan";
         const label = published ? tr("게시 완료") : failed ? tr("실패 · 확인 필요") : review ? tr("검토 대기") : stage === "generating" ? tr("영상 제작 중") : stage === "queued" ? tr("제작 대기") : (approval === "approved" ? tr("승인 완료") : tr("진행 중"));
         const when = job.updated_at || job.created_at;
-        return `<li class="ngi-activity-row"><span class="ngi-activity-icon ${tone}" aria-hidden="true">${icon}</span><div><strong>${esc(job.title || job.topic || tr("제목 미정"))}</strong><small>${esc(label)}${when ? ` · ${esc(recordedTimeLabel(when))}` : ""}</small></div></li>`;
+        return `<li class="ngi-activity-row"><span class="ngi-activity-icon ${tone}" aria-hidden="true">${icon}</span><div><strong>${esc(job.title || job.topic || tr("제목 미정"))}</strong><small>${esc(label)}${when ? ` · ${esc(recordedTimeLabel(when))}` : ""}${safeUrl(job.source_url || job.url || job.video_url || job.output_url) ? ` · <a class="ngi-src-link" data-source-open href="${esc(safeUrl(job.source_url || job.url || job.video_url || job.output_url))}" target="_blank" rel="noopener noreferrer">${esc(tr("원문 보기"))} ↗</a>` : ""}</small></div></li>`;
       }).join("");
     /* Naver/Tistory registration status reported by the home-PC watcher:
        draft_saved / published / failed + channel + editor link. */
@@ -2513,7 +2524,7 @@
     }).join("");
     const publishSummaryMarkup = publishReports.length ? `<div class="ngi-activity-publish-summary" data-publish-report-summary>${["draft_saved", "published", "failed"].map((status) => `<span class="is-${status}">${esc(publishStatusLabel(status))} <b>${publishReports.filter((report) => String(report.status || "").toLowerCase() === status).length}</b></span>`).join("")}</div>` : "";
     const pendingActivity = approvals.filter((item) => item.status === "pending" && activityIsUnique(item.topic || tr("트렌드 승인 요청"))).slice(0, 2).map((item) =>
-      `<li class="ngi-activity-row"><span class="ngi-activity-icon is-amber" aria-hidden="true">↑</span><div><strong>${esc(item.topic || tr("트렌드 승인 요청"))}</strong><small>${esc(tr("트렌드 1차 승인 대기"))}${item.region ? ` · ${esc(String(item.region).toUpperCase())}` : ""}</small></div></li>`).join("");
+      `<li class="ngi-activity-row"><span class="ngi-activity-icon is-amber" aria-hidden="true">↑</span><div><strong>${esc(item.topic || tr("트렌드 승인 요청"))}</strong><small>${esc(tr("트렌드 1차 승인 대기"))}${item.region ? ` · ${esc(String(item.region).toUpperCase())}` : ""}${safeUrl(item.source_url) ? ` · <a class="ngi-src-link" data-source-open href="${esc(safeUrl(item.source_url))}" target="_blank" rel="noopener noreferrer">${esc(tr("원문 보기"))} ↗</a>` : ""}</small></div></li>`).join("");
     const activityRows = jobActivityRows + publishActivityRows;
     const activityMarkup = `<section class="ngi-section ngi-activity" aria-label="${esc(tr("최근 활동"))}"${jobs.length === 0 && approvals.length === 0 && publishReports.length === 0 ? " hidden" : ""}>
         <div class="ngi-section-head"><div><span class="ngi-kicker">${esc(tr("작업 기록"))}</span><h3>${esc(tr("Recent Activity"))}</h3></div><span class="ngi-live"><i aria-hidden="true"></i>${esc(tr("실시간"))}</span></div>
@@ -2714,7 +2725,16 @@
       ...item,
       count: allTrends.filter((trend) => trend && typeof trend === "object" && channelPurposeOf(trend) === "video" && shortsCategoryOf(trend).key === item.key).length
     }));
-    const shortsCategoryChipMarkup = shortsCategoryCounts.map((item) => `<span class="ngi-shorts-cat-chip${item.count ? " is-present" : ""}" data-shorts-category-chip="${esc(item.key)}" data-shorts-category-count="${item.count}" title="${esc(tr(item.description))}"><span aria-hidden="true">${esc(item.emoji)}</span> <b>${esc(tr(item.label))}</b><em>${number(item.count)}${esc(tr("건"))}</em></span>`).join("");
+    const collectedFilter = String(root.dataset.ngiCollectedFilter || "");
+    const collectedRowKeys = (trend) => {
+      const bucket = sourceBucketDef(trend);
+      const cat = channelPurposeOf(trend) === "video" ? shortsCategoryOf(trend).key : "";
+      return { source: bucket.id, cat };
+    };
+    const collectedRowVisible = (keys) => !collectedFilter
+      || (collectedFilter.startsWith("source:") && keys.source === collectedFilter.slice(7))
+      || (collectedFilter.startsWith("cat:") && keys.cat === collectedFilter.slice(4));
+    const shortsCategoryChipMarkup = shortsCategoryCounts.map((item) => `<button type="button" class="ngi-shorts-cat-chip${item.count ? " is-present" : ""}${collectedFilter === `cat:${item.key}` ? " is-active" : ""}" data-collected-filter="cat:${esc(item.key)}" aria-pressed="${collectedFilter === `cat:${item.key}`}" ${item.count ? "" : "disabled"} data-shorts-category-chip="${esc(item.key)}" data-shorts-category-count="${item.count}" title="${esc(tr(item.description))}"><span aria-hidden="true">${esc(item.emoji)}</span> <b>${esc(tr(item.label))}</b><em>${number(item.count)}${esc(tr("건"))}</em></button>`).join("");
     const sourceChipMarkup = sourceInventory.map((item) => {
       const statusClass = item.status === "collected" ? "is-collected" : item.status === "empty" ? "is-connected-empty" : "is-unconnected";
       const countText = item.status === "collected"
@@ -2723,7 +2743,7 @@
           ? `0${tr("건")} · ${tr("수집됨(항목 없음)")}`
           : `0${tr("건")} · ${tr("미연결")}`;
       const titleText = `${item.apiLabel} · ${item.status === "not_connected" ? tr("미연결") : tr("수집 소스")} · ${item.note}`;
-      return `<span class="ngi-source-chip ${statusClass}" data-source-chip="${esc(item.id)}" data-source-count="${item.count}" data-source-connected="${item.connected}" data-source-status="${esc(item.status)}" title="${esc(titleText)}"><b>${esc(item.apiLabel)}</b><em>${esc(countText)}</em></span>`;
+      return `<button type="button" class="ngi-source-chip ${statusClass}${collectedFilter === `source:${item.id}` ? " is-active" : ""}" data-collected-filter="source:${esc(item.id)}" aria-pressed="${collectedFilter === `source:${item.id}`}" ${item.count ? "" : "disabled"} data-source-chip="${esc(item.id)}" data-source-count="${item.count}" data-source-connected="${item.connected}" data-source-status="${esc(item.status)}" title="${esc(titleText)}"><b>${esc(item.apiLabel)}</b><em>${esc(countText)}</em></button>`;
     }).join("");
     const collectedRows = trends
       .map((trend, index) => ({ trend, index }))
@@ -2738,12 +2758,14 @@
       const opportunity = opportunityOf(trend);
       const monetizable = Boolean(opportunity.affiliate_fit || opportunity.shorts_fit);
       const feedCheck = `<label class="ngi-trend-check ngi-collected-check" title="${esc(tr("이 트렌드 선택"))}"><input type="checkbox" data-trend-select="feed-${index}" data-trend-topic="${esc(trend.topic || "")}" data-trend-platform="${esc(platform.label)}" data-trend-region="${esc(code)}" data-trend-category="${esc(trend.content_category || trend.category || "")}" data-trend-source="${esc(trend.source_name || trend.source || "")}" data-trend-url="${esc(trend.source_url || "")}" data-trend-format="${esc(studioFormatOf(trend))}" aria-label="${esc(tr("이 트렌드 선택"))}"><span aria-hidden="true"></span></label>`;
-      return `<li class="ngi-collected-row" data-collected-row data-collected-source="${esc(bucket.id)}" data-channel-purpose="${esc(purpose)}" data-opportunity="${monetizable ? esc(opportunity.recommended_format) : "general"}" data-trend-topic="${esc(trend.topic || "")}" data-trend-region="${esc(code)}" data-trend-platform="${esc(platform.label)}" data-trend-source="${esc(trend.source_name || trend.source || "")}">
+      const rowKeys = collectedRowKeys(trend);
+      return `<li class="ngi-collected-row" data-collected-row${collectedRowVisible(rowKeys) ? "" : " hidden"} data-shorts-category="${esc(rowKeys.cat)}" data-collected-source="${esc(bucket.id)}" data-channel-purpose="${esc(purpose)}" data-opportunity="${monetizable ? esc(opportunity.recommended_format) : "general"}" data-trend-topic="${esc(trend.topic || "")}" data-trend-region="${esc(code)}" data-trend-platform="${esc(platform.label)}" data-trend-source="${esc(trend.source_name || trend.source || "")}">
         ${feedCheck}<span class="ngi-collected-rank" aria-hidden="true">${index + 1}</span>
         <div class="ngi-collected-main">
           <div class="ngi-collected-title">${trendTitleMarkup(trend)}${compactTrendChipsMarkup(trend, platform)}</div>
           <div class="ngi-collected-meta"><span class="ngi-collected-country">${flagEmoji(code)} ${esc(code ? marketNameOf(code) || code : tr("글로벌"))}</span><span class="ngi-collected-source">${esc(trend.source_name || trend.source || tr("출처 미확인"))}</span><span class="ngi-collected-time">${esc(recordedTimeLabel(trend.observed_at || trend.created_at))}</span></div>
         </div>
+        ${sourceLinkMarkup(trend)}
         <button type="button" class="ngi-collected-studio" data-studio-draft="${esc(trend.topic || "")}" data-studio-platform="${esc(platform.label)}" data-studio-region="${esc(code)}" data-studio-category="${esc(trend.content_category || trend.revenue_category || trend.category || "")}" data-studio-source="${esc(trend.source_name || trend.source || "")}" data-studio-url="${esc(trend.source_url || "")}" data-studio-format="${esc(studioFormatOf(trend))}" data-studio-evidence="${esc(evidence)}">${esc(tr("스튜디오 제작"))} →</button>
       </li>`;
     };
@@ -2755,6 +2777,7 @@
         <div class="ngi-collected-heading"><span class="ngi-kicker">${esc(tr("수집 현황"))}</span><h3>${esc(tr("취합된 트렌드 전체 보기"))}</h3><p class="ngi-disclaimer">${esc(tr("실제 수집된 신호"))} <b data-collected-total>${number(trends.length)}</b>${esc(tr("건"))}${trends.length !== allTrends.length ? ` <span>/ ${esc(tr("전체 수집"))} ${number(allTrends.length)}${esc(tr("건"))}</span>` : ""} · ${esc(tr("소스별 건수"))}</p></div>
         <button type="button" class="ngi-collected-toggle${collectedOpen ? " is-open" : ""}" data-collected-toggle aria-expanded="${collectedOpen}" aria-controls="ngi-collected-list">📋 ${esc(tr("취합된 트렌드 전체 보기"))} <b>${number(trends.length)}${esc(tr("건"))}</b> <span class="ngi-collected-chevron" aria-hidden="true">${collectedOpen ? "⌃" : "⌄"}</span></button>
       </div>
+      <div class="ngi-collected-filterbar" data-collected-filterbar${collectedFilter ? "" : " hidden"}><span>${esc(tr("필터 적용 중"))}: <b data-collected-shown>${number(collectedRows.filter(({ trend }) => collectedRowVisible(collectedRowKeys(trend))).length)}</b>${esc(tr("건"))}</span><button type="button" class="ngi-filter-reset" data-collected-filter="">${esc(tr("전체 보기"))}</button></div>
       <div class="ngi-collected-sources" data-collected-sources role="list" aria-label="${esc(tr("소스별 수집 건수"))}">${sourceChipMarkup}</div>
       <div class="ngi-collected-categories" data-collected-categories aria-label="${esc(tr("숏폼 카테고리별 수집 건수"))}"><span class="ngi-collected-categories-label">${esc(tr("숏폼 카테고리"))}</span>${shortsCategoryChipMarkup}</div>
       <div class="ngi-collected-body" id="ngi-collected-list" data-collected-body${collectedOpen ? "" : " hidden"}>${collectedListMarkup}</div>
@@ -2952,8 +2975,55 @@
     root.__nexusKpiClose = closeKpiDetailView;
     root.__nexusKpiReopen = () => { const kind = root.dataset.kpiDetail; if (kind && kpiDetails[kind]) applyKpiDetailView(kind); };
 
-    const ngiTabKeys = ["map", "feed", "trending", "ops"];
+    const ngiTabKeys = ["map", "dash", "feed", "trending", "ops"];
     const activeNgTab = ngiTabKeys.includes(String(root.dataset.ngiTab || "")) ? String(root.dataset.ngiTab) : "map";
+    const dashboardMarkup = (() => {
+      const total = trends.length;
+      const days = timeline.map((point) => ({ date: point.date, value: Number(point.observation_count) }));
+      const dayTotal = days.reduce((sum, d) => sum + d.value, 0);
+      const peak = days.reduce((best, d) => (!best || d.value > best.value ? d : best), null);
+      const avg = days.length ? dayTotal / days.length : null;
+      const channelMap = new Map();
+      trends.forEach((trend) => {
+        const name = String(trend?.source_name || trend?.source || "").trim() || tr("기타");
+        channelMap.set(name, (channelMap.get(name) || 0) + 1);
+      });
+      const channels = [...channelMap.entries()].sort((a, b) => b[1] - a[1]);
+      const topChannel = channels[0];
+      const keywordCount = (typeof tokenizeTrendTopic === "function")
+        ? new Set(trends.flatMap((trend) => tokenizeTrendTopic(trend?.topic))).size : null;
+      const kpi = (label, value, sub) => `<div class="ngd-kpi"><span class="ngd-kpi-label">${esc(label)}</span><strong class="ngd-kpi-value">${value}</strong>${sub ? `<span class="ngd-kpi-sub">${esc(sub)}</span>` : ""}</div>`;
+      const maxCh = Math.max(1, ...channels.map((c) => c[1]));
+      const chRows = channels.slice(0, 8).map(([name, count], i) => `<li class="ngd-ch"><span class="ngd-ch-rank">${i + 1}</span><span class="ngd-ch-name">${esc(name)}</span><span class="ngd-ch-bar"><i style="width:${(count / maxCh * 100).toFixed(1)}%"></i></span><b>${number(count)}</b></li>`).join("");
+      const chart = days.length ? (() => {
+        const w = 720, top = 16, bottom = 150, h = bottom - top;
+        const maxV = Math.max(1, ...days.map((d) => d.value));
+        const x = (i) => days.length === 1 ? w / 2 : i * w / (days.length - 1);
+        const y = (d) => bottom - d.value / maxV * h;
+        const pts = days.map((d, i) => `${x(i).toFixed(1)},${y(d).toFixed(1)}`);
+        const labels = [0, Math.floor((days.length - 1) / 2), days.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+        return `<svg class="ngd-chart" viewBox="0 0 ${w} 190" role="img" aria-label="${esc(tr("날짜별 언급량 추이"))}">
+          ${[16, 83, 150].map((gy) => `<line x1="0" y1="${gy}" x2="${w}" y2="${gy}" class="ngd-grid"/>`).join("")}
+          <polygon points="${pts.join(" ")} ${w},${bottom} 0,${bottom}" class="ngd-area"/>
+          <polyline points="${pts.join(" ")}" class="ngd-line"/>
+          ${days.map((d, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(d).toFixed(1)}" r="3.5" class="ngd-dot"><title>${esc(d.date)} · ${number(d.value)}</title></circle>`).join("")}
+          ${labels.map((i) => `<text x="${x(i).toFixed(1)}" y="176" text-anchor="${i === 0 ? "start" : i === days.length - 1 ? "end" : "middle"}" class="ngd-axis">${esc(days[i].date.slice(5))}</text>`).join("")}
+        </svg>`;
+      })() : `<p class="ngd-empty">${esc(tr("이력 대기 중"))}</p>`;
+      return `<div class="ngd">
+        <div class="ngd-kpis">
+          ${kpi(tr("총 수집량"), number(total))}
+          ${kpi(tr("피크일"), peak ? esc(peak.date.slice(5)) : "—", peak ? number(peak.value) : "")}
+          ${kpi(tr("일평균"), avg === null ? "—" : number(Math.round(avg)))}
+          ${kpi(tr("최다 채널"), topChannel ? esc(topChannel[0]) : "—", topChannel ? number(topChannel[1]) : "")}
+          ${kpi(tr("키워드 볼륨"), keywordCount === null ? "—" : number(keywordCount))}
+        </div>
+        <div class="ngd-grid-2">
+          <section class="ngd-card"><h3>${esc(tr("채널별 수집량"))}</h3><ol class="ngd-chlist">${chRows || `<li class="ngd-empty">${esc(tr("수집된 채널이 없습니다."))}</li>`}</ol></section>
+          <section class="ngd-card"><h3>${esc(tr("날짜별 추이"))}</h3>${chart}</section>
+        </div>
+      </div>`;
+    })();
     const ngiPaneAttrs = (key) => `data-ngi-pane="${key}"${activeNgTab === key ? "" : " hidden"}`;
     const ngiTabAttrs = (key) => `data-ngi-tab="${key}" aria-selected="${activeNgTab === key ? "true" : "false"}" class="ngi-subtab${activeNgTab === key ? " is-active" : ""}"`;
     root.innerHTML = `
@@ -2963,6 +3033,7 @@
         <!-- Tabs sit above every pane (map included) so switching never moves them. -->
         <nav class="ngi-subtabs" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
           <button type="button" role="tab" ${ngiTabAttrs("map")}>${esc(tr("지도 보기"))}</button>
+          <button type="button" role="tab" ${ngiTabAttrs("dash")}>${esc(tr("수집 대시보드"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("feed")}>${esc(tr("전체 목록"))} <b>${number(trends.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("trending")}>${esc(tr("수익 기회"))} <b>${number(trendingRows.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("ops")}>${esc(tr("작업·활동"))}</button>
@@ -2970,6 +3041,7 @@
         <div class="ngi-command" ${ngiPaneAttrs("map")}>
           <div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>
         </div>
+        <div class="ngi-pane ngi-pane-dash" ${ngiPaneAttrs("dash")}>${dashboardMarkup}</div>
         <div class="ngi-pane ngi-pane-feed" ${ngiPaneAttrs("feed")}>${collectedFeedMarkup}</div>
         <div class="ngi-pane ngi-trend-pane" ${ngiPaneAttrs("trending")}>
           ${trendingMarkup}
@@ -3481,6 +3553,31 @@
         }
         if (event.target.closest("[data-revenue-reset]")) {
           root.__nexusRevenueFilter?.({ category: "", opportunityOnly: false });
+          return;
+        }
+        const collectedChip = event.target.closest("[data-collected-filter]");
+        if (collectedChip && !collectedChip.disabled) {
+          const current = String(root.dataset.ngiCollectedFilter || "");
+          const wanted = String(collectedChip.getAttribute("data-collected-filter") || "");
+          const next = wanted === current ? "" : wanted;
+          root.dataset.ngiCollectedFilter = next;
+          let shown = 0;
+          root.querySelectorAll("[data-collected-row]").forEach((row) => {
+            const ok = !next
+              || (next.startsWith("source:") && row.getAttribute("data-collected-source") === next.slice(7))
+              || (next.startsWith("cat:") && row.getAttribute("data-shorts-category") === next.slice(4));
+            row.hidden = !ok;
+            if (ok) shown += 1;
+          });
+          root.querySelectorAll("[data-collected-filter]").forEach((chip) => {
+            const on = Boolean(next) && chip.getAttribute("data-collected-filter") === next;
+            chip.classList.toggle("is-active", on);
+            chip.setAttribute("aria-pressed", String(on));
+          });
+          const bar = root.querySelector("[data-collected-filterbar]");
+          if (bar) bar.hidden = !next;
+          const shownEl = root.querySelector("[data-collected-shown]");
+          if (shownEl) shownEl.textContent = String(shown);
           return;
         }
         const collectedToggle = event.target.closest("[data-collected-toggle]");

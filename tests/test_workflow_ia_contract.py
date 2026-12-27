@@ -60,13 +60,13 @@ class WorkflowIaContract(unittest.TestCase):
         self.assertIn('theme="clean-light"', self.html)
         self.assertIn('ls.getItem("nexus-theme-default-v2")!=="clean-light"', self.html)
         self.assertIn(':root[data-layout][data-nexus-theme="clean-light"]{', css)
-        self.assertIn("--accent:#1e40af", css)
+        self.assertIn("--accent:#6c4cf1", css)
         self.assertIn(".studio-editor-main{background:var(--inset)!important", css)
 
-    def test_light_theme_keeps_the_navy_map_and_a_one_row_flow_bar(self):
+    def test_light_theme_uses_the_lavender_map_and_a_one_row_flow_bar(self):
         css = (ROOT / "frontend" / "nexus-design-pro.css").read_text(encoding="utf-8")
         self.assertIn(':root[data-layout][data-nexus-theme="clean-light"] .ngi-map-frame,', css)
-        self.assertIn("--ngi-map-ocean-1:#0a2033", css)
+        self.assertIn("--ngi-map-ocean-1:#fafaff", css)
         self.assertIn(".ngi-loading-state{background:var(--inset)!important", css)
         self.assertIn("text-overflow:ellipsis", css)
 
