@@ -586,6 +586,22 @@ class HostedApprovalPolicyReq(BaseModel):
         extra = "forbid"
 
 
+from typing import Literal as _AutoRuleLiteral
+
+
+class HostedAutoApprovalRuleReq(BaseModel):
+    enabled: bool = False
+    scope: str = Field(default="global_top", pattern="^(global_top|country_top)$")
+    top_n: _AutoRuleLiteral[5, 10] = 10
+    countries: list[str] = Field(default_factory=list, max_length=60)
+    min_evidence: int = Field(default=3, ge=1, le=4)
+    daily_cap: int = Field(default=10, ge=1, le=50)
+    banned_categories: list[str] = Field(default_factory=list, max_length=60)
+
+    class Config:
+        extra = "forbid"
+
+
 class HostedApprovalDelegationReq(BaseModel):
     delegate_user_id: UUID
     scope: dict = Field(default_factory=dict)
@@ -2209,7 +2225,21 @@ def hosted_trend_approval_request(workspace_id: str, req: HostedTrendApprovalReq
             return {"created": False, "idempotent_replay": True, "approval": rows[0] if rows else None}
         if not rows:
             raise HTTPException(status_code=502, detail="트렌드 승인 요청 저장 결과를 확인할 수 없습니다.")
-        return {"created": True, "approval": rows[0]}
+        created_row = rows[0]
+        auto = {"auto": False, "reason": "not_attempted"}
+        if created_row.get("approval_id"):
+            try:
+                result = client.rpc("auto_approve_workspace_trend", {"p_approval_id": str(created_row["approval_id"])})
+                if isinstance(result, list):
+                    result = result[0] if result else {}
+                if isinstance(result, dict) and result.get("auto") and isinstance(result.get("approval"), dict):
+                    return {"created": True, "approval": result["approval"], "auto_approved": True}
+                if isinstance(result, dict):
+                    auto = {"auto": False, "reason": str(result.get("reason") or "pending")}
+            except SupabaseRestError:
+                # rule feature not migrated / transient error: the request stays pending for a human
+                auto = {"auto": False, "reason": "auto_approval_unavailable"}
+        return {"created": True, "approval": created_row, "auto_approved": False, "auto_reason": auto["reason"]}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
@@ -2471,6 +2501,75 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
     except SupabaseRestError as exc:
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="승인 정책 마이그레이션이 적용되지 않았습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+_AUTO_RULE_DEFAULTS = {
+    "enabled": False, "scope": "global_top", "top_n": 10, "countries": [],
+    "min_evidence": 3, "daily_cap": 10, "banned_categories": [],
+}
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/auto-approval-rule")
+def hosted_auto_approval_rule_get(workspace_id: str, request: Request):
+    """Auto-approval applies to trend selection only; production start and final review stay human."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("workspace_auto_approval_rules", {
+            "select": "enabled,scope,top_n,countries,min_evidence,daily_cap,banned_categories,updated_by,updated_at",
+            "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        used_today = 0
+        events = client.select("workspace_approval_events", {
+            "select": "event_id,details,created_at",
+            "workspace_id": f"eq.{workspace_id}", "stage": "eq.trend_selection",
+            "created_at": f"gte.{(datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()}",
+            "limit": "200",
+        }) or []
+        used_today = sum(1 for e in events if isinstance(e.get("details"), dict) and e["details"].get("auto_rule") is True)
+        return {
+            "rule": ({**_AUTO_RULE_DEFAULTS, **rows[0]} if rows else dict(_AUTO_RULE_DEFAULTS)),
+            "configured": bool(rows), "used_today": used_today,
+            "can_manage": role in ("owner", "admin"), "stage": "trend_selection",
+        }
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="auto approval migration is not applied") from exc
+        _hosted_rest_error(exc)
+
+
+@app.put("/api/hosted/workspaces/{workspace_id}/auto-approval-rule")
+def hosted_auto_approval_rule_put(workspace_id: str, req: HostedAutoApprovalRuleReq, request: Request):
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in ("owner", "admin"):
+            raise HTTPException(status_code=403, detail="only a workspace owner or admin can change auto-approval rules")
+        clean = req.dict()
+        clean["countries"] = sorted({str(c).strip().upper() for c in clean["countries"] if re.fullmatch(r"[A-Za-z]{2}", str(c).strip())})
+        clean["banned_categories"] = sorted({str(c).strip()[:64] for c in clean["banned_categories"] if str(c).strip()})
+        payload = {"workspace_id": workspace_id, **clean, "updated_by": user_id,
+                   "updated_at": datetime.now(timezone.utc).isoformat()}
+        existing = client.select("workspace_auto_approval_rules", {
+            "select": "workspace_id", "workspace_id": f"eq.{workspace_id}", "limit": "1",
+        }) or []
+        if existing:
+            rows = client.update("workspace_auto_approval_rules", {"workspace_id": f"eq.{workspace_id}"}, payload) or []
+        else:
+            rows = client.insert("workspace_auto_approval_rules", payload) or []
+        if not rows:
+            raise HTTPException(status_code=403, detail="auto-approval rule was not saved")
+        return {"saved": True, "rule": clean, "updated_at": payload["updated_at"]}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="auto approval migration is not applied") from exc
         _hosted_rest_error(exc)
 
 

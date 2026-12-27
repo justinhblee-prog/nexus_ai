@@ -185,6 +185,11 @@ def main() -> None:
         # Client-side trend freshness / min-views / views-per-hour filters and
         # live summary stats on the discovery list, commissioned directly on main.
         "feat/trend-freshness-velocity-stats-20261227",
+        # Rule-based auto approval for trend selection / production start (human
+        # review stays mandatory for final review and publishing). Commissioned
+        # directly on main; Draft PRs until the user explicitly approves the merge.
+        "feat/auto-approval-rules",
+        "feat/auto-production-start",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
