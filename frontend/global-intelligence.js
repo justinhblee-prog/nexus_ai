@@ -798,6 +798,32 @@
   let activeTopicKey = "";
   let lastTopicFocus = [];
   let lastPinBoxes = [];
+  /* Primary market of a 확산 트렌드 topic: its origin, otherwise the first market
+     observed with it. Uppercased ISO-3166 alpha-2, or "" when no market exists. */
+  const topicPrimaryCountryCode = (topic) => {
+    const raw = topic?.origin?.code || topic?.markets?.[0]?.code || topic?.destinations?.[0]?.code || "";
+    const code = String(raw).trim().toUpperCase();
+    return /^[A-Z]{2}$/.test(code) ? code : "";
+  };
+  /* A topic chip is also a location request: turn the map to the topic's primary
+     country (flat map center/zoom or globe rotation with auto-rotation stopped) and
+     open that market's right-hand analysis panel through the existing country
+     selection path. */
+  const focusTopicCountry = (root, code) => {
+    const globeMode = mapProjection() === "globe";
+    const globeHandle = root.querySelector("[data-globe-map]")?.__nexusGlobeHandle;
+    const flatHandle = root.querySelector("[data-dot-map]")?.__nexusMapHandle;
+    if (globeMode) {
+      globeHandle?.stopAutoRotate?.();
+      syncGlobeAutoRotateButton(root, false);
+      globeHandle?.select?.(code);
+    }
+    if (typeof root.__nexusSelectCountry === "function") root.__nexusSelectCountry(code);
+    else root.querySelector(`.ngi-world-map [data-map-country="${code}"]`)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    /* Opening the panel repaints the live map via select(), which resets the flat
+       map's zoom goal, so the flat-map focus is applied after the panel opens. */
+    if (!globeMode) flatHandle?.focus?.(code);
+  };
   const applyTopicFocus = (root, topicKey) => {
     activeTopicKey = String(topicKey || "");
     root.querySelectorAll("[data-topic-focus]").forEach((chip) => {
@@ -815,6 +841,11 @@
     }
     root.querySelector("[data-dot-map]")?.__nexusMapHandle?.setTopic?.(activeTopicKey);
     root.querySelector("[data-globe-map]")?.__nexusGlobeHandle?.setTopic?.(activeTopicKey);
+    /* 전체 (empty key) only clears the topic filter and keeps the current view. */
+    if (!activeTopicKey) return;
+    const topic = lastTopicFocus.find((item) => item.key === activeTopicKey) || null;
+    const code = topicPrimaryCountryCode(topic);
+    if (code) focusTopicCountry(root, code);
   };
   const shortTopic = (topic, limit = 22) => {
     const text = String(topic || "").trim();
@@ -4272,6 +4303,16 @@
         if (naverResults) { naverResults.innerHTML = `<span data-i18n="${esc(noNaverData)}">${esc(tr(noNaverData))}</span>`; }
         detail.querySelector(".ngi-detail-loading")?.remove(); detail.querySelector(".ngi-detail-error")?.remove(); detail.removeAttribute("aria-busy"); window.NEXUS_I18N?.apply(detail);
       }
+    };
+    /* 확산 트렌드 chip → primary country: the same two selection branches as a map
+       click (configured market repaints the right-hand analysis panel from the
+       session snapshot; any other country paints its coverage notice). */
+    root.__nexusSelectCountry = (inputCode) => {
+      const code = String(inputCode || "").trim().toUpperCase();
+      if (!/^[A-Z]{2}$/.test(code)) return false;
+      if (NEXUS_MARKET_COORDINATES[code]) { void load(code); return true; }
+      selectUnconfiguredMarket(code);
+      return true;
     };
     /* Before the first live answer arrives the dashboard is already interactive for the
        two controls that matter (quick actions and map selection). The full wiring
