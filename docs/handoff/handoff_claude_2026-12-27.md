@@ -249,3 +249,29 @@
 - PR #336/#337/#338: '번지는 순서 재생' 패널 `frontend/nexus-spread-replay.js`. 서버 cross_market_topics(market_evidence.recorded_at)와 topicFocus를 나라별 최초 관측 시각 순으로 지도에서 재생. 시각 없는 나라는 '시각 미상'(0 아님)으로 점선 표시, '관측 순서이며 인과 아님' 문구 유지. 수집이 배치라 같은 시각(+0분)인 나라가 많음.
 - 결정: 제3자 유튜브 영상을 내려받아 가공하는 기능은 만들지 않음(유튜브 약관, docs/NEXUS_TREND_SOURCE_COMPLIANCE.md). 임베드, 사용자가 올린/허락받은 영상 편집·해설 합성은 진행.
 - 남은 일: 직접 올린 영상 구간 자르기+해설 합성(권리 확인 체크 필수), 튜토리얼/단계 안내 UI, request_id 코드 전환(PR #330 Draft 유지).
+
+### 2026-12-28 저녁 추가 (Claude)
+
+**병합된 PR**
+- #339 인수인계 문서, #340 영상 업로드 권리 확인창(`frontend/nexus-source-rights-gate.js`), #341/#342 "? 사용 순서" 안내.
+- **#346 화제 "확산 조회"** (main `3902995`): 번지는 순서 패널의 "확산 조회" 버튼을 누를 때만 나라별(최대 6) 가장 이른 업로드를 YouTube `search.list`(최근 72시간, 나라당 100유닛)로 조회. 정기 수집 일정은 바꾸지 않음. 결과는 "관측 순서이며 인과 아님".
+  - 같은 화제는 대기시간(기본 6시간) 안에 다시 누르면 새로 조회하지 않고 안내 + 지난 결과 표시. 하루 유닛 상한(기본 3,000)에 닿으면 안내. 환경변수 `NEXUS_SPREAD_LOOKUP_COOLDOWN_MIN`, `NEXUS_SPREAD_LOOKUP_DAILY_UNITS`.
+  - 서버 메모리 상태만 사용(서버 재시작 시 초기화), DB 쓰기·마이그레이션 없음. 키는 `NEXUS_YOUTUBE_DATA_API_KEY`(없으면 화면에 "조회 기능이 꺼져 있습니다").
+  - 코드: `topic_spread_lookup.py`, `api_server.py`의 `POST /api/hosted/workspaces/{id}/topic-spread-lookup`(멤버십은 `_require_workspace_member` 사용), `frontend/nexus-spread-replay.js`, `workspace.html` 이벤트 연결(`nexus:spread-lookup` → `nexus:spread-lookup-result`). 테스트 12개.
+- 폐기: #343/#344(시간별 수집)는 병합 없이 닫음. 수집 일정 변경은 없었음(변경하려면 별도 승인).
+
+**운영 상태 (중요)**
+- **Vercel 무료 배포 한도에 걸림**: 12/28 16:45 이후 `Deployment rate limited — retry in 24 hours`. #346은 main에 병합됐지만 **배포 화면에는 아직 반영되지 않음**(배포본 `workspace.html`에 `nexus:spread-lookup` 없음). 한도가 풀리면 자동 배포되거나, 사용자가 Vercel 대시보드에서 재배포하거나 플랜을 올려야 함. 풀린 뒤 반드시 "확산 조회" 버튼 표시·동작을 화면에서 확인할 것.
+- #340 확인: 배포본 `nexus-source-rights-gate.js`가 저장소 파일과 해시 일치, 루트 페이지가 이 스크립트를 로드함. **로그인 화면에서 실제 확인창이 뜨는지는 미확인.**
+- 미확인: 실제 YouTube 호출, 호스티드 API의 `NEXUS_YOUTUBE_DATA_API_KEY` 설정 여부.
+
+**ai_studio (참고)**
+- 사용자가 보는 사이트는 Cloudflare Pages `https://ai-studio-site-853.pages.dev/ko/`이며 **수동 배포**. `site/`가 바뀌는 PR을 병합한 뒤에는 `tools/deploy_pages.ps1`(또는 `npx wrangler pages deploy site --project-name ai-studio-site --branch main`)로 직접 배포하고 파일 해시로 확인할 것. 로컬 데모 서버(`run_demo.py`, 4782)는 `C:\dev\ai_studio_wt\local_vton` 워크트리를 읽으므로 거기서 `git merge --ff-only origin/main` 해야 최신이 보임.
+- #336 정면 5인 풀 배경(다인·유진·하연·단아·유림) 병합·pages.dev 배포 완료. 대비가 낮은 하연(약 2.5:1)·유림(약 1.6:1) 배경 재생성 요청을 디자인 창에 전달함 — 새 PR이 오면 검토·병합·pages.dev 재배포.
+- #338 `tools/deploy_pages.ps1`, #339 Video Studio 완성 영상 브라우저 보관(IndexedDB `ais_vid_done_v1`, 최근 5개) 병합·배포. 실제 MuseTalk 생성→메뉴 이동→유지 확인은 사용자 확인 대기.
+
+**미결**
+1. Vercel 한도 해소 후 #346 화면 확인(버튼, 대기시간 메시지, 키 설정).
+2. 하연·유림 배경 재생성 PR 대기.
+3. 저장 주제 3건 삭제는 보류. PR #330(request_id 코드 전환) Draft 유지.
+4. 숨기기→서버 보관(archive) 전환, Studio 작업의 제작 시작 승인 게이트 우회 조사, 화제 탭 지표 재설계(`HOT_TAB_METRICS_REVIEW_20261228.md`).
