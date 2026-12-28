@@ -4453,7 +4453,10 @@ async function loadGlobalIntelligence(forceRefresh){
        source_score:trend.source_score??null,
        source_score_label:trend.source_score_label||null,
        source_rank:trend.source_rank??null,
-       observed_at:trend.observed_at||null
+       observed_at:trend.observed_at||null,
+       title_original:trend.topic||null,
+       title_ko:trend.topic_ko||trend.title_ko||trend.translated_topic||null,
+       summary:trend.summary||trend.description||null
       };
       renderStudioTrendContext();
       setStudioHandoff({topic:trend.topic,format:'video',platform:''});try{window.NexusConsoleV3?.setStudioMode?.('shorts',{scroll:false,announce:false})}catch(_){}

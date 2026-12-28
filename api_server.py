@@ -3351,7 +3351,7 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             if trend_context is not None:
                 if not isinstance(trend_context, dict):
                     raise HTTPException(status_code=422, detail="Trend context must be an object")
-                allowed_context = {"trend_approval_id", "region", "category", "source_name", "source_url", "source_score", "source_score_label", "source_rank", "observed_at"}
+                allowed_context = {"trend_approval_id", "region", "category", "source_name", "source_url", "source_score", "source_score_label", "source_rank", "observed_at", "title_original", "title_ko", "summary"}
                 if set(trend_context) - allowed_context:
                     raise HTTPException(status_code=422, detail="Unsupported trend context field")
                 trend_approval_id = str(trend_context.get("trend_approval_id") or "").strip()
@@ -3380,6 +3380,11 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                 observed_at = str(trend_context.get("observed_at") or "").strip()
                 if len(source_score_label) > 160 or len(observed_at) > 64:
                     raise HTTPException(status_code=422, detail="Trend context metadata is too long")
+                title_original = str(trend_context.get("title_original") or "").strip()
+                title_ko = str(trend_context.get("title_ko") or "").strip()
+                trend_summary = str(trend_context.get("summary") or "").strip()
+                if len(title_original) > 300 or len(title_ko) > 300 or len(trend_summary) > 1200:
+                    raise HTTPException(status_code=422, detail="Trend context text is too long")
                 trend_context = {
                     "trend_approval_id": trend_approval_id,
                     "region": region,
@@ -3390,6 +3395,9 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
                     "source_score_label": source_score_label or None,
                     "source_rank": source_rank,
                     "observed_at": observed_at or None,
+                    "title_original": title_original or None,
+                    "title_ko": title_ko or None,
+                    "summary": trend_summary or None,
                 }
             studio_settings = {
                 "voice_profile": voice_profile,

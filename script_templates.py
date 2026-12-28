@@ -133,6 +133,61 @@ def split_manual_script(script):
 
 
 
+def trend_grounded_script(topic, trend_context):
+    """Facts-only Shorts script built from what the trend card actually shows.
+
+    Uses only the original title, its Korean reading, the market, the category,
+    the rank and the source name. It never invents a plot, cast or outcome: an
+    unreadable or title-only item gets a short "trending in <market>" intro and
+    points the viewer to the source. Returns None when there is nothing to ground on.
+    """
+    ctx = trend_context if isinstance(trend_context, dict) else {}
+    original = str(ctx.get("title_original") or topic or "").strip()
+    korean = str(ctx.get("title_ko") or "").strip()
+    if not original:
+        return None
+    market_names = {
+        "KR": "한국", "JP": "일본", "US": "미국", "GB": "영국", "CN": "중국", "TW": "대만",
+        "HK": "홍콩", "SG": "싱가포르", "TH": "태국", "VN": "베트남", "ID": "인도네시아",
+        "IN": "인도", "FR": "프랑스", "DE": "독일", "BR": "브라질", "MX": "멕시코",
+        "AU": "호주", "CA": "캐나다", "GLOBAL": "전 세계",
+    }
+    region = str(ctx.get("region") or "").strip().upper()
+    market = market_names.get(region) or (region if region else "")
+    category = str(ctx.get("category") or "").strip()
+    source = str(ctx.get("source_name") or "").strip()
+    rank = ctx.get("source_rank")
+    summary = str(ctx.get("summary") or "").strip()
+    if len(original) > 80:
+        original = original[:80].rstrip()
+    show_ko = korean and korean.casefold() != original.casefold()
+    subject = korean if show_ko else original
+    place = f"{market}에서" if market else "지금"
+    sentences = []
+    if isinstance(rank, int) and not isinstance(rank, bool) and rank >= 1 and market:
+        sentences.append(f"{market} 화제 순위 {rank}위, {subject}입니다.")
+    else:
+        sentences.append(f"{place} 화제가 되고 있는 {subject}입니다.")
+    if show_ko:
+        sentences.append(f"원래 제목은 {original}입니다.")
+    if category:
+        sentences.append(f"분류는 {category}로 확인됩니다.")
+    if source:
+        sentences.append(f"이 소식은 {source}에서 확인된 내용입니다.")
+    if summary:
+        for piece in re.split(r"(?<=[.!?。！？])\s+", summary)[:2]:
+            piece = piece.strip()
+            if piece:
+                sentences.append(piece if piece.endswith(_SENTENCE_END) else piece + ".")
+    sentences.append("줄거리나 결과는 아직 확인된 내용만 말씀드립니다.")
+    sentences.append("자세한 내용은 원문 출처에서 직접 확인해 주세요.")
+    sentences = _merge_sentences_to_max(sentences, 8)
+    sentences = _split_sentences_to_min(sentences, 4)
+    if not 4 <= len(sentences) <= 8:
+        return None
+    return "\n".join(sentences)
+
+
 def fallback_script(channel_name, topic):
     subject = (str(topic or "").strip() or "오늘의 핵심 이슈")[:120]
     title = f"{subject} 핵심 정리 #Shorts"
