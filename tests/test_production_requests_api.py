@@ -2,9 +2,12 @@ import types
 import unittest
 import uuid
 
-from fastapi import HTTPException
+try:
+    from fastapi import HTTPException
 
-import api_server
+    import api_server
+except ModuleNotFoundError as exc:  # lightweight CI installs omit provider/generation deps
+    raise unittest.SkipTest(f"api_server runtime dependency missing: {exc}") from exc
 
 WS = "wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5"
 A = uuid.UUID("11111111-1111-4111-8111-111111111111")
