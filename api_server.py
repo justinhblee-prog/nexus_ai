@@ -3447,6 +3447,11 @@ def hosted_create_job(workspace_id: str, req: HostedJobCreateReq, request: Reque
             except SupabaseRestError:
                 job = {**job, "production_auto_reason": "auto_approval_unavailable"}
         response = {"job": job, "idempotent_replay": bool(job.get("idempotent_replay"))}
+        if str(job.get("stage") or "") == "queued" and not job.get("idempotent_replay"):
+            # Start the render right away instead of waiting for the delayed schedule.
+            # No-op without NEXUS_RENDER_DISPATCH_TOKEN; failure never affects the request.
+            from render_dispatch import request_render_worker
+            response["render_dispatch"] = request_render_worker(workspace_id)
         if auto_production:
             response["production_auto_approved"] = True
         return response
