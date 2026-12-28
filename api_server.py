@@ -1955,6 +1955,72 @@ def hosted_topic_queue_delete(workspace_id: str, topic_id: UUID, request: Reques
         _hosted_rest_error(exc)
 
 
+class ProductionRequestsArchiveReq(BaseModel):
+    request_ids: list[UUID] = Field(min_length=1, max_length=100)
+
+
+_PRODUCTION_REQUEST_FIELDS = (
+    "request_id,kind,title,region,source_name,status,created_at,updated_at,archived_at"
+)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/production-requests")
+def hosted_production_requests_list(
+    workspace_id: str, request: Request, include_archived: bool = False
+):
+    """List the workspace's unified production requests (archived ones only on request)."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        params = {
+            "select": _PRODUCTION_REQUEST_FIELDS,
+            "workspace_id": f"eq.{workspace_id}",
+            "order": "created_at.desc,request_id.desc",
+            "limit": "200",
+        }
+        if not include_archived:
+            params["archived_at"] = "is.null"
+        return {"items": client.select("production_requests", params) or []}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/production-requests/archive")
+def hosted_production_requests_archive(
+    workspace_id: str, req: ProductionRequestsArchiveReq, request: Request
+):
+    """Archive (hide on the server) production requests. Rows are kept, never deleted.
+
+    Editors and above only: the table's row-level security allows the update for those roles,
+    and a row that is already archived or not visible is simply not counted.
+    """
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    ids = ",".join(sorted({str(i) for i in req.request_ids}))
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.update(
+            "production_requests",
+            {
+                "workspace_id": f"eq.{workspace_id}",
+                "request_id": f"in.({ids})",
+                "archived_at": "is.null",
+            },
+            {
+                "status": "archived",
+                "archived_at": datetime.now(timezone.utc).isoformat(),
+            },
+            select_params="request_id",
+            prefer="return=representation",
+        ) or []
+        return {"archived": len(rows), "request_ids": [r.get("request_id") for r in rows]}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 def _workspace_preferences_locale_missing(exc: SupabaseRestError) -> bool:
     """Detect only a missing optional locale column on the existing preferences table."""
     return (

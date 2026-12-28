@@ -66,6 +66,7 @@ _ALLOWED_TABLES = {
     "workspace_approval_policies",
     "workspace_auto_approval_rules",
     "workspace_production_approvals",
+    "production_requests",
     "workspace_trend_approvals",
     "public_trend_signals",
     "public_trend_scans",
