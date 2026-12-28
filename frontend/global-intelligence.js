@@ -1495,6 +1495,12 @@
     const crossLanguage = Array.isArray(data.cross_language_topics) ? data.cross_language_topics : [];
     const topicFocus = buildTopicFocus(freshTrends.length ? freshTrends : trends);
     lastTopicFocus = topicFocus;
+    try {
+      document.dispatchEvent(new CustomEvent("nexus:topic-focus", { detail: { topics: topicFocus.filter((topic) => topic.marketCount >= 2).slice(0, 6).map((topic) => ({
+        title: String(topic.topic || "").slice(0, 60),
+        markets: topic.markets.map((market) => ({ code: market.code, at: Number.isFinite(market.observedAt) ? market.observedAt : null, xy: NEXUS_MARKET_COORDINATES[market.code] || null }))
+      })) } }));
+    } catch (error) { /* replay panel is optional */ }
     const focusTopic = topicFocus.find((topic) => topic.key === activeTopicKey) || topicFocus[0] || null;
     const identityCandidates = Array.isArray(data.identity_candidates) ? data.identity_candidates : [];
     const canonicalIdentityAvailable = data.canonical_identity_metadata_available !== false;
