@@ -196,3 +196,36 @@
 - 무료 한도 사용량 알림은 아직 없음(NAVER만 월 카운터 테이블 있음, DataLab은 휴면). YouTube는 사용량 조회 API가 없어 수집기가 호출 횟수를 기록해야 함 → 미구현.
 
 테스트 환경 주의: 이 PC에 fastapi/cryptography/requests를 설치했음. 관련 테스트 일부(`test_atomic_studio_job_create_migration` 등)는 cp949 인코딩 때문에 Windows에서 실패(변경 전부터).
+
+
+## 2026-12-28 작업 기록 (Claude)
+
+### 병합된 PR (모두 main, 홈 PC `git pull` 불필요 · Vercel 자동 배포)
+- #304~#318: 화제 탭 재설계(나라별 Top 10), 번역 segments, 연결 패널/화살표(관측 순서이며 인과 아님), 수집 대시보드 히스토리 API, 상태 배지, "Studio로 이어가기", `_ALLOWED_TABLES` 버그 수정, 한자/가나 자막용 Noto CJK 폰트(`video_maker.get_caption_font`).
+- #319: 트렌드 근거 대본(`script_templates.trend_grounded_script`). `job.script`가 비어 있고 `_studio_settings.trend_context`가 있으면 사실 기반 4~8문장 대본 생성. `api_server`의 `allowed_context`에 `title_original`/`title_ko`/`summary` 추가.
+- #320: 분류 "unclassified/미분류/기타" 문장 제외, 한국어 제목 전달(`global-intelligence.js`).
+- #321: 제작 요청 시 렌더 워커 즉시 실행(`render_dispatch.py`). 큐 진입 시 GitHub `workflow_dispatch` 호출(inputs: `confirm_live_write=true`, `workspace_id`, `max_jobs=4`). 환경변수 `NEXUS_RENDER_DISPATCH_TOKEN`(Vercel Production, Secret) 필요. **환경변수 추가/변경 후에는 반드시 재배포해야 적용됨.** 토큰은 사용자가 직접 입력(내가 입력 금지). 워크플로/스케줄/DB/Actions 변수 변경 없음.
+- #322: 반려 버튼을 `confirm()` 대신 인라인 2번 클릭 확인으로 교체(내장 브라우저는 `confirm()` 미표시).
+- #323: 검토·승인 목록 "전체 선택 / 선택 반려" 바(영상 카드 대상), 블로그 반려 확인창 제거, 최종 승인 버튼 글자색 흰색 고정(CSS). 블로그 카드는 `#review-list` 밖이라 일괄 반려 대상에서 빠짐(후속 과제).
+
+### 운영 상태/발견
+- GitHub cron `*/10` 워커는 실제로 4~7시간 간격으로만 실행됨 → 제작 요청 시 dispatch(#321)로 보완.
+- 자동 승인 규칙은 `wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5`에만 적용(country_top, top_n 10, min_evidence 2, daily_cap 20, auto_production_start true). 근거 부족(예: Google Trends 2/4)은 자동 승인되지 않고 "트렌드 1차 승인 대기"에 등록됨.
+- 화면은 snapshot을 `sessionStorage`에 5분 캐시. 새 탭에서는 최신 데이터. 반려 후 목록 갱신이 10~20초 늦을 수 있음.
+- 11:00 요청분 검증: 요청 → 11:00:05 dispatch 자동 실행 → ~100초 후 `review_pending`. 대본에 한국어 제목/원제/출처 포함, "unclassified" 없음.
+- 11:03 사용자 요청으로 기존 대기 항목 전부 앱 반려(DB 삭제 아님): 트렌드 요청 3건, 영상 11건, 블로그 2건. 04 게시의 발행 이력 78건은 그대로(이미 발행된 기록).
+
+### 환경/절차 메모
+- CI: `python-checks`(경량 의존성, PIL/openai/moviepy import 금지), `render-integration`. Cloudflare "Workers Builds"는 항상 실패(무시). Draft PR은 `gh pr ready N` 후 `gh pr merge N --merge --admin`.
+- UI 계약 테스트(`tests/test_hosted_review_ui_contract.py`)는 반려 확인 문자열(`armConfirm`)을 검사함.
+- Windows: 콘솔 cp949 → `PYTHONIOENCODING=utf-8`, 스크립트는 `C:\dev\ais_local\*.py`로 작성 후 실행. Desktop Commander는 `mcp__remote-devices__desktop-commander__*` 경로가 정상(기존 경로는 멈춤).
+- 읽기 전용 DB 조회: `supabase db query --remote=lmdhgqfqvfyymfrovaty --read-only "<sql>"`. 운영 DB 마이그레이션/Actions 설정 변경은 별도 승인 필요. 자동 게시는 DB에서 차단(`allow_auto_publish=false`, YouTube 비공개 고정) — 완화 금지.
+- 최종 승인은 사람만 클릭. 이 세션에서 최종 승인 클릭 없음.
+
+### 미결/후속
+1. 블로그 카드도 일괄 반려 대상에 포함(컨테이너가 `#review-list` 밖).
+2. 최종 승인 버튼 글자색 수정은 대기 영상이 없어 화면 검증 못 함 → 다음 영상에서 확인.
+3. Studio에서 만든 작업이 제작 시작 승인 게이트를 건너뛰는 이유 조사(`workspace_production_approvals` 행 없음).
+4. 캐시로 인한 목록 지연 완화(요청/렌더 후 서버 강제 새로고침).
+5. "렌더 → 재생 → 문제 없으면 최종 승인 요청" 자동 점검(제안만 함, 요청 아님).
+6. 기타: "오늘의 브리핑"/분석하기 버튼, 아티스트·키워드 단위 묶음, 대시보드 부제 수정, 트렌드 요청 반려 정리 기능, 시간별 차트 스캔 PR(스케줄 변경 없음), 전결(위임 게시) DB 변경은 PR까지만·명시 승인 후.
