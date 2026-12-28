@@ -162,7 +162,7 @@ class TrackRotationTests(unittest.TestCase):
         )
         # Queries advance within each track instead of repeating one query.
         self.assertEqual(len({query for query, _track in seen}), 6)
-        self.assertEqual(seen[1][0], "플래시몹")
+        self.assertEqual(seen[1][0], "직장인 공감")
 
     def test_explicit_track_and_backward_compatible_signature(self):
         self.assertEqual(
@@ -188,8 +188,17 @@ class TrackRotationTests(unittest.TestCase):
             self.assertTrue(by_track["shopping_review"])
             self.assertTrue(by_track["viral_entertainment"])
         kr_viral = " ".join(discovery.VIRAL_SEARCH_QUERIES_BY_TRACK["KR"]["viral_entertainment"])
-        for keyword in ("플래시몹", "라이브 공연", "역주행 예능", "역주행 드라마", "AI 단편영화", "스토리타임"):
+        for keyword in (
+            "직장인 공감", "부부 일상", "AI 활용", "스마트폰 활용",
+            "연말 시즌", "화제의 순간", "반려견", "고양이", "힐링",
+        ):
             self.assertIn(keyword, kr_viral)
+        kr_shopping = " ".join(discovery.VIRAL_SEARCH_QUERIES_BY_TRACK["KR"]["shopping_review"])
+        for keyword in ("자취 살림", "리빙 정리", "가성비 살림템"):
+            self.assertIn(keyword, kr_shopping)
+        kr_all = kr_viral + " " + kr_shopping
+        for retired in ("신상품 언박싱", "올리브영", "플래시몹", "라이브 공연", "역주행", "AI 단편영화", "스토리타임", "쇼츠 챌린지"):
+            self.assertNotIn(retired, kr_all)
 
 
 class VelocityAndViralClipTests(unittest.TestCase):
@@ -529,12 +538,127 @@ class ViralSearchFetchTests(unittest.TestCase):
         # One search.list call, still videoDuration=short, viral-track query.
         search_params = get.call_args_list[0].kwargs["params"]
         self.assertEqual(search_params["videoDuration"], "short")
-        self.assertEqual(search_params["q"], "플래시몹")
+        self.assertEqual(search_params["q"], "직장인 공감")
         self.assertEqual([row["topic"] for row in rows], ["Flash mob fast", "Flash mob slow"])
         self.assertTrue(all(row["search_track"] == "viral_entertainment" for row in rows))
         self.assertTrue(all(row["track"] == "viral_entertainment" for row in rows))
         self.assertEqual(rows[0]["velocity_score"], 10000.0)
         self.assertEqual(rows[0]["format"], "short_duration_candidate")
+
+
+class RotationCoverageAndWindowTests(unittest.TestCase):
+    """2026-12-29: uncapped rotation reaches every KR query; 3-day window."""
+
+    def test_search_published_window_is_three_days(self):
+        self.assertEqual(discovery.SEARCH_PUBLISHED_DAYS, 3)
+        search_payload = {"items": [
+            {"id": {"kind": "youtube#video", "videoId": "abc12345"},
+             "snippet": {"title": "직장인 공감 쇼츠", "liveBroadcastContent": "none"}},
+        ]}
+        detail_payload = {"items": []}
+
+        class Response:
+            def __init__(self, payload): self._payload = payload
+            def raise_for_status(self): pass
+            def json(self): return self._payload
+
+        with patch.object(
+            discovery.requests, "get",
+            side_effect=[Response(search_payload), Response(detail_payload)],
+        ) as get:
+            discovery.fetch_market_viral_search(
+                "KR", rotation=1, api_key="test-key",
+                now=datetime(2026, 12, 29, 0, 0, tzinfo=timezone.utc),
+            )
+        params = get.call_args_list[0].kwargs["params"]
+        self.assertEqual(params["publishedAfter"], "2026-12-26T00:00:00Z")
+
+    def test_successive_rotation_steps_reach_every_kr_query(self):
+        seen = set()
+        for step in range(0, 40):
+            selected = discovery.viral_search_query_with_track("KR", step)
+            self.assertIsNotNone(selected)
+            seen.add(selected)
+        by_track = discovery.VIRAL_SEARCH_QUERIES_BY_TRACK["KR"]
+        expected = {
+            (query, track)
+            for track in discovery.SEARCH_TRACKS
+            for query in by_track[track]
+        }
+        self.assertEqual(seen, expected)
+
+    def test_http_error_reason_keeps_status_code(self):
+        import requests
+
+        response = requests.Response()
+        response.status_code = 403
+        error = requests.HTTPError("403 Client Error: quotaExceeded", response=response)
+        with patch.object(discovery.requests, "get", side_effect=error):
+            rows, reason = discovery.fetch_market_viral_search(
+                "KR", query="직장인 공감", api_key="test-key",
+                now=datetime(2026, 12, 29, 0, 0, tzinfo=timezone.utc),
+            )
+        self.assertEqual(rows, [])
+        self.assertEqual(reason, "HTTPError_403")
+
+    def test_provider_error_reason_without_response_is_plain_name(self):
+        import requests
+
+        self.assertEqual(discovery.provider_error_reason(requests.Timeout("t")), "Timeout")
+
+
+class KRCategoryChartTests(unittest.TestCase):
+    def test_verified_kr_categories_only(self):
+        self.assertEqual(
+            discovery.KR_CHART_CATEGORIES,
+            {"23": "Comedy", "24": "Entertainment", "28": "Science & Technology",
+             "15": "Pets & Animals", "26": "Howto & Style"},
+        )
+        for skipped in ("20", "22", "25"):
+            self.assertNotIn(skipped, discovery.KR_CHART_CATEGORIES)
+        self.assertEqual(discovery.fetch_market_category_chart("KR", "20", api_key="k"), ([], "invalid_category"))
+
+    def test_category_chart_passes_video_category_id_and_names_source(self):
+        video_payload = {"items": [
+            {"id": "comedy0001",
+             "snippet": {"title": "직장인 공감 쇼츠", "publishedAt": "2026-12-28T09:00:00Z",
+                         "channelId": "UCcomedy01", "channelTitle": "Office Humor", "categoryId": "23"},
+             "contentDetails": {"duration": "PT40S"},
+             "statistics": {"viewCount": "1200000"}},
+        ]}
+        channel_payload = {"items": [
+            {"id": "UCcomedy01", "statistics": {"subscriberCount": "40000", "hiddenSubscriberCount": False}},
+        ]}
+
+        class Response:
+            def __init__(self, payload): self._payload = payload
+            def raise_for_status(self): pass
+            def json(self): return self._payload
+
+        discovery.quota_reset()
+        with patch.object(
+            discovery.requests, "get",
+            side_effect=[Response(video_payload), Response(channel_payload)],
+        ) as get:
+            rows, error = discovery.fetch_market_category_chart(
+                "KR", "23", api_key="test-key",
+                now=datetime(2026, 12, 29, 0, 0, tzinfo=timezone.utc),
+            )
+        self.assertIsNone(error)
+        params = get.call_args_list[0].kwargs["params"]
+        self.assertEqual(params["chart"], "mostPopular")
+        self.assertEqual(params["regionCode"], "KR")
+        self.assertEqual(params["videoCategoryId"], "23")
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["source_name"], "YouTube KR차트 Comedy")
+        self.assertEqual(row["chart_scope"], "category_chart")
+        self.assertEqual(row["chart_category_id"], "23")
+        self.assertEqual(row["region"], "KR")
+        self.assertTrue(row["outlier_eligible"])
+        self.assertFalse(row["is_auto_music_topic"])
+        # videos.list (1) + channels.list (1) = 2 units for the category chart.
+        self.assertEqual(discovery.quota_report({})["units_this_run"], 2)
 
 
 if __name__ == "__main__":

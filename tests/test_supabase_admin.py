@@ -427,6 +427,25 @@ class SupabaseAdminClientTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             client.has_active_connection_outside_workspaces("google-account", ["bad-id"])
 
+    def test_latest_public_trend_signal_created_at_reads_newest_daily_row(self):
+        http = Mock()
+        response = Mock(status_code=200)
+        response.json.return_value = [{"created_at": "2026-12-29T06:00:00+00:00"}]
+        http.return_value = response
+        client = SupabaseAdminRestClient(ENV, http_request=http)
+        self.assertEqual(client.latest_public_trend_signal_created_at("daily"), "2026-12-29T06:00:00+00:00")
+        self.assertIn("/rest/v1/public_trend_signals", http.call_args.args[1])
+        self.assertEqual(http.call_args.kwargs["params"], {
+            "period_type": "eq.daily",
+            "select": "created_at",
+            "order": "created_at.desc",
+            "limit": "1",
+        })
+        response.json.return_value = []
+        self.assertIsNone(client.latest_public_trend_signal_created_at("daily"))
+        with self.assertRaises(ValueError):
+            client.latest_public_trend_signal_created_at("hourly")
+
     def test_stale_public_trend_cleanup_is_limited_to_one_successful_source_and_period(self):
         http = Mock()
         http.return_value = Mock(status_code=204)

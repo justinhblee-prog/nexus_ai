@@ -37,7 +37,10 @@ MAX_SHORT_SECONDS = 180
 # viral clips (live performances, show/drama scenes, flash mobs, ...).
 MAX_VIRAL_CLIP_SECONDS = 600
 SEARCH_MAX_RESULTS = 25
-SEARCH_PUBLISHED_DAYS = 14
+# 2026-12-29: 14 days + order=viewCount returned "last week's hits" (live KR
+# rows averaged 131h old, 2/25 within 48h).  A 3-day window targets this
+# week's rising Shorts instead.
+SEARCH_PUBLISHED_DAYS = 3
 # Velocity denominator floor: a video younger than this is scored as if it
 # were this old, so minutes-old uploads do not explode the ranking.
 VELOCITY_MIN_AGE_HOURS = 1.0
@@ -53,12 +56,19 @@ SEARCH_TRACKS = (TRACK_SHOPPING_REVIEW, TRACK_VIRAL_ENTERTAINMENT)
 # bounded subset of markets/queries per scan instead of searching every
 # market, and successive rotations alternate tracks (see viral_search_query).
 VIRAL_SEARCH_QUERIES_BY_TRACK: dict[str, dict[str, tuple[str, ...]]] = {
+    # 2026-12-29 KR rebalance: drop the repetitive unboxing / flash-mob queries
+    # (live KR rows were 25/25 "언박싱" shopping reviews) and use five buckets
+    # that match the JTRENDS channel: 자취/리빙 살림 · 직장/부부 공감 ·
+    # AI/테크 · 시즌/이슈 · 반려동물/힐링.
     "KR": {
-        TRACK_SHOPPING_REVIEW: ("가성비 추천 리뷰", "신상품 언박싱", "올리브영 추천"),
+        TRACK_SHOPPING_REVIEW: (
+            "자취 살림 꿀팁", "리빙 정리 수납 꿀팁", "가성비 살림템 추천",
+        ),
         TRACK_VIRAL_ENTERTAINMENT: (
-            "플래시몹", "라이브 공연 명장면", "역주행 예능 명장면",
-            "역주행 드라마 명장면", "AI 단편영화 반전", "스토리타임 반전",
-            "쇼츠 챌린지",
+            "직장인 공감", "부부 일상 썰",
+            "AI 활용 꿀팁", "스마트폰 활용 꿀팁",
+            "연말 시즌 이슈", "화제의 순간",
+            "반려견 일상", "고양이 일상", "힐링 영상",
         ),
     },
     "US": {
@@ -167,6 +177,18 @@ VIRAL_SEARCH_LANGUAGES: dict[str, str] = {
     "VN": "vi", "TW": "zh-Hant", "HK": "zh-Hant",
 }
 DEFAULT_VIRAL_SEARCH_MARKETS = ("KR", "US", "JP", "GB", "CA", "AU", "DE", "FR", "SG", "IN")
+# YouTube mostPopular category charts (chart=mostPopular&videoCategoryId=) cost
+# 1 quota unit per call plus 1 for the batched channels.list lookup.  Live KR
+# check (2026-12-29) showed these five categories are Shorts-rich (10/10) while
+# 20 Gaming (0/30 Shorts), 22 People & Blogs (long-form only) and 25 News &
+# Politics (public-interest news, excluded) were skipped.
+KR_CHART_CATEGORIES: dict[str, str] = {
+    "23": "Comedy",
+    "24": "Entertainment",
+    "28": "Science & Technology",
+    "15": "Pets & Animals",
+    "26": "Howto & Style",
+}
 
 
 def youtube_viral_search_enabled() -> bool:
@@ -491,6 +513,20 @@ def attach_outlier_scores(
     return rows
 
 
+def provider_error_reason(exc: BaseException) -> str:
+    """Short provider failure code, keeping the HTTP status when there is one.
+
+    ``HTTPError`` from ``raise_for_status()`` carries ``response.status_code``;
+    including it (e.g. ``HTTPError_403``) makes quota vs. transport failures
+    distinguishable in the persisted source-health reason.
+    """
+    name = type(exc).__name__
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    if isinstance(status, int) and not isinstance(status, bool):
+        return f"{name}_{status}"
+    return name
+
+
 def _parse_published_at(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -542,7 +578,7 @@ def fetch_market_viral_search(
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Search <=3-minute viral/review Shorts candidates for one market.
 
-    Uses search.list (videoDuration=short, viewCount order, last 14 days) and
+    Uses search.list (videoDuration=short, viewCount order, last 3 days) and
     enriches the ids with videos.list statistics.  The query comes from the
     shopping/viral track rotation unless ``query``/``track`` pin it; the
     selected track is recorded on every row as ``search_track``/``track``.
@@ -592,7 +628,7 @@ def fetch_market_viral_search(
         response.raise_for_status()
         search_payload = response.json()
     except (requests.RequestException, ValueError, TypeError) as exc:
-        return [], type(exc).__name__
+        return [], provider_error_reason(exc)
     search_items = search_payload.get("items") if isinstance(search_payload, dict) else None
     if not isinstance(search_items, list):
         return [], "invalid_provider_payload"
@@ -630,7 +666,7 @@ def fetch_market_viral_search(
         detail_response.raise_for_status()
         detail_payload = detail_response.json()
     except (requests.RequestException, ValueError, TypeError) as exc:
-        return [], type(exc).__name__
+        return [], provider_error_reason(exc)
     detail_items = detail_payload.get("items") if isinstance(detail_payload, dict) else None
     if not isinstance(detail_items, list):
         return [], "invalid_provider_payload"
@@ -734,14 +770,19 @@ def _nonnegative_int(value: Any) -> int | None:
 
 
 def fetch_market_shorts(region: str, *, api_key: str | None = None,
-                        now: datetime | None = None) -> tuple[list[dict[str, Any]], str | None]:
-    """Fetch a market's most-popular videos.
+                        now: datetime | None = None,
+                        category_id: str | None = None,
+                        source_name: str = "YouTube mostPopular",
+                        ) -> tuple[list[dict[str, Any]], str | None]:
+    """Fetch a market's most-popular videos (optionally one category chart).
 
     <=180s rows keep the existing ``short_duration_candidate`` format;
     181-600s rows are preserved as ``viral_clip`` (track
     ``viral_entertainment``) instead of being dropped; longer rows are
     still filtered out.  Rows are sorted by velocity score, while
-    ``source_rank`` keeps the original chart position.
+    ``source_rank`` keeps the original chart position.  ``category_id`` adds
+    ``videoCategoryId`` (still 1 quota unit) and is used by
+    ``fetch_market_category_chart`` for the KR category charts.
     """
     market = str(region or "").strip().upper()
     if not re.fullmatch(r"[A-Z]{2}", market):
@@ -751,22 +792,25 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
         return [], "api_key_missing"
 
     try:
+        params = {
+            "part": "snippet,contentDetails,statistics",
+            "chart": "mostPopular",
+            "regionCode": market,
+            "maxResults": MAX_RESULTS,
+            "key": key.strip(),
+        }
+        if category_id is not None:
+            params["videoCategoryId"] = str(category_id).strip()
         _quota_add(1)
         response = requests.get(
             API_URL,
-            params={
-                "part": "snippet,contentDetails,statistics",
-                "chart": "mostPopular",
-                "regionCode": market,
-                "maxResults": MAX_RESULTS,
-                "key": key.strip(),
-            },
+            params=params,
             timeout=REQUEST_TIMEOUT,
         )
         response.raise_for_status()
         payload = response.json()
     except (requests.RequestException, ValueError, TypeError) as exc:
-        return [], type(exc).__name__
+        return [], provider_error_reason(exc)
 
     if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
         return [], "invalid_provider_payload"
@@ -816,13 +860,18 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             **_channel_fields(snippet),
             "region": market,
             "topic": title,
-            "source_name": "YouTube mostPopular",
+            "source_name": source_name,
             "source_url": f"https://www.youtube.com/watch?v={video_id}",
             "source_rank": provider_rank,
             "source_score": views,
             "source_score_label": "YouTube public video views",
-            "chart_scope": "music_movies_gaming",
-            "chart_scope_note": "YouTube mostPopular includes trending music, movies, and gaming videos; it is not a general Shorts chart.",
+            "chart_scope": "category_chart" if category_id is not None else "music_movies_gaming",
+            "chart_scope_note": (
+                f"YouTube mostPopular category chart (videoCategoryId={category_id})."
+                if category_id is not None
+                else "YouTube mostPopular includes trending music, movies, and gaming videos; it is not a general Shorts chart."
+            ),
+            "chart_category_id": str(category_id).strip() if category_id is not None else None,
             "search_track": None,
             "track": TRACK_VIRAL_ENTERTAINMENT if is_viral_clip else None,
             "views": views,
@@ -836,3 +885,22 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             "stale": False,
         })
     return sort_by_velocity(attach_outlier_scores(items, api_key=key)), None
+
+
+def fetch_market_category_chart(
+    region: str, category_id: str, *, api_key: str | None = None,
+    now: datetime | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Fetch one KR mostPopular category chart (videoCategoryId, 1 unit).
+
+    Only the verified Shorts-rich KR categories in ``KR_CHART_CATEGORIES`` are
+    allowed.  Parsing matches ``fetch_market_shorts``; the source name becomes
+    ``YouTube KR차트 <Category>`` while the region stays ``KR``.
+    """
+    category = str(category_id or "").strip()
+    if category not in KR_CHART_CATEGORIES:
+        return [], "invalid_category"
+    return fetch_market_shorts(
+        region, api_key=api_key, now=now, category_id=category,
+        source_name=f"YouTube KR차트 {KR_CHART_CATEGORIES[category]}",
+    )

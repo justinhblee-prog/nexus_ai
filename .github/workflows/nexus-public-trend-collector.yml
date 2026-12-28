@@ -2,7 +2,9 @@ name: NEXUS public trend collector
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "5 21 * * *"     # 06:05 KST (21:05 UTC) — first pass before the 07:00 morning radar
+    - cron: "35 21 * * *"    # 06:35 KST (21:35 UTC) — retry if the first pass was missed or late
+    - cron: "17 */6 * * *"   # 09:17 / 15:17 / 21:17 / 03:17 KST (existing schedule kept)
   workflow_dispatch:
     inputs:
       confirm_live_write:
@@ -41,6 +43,10 @@ jobs:
       # of the collected signals so the dashboard video tab has real rows.
       NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "true"
       NEXUS_YOUTUBE_DATA_API_KEY: ${{ secrets.NEXUS_YOUTUBE_DATA_API_KEY }}
+      # 6 cron slots/day (06:05, 06:35 + every 6h). The freshness guard skips
+      # the 06:35 retry when 06:05 already wrote, so the quota meter projects
+      # against the full slot count to stay honest.
+      NEXUS_TREND_RUNS_PER_DAY: "6"
       PYTHONUNBUFFERED: "1"
     steps:
       - name: Check out repository
@@ -74,6 +80,11 @@ jobs:
         working-directory: collector-source
         env:
           NEXUS_TREND_RADAR_DB_PATH: data/studio_data.db
+          # Push dry-runs used to inherit the job-level YouTube flag: ~436 units
+          # (4 search.list calls at 100 each) per push burned the 10,000/day free
+          # quota and starved the scheduled scan. Validation must not call YouTube.
+          NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "false"
+          NEXUS_YOUTUBE_DATA_API_KEY: ""
         run: |
           python - <<'PY'
           import json
@@ -116,10 +127,37 @@ jobs:
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check latest daily trend freshness
+        id: freshness
+        if: github.event_name == 'schedule' && steps.config.outputs.configured == 'true'
+        working-directory: collector-source
+        env:
+          NEXUS_TREND_FRESHNESS_MINUTES: "75"
+        run: |
+          python - <<'PY'
+          import os
+          from hosted_trend_worker import is_daily_collection_fresh
+          from supabase_admin import SupabaseAdminRestClient
+
+          fresh = False
+          try:
+              fresh = is_daily_collection_fresh(SupabaseAdminRestClient())
+          except Exception as exc:
+              print(f"::notice::Freshness check unavailable ({type(exc).__name__}); continuing with collection.")
+          value = "true" if fresh else "false"
+          print(f"freshness_guard.fresh={value}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"fresh={value}\n")
+          PY
+
       - name: Collect and publish daily and weekly public trends
-        if: steps.config.outputs.configured == 'true'
+        if: steps.config.outputs.configured == 'true' && steps.freshness.outputs.fresh != 'true'
         working-directory: collector-source
         run: python -c "from hosted_trend_worker import run_once; print(run_once())"
+
+      - name: Explain fresh skip
+        if: steps.freshness.outputs.fresh == 'true'
+        run: echo "::notice::Collection skipped. Latest daily trend data was written within 75 minutes; this scheduled retry slot is treated as fresh."
 
       - name: Explain skipped collection
         if: steps.config.outputs.configured != 'true'

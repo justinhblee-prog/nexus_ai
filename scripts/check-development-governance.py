@@ -190,6 +190,10 @@ def main() -> None:
         # directly on main; Draft PRs until the user explicitly approves the merge.
         "feat/auto-approval-rules",
         "feat/auto-production-start",
+        # NEXUS trend collector PR-1 (quota block, rotation bug, KR charts,
+        # morning cron + freshness guard). Commissioned directly on main as a
+        # Draft PR until the user explicitly approves the merge.
+        "feat/nexus-trend-collector-pr1-20261229",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}

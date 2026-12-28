@@ -275,6 +275,28 @@ class SupabaseAdminRestClient:
             prefer="return=minimal",
         )
 
+    def latest_public_trend_signal_created_at(self, period_type: str = "daily"):
+        """Newest created_at in public_trend_signals for one period, or None.
+
+        Used by the scheduled collector's freshness guard: a retry slot skips
+        collection when the latest daily write is recent enough.
+        """
+        if period_type not in ("daily", "weekly"):
+            raise ValueError("Public trend period is invalid")
+        rows = self._call(
+            "GET", "public_trend_signals",
+            params={
+                "period_type": f"eq.{period_type}",
+                "select": "created_at",
+                "order": "created_at.desc",
+                "limit": "1",
+            },
+        )
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+            value = rows[0].get("created_at")
+            return str(value) if value else None
+        return None
+
     def insert_public_trend_observations(self, rows):
         if not isinstance(rows, list) or not rows:
             return []

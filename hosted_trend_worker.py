@@ -1,6 +1,7 @@
 """Opt-in collector that publishes source-attributed public trends to Supabase."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sqlite3
@@ -51,6 +52,10 @@ def _upsert_with_collection_fallback(admin, method_name, batch):
 
 
 BATCH_SIZE = 50
+# Morning retry slots (06:05 / 06:35 KST) skip collection when the latest daily
+# row in Supabase was written within this window, so the extra cron slots
+# cannot double-spend YouTube quota.
+DEFAULT_FRESHNESS_GUARD_MINUTES = 75
 # The radar currently scans 46 markets and multiple feeds per market. Keep the
 # hosted sync bounded, but do not silently truncate a normal full scan at 500.
 MAX_SCAN_ROWS = 5000
@@ -208,6 +213,92 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
     return len(payload)
 
 
+def _parse_iso_timestamp(value):
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed.astimezone(timezone.utc)
+
+
+def is_daily_collection_fresh(admin, *, now=None, max_age_minutes=None,
+                              period_type: str = "daily") -> bool:
+    """True when Supabase already has a daily row within the guard window.
+
+    Reads the newest ``public_trend_signals.created_at`` for ``period_type``
+    through the admin REST client.  Any lookup failure (missing table, network)
+    is treated as "not fresh" so a scheduled run still collects instead of
+    silently skipping.
+    """
+    if max_age_minutes is None:
+        try:
+            max_age_minutes = int(str(os.getenv("NEXUS_TREND_FRESHNESS_MINUTES") or "").strip()
+                                  or DEFAULT_FRESHNESS_GUARD_MINUTES)
+        except (TypeError, ValueError):
+            max_age_minutes = DEFAULT_FRESHNESS_GUARD_MINUTES
+    if max_age_minutes <= 0:
+        max_age_minutes = DEFAULT_FRESHNESS_GUARD_MINUTES
+    try:
+        latest = admin.latest_public_trend_signal_created_at(period_type)
+    except Exception as exc:  # noqa: BLE001 - freshness check must never block collection
+        logger.warning("Trend freshness check unavailable (%s); continuing with collection.", type(exc).__name__)
+        return False
+    created_at = _parse_iso_timestamp(latest)
+    if created_at is None:
+        return False
+    instant = now or datetime.now(timezone.utc)
+    if instant.tzinfo is None or instant.utcoffset() is None:
+        instant = instant.replace(tzinfo=timezone.utc)
+    return (instant - created_at).total_seconds() < max_age_minutes * 60
+
+
+def failed_source_names(db_path: str) -> list[str]:
+    """Failed source names from the latest daily/weekly scan summaries (SQLite)."""
+    failed: list[str] = []
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return failed
+    try:
+        for period in ("daily", "weekly"):
+            row = conn.execute(
+                """SELECT source_summary_json FROM radar_scans WHERE period_type=?
+                   ORDER BY started_at DESC, id DESC LIMIT 1""",
+                (period,),
+            ).fetchone()
+            if not row or not row[0]:
+                continue
+            try:
+                summary = json.loads(row[0])
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(summary, dict):
+                continue
+            for name, details in summary.items():
+                if isinstance(details, dict) and details.get("status") == "failed" and name not in failed:
+                    failed.append(str(name))
+    except sqlite3.Error:
+        return failed
+    finally:
+        conn.close()
+    return failed
+
+
+def _warn_failed_sources(db_path: str) -> list[str]:
+    """Surface source failures as a GitHub Actions ::warning annotation."""
+    failed = failed_source_names(db_path)
+    if failed:
+        print(
+            f"::warning title=NEXUS collector source failures::"
+            f"{len(failed)} sources failed: {', '.join(failed[:12])}"
+        )
+    return failed
+
+
 def _quota_reset() -> None:
     try:
         import youtube_shorts_discovery
@@ -251,6 +342,7 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
             cycle_errors.append((period, "persistence", exc))
             logger.warning("Trend persistence failed for %s (%s)", period, type(exc).__name__)
     _emit_quota_report()
+    _warn_failed_sources(configured_path)
     if cycle_errors:
         failed_periods = ", ".join(f"{period} {stage}" for period, stage, _ in cycle_errors)
         raise RuntimeError(f"Trend collection cycle failed: {failed_periods}") from cycle_errors[0][2]
