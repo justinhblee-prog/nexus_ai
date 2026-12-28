@@ -44,6 +44,10 @@ class TrendGroundedScriptTests(unittest.TestCase):
         self.assertNotIn("셋째 문장입니다.", script)
         self.assertLessEqual(len(script.splitlines()), 8)
 
+    def test_unclassified_category_is_not_spoken(self):
+        script = trend_grounded_script("Show", {"region": "JP", "category": "unclassified", "title_original": "Show"})
+        self.assertNotIn("unclassified", script)
+
 
 if __name__ == "__main__":
     unittest.main()

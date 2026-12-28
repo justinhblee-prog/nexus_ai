@@ -5476,6 +5476,9 @@
       const make = event.target.closest("[data-ngd-make]");
       if (make) {
         const picked = Array.isArray(root.__ngdTrendsRef) ? root.__ngdTrendsRef[Number(make.getAttribute("data-ngd-make"))] : null;
+        if (picked && !picked.topic_ko) {
+          try { const kt = koreanTrendTitle(picked); if (kt && kt.translated && kt.ko) picked.topic_ko = kt.ko; } catch (_) {}
+        }
         if (picked && typeof root.__ngiSelectHandler === "function") root.__ngiSelectHandler(picked);
         return;
       }
