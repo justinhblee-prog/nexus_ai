@@ -2728,6 +2728,35 @@ def _hosted_refresh_display_summary(result: dict) -> None:
     })
     result["global_summary"] = summary
 
+class TopicSpreadLookupRequest(BaseModel):
+    topic: str = Field(min_length=2, max_length=120)
+    markets: list[str] = Field(min_length=1, max_length=6)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/topic-spread-lookup")
+def hosted_topic_spread_lookup(workspace_id: str, req: TopicSpreadLookupRequest, request: Request):
+    """Click-triggered per-country "earliest upload seen" lookup for one topic.
+
+    Guarded by a per-topic cool-down and a daily YouTube quota cap (see
+    topic_spread_lookup); nothing is written to the database.
+    """
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        memberships = client.select("workspace_members", {
+            "select": "role",
+            "workspace_id": f"eq.{workspace_id}",
+            "user_id": f"eq.{request.state.hosted_user['user_id']}",
+            "limit": "1",
+        }) or []
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    if not memberships:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    import topic_spread_lookup
+    return topic_spread_lookup.lookup_topic_spread(req.topic, req.markets)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
 def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
     """Read shared public trend signals and market aggregates after membership verification."""
