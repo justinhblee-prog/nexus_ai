@@ -249,7 +249,7 @@
       var list = items.filter(function (it) { return !it.excluded && it.step === step; });
       return '<div class="pb-col"><div class="pb-col-head"><span>' + step + ". " + STAGES.shorts[step - 1] + (step >= 2 && step <= 4 ? " / " + STAGES.blog[step - 1] : "") + "</span><b>" + list.length + "</b></div>" +
         list.map(function (it) {
-          return '<div class="pb-card' + (it.id === ui.selected ? " is-selected" : "") + '" data-pb-item="' + esc(it.id) + '" role="button" tabindex="0"><span class="pb-no is-' + it.tone + '">' + it.no + '</span><span class="pb-title">' + typeBadge(it.kind) + esc(it.title) + '</span><span class="pb-state is-' + it.tone + (it.alert ? " is-alert" : "") + '">' + esc(it.label) + "</span></div>";
+          return '<div class="pb-card' + (it.id === ui.selected ? " is-selected" : "") + '" data-pb-item="' + esc(it.id) + '" role="button" tabindex="0"><input type="checkbox" data-pb-pick="' + esc(it.id) + '"' + (ui.picked[it.id] ? " checked" : "") + '><span class="pb-no is-' + it.tone + '">' + it.no + '</span><span class="pb-title">' + typeBadge(it.kind) + esc(it.title) + '</span><span class="pb-state is-' + it.tone + (it.alert ? " is-alert" : "") + '">' + esc(it.label) + "</span></div>";
         }).join("") + "</div>";
     }).join("");
     return '<div class="pb-kanban">' + cols + "</div>";
