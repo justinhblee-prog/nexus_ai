@@ -132,9 +132,15 @@
       out.push('<button type="button" class="nxs-node" data-nxs-code="' + esc(m.code) + '" aria-label="' + esc(nameOf(m.code)) + '" style="left:' + p.x.toFixed(2) + "%;top:" + p.y.toFixed(2) + '%"><i style="width:' + size.toFixed(1) + "px;height:" + size.toFixed(1) + "px;background:" + color + ";box-shadow:" + (shown ? "0 0 14px " + color : "none") + ";border:2px solid " + (state.selCode === m.code ? "#fff" : "transparent") + '"></i></button>');
       out.push('<div class="nxs-tag" style="left:' + p.x.toFixed(2) + "%;top:calc(" + p.y.toFixed(2) + "% + " + (size / 2 + 6).toFixed(0) + 'px);color:' + (shown ? "#f1efff" : "#7f79b5") + '"><b>' + esc(nameOf(m.code)) + "</b>" + (shown ? '<br><span style="color:#b4afd9">' + (i === 0 ? "최초 관측" : "+" + hoursLabel(m.at - b.t0)) + "</span>" : "") + "</div>");
     });
+    b.unknown.forEach(function (m) {
+      if (!m.xy) return;
+      var p = pos(m.xy);
+      out.push('<div class="nxs-dot" style="left:calc(' + p.x.toFixed(2) + '% - 8px);top:calc(' + p.y.toFixed(2) + '% - 8px);width:16px;height:16px;background:#5a54a8;border:2px dashed #b4afd9"></div>');
+      out.push('<div class="nxs-tag" style="left:' + p.x.toFixed(2) + '%;top:calc(' + p.y.toFixed(2) + '% + 12px);color:#b4afd9"><b>' + esc(nameOf(m.code)) + '</b><br><span>관측됨 · 시각 미상</span></div>');
+    });
     map.innerHTML = out.join("");
     el.querySelector("[data-nxs-bar]").style.width = Math.round(state.p * 100) + "%";
-    el.querySelector("[data-nxs-time]").textContent = b.span ? (state.p >= 1 ? "전체 " + hoursLabel(b.span) + " 동안" : "최초 관측 후 +" + hoursLabel(tNow - b.t0)) : "관측 시각이 같거나 하나뿐입니다";
+    el.querySelector("[data-nxs-time]").textContent = !b.known.length ? "관측 시각이 없어 순서는 표시하지 않습니다" : b.span ? (state.p >= 1 ? "전체 " + hoursLabel(b.span) + " 동안" : "최초 관측 후 +" + hoursLabel(tNow - b.t0)) : "관측 시각이 같거나 하나뿐입니다";
     el.querySelector("[data-nxs-play]").textContent = state.playing ? "일시정지" : (state.p >= 1 ? "다시 재생" : "재생");
     el.querySelectorAll("[data-nxs-row]").forEach(function (li) {
       var m = b.known.filter(function (x) { return x.code === li.getAttribute("data-nxs-row"); })[0];
