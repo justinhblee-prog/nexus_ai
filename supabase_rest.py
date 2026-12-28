@@ -64,6 +64,7 @@ _ALLOWED_TABLES = {
     "workspace_approval_delegations",
     "workspace_approval_events",
     "workspace_approval_policies",
+    "workspace_auto_approval_rules",
     "workspace_production_approvals",
     "workspace_trend_approvals",
     "public_trend_signals",
