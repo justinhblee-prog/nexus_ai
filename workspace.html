@@ -3295,6 +3295,7 @@ body #global-intelligence-root .ngi-ops-row{display:block!important}
 /* the side-rail Pipeline Overview bar stays off the 01 map screen; the full pipeline is in 작업·활동 */
 #global-intelligence-root .ngi-market-map .ngi-map-side>[data-pipeline-overview]{display:none!important}
 #global-intelligence-root .ngi-shell{gap:8px!important}
+#review-list .approval-card .btn.primary,#review-list .approval-card .btn.primary:hover,#review-list .approval-card .btn.primary:active,#review-list .approval-card .btn.primary:focus,#review-list .approval-card .btn.primary:focus-visible,:root[data-layout][data-nexus-theme] #review-list .btn.primary,:root[data-layout][data-nexus-theme] #review-list .btn.primary *{color:#fff!important;-webkit-text-fill-color:#fff!important}
 </style></head>
 <body><div id="nexus-network-loading" class="nexus-network-loading" role="status" aria-live="polite" aria-hidden="true" hidden><div class="nexus-loading-card"><span class="nexus-loading-spinner" aria-hidden="true"></span><span><b data-i18n="데이터 불러오는 중…">데이터 불러오는 중…</b><small data-i18n="잠시만 기다려 주세요">잠시만 기다려 주세요</small></span></div><span class="nexus-network-loading-bar"></span></div><div id="app" class="loading">NEXUS STUDIO PRO를 준비하고 있습니다…</div>
 <script src="/frontend/nexus-click-feedback.js"></script><script src="/frontend/nexus-content-translate.js"></script><script src="/frontend/nexus-contrast-guard.js"></script>
@@ -5291,6 +5292,54 @@ async function openJobApprovalPreview(jobId){
  });
 }
 function armConfirm(b,label){if(b.dataset.armed==='1'){clearTimeout(b._armT);b.dataset.armed='';b.textContent=b._armOrig;return true}b._armOrig=b.textContent;b.dataset.armed='1';b.textContent=label;b._armT=setTimeout(()=>{b.dataset.armed='';b.textContent=b._armOrig},6000);return false}
+(function(){
+ const list=document.getElementById('review-list');if(!list||document.getElementById('review-bulk-bar'))return;
+ const picked=new Set();
+ const bar=document.createElement('div');bar.id='review-bulk-bar';bar.className='toolbar';
+ bar.style.cssText='margin:8px 0;gap:10px;flex-wrap:wrap;align-items:center';
+ bar.innerHTML='<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="review-bulk-all"> 전체 선택</label><span id="review-bulk-count" class="muted">0건 선택</span><span class="spacer"></span><button class="btn danger" type="button" id="review-bulk-reject" disabled>선택 반려</button>';
+ list.parentNode.insertBefore(bar,list);
+ const allBox=bar.querySelector('#review-bulk-all'),countEl=bar.querySelector('#review-bulk-count'),rejectBtn=bar.querySelector('#review-bulk-reject');
+ const keyOf=b=>b.hasAttribute('data-reject')?'v:'+b.getAttribute('data-reject'):'b:'+b.getAttribute('data-blog-reject');
+ const rejectButtons=()=>[...list.querySelectorAll('[data-reject],[data-blog-reject]')];
+ function sync(){
+  const keys=rejectButtons().map(keyOf);
+  [...picked].forEach(k=>{if(!keys.includes(k))picked.delete(k)});
+  list.querySelectorAll('input[data-bulk-pick]').forEach(i=>{i.checked=picked.has(i.dataset.bulkPick)});
+  allBox.checked=keys.length>0&&keys.every(k=>picked.has(k));
+  countEl.textContent=picked.size+'건 선택';
+  rejectBtn.disabled=picked.size===0;
+ }
+ function decorate(){
+  rejectButtons().forEach(b=>{
+   const host=b.closest('article,.card');if(!host||host.querySelector('input[data-bulk-pick]'))return;
+   const key=keyOf(b);
+   const label=document.createElement('label');label.className='muted';label.style.cssText='display:flex;gap:6px;align-items:center;margin:6px 0;cursor:pointer';
+   label.innerHTML='<input type="checkbox" data-bulk-pick="'+key+'"> 선택';
+   host.insertBefore(label,host.firstChild);
+  });
+  sync();
+ }
+ list.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('input[data-bulk-pick]');if(!i)return;if(i.checked)picked.add(i.dataset.bulkPick);else picked.delete(i.dataset.bulkPick);sync()});
+ allBox.addEventListener('change',()=>{rejectButtons().forEach(b=>{if(allBox.checked)picked.add(keyOf(b));else picked.delete(keyOf(b))});sync()});
+ rejectBtn.addEventListener('click',async()=>{
+  if(!picked.size)return;
+  if(!approvalCanReview){say('반려 권한이 없습니다.',true);return}
+  if(!armConfirm(rejectBtn,'정말 '+picked.size+'건 반려? 한 번 더 클릭'))return;
+  const keys=[...picked];rejectBtn.disabled=true;let ok=0,fail=0;
+  for(const k of keys){
+   try{
+    if(k.startsWith('v:')){await api('/api/hosted/jobs/'+encodeURIComponent(k.slice(2))+'/reject',{method:'POST'});ok++}
+    else{const item=findReviewBlogItem(k.slice(2));if(item){await decideBlogItem(item,'cancelled',{fromModal:true});ok++}else fail++}
+   }catch(e){fail++}
+   picked.delete(k);
+  }
+  say(ok+'건 반려했습니다.'+(fail?' '+fail+'건은 처리하지 못했습니다.':''),fail>0);
+  await load();
+ });
+ new MutationObserver(()=>decorate()).observe(list,{childList:true,subtree:true});
+ decorate();
+})();
 function sendJobToStudio(job){
  if(!job)return;
  closeApprovalPreviewModal();
@@ -5432,7 +5481,7 @@ document.addEventListener('click',event=>{
  const blogApproveButton=node.closest('[data-blog-approve]');
  if(blogApproveButton){event.preventDefault();const item=findReviewBlogItem(blogApproveButton.dataset.blogApprove);if(item)void decideBlogItem(item,'approved');return}
  const blogRejectButton=node.closest('[data-blog-reject]');
- if(blogRejectButton){event.preventDefault();const item=findReviewBlogItem(blogRejectButton.dataset.blogReject);if(item)void decideBlogItem(item,'cancelled');return}
+ if(blogRejectButton){event.preventDefault();if(!armConfirm(blogRejectButton,'정말 반려? 한 번 더 클릭'))return;const item=findReviewBlogItem(blogRejectButton.dataset.blogReject);if(item)void decideBlogItem(item,'cancelled',{fromModal:true});return}
  const blogReviseButton=node.closest('[data-blog-revise]');
  if(blogReviseButton){event.preventDefault();const item=findReviewBlogItem(blogReviseButton.dataset.blogRevise);if(item)sendBlogDraftToStudio(item);return}
 });
