@@ -56,12 +56,12 @@
 .pb-state.is-alert{background:#fee2e2;color:#b91c1c}
 .pb-row.is-excluded .pb-title{color:var(--muted);text-decoration:line-through}
 .pb-empty{padding:18px;text-align:center;color:var(--muted);background:var(--inset);border:1px dashed var(--line);border-radius:10px}
-.pb-kanban{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.pb-kanban{display:grid;grid-template-columns:repeat(6,minmax(168px,1fr));gap:8px;overflow-x:auto;padding-bottom:6px}
 .pb-col{min-height:180px;max-height:440px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--inset)}
-.pb-col-head{display:flex;justify-content:space-between;gap:4px;margin:0 2px 6px;font-size:11px;font-weight:800;color:var(--muted)}
-.pb-card{display:grid;grid-template-columns:26px minmax(0,1fr);gap:4px 8px;align-items:center;margin-bottom:6px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
+.pb-col-head{display:flex;justify-content:space-between;gap:4px;word-break:keep-all;margin:0 2px 6px;font-size:11px;font-weight:800;color:var(--muted)}
+.pb-card{display:grid;grid-template-columns:16px 26px minmax(0,1fr);gap:4px 8px;align-items:center;margin-bottom:6px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
 .pb-card .pb-title{white-space:normal;font-size:11.5px}
-.pb-card .pb-state{grid-column:2;justify-self:start}
+.pb-card .pb-state{grid-column:2 / 4;justify-self:start}
 .pb-card.is-selected{border-color:var(--accent)}
 .pb-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--text);color:var(--panel);font-weight:700}
 .pb-bulk span{margin-right:auto}
@@ -239,3 +239,6 @@ button.nx-is-busy,.btn.nx-is-busy{position:relative;opacity:.8;cursor:progress}
 button.nx-is-busy:after,.btn.nx-is-busy:after{content:"";display:inline-block;width:10px;height:10px;margin-left:6px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:nx-spin .8s linear infinite}
 @keyframes nx-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.nx-busy-pill:before,button.nx-is-busy:after,.btn.nx-is-busy:after{animation:none}}
+
+.pb-selall{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--inset);font-size:12.5px;font-weight:800;cursor:pointer}
+.pb-selall span{margin-left:auto;font-weight:600;color:var(--muted)}

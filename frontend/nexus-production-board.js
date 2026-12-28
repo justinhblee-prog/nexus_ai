@@ -238,6 +238,12 @@
     return "";
   }
 
+  function selectAllHtml(ids) {
+    var n = ids.filter(function (id) { return ui.picked[id]; }).length;
+    var all = ids.length > 0 && n === ids.length;
+    return '<label class="pb-selall"><input type="checkbox" data-pb-all="' + (all ? "off" : "on") + '"' + (all ? " checked" : "") + (ids.length ? "" : " disabled") + '> 전체 선택 <span>' + n + " / " + ids.length + "건</span></label>";
+  }
+
   function boardHtml(items) {
     var cols = [1, 2, 3, 4, 5, 6].map(function (step) {
       var list = items.filter(function (it) { return !it.excluded && it.step === step; });
@@ -353,7 +359,7 @@
       '<button type="button" class="pb-link' + (ui.filter === "excluded" ? " is-on" : "") + '" data-pb-filter="' + (ui.filter === "excluded" ? "all" : "excluded") + '">제외 ' + counts.excluded + "</button>" +
       '<span class="pb-legend"><i class="is-new"></i>새 의뢰<i class="is-seen"></i>확인함<i class="is-make"></i>제작<i class="is-edit"></i>편집<i class="is-wait"></i>승인 대기<i class="is-done"></i>배포</span>' +
       '<span class="pb-seg is-mini" role="group" aria-label="보기 방식"><button type="button" data-pb-view="list" class="' + (ui.view === "list" ? "is-on" : "") + '">목록</button><button type="button" data-pb-view="board" class="' + (ui.view === "board" ? "is-on" : "") + '">보드</button></span></div>' +
-      (items.length ? (ui.view === "board" ? boardHtml(items.filter(function (it) { return ui.kind === "all" || it.kind === ui.kind; })) : '<div class="pb-list">' + (list.map(rowHtml).join("") || '<div class="pb-empty">이 조건에 맞는 의뢰가 없습니다.</div>') + "</div>")
+      (items.length ? selectAllHtml((ui.view === "board" ? items.filter(function (it) { return !it.excluded && (ui.kind === "all" || it.kind === ui.kind); }) : list).map(function (it) { return it.id; })) : "") + (items.length ? (ui.view === "board" ? boardHtml(items.filter(function (it) { return ui.kind === "all" || it.kind === ui.kind; })) : '<div class="pb-list">' + (list.map(rowHtml).join("") || '<div class="pb-empty">이 조건에 맞는 의뢰가 없습니다.</div>') + "</div>")
         : '<div class="pb-empty">아직 제작 의뢰가 없습니다. 01 발견에서 트렌드를 골라 넘기면 여기에 번호 순서대로 쌓입니다.</div>') +
       (picked.length ? '<div class="pb-bulk"><b>' + picked.length + '건 선택</b>' +
         '<span class="pb-bulk-group"><em>목록 정리</em><button type="button" class="pb-btn" data-pb-bulk="exclude">목록에서 빼기</button><button type="button" class="pb-btn" data-pb-bulk="restore">다시 넣기</button></span>' +
@@ -447,6 +453,12 @@
     var node = event.target instanceof Element ? event.target : null;
     if (!node || !(node.closest("#production-board") || node.closest("#studio-workbench-stage"))) return;
     var el;
+    if ((el = node.closest("[data-pb-all]"))) {
+      var on = el.dataset.pbAll === "on";
+      var pool = ui.view === "board" ? lastItems.filter(function (it) { return !it.excluded && (ui.kind === "all" || it.kind === ui.kind); }) : visible(lastItems);
+      pool.forEach(function (it) { ui.picked[it.id] = on; });
+      render(); return;
+    }
     if ((el = node.closest("[data-pb-pick]"))) { ui.picked[el.dataset.pbPick] = el.checked; render(); return; }
     if ((el = node.closest("[data-pb-view]"))) { ui.view = el.dataset.pbView; render(); return; }
     if ((el = node.closest("[data-pb-lens]"))) { ui.kind = el.dataset.pbLens; render(); return; }
