@@ -236,3 +236,10 @@
 - 구조 해결안: docs/DB_REQUEST_MODEL_DESIGN.md + supabase/migrations/20261228130000_nexus_production_requests.sql (PR #330, Draft 유지, **운영 미적용**). 로컬 마이그레이션 재생·lint는 workflow_dispatch로 통과. 적용은 별도 승인 후.
 - 미확인: 내장 브라우저 세션에서는 저장 주제 16건이 보드에 안 보임(사용자 PC 화면에서는 보였음). 세션 계정(주제는 user_id 단위 조회) 차이 가능성. 저장 주제 삭제 실행은 미완료.
 - 거버넌스: main 대상 PR은 migration 검사 가드에서 거부됨(문서 PR 제외). 마이그레이션 PR은 Draft 유지.
+
+### 2026-12-28 13:50 운영 DB 적용 기록 (사용자 승인 후)
+- 적용: `20261228130000_nexus_production_requests` (통합 의뢰 테이블 + 4개 테이블 request_id). 단일 트랜잭션, `SUPABASE_YES=1`, `supabase db query --remote` 로 실행, `supabase_migrations.schema_migrations`에 기록.
+- 프리플라이트: topics 3, jobs 13, blogs 3, trend_approvals 12, 테이블 없음.
+- 포스트플라이트: topics 3, blogs 3, trend 12 불변(jobs는 그 사이 새 작업 1건 생겨 14), production_requests 9행, RLS on, authenticated DELETE 권한 없음, anon 접근 없음, 고아 링크 0, 활성 중복 0, jobs/topics 전부 연결, trend 4/12 연결.
+- 복구: docs/DB_REQUEST_MODEL_DESIGN.md의 DROP COLUMN / DROP TABLE (추가만 했으므로 데이터 유실 없음).
+- PR #330은 거버넌스(Draft 유지) 때문에 미병합. 코드는 아직 request_id를 읽지 않음 → 다음 단계: 새 의뢰·작업 생성 시 request_id 기록, 보드가 production_requests를 읽고 숨기기를 archive로 전환(별도 PR).
