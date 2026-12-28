@@ -409,6 +409,15 @@ def process_one_job(
         # renderer rejects it, so normalize the spoken lines for rendering while
         # keeping the original script text on the job record.
         original_script = job.get("script") or None
+        if not original_script:
+            try:
+                from script_templates import trend_grounded_script
+                _trend_ctx = (job.get("_studio_settings") or {}).get("trend_context")
+                _grounded = trend_grounded_script(job.get("topic"), _trend_ctx) if _trend_ctx else None
+                if _grounded:
+                    original_script = _grounded
+            except Exception:
+                logging.getLogger(__name__).exception("trend_grounded_script_failed")
         script_override = original_script
         if script_override:
             from script_templates import normalize_studio_script_for_render, split_manual_script
