@@ -138,7 +138,7 @@
     return items.filter(function (it) {
       if (ui.kind !== "all" && it.kind !== ui.kind) return false;
       if (ui.filter === "excluded") return it.excluded;
-      if (it.excluded) return ui.filter === "all";
+      if (it.excluded) return false;
       if (ui.filter === "new") return it.step === 1 && it.tone === "new";
       if (ui.filter === "doing") return it.step >= 1 && it.step <= 4 && !(it.step === 1 && it.tone === "new");
       if (ui.filter === "wait") return it.step === 5;
