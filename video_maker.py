@@ -1,4 +1,4 @@
-import os, glob, json, asyncio, requests, textwrap, logging
+import os, glob, json, re, asyncio, requests, textwrap, logging
 from io import BytesIO
 from datetime import datetime
 from openai import OpenAI
@@ -52,8 +52,26 @@ def generate_announcer_audio(text, channel_name, out_path, voice_settings=None):
         raise VoiceSynthesisError(f"edge_tts_failed:{voice}:{last_error}")
     gTTS(text=text, lang=fallback_language).save(out_path)
 
-def get_caption_font(language, size):
+_CJK_IDEOGRAPH_OR_KANA = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+
+def text_needs_cjk_font(text):
+    """True when the text holds kanji/hanzi or kana that Korean-only fonts (Nanum) cannot draw."""
+    return bool(text) and bool(_CJK_IDEOGRAPH_OR_KANA.search(str(text)))
+
+
+def get_caption_font(language, size, sample_text=None):
     language = str(language or "ko").split("-")[0].lower()
+    if language == "ko" and text_needs_cjk_font(sample_text):
+        # Foreign titles (e.g. a Japanese trend title) inside Korean captions rendered as tofu boxes
+        # because NanumGothic has no kanji/kana. Noto CJK covers Hangul, kanji and kana together.
+        candidates = glob.glob("/usr/share/fonts/**/NotoSansCJK*.ttc", recursive=True)
+        candidates += glob.glob("/usr/share/fonts/**/NotoSansKR*.otf", recursive=True)
+        for path in candidates:
+            try:
+                return ImageFont.truetype(path, size, index=1) if path.lower().endswith(".ttc") else ImageFont.truetype(path, size)
+            except Exception:
+                continue
     if language == "ja":
         candidates = glob.glob("/usr/share/fonts/**/NotoSansCJK*.ttc", recursive=True)
         candidates += glob.glob("/usr/share/fonts/**/NotoSansJP*.otf", recursive=True)
@@ -210,9 +228,10 @@ def render_pro_short(channel_name, persona, topic, openai_key="", script_overrid
     master_bg = create_cinematic_bg(openai_key, base_visual_prompt) if paid_images_allowed else None
     caption_style = caption_style if caption_style in {"nexus", "minimal", "high_contrast"} else "nexus"
     caption_language = (voice_settings or {}).get("caption_language", "ko-KR") if isinstance(voice_settings, dict) else "ko-KR"
-    font_sub = get_caption_font(caption_language, 54 if caption_style == "minimal" else 62)
-    font_badge = get_caption_font(caption_language, 34)
-    font_head = get_caption_font(caption_language, 42)
+    caption_sample = " ".join([str(title or ""), str(channel_name or "")] + [str(item) for item in sentences])
+    font_sub = get_caption_font(caption_language, 54 if caption_style == "minimal" else 62, caption_sample)
+    font_badge = get_caption_font(caption_language, 34, caption_sample)
+    font_head = get_caption_font(caption_language, 42, caption_sample)
     clips = []
     audio_clips = []
     temp_files = []
