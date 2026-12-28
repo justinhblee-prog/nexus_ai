@@ -275,3 +275,12 @@
 2. 하연·유림 배경 재생성 PR 대기.
 3. 저장 주제 3건 삭제는 보류. PR #330(request_id 코드 전환) Draft 유지.
 4. 숨기기→서버 보관(archive) 전환, Studio 작업의 제작 시작 승인 게이트 우회 조사, 화제 탭 지표 재설계(`HOT_TAB_METRICS_REVIEW_20261228.md`).
+
+### 2026-12-29 오전 추가 — 트렌드 수집 감사 후속 PR-1 (Draft, 머지 금지)
+- 감사 보고 `handoffs/🧭-nexus-트렌드-수집-선정-로직-감사-및-개선-설계안/report.md` 기준 PR-1 (DB 마이그레이션 0).
+- 워크플로 `.github/workflows/nexus-public-trend-collector.yml`: cron `5 21 * * *`(06:05 KST)·`35 21 * * *`(06:35 KST) 추가 + `NEXUS_TREND_RUNS_PER_DAY: "6"`. push dry-run 스텝에 `NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "false"`·`NEXUS_YOUTUBE_DATA_API_KEY: ""` 고정(푸시 1회 ≈436유닛 소진 차단). schedule 실행은 Supabase 최신 daily `created_at`이 75분 이내면 수집 생략(`fresh=true`).
+- `youtube_shorts_discovery.py`: `SEARCH_PUBLISHED_DAYS` 14→3, KR 쿼리 5버킷 교체(자취/리빙·직장/부부 공감·AI/테크·연말/화제·반려동물/힐링), `KR_CHART_CATEGORIES`(23/24/28/15/26)+`fetch_market_category_chart`(videoCategoryId, 1유닛), 실패 reason에 HTTP 상태코드(`HTTPError_403`).
+- `trend_radar.py`: `_youtube_viral_search_plan` `% 4` 제거 — 매 daily 스캔 KR 3쿼리 고정 + 해외 2개국 회전(총 5 search.list). KR 카테고리 차트 5종은 daily 스캔·온디맨드 스냅샷에만 추가.
+- `hosted_trend_worker.py`: `run_once()`가 실패 소스를 `::warning title=NEXUS collector source failures::`로 출력, `is_daily_collection_fresh()` 신선도 가드. `supabase_admin.py`: `latest_public_trend_signal_created_at()`.
+- 쿼터 예산(1회 576유닛, 6슬롯 환산 3,456/10,000 = 34.6%, 화제 확산 상한 3,000 포함 최악 64.6%).
+- 거버넌스 허용목록에 `feat/nexus-trend-collector-pr1-20261229` 추가(Draft 전용). PR-2(채널 적합 점수)·PR-3(채널 메타)는 미착수.

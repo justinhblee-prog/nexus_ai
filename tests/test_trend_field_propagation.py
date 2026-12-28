@@ -182,7 +182,9 @@ class RadarStorageTests(unittest.TestCase):
                      patch.object(trend_radar, "fetch_market_shorts",
                                   return_value=([dict(VIRAL_CLIP)], None)), \
                      patch.object(trend_radar, "fetch_market_viral_search",
-                                  return_value=([dict(SHOPPING)], None)):
+                                  return_value=([dict(SHOPPING)], None)), \
+                     patch.object(trend_radar, "fetch_market_category_chart",
+                                  return_value=([], None)):
                     trend_radar.scan_global_trends("daily")
                 connection = trend_radar.init_radar_db()
                 connection.row_factory = sqlite3.Row

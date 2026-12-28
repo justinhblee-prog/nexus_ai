@@ -3,6 +3,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import trend_radar
@@ -33,6 +34,14 @@ class TrendRadarSmokeTests(unittest.TestCase):
         )
         viral_patch.start()
         self.addCleanup(viral_patch.stop)
+        # 2026-12-29: KR category charts are part of the same opt-in YouTube
+        # block; keep the legacy RSS/HN source-count tests offline from them.
+        chart_patch = patch.object(
+            trend_radar, "fetch_market_category_chart",
+            return_value=([], None),
+        )
+        chart_patch.start()
+        self.addCleanup(chart_patch.stop)
 
     def test_on_demand_snapshot_uses_free_sources_and_caches_without_database_writes(self):
         trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
@@ -738,6 +747,179 @@ class TrendRadarSmokeTests(unittest.TestCase):
         self.assertNotIn("on-demand-secret", exposed)
         self.assertNotIn("scan-secret", exposed)
         self.assertIn("[REDACTED]", exposed)
+
+
+class YouTubeSearchPlanAndKRChartTests(unittest.TestCase):
+    """2026-12-29: uncapped rotation, KR pinned daily, KR category charts."""
+
+    def _patch_env(self):
+        return patch.dict(os.environ, {
+            "NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED": "true",
+            "NEXUS_YOUTUBE_DATA_API_KEY": "test-key",
+            "NEXUS_YOUTUBE_SHORTS_SEARCH_ENABLED": "true",
+        })
+
+    def _fixed_datetime(self, moment):
+        class FixedDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return moment
+        return patch.object(trend_radar, "datetime", FixedDateTime)
+
+    def test_daily_plan_pins_kr_and_rotates_uncapped_steps(self):
+        moment = datetime(2026, 12, 29, 21, 5, tzinfo=timezone.utc)
+        with self._patch_env(), self._fixed_datetime(moment):
+            plan = trend_radar._youtube_viral_search_plan("daily")
+        slot = moment.toordinal() * 4 + moment.hour // 6
+        self.assertEqual([code for code, _ in plan].count("KR"), trend_radar.KR_SEARCH_QUERIES_PER_RUN)
+        self.assertEqual(plan[:3], [("KR", slot), ("KR", slot + 1), ("KR", slot + 2)])
+        non_kr = [code for code, _ in plan if code != "KR"]
+        self.assertEqual(len(non_kr), trend_radar.GLOBAL_SEARCH_MARKETS_PER_RUN)
+        self.assertEqual(len(set(non_kr)), len(non_kr))
+        # Old % 4 cap gone: rotation steps are the real slot integers.
+        self.assertTrue(all(rotation >= slot for _, rotation in plan))
+        self.assertTrue(any(rotation >= 4 for _, rotation in plan))
+
+    def test_kr_is_present_on_every_daily_slot(self):
+        env = {
+            "NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED": "true",
+            "NEXUS_YOUTUBE_DATA_API_KEY": "test-key",
+            "NEXUS_YOUTUBE_SHORTS_SEARCH_ENABLED": "true",
+        }
+        probes = [
+            datetime(2026, 12, 29, 21, 5, tzinfo=timezone.utc),
+            datetime(2026, 12, 29, 21, 35, tzinfo=timezone.utc),
+            datetime(2026, 12, 30, 0, 17, tzinfo=timezone.utc),
+            datetime(2026, 12, 30, 6, 17, tzinfo=timezone.utc),
+            datetime(2026, 12, 30, 12, 17, tzinfo=timezone.utc),
+            datetime(2026, 12, 30, 18, 17, tzinfo=timezone.utc),
+        ]
+        with patch.dict(os.environ, env):
+            for moment in probes:
+                with self.subTest(moment=moment.isoformat()), self._fixed_datetime(moment):
+                    plan = trend_radar._youtube_viral_search_plan("daily")
+                    self.assertIn("KR", [code for code, _ in plan])
+
+    def test_weekly_plan_has_no_search(self):
+        with self._patch_env():
+            self.assertEqual(trend_radar._youtube_viral_search_plan("weekly"), [])
+
+    def test_kr_queries_reached_through_real_plan_slots(self):
+        import youtube_shorts_discovery as discovery
+
+        env = {
+            "NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED": "true",
+            "NEXUS_YOUTUBE_DATA_API_KEY": "test-key",
+            "NEXUS_YOUTUBE_SHORTS_SEARCH_ENABLED": "true",
+        }
+        seen = set()
+        base = datetime(2026, 12, 20, 0, 0, tzinfo=timezone.utc)
+        with patch.dict(os.environ, env):
+            for hour_offset in range(0, 24 * 4, 6):
+                moment = base + timedelta(hours=hour_offset)
+                with self._fixed_datetime(moment):
+                    plan = trend_radar._youtube_viral_search_plan("daily")
+                for code, rotation in plan:
+                    if code == "KR":
+                        seen.add(discovery.viral_search_query_with_track("KR", rotation))
+        by_track = discovery.VIRAL_SEARCH_QUERIES_BY_TRACK["KR"]
+        expected = {
+            (query, track) for track in discovery.SEARCH_TRACKS for query in by_track[track]
+        }
+        self.assertEqual(seen, expected)
+
+    def test_daily_snapshot_adds_kr_category_chart_rows_and_sources(self):
+        trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+        chart_row = {
+            "region": "KR", "topic": "직장인 공감 쇼츠",
+            "source_name": "YouTube KR차트 Comedy",
+            "source_url": "https://www.youtube.com/watch?v=comedy001",
+            "source_rank": 1, "source_score": 500000,
+            "source_score_label": "YouTube public video views",
+            "views": 500000, "duration_seconds": 40,
+            "video_performance_evidence": True, "video_format": "short_duration_candidate",
+            "video_format_verified": False, "source_status": "success", "stale": False,
+        }
+        calls = []
+        def fake_chart(region, category_id, **_kwargs):
+            calls.append((region, category_id))
+            return [dict(chart_row, topic=f"KR차트 {category_id} 쇼츠")], None
+
+        try:
+            with (
+                patch.object(trend_radar, "RSS_FEEDS", (("KR", "Google News KR", "https://example.test/kr"),)),
+                patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)),
+                patch.object(trend_radar, "_fetch_hn", return_value=([], None)),
+                patch.object(trend_radar, "fetch_kr_search_shopping_snapshot", return_value={"items": [], "sources": {}}),
+                patch.object(trend_radar, "fetch_social_viral_snapshot", return_value={"items": [], "sources": {}}),
+                patch.object(trend_radar, "youtube_shorts_discovery_enabled", return_value=True),
+                patch.object(trend_radar, "youtube_viral_search_enabled", return_value=False),
+                patch.object(trend_radar, "fetch_market_shorts", return_value=([], None)),
+                patch.object(trend_radar, "fetch_market_category_chart", side_effect=fake_chart),
+                patch.dict(os.environ, {"NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS": "KR"}),
+            ):
+                result = trend_radar.fetch_public_trend_snapshot("daily")
+        finally:
+            trend_radar._PUBLIC_SNAPSHOT_CACHE.clear()
+
+        self.assertEqual(calls, [("KR", cid) for cid in ("23", "24", "28", "15", "26")])
+        summary = result["scan"]["source_summary"]
+        for label in ("Comedy", "Entertainment", "Science & Technology", "Pets & Animals", "Howto & Style"):
+            self.assertEqual(summary[f"YouTube KR차트 {label}"]["status"], "success")
+            self.assertEqual(summary[f"YouTube KR차트 {label}"]["region"], "KR")
+        chart_items = [i for i in result["items"] if i["source_name"].startswith("YouTube KR차트")]
+        self.assertEqual(len(chart_items), 5)
+        self.assertEqual(chart_items[0]["source_name"], "YouTube KR차트 Comedy")
+        self.assertEqual(chart_items[0]["content_category"], "unclassified")
+
+    def test_scan_persists_kr_category_chart_rows_for_daily_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            previous_path = trend_radar.DB_PATH
+            trend_radar.DB_PATH = os.path.join(directory, "studio_data.db")
+            chart_row = {
+                "region": "KR", "topic": "고양이 일상 쇼츠",
+                "source_name": "YouTube KR차트 Pets & Animals",
+                "source_url": "https://www.youtube.com/watch?v=cat00001",
+                "source_rank": 1, "source_score": 900000,
+                "source_score_label": "YouTube public video views",
+                "views": 900000, "duration_seconds": 45,
+                "video_performance_evidence": True, "video_format": "short_duration_candidate",
+                "video_format_verified": False, "source_status": "success", "stale": False,
+            }
+            try:
+                with (
+                    patch.object(trend_radar, "RSS_FEEDS", (("KR", "Google News KR", "https://example.test/kr"),)),
+                    patch.object(trend_radar, "_parse_rss_safe", return_value=([], None)),
+                    patch.object(trend_radar, "_fetch_hn", return_value=([], None)),
+                    patch.object(trend_radar, "fetch_kr_search_shopping_snapshot", return_value={"items": [], "sources": {}}),
+                    patch.object(trend_radar, "fetch_social_viral_snapshot", return_value={"items": [], "sources": {}}),
+                    patch.object(trend_radar, "youtube_shorts_discovery_enabled", return_value=True),
+                    patch.object(trend_radar, "youtube_viral_search_enabled", return_value=False),
+                    patch.object(trend_radar, "fetch_market_shorts", return_value=([], None)),
+                    patch.object(trend_radar, "fetch_market_category_chart", return_value=([dict(chart_row)], None)) as chart,
+                    patch.dict(os.environ, {"NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS": "KR"}),
+                ):
+                    trend_radar.scan_global_trends("daily")
+                    daily_calls = chart.call_count
+                    trend_radar.scan_global_trends("weekly")
+                    weekly_calls = chart.call_count
+                connection = trend_radar.init_radar_db()
+                try:
+                    stored = connection.execute(
+                        "SELECT topic, source_name, region FROM trend_recommendations WHERE source_name LIKE 'YouTube KR차트%'"
+                    ).fetchall()
+                    health = connection.execute(
+                        "SELECT last_status, item_count FROM source_health WHERE source_name=?",
+                        ("YouTube KR차트 Pets & Animals",),
+                    ).fetchone()
+                finally:
+                    connection.close()
+            finally:
+                trend_radar.DB_PATH = previous_path
+        self.assertEqual(daily_calls, 5)
+        self.assertEqual(weekly_calls, 5)  # weekly re-scan does not fetch charts
+        self.assertIn(("고양이 일상 쇼츠", "YouTube KR차트 Pets & Animals", "KR"), stored)
+        self.assertEqual(tuple(health), ("success", 1))
 
 
 if __name__ == "__main__":

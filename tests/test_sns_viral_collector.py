@@ -330,7 +330,8 @@ class TrendRadarIntegrationTests(unittest.TestCase):
                          "NEXUS_YOUTUBE_SHORTS_DISCOVERY_MARKETS": "KR",
                          "NEXUS_YOUTUBE_SHORTS_MARKETS_PER_SCAN": "1",
                      }), \
-                     patch.object(trend_radar, "fetch_market_shorts", return_value=([], None)):
+                     patch.object(trend_radar, "fetch_market_shorts", return_value=([], None)), \
+                     patch.object(trend_radar, "fetch_market_category_chart", return_value=([], None)):
                     items = trend_radar.scan_global_trends("daily")
                 connection = trend_radar.init_radar_db()
                 try:

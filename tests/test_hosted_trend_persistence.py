@@ -250,6 +250,108 @@ class SharedTrendPersistenceTests(unittest.TestCase):
         self.assertIn('NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "true"', workflow)
         self.assertIn("secrets.NEXUS_YOUTUBE_DATA_API_KEY", workflow)
 
+    def _workflow_step(self, workflow: str, name: str) -> str:
+        start = workflow.index("      - name: " + name)
+        next_step = workflow.find("\n      - name: ", start + 1)
+        return workflow[start:next_step if next_step != -1 else len(workflow)]
+
+    def test_free_collector_workflow_adds_morning_slots_and_runs_per_day(self):
+        workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        # 06:05 KST first pass + 06:35 KST retry before the 07:00 morning radar.
+        self.assertIn('cron: "5 21 * * *"', workflow)
+        self.assertIn('cron: "35 21 * * *"', workflow)
+        self.assertIn('cron: "17 */6 * * *"', workflow)
+        self.assertIn('NEXUS_TREND_RUNS_PER_DAY: "6"', workflow)
+
+    def test_push_dry_run_never_enables_youtube_quota(self):
+        workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        # The job-level flag stays true for scheduled/workflow_dispatch collection...
+        self.assertIn('      NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "true"', workflow)
+        # ...but the push validation dry-run overrides it and clears the API key so
+        # a push can never spend search.list (100 units) or chart (1 unit) quota.
+        dry_run = self._workflow_step(workflow, "Dry-run public feed scan without Supabase writes")
+        self.assertIn('NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED: "false"', dry_run)
+        self.assertIn('NEXUS_YOUTUBE_DATA_API_KEY: ""', dry_run)
+        self.assertEqual(dry_run.count("NEXUS_YOUTUBE_SHORTS_DISCOVERY_ENABLED"), 1)
+
+    def test_schedule_run_skips_collection_when_daily_data_is_fresh(self):
+        workflow = Path(".github/workflows/nexus-public-trend-collector.yml").read_text(encoding="utf-8")
+        freshness = self._workflow_step(workflow, "Check latest daily trend freshness")
+        self.assertIn("id: freshness", freshness)
+        self.assertIn("github.event_name == 'schedule'", freshness)
+        self.assertIn('NEXUS_TREND_FRESHNESS_MINUTES: "75"', freshness)
+        self.assertIn("is_daily_collection_fresh", freshness)
+        collect = self._workflow_step(workflow, "Collect and publish daily and weekly public trends")
+        self.assertIn("steps.config.outputs.configured == 'true'", collect)
+        self.assertIn("steps.freshness.outputs.fresh != 'true'", collect)
+
+    def test_freshness_guard_window_is_75_minutes(self):
+        import os
+        from datetime import datetime, timezone
+        import hosted_trend_worker as worker
+
+        now = datetime(2026, 12, 29, 6, 35, tzinfo=timezone.utc)
+        admin = Mock()
+        with patch.dict(os.environ, {}, clear=True):
+            admin.latest_public_trend_signal_created_at.return_value = "2026-12-29T06:00:00+00:00"  # 35m
+            self.assertTrue(worker.is_daily_collection_fresh(admin, now=now))
+            admin.latest_public_trend_signal_created_at.return_value = "2026-12-29T05:00:00+00:00"  # 95m
+            self.assertFalse(worker.is_daily_collection_fresh(admin, now=now))
+            admin.latest_public_trend_signal_created_at.return_value = None
+            self.assertFalse(worker.is_daily_collection_fresh(admin, now=now))
+            admin.latest_public_trend_signal_created_at.side_effect = RuntimeError("db down")
+            self.assertFalse(worker.is_daily_collection_fresh(admin, now=now))
+
+    def test_run_once_warns_failed_source_names(self):
+        import contextlib
+        import io
+        import os
+        import hosted_trend_worker as worker
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "radar.db"
+            conn = sqlite3.connect(path)
+            conn.executescript("""
+                CREATE TABLE trend_recommendations (
+                    period_type TEXT, region TEXT, rank_no INTEGER, topic TEXT,
+                    source_name TEXT, source_url TEXT, source_score INTEGER,
+                    source_score_label TEXT, growth_pct INTEGER, viral_score INTEGER,
+                    ai_reason TEXT, created_at TEXT
+                );
+                CREATE TABLE radar_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, period_type TEXT,
+                    status TEXT, started_at TEXT, completed_at TEXT, item_count INTEGER,
+                    successful_sources INTEGER, failed_sources INTEGER, source_summary_json TEXT
+                );
+            """)
+            summary = {
+                "Google News KR": {"status": "success"},
+                "YouTube shortsSearch KR": {"status": "failed", "error": "HTTPError_403"},
+                "YouTube KR차트 Comedy": {"status": "failed", "error": "HTTPError_500"},
+            }
+            conn.execute(
+                """INSERT INTO radar_scans
+                   (period_type,status,started_at,completed_at,item_count,
+                    successful_sources,failed_sources,source_summary_json)
+                   VALUES (?,?,?,?,?,?,?,?)""",
+                ("daily", "partial", "2026-12-29T06:05:00", "2026-12-29T06:06:00",
+                 10, 1, 2, json.dumps(summary)),
+            )
+            conn.commit()
+            conn.close()
+
+            admin = Mock()
+            out = io.StringIO()
+            with patch.dict(os.environ, {}, clear=True), \
+                 patch.object(worker, "persist_period", return_value=0), \
+                 contextlib.redirect_stdout(out):
+                worker.run_once(admin=admin, scanner=Mock(), db_path=str(path))
+        printed = out.getvalue()
+        self.assertIn("::warning title=NEXUS collector source failures::", printed)
+        self.assertIn("YouTube shortsSearch KR", printed)
+        self.assertIn("YouTube KR차트 Comedy", printed)
+        self.assertNotIn("Google News KR", printed)
+
     def test_observation_migration_region_constraint_matches_all_collector_markets(self):
         migration = Path("supabase/migrations/20261202020000_nexus_public_trend_observations.sql").read_text(encoding="utf-8")
         constraint = migration.split("region text NOT NULL CHECK (region IN (", 1)[1].split("))", 1)[0]

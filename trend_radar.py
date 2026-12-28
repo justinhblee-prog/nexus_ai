@@ -15,6 +15,8 @@ import kr_search_shopping as _kr_search_shopping
 import social_viral_sources as _social_viral
 from youtube_shorts_discovery import (
     DEFAULT_VIRAL_SEARCH_MARKETS,
+    KR_CHART_CATEGORIES,
+    fetch_market_category_chart,
     fetch_market_shorts,
     fetch_market_viral_search,
     youtube_shorts_discovery_enabled,
@@ -34,6 +36,12 @@ DEFAULT_YOUTUBE_DISCOVERY_MARKETS = "KR,US,JP,GB,CA,AU,DE,FR,ES,IT,BR,MX,IN,ID,S
 DEFAULT_YOUTUBE_DISCOVERY_LIMIT = 14
 GOOGLE_NEWS_ITEMS_PER_FEED = 4
 YOUTUBE_SEARCH_MARKETS_PER_SCAN = 4
+# 2026-12-29: KR is pinned on every daily scan (KR_SEARCH_QUERIES_PER_RUN
+# search.list calls = 100 quota units each) and the remaining search budget
+# rotates through the other configured markets two at a time.
+KR_SEARCH_QUERIES_PER_RUN = 3
+GLOBAL_SEARCH_MARKETS_PER_RUN = 2
+YOUTUBE_KR_CHART_SOURCE_PREFIX = "YouTube KR차트"
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_TOP_STORIES_URL = f"{HN_API_BASE}/topstories.json"
 MARKET_REGIONS = (
@@ -360,11 +368,16 @@ def _youtube_discovery_markets():
 
 
 def _youtube_viral_search_plan(period_type="daily"):
-    """Rotating market/query plan for quota-bounded Shorts search expansion.
+    """Quota-bounded market/query plan for Shorts search expansion.
 
-    search.list costs 100 quota units per call, so only daily scans request a
-    small rotating subset (default 4 markets) and the rotation covers every
-    configured market over a day.
+    search.list costs 100 quota units per call.  Every daily scan pins KR (the
+    primary market) with ``KR_SEARCH_QUERIES_PER_RUN`` steps so the Korean
+    buckets refresh each run, and rotates ``GLOBAL_SEARCH_MARKETS_PER_RUN``
+    other configured markets through the remaining budget.  The rotation step
+    is passed through uncapped: ``viral_search_query_with_track`` derives the
+    query index from the full step (step % 2 selects the track, step // 2 the
+    query), so the old ``% 4`` cap that left most KR queries unreachable is
+    gone and every configured query rotates.
     """
     if period_type != "daily" or not youtube_viral_search_enabled():
         return []
@@ -374,17 +387,18 @@ def _youtube_viral_search_plan(period_type="daily"):
     markets = [code for code in dict.fromkeys(requested) if code in supported]
     if not markets:
         return []
-    try:
-        limit = max(1, min(int(os.getenv("NEXUS_YOUTUBE_SHORTS_SEARCH_MARKETS_PER_SCAN", str(YOUTUBE_SEARCH_MARKETS_PER_SCAN))), len(markets)))
-    except (TypeError, ValueError):
-        limit = YOUTUBE_SEARCH_MARKETS_PER_SCAN
     now = datetime.now(timezone.utc)
     slot = now.toordinal() * 4 + now.hour // 6
-    start = slot % len(markets)
     plan = []
-    for offset in range(limit):
-        market = markets[(start + offset) % len(markets)]
-        plan.append((market, (slot + offset) % 4))
+    if "KR" in markets:
+        for offset in range(KR_SEARCH_QUERIES_PER_RUN):
+            plan.append(("KR", slot + offset))
+    others = [code for code in markets if code != "KR"]
+    if others:
+        limit = min(GLOBAL_SEARCH_MARKETS_PER_RUN, len(others))
+        start = slot % len(others)
+        for offset in range(limit):
+            plan.append((others[(start + offset) % len(others)], slot + offset))
     return plan
 
 
@@ -726,6 +740,37 @@ def fetch_public_trend_snapshot(period_type="daily", cache_seconds=300):
                     video.update({
                         "rank_no": video.get("source_rank"),
                         "source": video.get("source_name"),
+                        "category": video.get("content_category"),
+                        "ai_reason": video.get("shorts_recommendation_reason"),
+                        "history": [],
+                        "created_at": now.isoformat(),
+                    })
+                    items.append(video)
+        # KR category charts (1 unit each): verified Shorts-rich categories only.
+        # Daily scans only — the weekly re-scan keeps to mostPopular (budget).
+        if period_type == "daily":
+            for category_id, category_label in KR_CHART_CATEGORIES.items():
+                try:
+                    chart_rows, error = fetch_market_category_chart("KR", category_id)
+                except Exception as exc:  # noqa: BLE001
+                    chart_rows, error = [], type(exc).__name__
+                source_name = f"{YOUTUBE_KR_CHART_SOURCE_PREFIX} {category_label}"
+                source_summary[source_name] = {
+                    "status": "success" if error is None else "failed",
+                    "region": "KR",
+                    "item_count": len(chart_rows),
+                    "error": None if error is None else _redact_string_value(str(error or "no_items"))[:300],
+                }
+                for video in chart_rows:
+                    video.update(classify_shorts_topic(
+                        video.get("topic"),
+                        has_video_performance_evidence=True,
+                        video_format_verified=False,
+                    ))
+                    video.update({
+                        "source_name": source_name,
+                        "rank_no": video.get("source_rank"),
+                        "source": source_name,
                         "category": video.get("content_category"),
                         "ai_reason": video.get("shorts_recommendation_reason"),
                         "history": [],
@@ -1127,6 +1172,40 @@ def scan_global_trends(period_type="daily"):
                             )
                             all_items.append({
                                 **video, **classification, "region": code,
+                                "source_name": source_name,
+                                "rank_no": video.get("source_rank") or 1,
+                                "is_global_top10": 0,
+                                "matched_channel": classification["content_category"],
+                                "est_views": None, "avg_cat_views": None,
+                                "growth_pct": None, "viral_score": None,
+                                "ai_reason": classification["shorts_recommendation_reason"],
+                            })
+                        successful_sources += int(success)
+                        failed_sources += int(not success)
+                # KR category charts (1 unit each): verified Shorts-rich categories
+                # only; daily scans only so the weekly re-scan stays at mostPopular.
+                if period_type == "daily":
+                    for category_id, category_label in KR_CHART_CATEGORIES.items():
+                        source_name = f"{YOUTUBE_KR_CHART_SOURCE_PREFIX} {category_label}"
+                        source_url = "https://www.youtube.com/feed/trending"
+                        try:
+                            chart_rows, error = fetch_market_category_chart("KR", category_id)
+                        except Exception as exc:  # noqa: BLE001
+                            chart_rows, error = [], type(exc).__name__
+                        success = error is None
+                        source_summary[source_name] = {
+                            "region": "KR", "status": "success" if success else "failed",
+                            "item_count": len(chart_rows), "error": error,
+                        }
+                        record_source_health(conn, "KR", source_name, source_url, success,
+                                             len(chart_rows), error=error, now=now)
+                        for video in chart_rows:
+                            classification = classify_shorts_topic(
+                                video.get("topic"), has_video_performance_evidence=True,
+                                video_format_verified=False,
+                            )
+                            all_items.append({
+                                **video, **classification, "region": "KR",
                                 "source_name": source_name,
                                 "rank_no": video.get("source_rank") or 1,
                                 "is_global_top10": 0,
