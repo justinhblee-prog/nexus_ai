@@ -1496,10 +1496,24 @@
     const topicFocus = buildTopicFocus(freshTrends.length ? freshTrends : trends);
     lastTopicFocus = topicFocus;
     try {
-      document.dispatchEvent(new CustomEvent("nexus:topic-focus", { detail: { topics: topicFocus.filter((topic) => topic.marketCount >= 2).slice(0, 6).map((topic) => ({
+      const serverTopics = (Array.isArray(data.cross_market_topics) ? data.cross_market_topics : []).map((entry) => {
+        const byCode = new Map();
+        (Array.isArray(entry?.market_evidence) ? entry.market_evidence : []).forEach((evidence) => {
+          const code = String(evidence?.region || "").toUpperCase();
+          if (!code) return;
+          const at = Date.parse(evidence?.recorded_at || evidence?.observed_at || "");
+          const prev = byCode.get(code);
+          byCode.set(code, { code, at: Number.isFinite(at) ? Math.min(prev?.at ?? Infinity, at) : (prev?.at ?? null) });
+        });
+        return { title: String(entry?.topic || "").slice(0, 60), markets: [...byCode.values()].map((m) => ({ code: m.code, at: Number.isFinite(m.at) ? m.at : null, xy: NEXUS_MARKET_COORDINATES[m.code] || null })) };
+      }).filter((topic) => topic.title && topic.markets.length >= 2).slice(0, 6);
+      const focusTopics = topicFocus.filter((topic) => topic.marketCount >= 2).slice(0, 6).map((topic) => ({
         title: String(topic.topic || "").slice(0, 60),
         markets: topic.markets.map((market) => ({ code: market.code, at: Number.isFinite(market.observedAt) ? market.observedAt : null, xy: NEXUS_MARKET_COORDINATES[market.code] || null }))
-      })) } }));
+      }));
+      const merged = [...serverTopics];
+      focusTopics.forEach((topic) => { if (!merged.some((m) => m.title === topic.title) && merged.length < 6) merged.push(topic); });
+      document.dispatchEvent(new CustomEvent("nexus:topic-focus", { detail: { topics: merged } }));
     } catch (error) { /* replay panel is optional */ }
     const focusTopic = topicFocus.find((topic) => topic.key === activeTopicKey) || topicFocus[0] || null;
     const identityCandidates = Array.isArray(data.identity_candidates) ? data.identity_candidates : [];

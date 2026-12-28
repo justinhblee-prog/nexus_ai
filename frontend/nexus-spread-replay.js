@@ -160,7 +160,7 @@
   }
 
   function mount() {
-    if (!state.topics.length) return;
+    if (!state.topics.length && !state.empty) return;
     var hot = document.querySelector("section.ngi-hot");
     if (!hot) return;
     var existing = document.getElementById(PANEL_ID);
@@ -169,12 +169,11 @@
     css();
     var panel = document.createElement("div");
     panel.id = PANEL_ID;
-    panel.innerHTML = html();
+    panel.innerHTML = state.topics.length ? html() : '<h4>번지는 순서 재생</h4><p class="nxs-note">지금은 2개 나라 이상에서 같은 제목으로 관측된 화제가 없어 재생할 항목이 없습니다. 새로 수집되면 여기에 나타납니다.</p>';
     var anchor = hot.querySelector("[data-hot-hero]");
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor);
     else hot.appendChild(panel);
-    paint();
-    if (!timer) timer = setInterval(tick, 90);
+    if (state.topics.length) { paint(); if (!timer) timer = setInterval(tick, 90); }
   }
 
   function rebuild() {
@@ -203,7 +202,9 @@
     state.topics = list.filter(function (t) { return t && t.title && Array.isArray(t.markets) && t.markets.length >= 2; });
     var keep = state.topics.findIndex(function (t) { return t.title === prevTitle; });
     state.sel = keep >= 0 ? keep : 0;
-    if (!state.topics.length) { var old = document.getElementById(PANEL_ID); if (old) old.remove(); return; }
+    state.empty = !state.topics.length;
+    var old = document.getElementById(PANEL_ID);
+    if (old) old.remove();
     setTimeout(mount, 0);
   });
 
