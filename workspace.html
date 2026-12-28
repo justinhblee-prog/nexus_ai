@@ -5294,25 +5294,25 @@ async function openJobApprovalPreview(jobId){
 function armConfirm(b,label){if(b.dataset.armed==='1'){clearTimeout(b._armT);b.dataset.armed='';b.textContent=b._armOrig;return true}b._armOrig=b.textContent;b.dataset.armed='1';b.textContent=label;b._armT=setTimeout(()=>{b.dataset.armed='';b.textContent=b._armOrig},6000);return false}
 (function(){
  const list=document.getElementById('review-list');if(!list||document.getElementById('review-bulk-bar'))return;
- const picked=new Set();
+ const picked=new Set();const blogHost=document.getElementById('review-blog-queue');
  const bar=document.createElement('div');bar.id='review-bulk-bar';bar.className='toolbar';
  bar.style.cssText='margin:8px 0;gap:10px;flex-wrap:wrap;align-items:center';
  bar.innerHTML='<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="review-bulk-all"> 전체 선택</label><span id="review-bulk-count" class="muted">0건 선택</span><span class="spacer"></span><button class="btn danger" type="button" id="review-bulk-reject" disabled>선택 반려</button>';
  list.parentNode.insertBefore(bar,list);
  const allBox=bar.querySelector('#review-bulk-all'),countEl=bar.querySelector('#review-bulk-count'),rejectBtn=bar.querySelector('#review-bulk-reject');
  const keyOf=b=>b.hasAttribute('data-reject')?'v:'+b.getAttribute('data-reject'):'b:'+b.getAttribute('data-blog-reject');
- const rejectButtons=()=>[...list.querySelectorAll('[data-reject],[data-blog-reject]')];
+ const rejectButtons=()=>[...list.querySelectorAll('[data-reject],[data-blog-reject]'),...(blogHost?blogHost.querySelectorAll('[data-blog-reject]'):[])];
  function sync(){
   const keys=rejectButtons().map(keyOf);
   [...picked].forEach(k=>{if(!keys.includes(k))picked.delete(k)});
-  list.querySelectorAll('input[data-bulk-pick]').forEach(i=>{i.checked=picked.has(i.dataset.bulkPick)});
+  document.querySelectorAll('input[data-bulk-pick]').forEach(i=>{i.checked=picked.has(i.dataset.bulkPick)});
   allBox.checked=keys.length>0&&keys.every(k=>picked.has(k));
   countEl.textContent=picked.size+'건 선택';
   rejectBtn.disabled=picked.size===0;
  }
  function decorate(){
   rejectButtons().forEach(b=>{
-   const host=b.closest('article,.card');if(!host||host.querySelector('input[data-bulk-pick]'))return;
+   const host=b.closest('article,.card,.item');if(!host||host.querySelector('input[data-bulk-pick]'))return;
    const key=keyOf(b);
    const label=document.createElement('label');label.className='muted';label.style.cssText='display:flex;gap:6px;align-items:center;margin:6px 0;cursor:pointer';
    label.innerHTML='<input type="checkbox" data-bulk-pick="'+key+'"> 선택';
@@ -5320,7 +5320,7 @@ function armConfirm(b,label){if(b.dataset.armed==='1'){clearTimeout(b._armT);b.d
   });
   sync();
  }
- list.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('input[data-bulk-pick]');if(!i)return;if(i.checked)picked.add(i.dataset.bulkPick);else picked.delete(i.dataset.bulkPick);sync()});
+ document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('input[data-bulk-pick]');if(!i)return;if(i.checked)picked.add(i.dataset.bulkPick);else picked.delete(i.dataset.bulkPick);sync()});
  allBox.addEventListener('change',()=>{rejectButtons().forEach(b=>{if(allBox.checked)picked.add(keyOf(b));else picked.delete(keyOf(b))});sync()});
  rejectBtn.addEventListener('click',async()=>{
   if(!picked.size)return;
@@ -5337,7 +5337,7 @@ function armConfirm(b,label){if(b.dataset.armed==='1'){clearTimeout(b._armT);b.d
   say(ok+'건 반려했습니다.'+(fail?' '+fail+'건은 처리하지 못했습니다.':''),fail>0);
   await load();
  });
- new MutationObserver(()=>decorate()).observe(list,{childList:true,subtree:true});
+ const mo=new MutationObserver(()=>decorate());mo.observe(list,{childList:true,subtree:true});if(blogHost)mo.observe(blogHost,{childList:true,subtree:true});
  decorate();
 })();
 function sendJobToStudio(job){
