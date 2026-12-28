@@ -76,5 +76,10 @@
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") toggle(false); });
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+  var timer = null;
+  function start() {
+    mount();
+    new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(mount, 300); }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
