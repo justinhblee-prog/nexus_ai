@@ -9,7 +9,7 @@
   var PANEL_ID = "nx-spread-replay";
   var LOOP_MS = 9000;
   var HOLD_MS = 2200;
-  var state = { topics: [], sel: 0, p: 0, playing: true, hold: 0, selCode: "" };
+  var state = { topics: [], sel: 0, p: 0, playing: true, hold: 0, selCode: "", lookups: {}, msgs: {}, busy: false };
   var timer = null;
   var reduce = false;
   try { reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { reduce = false; }
@@ -42,6 +42,9 @@
       "#nx-spread-replay .nxs-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}" +
       "#nx-spread-replay .nxs-btn{padding:6px 12px;border-radius:10px;border:1px solid #4a45a0;background:#2a2660;color:#f1efff;font-size:12.5px;cursor:pointer}" +
       "#nx-spread-replay .nxs-btn.is-main{background:#ffd23f;border-color:#ffd23f;color:#2a1f6b;font-weight:800}" +
+      "#nx-spread-replay .nxs-btn[disabled]{opacity:.5;cursor:default}" +
+      "#nx-spread-replay .nxs-lookup{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}" +
+      "#nx-spread-replay .nxs-lmsg{font-size:12.5px;color:#cfcaf5;line-height:1.5}" +
       "#nx-spread-replay .nxs-track{flex:1 1 160px;height:8px;border-radius:999px;background:#2a2660;overflow:hidden}" +
       "#nx-spread-replay .nxs-track b{display:block;height:100%;background:#8f7dff}" +
       "#nx-spread-replay .nxs-time{font-size:12.5px;font-weight:700;color:#ffd23f}" +
@@ -80,6 +83,36 @@
     return { x: clamp((xy[0] + 180) / 360 * 100, 3, 97), y: clamp((90 - xy[1]) / 160 * 100 - 4, 4, 94) };
   }
 
+  function tkey(t) { return String(t || "").trim().toLowerCase(); }
+  function lookupMsg(topic) {
+    return state.msgs[tkey(topic.title)] || "버튼을 누르면 이 화제가 잡힌 나라별 가장 이른 업로드 시각을 지금 조회합니다. (비용 때문에 같은 화제는 6시간에 1번)";
+  }
+  function applyLookup(topic) {
+    var known = state.lookups[tkey(topic.title)];
+    if (!known) return;
+    /* 조회 값만 쓴다. 조회에서 못 찾은 나라는 수집 시각(기준이 다름)을 섞지 않고 '시각 미상'으로 둔다. */
+    topic.markets.forEach(function (m) { m.at = Number.isFinite(known[m.code]) ? known[m.code] : null; });
+  }
+  function mergeResult(title, res) {
+    var map = {}, n = 0;
+    (res && res.markets || []).forEach(function (r) {
+      var ms = Date.parse(r && r.first_seen_at || "");
+      if (r && r.code && Number.isFinite(ms)) { map[r.code] = ms; n++; }
+    });
+    if (n) state.lookups[tkey(title)] = map;
+    return n;
+  }
+  function clockOf(iso) {
+    var d = new Date(iso || ""); if (isNaN(d.getTime())) return "방금";
+    return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
+  function agoOf(iso) {
+    var ms = Date.now() - Date.parse(iso || ""); if (!Number.isFinite(ms) || ms < 0) return "조금 전에";
+    var m = Math.round(ms / 60000);
+    return m < 60 ? Math.max(1, m) + "분 전에" : (Math.round(m / 6) / 10) + "시간 전에";
+  }
+  function waitOf(mins) { return mins < 60 ? mins + "분" : (Math.round(mins / 6) / 10) + "시간"; }
+
   function html() {
     var topic = state.topics[state.sel];
     if (!topic) return "";
@@ -95,6 +128,8 @@
     return "<h4>번지는 순서 재생</h4>" +
       '<p class="nxs-note">나라별 최초 관측 시각 순서입니다. 이동 표시는 관측 순서이며 인과가 아닙니다. 나라 위치는 개략 배치입니다.</p>' +
       '<div class="nxs-tabs">' + tabs + "</div>" +
+      '<div class="nxs-lookup"><button type="button" class="nxs-btn" data-nxs-lookup' + (state.busy ? " disabled" : "") + '>확산 조회</button>' +
+      '<span class="nxs-lmsg" data-nxs-lmsg>' + esc(lookupMsg(topic)) + "</span></div>" +
       '<div class="nxs-map" data-nxs-map></div>' +
       '<div class="nxs-bar"><button type="button" class="nxs-btn is-main" data-nxs-play></button>' +
       '<button type="button" class="nxs-btn" data-nxs-restart>처음부터</button>' +
@@ -192,6 +227,17 @@
     if (!t) return;
     var el = document.getElementById(PANEL_ID);
     if (!el || !el.contains(t)) return;
+    var lk = t.closest("[data-nxs-lookup]");
+    if (lk) {
+      var cur = state.topics[state.sel];
+      if (!cur || state.busy) return;
+      state.busy = true;
+      state.msgs[tkey(cur.title)] = "조회 중입니다… 나라별로 몇 초 걸립니다.";
+      rebuild();
+      var codes = cur.markets.map(function (m) { return m.code; }).slice(0, 6);
+      document.dispatchEvent(new CustomEvent("nexus:spread-lookup", { detail: { topic: cur.title, markets: codes } }));
+      return;
+    }
     var tab = t.closest("[data-nxs-topic]");
     if (tab) { state.sel = Number(tab.getAttribute("data-nxs-topic")) || 0; state.p = 0; state.holdMs = 0; state.selCode = ""; state.playing = !reduce; rebuild(); return; }
     var play = t.closest("[data-nxs-play]");
@@ -206,12 +252,36 @@
     var list = d && Array.isArray(d.topics) ? d.topics : [];
     var prevTitle = state.topics[state.sel] && state.topics[state.sel].title;
     state.topics = list.filter(function (t) { return t && t.title && Array.isArray(t.markets) && t.markets.length >= 2; });
+    state.topics.forEach(applyLookup);
     var keep = state.topics.findIndex(function (t) { return t.title === prevTitle; });
     state.sel = keep >= 0 ? keep : 0;
     state.empty = !state.topics.length;
     var old = document.getElementById(PANEL_ID);
     if (old) old.remove();
     setTimeout(mount, 0);
+  });
+
+  document.addEventListener("nexus:spread-lookup-result", function (ev) {
+    var d = (ev && ev.detail) || {};
+    var data = d.ok ? d.data : null, key = tkey(d.topic), msg, applied = 0;
+    state.busy = false;
+    if (!data) msg = "조회에 실패했습니다. 잠시 뒤 다시 시도해 주세요.";
+    else if (data.status === "ok") {
+      applied = mergeResult(d.topic, data);
+      msg = applied
+        ? "조회 완료 · " + clockOf(data.looked_up_at) + " 기준. 나라별 최근 업로드 중 가장 이른 시각이며, 관측 순서일 뿐 인과가 아닙니다."
+        : "조회했지만 이 화제의 최근 72시간 업로드를 찾지 못했습니다. 시각은 계속 미상입니다.";
+    } else if (data.status === "cooldown") {
+      applied = data.result ? mergeResult(d.topic, data.result) : 0;
+      var mins = Math.max(1, Math.ceil((Number(data.retry_after_seconds) || 0) / 60));
+      msg = "이미 " + agoOf(data.looked_up_at) + " 조회했습니다. " + waitOf(mins) + " 뒤에 다시 조회할 수 있어요. 지난 결과를 보여 드립니다.";
+    } else if (data.status === "daily_limit") msg = "오늘 조회 한도에 도달했습니다. 내일 다시 조회해 주세요.";
+    else if (data.status === "unavailable") msg = "조회 기능이 꺼져 있습니다. 서버에 유튜브 키가 설정되어 있지 않습니다.";
+    else msg = "조회에 실패했습니다. 잠시 뒤 다시 시도해 주세요.";
+    state.msgs[key] = msg;
+    state.topics.forEach(function (t) { if (tkey(t.title) === key) applyLookup(t); });
+    if (applied) { state.p = 0; state.holdMs = 0; state.selCode = ""; state.playing = !reduce; }
+    rebuild();
   });
 
   var debounce = null;
