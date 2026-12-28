@@ -5368,6 +5368,7 @@ function armConfirm(b,label){if(b.dataset.armed==='1'){clearTimeout(b._armT);b.d
  window.nexusTrackJob=function(job){if(!job||!job.job_id)return;put({id:job.job_id,title:job.title||job.topic||'영상',t:Date.now()});poll()};
  if(get())poll();
 })();
+document.addEventListener('nexus:board-delete-topics',async e=>{const ids=(e.detail&&e.detail.ids)||[];if(!ids.length){say('삭제할 저장 주제가 선택되지 않았습니다. 영상·블로그 작업은 삭제되지 않습니다.',true);return}let ok=0,fail=0;for(const id of ids){try{await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/topic-queue/'+encodeURIComponent(id),{method:'DELETE'});ok++}catch(_){fail++}}await load();say('저장 주제 '+ok+'건 삭제'+(fail?(', '+fail+'건 실패'):'')+'.',fail>0)});
 function sendJobToStudio(job){
  if(!job)return;
  closeApprovalPreviewModal();
