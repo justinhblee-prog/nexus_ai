@@ -170,7 +170,7 @@ def trend_grounded_script(topic, trend_context):
         sentences.append(f"{place} 화제가 되고 있는 {subject}입니다.")
     if show_ko:
         sentences.append(f"원래 제목은 {original}입니다.")
-    if category:
+    if category and category.casefold() not in {"unclassified", "uncategorized", "unknown", "none", "n/a", "미분류", "기타"}:
         sentences.append(f"분류는 {category}로 확인됩니다.")
     if source:
         sentences.append(f"이 소식은 {source}에서 확인된 내용입니다.")
