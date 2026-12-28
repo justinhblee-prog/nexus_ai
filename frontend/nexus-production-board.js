@@ -328,6 +328,12 @@
     if (!host) return;
     if (editing(host)) { deferred = true; return; }
     deferred = false;
+    var boot = st();
+    if (boot.data && boot.data.topics === null && !boot.samplePreview) {
+      host.innerHTML = '<div class="pb-empty">의뢰 목록을 불러오는 중입니다… (오래 걸리면 새로고침해 주세요)</div>';
+      var bootFlow = $("studio-board-flow"); if (bootFlow) bootFlow.innerHTML = "";
+      return;
+    }
     var items = collect();
     lastItems = items;
     items = resolvePending(items);
@@ -352,7 +358,7 @@
     };
     var fl = filterLabel(items);
     host.innerHTML =
-      '<div class="pb-head"><div><span class="pb-kicker">02 제작 · 의뢰 목록</span><h3>제작 의뢰 ' + counts.all + "건</h3>" +
+      '<div class="pb-head"><div><span class="pb-kicker">02 제작 · 의뢰 목록</span><h3>제작 의뢰 ' + (counts.all - counts.excluded) + "건</h3>" +
       '<p>번호를 누르면 오른쪽 작업대에서 이어서 작업합니다.</p></div>' +
       '<div class="pb-seg" role="group" aria-label="의뢰 종류">' + lens("all", "전체", counts.all - counts.excluded) + lens("shorts", "쇼츠", items.filter(function (it) { return !it.excluded && it.kind === "shorts"; }).length, true) + lens("blog", "블로그", items.filter(function (it) { return !it.excluded && it.kind === "blog"; }).length, true) + "</div></div>" +
       '<div class="pb-fbar">' + (fl ? '<button type="button" class="pb-chip" data-pb-filter="all">' + esc(fl) + ' <span aria-hidden="true">✕</span><span class="pb-sr">필터 해제</span></button>' : '<span class="pb-fnote">전체 ' + (counts.all - counts.excluded) + "건</span>") +
