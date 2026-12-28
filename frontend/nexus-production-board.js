@@ -78,7 +78,7 @@
       if (key && byTopic[key]) {
         var prev = byTopic[key];
         if (item.step > prev.step) {
-          prev.step = item.step; prev.label = item.label; prev.tone = item.tone; prev.alert = item.alert;
+          prev.rejected = !!item.rejected; prev.step = item.step; prev.label = item.label; prev.tone = item.tone; prev.alert = item.alert;
           prev.jobId = item.jobId || prev.jobId; prev.blogId = item.blogId || prev.blogId;
           if (item.kindFixed) { prev.kind = item.kind; prev.kindFixed = true; }
         }
@@ -101,13 +101,13 @@
       var stage = jobStage(j);
       add({ id: "j:" + j.job_id, jobId: j.job_id, jobStage: j.stage, title: String(j.topic || j.title || "").trim(), region: j.region || "",
         source: j.platform || "", created: time(j.created_at), step: stage.step, label: stage.label, tone: stage.tone, alert: stage.alert,
-        kind: "shorts", kindFixed: true });
+        kind: "shorts", kindFixed: true, rejected: norm(j.stage) === "cancelled" || norm(j.approval_status) === "rejected" });
     });
     (Array.isArray(s.reviewBlogItems) ? s.reviewBlogItems : []).forEach(function (b) {
       var stage = blogStage(b);
       add({ id: "b:" + (b.post_id || b.draft_id || b.id || b.title), blogId: b.post_id || b.draft_id || b.id, title: String(b.topic || b.title || "").trim(), region: b.region || "",
         source: b.platform || "블로그", created: time(b.created_at), step: stage.step, label: stage.label, tone: stage.tone, alert: stage.alert,
-        kind: "blog", kindFixed: true, blogDraft: true });
+        kind: "blog", kindFixed: true, blogDraft: true, rejected: norm(b.status) === "rejected" || norm(b.status) === "cancelled" });
     });
     var current = norm($("topic") && $("topic").value);
     items = items.filter(function (it) { return it.title; });
@@ -120,7 +120,7 @@
       if (!it.kindFixed && marks.kind[it.id]) it.kind = marks.kind[it.id];
       if (it.step === 1 && current && norm(it.title) === current) { it.step = 2; it.label = it.kind === "blog" ? "개요 작성" : "대본 작성"; it.tone = "seen"; }
       if (it.step === 1 && marks.seen[it.id]) { it.tone = "seen"; it.label = "확인함"; }
-      it.excluded = !!marks.excluded[it.id];
+      it.excluded = !!marks.excluded[it.id] || !!it.rejected;
       if (!marks.first[it.id]) {
         var at = it.created || Date.now();
         if (known.length) { tail += 1; at = Math.max(at, tail); }
@@ -364,6 +364,7 @@
       (picked.length ? '<div class="pb-bulk"><b>' + picked.length + '건 선택</b>' +
         '<span class="pb-bulk-group"><em>목록 정리</em><button type="button" class="pb-btn" data-pb-bulk="exclude">목록에서 빼기</button><button type="button" class="pb-btn" data-pb-bulk="restore">다시 넣기</button></span>' +
         '<span class="pb-bulk-group"><em>만들 종류 지정</em><button type="button" class="pb-btn" data-pb-bulk="shorts">쇼츠 영상으로</button><button type="button" class="pb-btn" data-pb-bulk="blog">블로그 글로</button></span>' +
+        '<span class="pb-bulk-group"><em>영구 삭제</em><button type="button" class="pb-btn" data-pb-bulk="delete">저장 주제 삭제</button></span>' +
         '<button type="button" class="pb-btn" data-pb-bulk="clear">선택 해제</button>' +
         '<span class="pb-bulk-hint">종류만 바뀌고 제작은 시작되지 않습니다. 각 줄의 <b>다음 할 일 →</b> 버튼으로 이어서 진행하세요.</span></div>' : "");
     /* The selected request's workbench is rendered on the right, in its own stage. */
@@ -483,7 +484,18 @@
       saveMarks(marks); render(); return;
     }
     if ((el = node.closest("[data-pb-bulk]"))) {
-      marks = loadMarks(); var action = el.dataset.pbBulk;
+      var action = el.dataset.pbBulk;
+      if (action === "delete") {
+        if (el.dataset.armed !== "1") {
+          el.dataset.armed = "1"; el._o = el.textContent; el.textContent = "정말 삭제? 한 번 더 클릭";
+          setTimeout(function () { el.dataset.armed = ""; if (el.isConnected) el.textContent = el._o; }, 6000);
+          return;
+        }
+        var ids = Object.keys(ui.picked).filter(function (pid) { return ui.picked[pid] && pid.indexOf("t:") === 0; }).map(function (pid) { return pid.slice(2); });
+        document.dispatchEvent(new CustomEvent("nexus:board-delete-topics", { detail: { ids: ids } }));
+        ui.picked = {}; render(); return;
+      }
+      marks = loadMarks();
       Object.keys(ui.picked).forEach(function (pid) {
         if (!ui.picked[pid]) return;
         if (action === "exclude") marks.excluded[pid] = Date.now();
