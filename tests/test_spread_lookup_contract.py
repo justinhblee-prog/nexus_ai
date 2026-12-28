@@ -34,7 +34,7 @@ def test_workspace_bridges_the_event_to_the_guarded_api_with_post():
 
 def test_api_route_checks_membership_and_has_no_db_write():
     block = API.split('"/api/hosted/workspaces/{workspace_id}/topic-spread-lookup"')[1][:1500]
-    assert "workspace_members" in block
+    assert "_require_workspace_member(" in block
     assert "lookup_topic_spread" in block
     assert ".insert(" not in block and ".upsert(" not in block and ".update(" not in block
 

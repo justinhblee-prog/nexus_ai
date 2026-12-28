@@ -2742,17 +2742,7 @@ def hosted_topic_spread_lookup(workspace_id: str, req: TopicSpreadLookupRequest,
     """
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
-    try:
-        memberships = client.select("workspace_members", {
-            "select": "role",
-            "workspace_id": f"eq.{workspace_id}",
-            "user_id": f"eq.{request.state.hosted_user['user_id']}",
-            "limit": "1",
-        }) or []
-    except SupabaseRestError as exc:
-        _hosted_rest_error(exc)
-    if not memberships:
-        raise HTTPException(status_code=404, detail="Workspace not found")
+    _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
     import topic_spread_lookup
     return topic_spread_lookup.lookup_topic_spread(req.topic, req.markets)
 
