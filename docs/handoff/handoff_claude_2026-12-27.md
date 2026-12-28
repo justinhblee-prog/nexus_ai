@@ -243,3 +243,9 @@
 - 포스트플라이트: topics 3, blogs 3, trend 12 불변(jobs는 그 사이 새 작업 1건 생겨 14), production_requests 9행, RLS on, authenticated DELETE 권한 없음, anon 접근 없음, 고아 링크 0, 활성 중복 0, jobs/topics 전부 연결, trend 4/12 연결.
 - 복구: docs/DB_REQUEST_MODEL_DESIGN.md의 DROP COLUMN / DROP TABLE (추가만 했으므로 데이터 유실 없음).
 - PR #330은 거버넌스(Draft 유지) 때문에 미병합. 코드는 아직 request_id를 읽지 않음 → 다음 단계: 새 의뢰·작업 생성 시 request_id 기록, 보드가 production_requests를 읽고 숨기기를 archive로 전환(별도 PR).
+
+### 2026-12-28 14:30 화제 원본 재생 / 번지는 순서 재생
+- PR #335: 화제·수집 카드의 유튜브 링크 옆 '▶ 원본 재생' 버튼(공식 youtube-nocookie 임베드만, 영상 저장/복사 없음). 프론트 전용 `frontend/nexus-embed-preview.js`.
+- PR #336/#337/#338: '번지는 순서 재생' 패널 `frontend/nexus-spread-replay.js`. 서버 cross_market_topics(market_evidence.recorded_at)와 topicFocus를 나라별 최초 관측 시각 순으로 지도에서 재생. 시각 없는 나라는 '시각 미상'(0 아님)으로 점선 표시, '관측 순서이며 인과 아님' 문구 유지. 수집이 배치라 같은 시각(+0분)인 나라가 많음.
+- 결정: 제3자 유튜브 영상을 내려받아 가공하는 기능은 만들지 않음(유튜브 약관, docs/NEXUS_TREND_SOURCE_COMPLIANCE.md). 임베드, 사용자가 올린/허락받은 영상 편집·해설 합성은 진행.
+- 남은 일: 직접 올린 영상 구간 자르기+해설 합성(권리 확인 체크 필수), 튜토리얼/단계 안내 UI, request_id 코드 전환(PR #330 Draft 유지).
