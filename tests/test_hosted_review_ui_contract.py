@@ -21,7 +21,8 @@ class HostedReviewUiContractTests(unittest.TestCase):
     def test_rejection_requires_policy_authorized_reviewer_and_explicit_confirmation(self):
         self.assertIn("approvalCanReview=['owner','admin'].includes(active.member_role)||!!result.can_review_delegated", self.ui)
         self.assertIn("if(!approvalCanReview)", self.ui)
-        self.assertIn("confirm('이 콘텐츠를 반려하시겠습니까?", self.ui)
+        self.assertIn("if(!armConfirm(b,'정말 반려? 한 번 더 클릭'))return;", self.ui)
+        self.assertIn("if(!armConfirm(rejectButton,'정말 반려? 한 번 더 클릭'))return;", self.ui)
 
 
     def test_rejection_api_uses_atomic_authenticated_review_rpc(self):
