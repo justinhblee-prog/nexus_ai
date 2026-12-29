@@ -3603,18 +3603,18 @@
         </details>
       </section>`;
     if (root.dataset.kpiDetail) root.__nexusKpiReopen?.();
+    root.querySelector("[data-ngi-more]")?.addEventListener("click", (event) => {
+      const open = window.__ngiMoreTabs !== true;
+      window.__ngiMoreTabs = open;
+      const nav = event.currentTarget.closest("[data-ngi-subtabs]");
+      nav?.classList.toggle("is-more-open", open);
+      event.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
+    });
     root.__nexusSetTab = (tab) => {
       const next = ngiTabKeys.includes(String(tab || "")) ? String(tab) : "hot";
       root.dataset.ngiTab = next;
       const shell = root.querySelector(".ngi-shell");
       if (shell) shell.dataset.ngiActiveTab = next;
-      root.querySelector("[data-ngi-more]")?.addEventListener("click", (event) => {
-        const open = window.__ngiMoreTabs !== true;
-        window.__ngiMoreTabs = open;
-        const nav = event.currentTarget.closest("[data-ngi-subtabs]");
-        nav?.classList.toggle("is-more-open", open);
-        event.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
-      });
       root.querySelectorAll("[data-ngi-tab]").forEach((button) => {
         const on = button.dataset.ngiTab === next;
         button.classList.toggle("is-active", on);
