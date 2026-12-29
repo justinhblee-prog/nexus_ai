@@ -43,6 +43,14 @@ assert.equal(st({ status: "rejected", order_state: "failed" }), "failed");
 assert.equal(st({ status: "rejected", order_state: "done" }), "rejected", "a human rejection is its own state");
 assert.equal(st({ status: "rejected", order_state: "expired" }), "expired");
 
+// Announcers are grouped by person (front/OTS/standing views together) and searchable by name only by hiding nodes.
+const grp = sandbox.NexusLipsyncOrders._groupAnnouncers([
+  { id: "a1", name: "유진 정면" }, { id: "a2", name: "서아 3D" }, { id: "a3", name: "유진 OTS" }
+]);
+assert.equal(grp.length, 2, "two people");
+assert.equal(grp[0].items.length, 2, "both views of the same person sit together");
+assert.ok(/data-lo-search/.test(src) && /applySearch/.test(src));
+
 // Nothing is requested before the review tab is active (no polling in the background).
 assert.equal(created.length, 1, "panel is created once");
 assert.equal(calls(), 0);
