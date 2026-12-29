@@ -212,6 +212,7 @@ def main() -> None:
         "feat/flow-polish-2",
         "fix/settings-nav-mobile",
         "feat/lipsync-reject",
+        "fix/session-expired-hint",
         "feat/lipsync-orders-no-rights-box",
     }
     if head_ref == "feat/publish-report-producers-20261226":
