@@ -62,7 +62,8 @@ assert.ok(/\^https:\\\/\\\//.test(src));
 const posts = src.match(/bridge\.api\([^;]+?\{ method: "POST"[^;]+?\}\)/g) || [];
 assert.equal(posts.length, 2);
 for (const call of posts) assert.ok(/headers: \{ "Content-Type": "application\/json" \}/.test(call), call);
-assert.ok(/rights_confirmed: true/.test(src) && /data-lo-rights/.test(src));
+assert.ok(/rights_confirmed: true/.test(src), "the order still carries the flag the server and the PC agent require");
+assert.ok(!/data-lo-rights|복제 목소리 사용 권한/.test(src), "no rights checkbox or wording in the order form");
 // All order text is escaped before it is written into the page.
 assert.ok(/esc\(it\.title\)/.test(src) && /esc\(it\.order_error\)/.test(src));
 

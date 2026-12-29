@@ -177,7 +177,6 @@
       '<label>목소리<select data-lo-voice><option value="">아나운서 기본 목소리</option></select></label>' +
       '<label class="lo-check"><input type="checkbox" data-lo-srt checked> 자막(SRT) 함께 만들기</label>' +
       '</div></details>' +
-      '<label class="lo-check"><input type="checkbox" data-lo-rights> 복제 목소리 사용 권한을 확인했습니다</label>' +
       '<button class="btn primary" type="submit">주문하기</button></form>';
   }
 
@@ -246,7 +245,6 @@
       if (!ev.target.matches("[data-lo-form]")) return;
       ev.preventDefault();
       var f = ev.target;
-      if (!f.querySelector("[data-lo-rights]").checked) { say("복제 목소리 사용 권한 확인에 체크해 주세요.", true); return; }
       var body = {
         title: String(f.querySelector("[data-lo-title]").value || "").trim(),
         spec: {
