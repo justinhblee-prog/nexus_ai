@@ -94,7 +94,8 @@ SELECT DISTINCT ON (j.workspace_id, lower(btrim(j.topic)))
 ON CONFLICT (workspace_id, kind, normalized_title) WHERE status <> 'archived'
 DO UPDATE SET
   status = EXCLUDED.status,
-  updated_at = now();
+  updated_at = now()
+WHERE public.production_requests.status IS DISTINCT FROM EXCLUDED.status;
 
 UPDATE public.shorts_topic_queue t SET request_id = r.request_id
   FROM public.production_requests r
