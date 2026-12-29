@@ -826,6 +826,65 @@ class SupabaseAdminRestClient:
             prefer="return=minimal",
         )
 
+    _LIPSYNC_KEY = re.compile(r"wsp_[0-9a-fA-F-]{36}/lipsync/[0-9a-fA-F-]{36}/(?:video\.mp4|subtitles\.srt)")
+
+    def upload_lipsync_object(self, storage_key, content, content_type):
+        """Store one lip-sync result file (mp4 or srt) in the private nexus-shorts bucket."""
+        if not self._LIPSYNC_KEY.fullmatch(storage_key):
+            raise ValueError("Storage key is invalid")
+        url_path = quote(storage_key, safe="/")
+        headers = {
+            "apikey": self.service_key,
+            **self._authorization_header(),
+            "Content-Type": content_type,
+            "x-upsert": "true",
+        }
+        try:
+            response = self.http_request(
+                "POST",
+                f"{self.base_url}/storage/v1/object/nexus-shorts/{url_path}",
+                data=content,
+                headers=headers,
+                timeout=120,
+            )
+        except requests.RequestException as exc:
+            raise SupabaseAdminError("Supabase media storage is temporarily unavailable") from exc
+        if response.status_code not in (200, 201):
+            raise SupabaseAdminError("Lip-sync file could not be stored", response.status_code if 400 <= response.status_code < 500 else 502)
+        return storage_key
+
+    def create_lipsync_signed_url(self, storage_key, expires_in=300):
+        """Short-lived signed download URL for one lip-sync result file."""
+        if not self._LIPSYNC_KEY.fullmatch(storage_key):
+            raise ValueError("Storage key is invalid")
+        path = quote(storage_key, safe="/")
+        headers = {
+            "apikey": self.service_key,
+            **self._authorization_header(),
+            "Content-Type": "application/json",
+        }
+        try:
+            response = self.http_request(
+                "POST",
+                f"{self.base_url}/storage/v1/object/sign/nexus-shorts/{path}",
+                json={"expiresIn": max(60, min(900, int(expires_in)))},
+                headers=headers,
+                timeout=8,
+            )
+        except requests.RequestException as exc:
+            raise SupabaseAdminError("Supabase signed media service is temporarily unavailable") from exc
+        if response.status_code not in (200, 201):
+            raise SupabaseAdminError("Lip-sync file link could not be created", response.status_code if 400 <= response.status_code < 500 else 502)
+        try:
+            signed = response.json().get("signedURL")
+        except ValueError as exc:
+            raise SupabaseAdminError("Supabase returned an invalid signed media URL") from exc
+        if not isinstance(signed, str) or not signed:
+            raise SupabaseAdminError("Supabase did not return a signed media URL")
+        if signed.startswith("https://"):
+            return signed
+        return f"{self.base_url}/storage/v1" + (signed if signed.startswith("/") else "/" + signed)
+
     def create_signed_url(self, storage_key, expires_in=300):
         if not re.fullmatch(r"wsp_[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-f]{32}(?:\.mp4|-source\.(?:mp4|png|jpg|mp3|wav))", storage_key):
             raise ValueError("Storage key is invalid")
