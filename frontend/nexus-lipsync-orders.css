@@ -18,3 +18,7 @@
 #lipsync-orders .lo-pick .lo-noimg { display: block; }
 #lipsync-orders .lo-pick:hover { border-color: rgba(128, 128, 128, .8); }
 #lipsync-orders .lo-pick[aria-pressed=true] { border-color: currentColor; font-weight: 700; }
+#lipsync-orders .lo-more summary, #lipsync-orders .lo-past summary { cursor: pointer; font-size: 13px; margin: 4px 0; }
+#lipsync-orders .lo-more-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
+#lipsync-orders .lo-past .lo-row { margin-top: 8px; }
+#lipsync-orders .lo-review { border-color: currentColor; }

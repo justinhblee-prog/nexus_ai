@@ -120,4 +120,11 @@ assert.ok(!/<input data-lo-announcer/.test(src) && !/<input data-lo-voice/.test(
 assert.ok(/아나운서를 선택해 주세요/.test(src), "ordering without a choice is refused");
 assert.ok(/credentials: "omit"/.test(src) && !/localStorage|sessionStorage/.test(src), "catalog is fetched without credentials and kept in memory");
 
+// Simple screen: the form asks only for what is required (options are folded) and the list puts the orders
+// that need a person first; finished/failed ones are folded under "지난 주문".
+assert.ok(/<details class="lo-more lo-wide">.*data-lo-voice.*data-lo-srt/s.test(src), "voice and subtitles are folded options");
+assert.ok(editorHtml.indexOf('data-lo-approve="r1"') < editorHtml.indexOf('class="lo-past"'), "orders to check come first");
+assert.ok(editorHtml.includes("지난 주문 (1)") && editorHtml.indexOf("게시됨") > editorHtml.indexOf('class="lo-past"'), "published orders are folded");
+assert.ok(/el\.dataset\.loSig === sig/.test(src), "an unchanged list is not repainted (keeps an open preview playing)");
+
 console.log("lipsync orders ui tests passed");

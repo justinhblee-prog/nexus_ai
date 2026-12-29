@@ -149,9 +149,11 @@
       '<div class="lo-field lo-wide"><span class="lo-legend">아나운서 선택</span>' +
       '<div class="lo-picker" data-lo-picker><p class="muted">아나운서 목록을 불러오는 중…</p></div>' +
       '<input type="hidden" data-lo-announcer></div>' +
-      '<label>목소리 (선택)<select data-lo-voice><option value="">아나운서 기본 목소리</option></select></label>' +
       '<label class="lo-wide">대본<textarea data-lo-script maxlength="3000" rows="4" required placeholder="읽을 문장을 입력하세요 (최대 3000자)"></textarea></label>' +
+      '<details class="lo-more lo-wide"><summary>옵션 더 보기 (목소리 · 자막)</summary><div class="lo-more-body">' +
+      '<label>목소리<select data-lo-voice><option value="">아나운서 기본 목소리</option></select></label>' +
       '<label class="lo-check"><input type="checkbox" data-lo-srt checked> 자막(SRT) 함께 만들기</label>' +
+      '</div></details>' +
       '<label class="lo-check"><input type="checkbox" data-lo-rights> 복제 목소리 사용 권한을 확인했습니다</label>' +
       '<button class="btn primary" type="submit">주문하기</button></form>';
   }
@@ -159,7 +161,7 @@
   function shell(el) {
     el.innerHTML =
       '<div class="view-head"><div><h4>립싱크 영상 주문</h4>' +
-      '<p class="muted">주문하면 집 PC의 AI STUDIO가 24시간 안에 가져가 영상과 자막을 만듭니다. 완성되면 여기서 확인하고 <b>최종 승인</b>을 한 번만 누르세요. 승인 전에는 아무것도 게시되지 않습니다.</p></div></div>' +
+      '<p class="muted">집 PC가 영상과 자막을 만듭니다. 완성되면 확인하고 <b>최종 승인</b>을 한 번만 누르세요. 승인 전에는 게시되지 않습니다.</p></div></div>' +
       '<div data-lo-formhost></div><div class="lo-list" data-lo-list><p class="muted">불러오는 중…</p></div>';
     el.querySelector("[data-lo-formhost]").innerHTML = canEdit() ? formHtml() : '<p class="muted">보기 권한만 있어 주문할 수 없습니다.</p>';
     if (canEdit()) fillPicker(el);
@@ -167,11 +169,10 @@
 
   function rowHtml(it) {
     var s = stateOf(it);
-    var spec = it.order_spec || {};
     var files = it.result_files || {};
     var out = '<div class="lo-row lo-' + esc(s) + '" data-lo-id="' + esc(it.request_id) + '">' +
       '<div class="lo-main"><b>' + esc(it.title) + '</b><span class="lo-badge">' + esc(STATUS[s]) + "</span>" +
-      '<span class="muted">' + esc(spec.announcer || "") + (spec.voice ? " · " + esc(spec.voice) : "") + " · " + esc(when(it.created_at)) + "</span></div>";
+      '<span class="muted">' + esc(when(it.created_at)) + "</span></div>";
     if (s === "failed" && it.order_error) out += '<p class="muted">' + esc(it.order_error) + "</p>";
     if (s === "queued" || s === "running") out += '<p class="muted">만료: ' + esc(when(it.order_expires_at)) + " (PC가 꺼져 있으면 만료됩니다)</p>";
     if (files.mp4 && (s === "review" || s === "approved" || s === "published")) {
@@ -188,7 +189,22 @@
 
   function paint(el, items) {
     var list = el.querySelector("[data-lo-list]");
-    list.innerHTML = items.length ? items.map(rowHtml).join("") : '<p class="muted">아직 주문이 없습니다.</p>';
+    var sig = JSON.stringify(items);
+    if (el.dataset && el.dataset.loSig === sig) return; /* nothing changed: keep an open preview playing */
+    if (el.dataset) el.dataset.loSig = sig;
+    if (!items.length) { list.innerHTML = '<p class="muted">아직 주문이 없습니다.</p>'; return; }
+    var prev = typeof list.querySelector === "function" ? list.querySelector("details.lo-past") : null;
+    var wasOpen = !!(prev && prev.open);
+    var now = [];
+    var past = [];
+    items.forEach(function (it) {
+      var s = stateOf(it);
+      (s === "review" || s === "queued" || s === "running" ? now : past).push(it);
+    });
+    now.sort(function (a, b) { return (stateOf(a) === "review" ? 0 : 1) - (stateOf(b) === "review" ? 0 : 1); });
+    var html = now.length ? now.map(rowHtml).join("") : '<p class="muted">지금 확인할 주문이 없습니다.</p>';
+    if (past.length) html += '<details class="lo-past"' + (wasOpen ? " open" : "") + "><summary>지난 주문 (" + past.length + ")</summary>" + past.map(rowHtml).join("") + "</details>";
+    list.innerHTML = html;
   }
 
   function load(el) {
@@ -278,6 +294,7 @@
     el.hidden = false;
     if (c.ws !== lastWs || !el.dataset.loReady) {
       shell(el);
+      el.dataset.loSig = "";
       if (!el.dataset.loReady) { wire(el); el.dataset.loReady = "1"; }
       lastWs = c.ws;
     }
