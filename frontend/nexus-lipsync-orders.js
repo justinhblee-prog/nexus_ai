@@ -89,6 +89,54 @@
     });
   }
 
+  /* Announcer picker: one section per person (front / OTS / standing views of the same person sit
+     together), plus a name search that only hides/shows nodes (the chosen announcer stays chosen). */
+  function groupAnnouncers(list) {
+    var groups = [];
+    var at = {};
+    (list || []).forEach(function (a) {
+      var key = shortName(a.name);
+      if (!Object.prototype.hasOwnProperty.call(at, key)) { at[key] = groups.length; groups.push({ name: key, items: [] }); }
+      groups[at[key]].items.push(a);
+    });
+    return groups;
+  }
+
+  function pickHtml(a, person) {
+    var label = String(a.name).slice(person.length).trim() || a.name;
+    return '<button type="button" class="lo-pick" data-lo-pick="' + esc(a.id) + '" data-lo-name="' + esc(a.name) + '" title="' + esc(a.name) + '" aria-pressed="false">' +
+      (a.img ? (/\.b64$/.test(a.img) ? '<img data-lo-b64="' + esc(a.img) + '" alt="">' : '<img src="' + esc(a.img) + '" alt="" loading="lazy">') : '<span class="lo-noimg"></span>') +
+      "<span>" + esc(label) + "</span></button>";
+  }
+
+  function pickerHtml(list) {
+    var groups = groupAnnouncers(list);
+    return '<input type="search" class="lo-search" data-lo-search placeholder="이름으로 찾기" aria-label="아나운서 이름 검색" autocomplete="off">' +
+      groups.map(function (g) {
+        return '<section class="lo-group" data-lo-group="' + esc(g.name) + '"><h5 class="lo-gname">' + esc(g.name) + "</h5>" +
+          '<div class="lo-gitems">' + g.items.map(function (a) { return pickHtml(a, g.name); }).join("") + "</div></section>";
+      }).join("") +
+      '<p class="muted" data-lo-nomatch hidden>찾는 이름이 없습니다.</p>';
+  }
+
+  function applySearch(el, q) {
+    var needle = String(q || "").trim().toLowerCase();
+    var any = false;
+    var groups = el.querySelectorAll("[data-lo-group]");
+    Array.prototype.forEach.call(groups, function (g) {
+      var shown = 0;
+      Array.prototype.forEach.call(g.querySelectorAll("[data-lo-pick]"), function (b) {
+        var hit = !needle || String(b.getAttribute("data-lo-name") || "").toLowerCase().indexOf(needle) >= 0;
+        b.hidden = !hit;
+        if (hit) shown += 1;
+      });
+      g.hidden = shown === 0;
+      if (shown) any = true;
+    });
+    var none = el.querySelector("[data-lo-nomatch]");
+    if (none) none.hidden = any || !groups.length;
+  }
+
   function choose(el, id) {
     var inp = el.querySelector("[data-lo-announcer]");
     if (inp) inp.value = id || "";
@@ -107,11 +155,7 @@
     loadCatalog().then(function (c) {
       var cur = el.querySelector("[data-lo-picker]");
       if (!cur) return;
-      cur.innerHTML = c.announcers.map(function (a) {
-        return '<button type="button" class="lo-pick" data-lo-pick="' + esc(a.id) + '" aria-pressed="false">' +
-          (a.img ? (/\.b64$/.test(a.img) ? '<img data-lo-b64="' + esc(a.img) + '" alt="">' : '<img src="' + esc(a.img) + '" alt="" loading="lazy">') : '<span class="lo-noimg"></span>') +
-          "<span>" + esc(a.name) + "</span></button>";
-      }).join("");
+      cur.innerHTML = pickerHtml(c.announcers);
       hydrateThumbs(cur);
       var sel = el.querySelector("[data-lo-voice]");
       if (sel) {
@@ -292,6 +336,12 @@
         .catch(function (e) { say("주문하지 못했습니다." + errorText(e), true); })
         .then(function () { btn.disabled = false; });
     });
+    el.addEventListener("input", function (ev) {
+      if (ev.target && ev.target.matches && ev.target.matches("[data-lo-search]")) applySearch(el, ev.target.value);
+    });
+    el.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && ev.target && ev.target.matches && ev.target.matches("[data-lo-search]")) ev.preventDefault();
+    });
     el.addEventListener("error", function (ev) {
       if (ev.target && ev.target.tagName === "IMG") ev.target.style.visibility = "hidden";
     }, true);
@@ -390,5 +440,5 @@
     return { refresh: refresh };
   }
 
-  window.NexusLipsyncOrders = { init: init, _stateOf: stateOf, _when: when, _parseCatalog: parseCatalog, _siteUrl: siteUrl };
+  window.NexusLipsyncOrders = { init: init, _stateOf: stateOf, _when: when, _parseCatalog: parseCatalog, _siteUrl: siteUrl, _groupAnnouncers: groupAnnouncers };
 })();
