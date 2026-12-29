@@ -42,6 +42,10 @@ class ProductionRequestsMigrationTests(unittest.TestCase):
         self.assertIn("do update set", job_insert)
         self.assertIn("status = excluded.status", job_insert)
         self.assertIn("updated_at = now()", job_insert)
+        self.assertIn(
+            "where public.production_requests.status is distinct from excluded.status",
+            job_insert,
+        )
         self.assertNotIn("on conflict do nothing", job_insert)
 
 
