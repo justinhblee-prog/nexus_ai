@@ -40,6 +40,7 @@ assert.equal(st({ status: "review", order_state: "done" }), "review");
 assert.equal(st({ status: "approved", order_state: "done" }), "approved");
 assert.equal(st({ status: "published", order_state: "done" }), "published");
 assert.equal(st({ status: "rejected", order_state: "failed" }), "failed");
+assert.equal(st({ status: "rejected", order_state: "done" }), "rejected", "a human rejection is its own state");
 assert.equal(st({ status: "rejected", order_state: "expired" }), "expired");
 
 // Nothing is requested before the review tab is active (no polling in the background).
@@ -53,6 +54,7 @@ assert.ok(/s === "review" && canEdit\(\)/.test(src));
 // Approval needs a confirmation, goes through the bearer API only, and publishing is never triggered here.
 assert.ok(/window\.confirm\(/.test(src));
 assert.ok(/\/approve"/.test(src));
+assert.ok(/\/reject"/.test(src));
 assert.ok(!/\/api\/lipsync\//.test(src), "the browser never uses the X-Api-Key routes");
 assert.ok(!/published|publish_url/.test(src.replace(/s === "published"|"published"|publish_url|publish_privacy|published:/g, "")), "no publish call");
 
@@ -60,7 +62,7 @@ assert.ok(!/published|publish_url/.test(src.replace(/s === "published"|"publishe
 assert.ok(!/localStorage|sessionStorage/.test(src));
 assert.ok(/\^https:\\\/\\\//.test(src));
 const posts = src.match(/bridge\.api\([^;]+?\{ method: "POST"[^;]+?\}\)/g) || [];
-assert.equal(posts.length, 2);
+assert.equal(posts.length, 3, "order, reject and approve are the only POSTs");
 for (const call of posts) assert.ok(/headers: \{ "Content-Type": "application\/json" \}/.test(call), call);
 assert.ok(/rights_confirmed: true/.test(src), "the order still carries the flag the server and the PC agent require");
 assert.ok(!/data-lo-rights|복제 목소리 사용 권한/.test(src), "no rights checkbox or wording in the order form");

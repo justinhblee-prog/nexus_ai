@@ -211,6 +211,7 @@ def main() -> None:
         "feat/naming-rules",
         "feat/flow-polish-2",
         "fix/settings-nav-mobile",
+        "feat/lipsync-reject",
         "feat/lipsync-orders-no-rights-box",
     }
     if head_ref == "feat/publish-report-producers-20261226":

@@ -9,10 +9,11 @@
   var bridge = null;
   var lastWs = "";
   var timer = null;
+  var lastItems = [];
 
   var STATUS = {
     queued: "PC 대기 중", running: "PC에서 제작 중", review: "검토 대기", approved: "승인됨 (게시 대기)",
-    published: "게시됨", failed: "실패", expired: "만료됨"
+    published: "게시됨", failed: "실패", expired: "만료됨", rejected: "보완 필요"
   };
 
   /* Announcer / voice catalog: read from the AI STUDIO site (public, CORS-open JSON) so the order form
@@ -148,6 +149,7 @@
   function stateOf(item) {
     var os = item && item.order_state;
     if (os === "failed" || os === "expired") return os;
+    if (item && item.status === "rejected" && os === "done") return "rejected";
     var st = item && item.status;
     if (st === "published" || st === "approved" || st === "review") return st;
     if (os === "running") return "running";
@@ -195,13 +197,20 @@
     var out = '<div class="lo-row lo-' + esc(s) + '" data-lo-id="' + esc(it.request_id) + '">' +
       '<div class="lo-main"><b>' + esc(it.title) + '</b><span class="lo-badge">' + esc(STATUS[s]) + "</span>" +
       '<span class="muted">' + esc(when(it.created_at)) + "</span></div>";
+    if (s === "rejected") {
+      out += '<p class="lo-reason"><b>반려 사유</b> ' + esc(it.order_error || "") + "</p>";
+      if (canEdit()) out += '<div class="lo-actions"><button class="btn primary" type="button" data-lo-redo="' + esc(it.request_id) + '">수정해서 다시 주문</button></div>';
+    }
     if (s === "failed" && it.order_error) out += '<p class="muted">' + esc(it.order_error) + "</p>";
     if (s === "queued" || s === "running") out += '<p class="muted">만료: ' + esc(when(it.order_expires_at)) + " (PC가 꺼져 있으면 만료됩니다)</p>";
     if (files.mp4 && (s === "review" || s === "approved" || s === "published")) {
       out += '<div class="lo-actions"><button class="btn" type="button" data-lo-preview="' + esc(it.request_id) + '">영상 미리보기</button>' +
         (files.srt ? '<button class="btn" type="button" data-lo-srt-link="' + esc(it.request_id) + '">자막 받기</button>' : "") +
-        (s === "review" && canEdit() ? '<button class="btn primary" type="button" data-lo-approve="' + esc(it.request_id) + '">최종 승인</button>' : "") + "</div>" +
-        '<div class="lo-preview" data-lo-preview-box hidden></div>';
+        (s === "review" && canEdit() ? '<button class="btn primary" type="button" data-lo-approve="' + esc(it.request_id) + '">최종 승인</button>' : "") +
+        (s === "review" && canEdit() ? '<button class="btn" type="button" data-lo-reject-open="' + esc(it.request_id) + '">반려</button>' : "") + "</div>" +
+        '<div class="lo-preview" data-lo-preview-box hidden></div>' +
+        (s === "review" && canEdit() ? '<div class="lo-reject-box" data-lo-reject-box hidden><label>반려 사유 (필수)<textarea data-lo-reject-reason maxlength="500" rows="2" placeholder="무엇을 고쳐야 하는지 적어 주세요. 예: 입 모양이 어색함, 3번째 문장 발음 수정"></textarea></label>' +
+          '<div class="lo-actions"><button class="btn primary" type="button" data-lo-reject-submit="' + esc(it.request_id) + '">반려 확정</button><button class="btn" type="button" data-lo-reject-cancel>취소</button></div></div>' : "");
     }
     if (s === "published" && it.publish_url && /^https:\/\//.test(it.publish_url)) {
       out += '<p><a href="' + esc(it.publish_url) + '" target="_blank" rel="noopener noreferrer">게시된 영상 열기</a> <span class="muted">(' + esc(it.publish_privacy || "") + ")</span></p>";
@@ -210,6 +219,7 @@
   }
 
   function paint(el, items) {
+    lastItems = items;
     var list = el.querySelector("[data-lo-list]");
     var sig = JSON.stringify(items);
     if (el.dataset && el.dataset.loSig === sig) return; /* nothing changed: keep an open preview playing */
@@ -238,6 +248,24 @@
 
   function fileLink(id, role) {
     return bridge.api(base() + "/" + encodeURIComponent(id) + "/file?role=" + role);
+  }
+
+  /* "수정해서 다시 주문": copy a rejected order's settings back into the order form. Nothing is sent
+     until the person presses the order button again; a new order is made from scratch. */
+  function redo(el, id) {
+    var it = null;
+    lastItems.forEach(function (x) { if (x && x.request_id === id) it = x; });
+    var f = el.querySelector("[data-lo-form]");
+    if (!it || !f) return;
+    var sp = it.order_spec || {};
+    f.querySelector("[data-lo-title]").value = it.title || "";
+    f.querySelector("[data-lo-script]").value = sp.script || "";
+    var v = f.querySelector("[data-lo-voice]");
+    if (v) v.value = sp.voice || "";
+    f.querySelector("[data-lo-srt]").checked = sp.srt !== false;
+    choose(el, sp.announcer || "");
+    if (f.scrollIntoView) f.scrollIntoView({ block: "start" });
+    say("이전 주문 내용을 불러왔습니다. 고칠 부분을 수정한 뒤 '주문하기'를 눌러 주세요.");
   }
 
   function wire(el) {
@@ -297,6 +325,22 @@
           say("자막 파일 받기를 시작했습니다. 다운로드 폴더를 확인해 주세요.");
         }).catch(function (e) { say("자막을 불러오지 못했습니다." + errorText(e), true); })
           .then(function () { t.disabled = false; });
+      } else if (t.matches("[data-lo-reject-open]")) {
+        var rb = row && row.querySelector("[data-lo-reject-box]");
+        if (rb) { rb.hidden = !rb.hidden; if (!rb.hidden) { var ta = rb.querySelector("[data-lo-reject-reason]"); if (ta && ta.focus) ta.focus(); } }
+      } else if (t.matches("[data-lo-reject-cancel]")) {
+        var rb2 = row && row.querySelector("[data-lo-reject-box]");
+        if (rb2) rb2.hidden = true;
+      } else if (t.matches("[data-lo-reject-submit]")) {
+        var rb3 = row && row.querySelector("[data-lo-reject-box]");
+        var reason = String((rb3 && rb3.querySelector("[data-lo-reject-reason]").value) || "").trim();
+        if (!reason) { say("반려 사유를 입력해 주세요.", true); return; }
+        t.disabled = true;
+        bridge.api(base() + "/" + encodeURIComponent(t.dataset.loRejectSubmit) + "/reject", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: reason }) })
+          .then(function () { say("반려했습니다. 사유를 남겼고, 이 영상은 게시되지 않습니다."); return load(el); })
+          .catch(function (e) { t.disabled = false; say("반려하지 못했습니다." + errorText(e), true); });
+      } else if (t.matches("[data-lo-redo]")) {
+        redo(el, t.dataset.loRedo);
       } else if (t.matches("[data-lo-approve]")) {
         if (typeof window.confirm === "function" && !window.confirm("이 영상을 최종 승인할까요? 승인하면 게시 담당 비서가 이 영상을 게시할 수 있습니다.")) return;
         t.disabled = true;

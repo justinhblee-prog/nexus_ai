@@ -35,3 +35,13 @@ NOT applied to production, Render is NOT redeployed, nothing is merged.
 - `result` trusts the byte count / sha256 the PC reports (the upload endpoint returns the server-computed
   values); there is no later re-hash.
 - No UI yet (order screen, review/approve screen) — stage 2.
+
+## Rejection (반려)
+
+A reviewer can send a finished order back instead of approving it.
+
+- `POST /api/hosted/workspaces/{workspace_id}/lipsync-orders/{request_id}/reject` with `{"reason": "..."}` (1-500 characters, required). Signed-in owner/admin/editor only; API keys cannot call it.
+- RPC `lipsync_order_reject` (migration `20261229160000_nexus_lipsync_reject.sql`, additive, new function only): status `review` + order_state `done` -> status `rejected`; the reason is stored in `order_error`. Files stay in storage.
+- `lipsync_approved_by_api_key` lists only status `approved`, so a rejected order is never handed to the publishing assistant.
+- UI: "반려" button next to "최종 승인" (reason box, required); the row shows "보완 필요" with the reason; "수정해서 다시 주문" copies the old settings into the order form. A corrected order is a new order made from scratch and reviewed again.
+- The migration must be applied in a separately approved window; until then the reject button answers with an error and nothing changes.
