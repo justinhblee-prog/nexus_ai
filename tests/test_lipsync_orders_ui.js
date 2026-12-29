@@ -43,14 +43,17 @@ assert.equal(st({ status: "rejected", order_state: "failed" }), "failed");
 assert.equal(st({ status: "rejected", order_state: "done" }), "rejected", "a human rejection is its own state");
 assert.equal(st({ status: "rejected", order_state: "expired" }), "expired");
 
-// Announcers are grouped by person (front/OTS/standing views together) and searchable by name only by hiding nodes.
+// Announcers are laid out like the AI STUDIO library: grouped by shot type (id suffix), library order inside each group.
 const grp = sandbox.NexusLipsyncOrders._groupAnnouncers([
-  { id: "a1", name: "유진 정면" }, { id: "a2", name: "서아 3D" }, { id: "a3", name: "유진 OTS" },
-  { id: "a4", name: "유진 스탠딩" }, { id: "a5", name: "유진 스탠딩 전신" }
+  { id: "yujin", name: "A" }, { id: "yujin_ots", name: "B" }, { id: "seoa_3d", name: "C" },
+  { id: "yujin_stand", name: "D" }, { id: "yujin_full", name: "E" }
 ]);
-assert.equal(grp.length, 2, "two people");
-assert.equal(grp[0].items.length, 4, "front, OTS and both standing views of the same person sit together");
-assert.ok(/data-lo-search/.test(src) && /applySearch/.test(src));
+const J = (v) => JSON.stringify(v); // arrays from the vm sandbox have another prototype
+assert.equal(J(grp.map((g) => g.key)), J(["front", "side", "full"]));
+assert.equal(J(grp[0].items.map((x) => x.id)), J(["yujin", "seoa_3d"]), "front keeps the catalog order");
+assert.equal(J(grp[1].items.map((x) => x.id)), J(["yujin_ots", "yujin_stand"]));
+assert.equal(grp[2].items.length, 1);
+assert.ok(/lo-ghead/.test(src) && !/data-lo-search/.test(src), "no search box, no per-person headings");
 
 // The preview has its own full-screen button (the browser one can be clipped in a narrow box).
 assert.ok(/data-lo-fullscreen/.test(src) && /requestFullscreen/.test(src));

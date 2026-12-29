@@ -216,6 +216,7 @@ def main() -> None:
         "feat/announcer-group-search",
         "fix/announcer-group-standing",
         "fix/lipsync-preview-fullscreen",
+        "feat/announcer-picker-compact",
         "feat/lipsync-orders-no-rights-box",
     }
     if head_ref == "feat/publish-report-producers-20261226":
