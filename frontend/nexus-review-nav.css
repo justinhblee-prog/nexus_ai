@@ -43,3 +43,8 @@
 #view-review .rv-has-work > .rv-toggle .rv-badge { color: var(--accent); font-weight: 700; }
 #view-review .rv-chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s ease; flex: none; }
 #view-review .rv-toggle[aria-expanded="true"] .rv-chev { transform: rotate(45deg); }
+
+/* Phone width: the app's own top menu is taller than the 47px sticky offset, so the bar would hide behind it. Let it scroll with the page. */
+@media (max-width: 900px) {
+  #view-review .rv-bar { position: static; }
+}

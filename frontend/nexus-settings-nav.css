@@ -26,3 +26,8 @@
 #view-settings .st-title { font-weight: 700; font-size: 15px; }
 #view-settings .st-chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s ease; flex: none; }
 #view-settings .st-toggle[aria-expanded="true"] .st-chev { transform: rotate(45deg); }
+
+/* Phone width: the app's own top menu is taller than the 47px sticky offset, so the bar would hide behind it. Let it scroll with the page. */
+@media (max-width: 900px) {
+  #view-settings .st-bar { position: static; }
+}
