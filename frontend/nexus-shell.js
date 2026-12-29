@@ -16,7 +16,7 @@
   };
   var TITLES = {
     dashboard: ['01', '발견', '글로벌 확산 지도'],
-    discovery: ['01', '발견', '국가·트렌드 탐색'],
+    discovery: ['01', '발견', '국가·소스별 탐색'],
     studio: ['02', '제작', 'AI 콘텐츠 스튜디오'],
     review: ['03', '검토·승인', '미리보기 후 승인'],
     publishing: ['04', '게시', '채널 등록·예약'],
@@ -27,7 +27,7 @@
 
   /* Korean page headers for the screens that still carried English hero titles. */
   var HEADS = {
-    discovery: ['01 · 발견', '국가·트렌드 탐색'],
+    discovery: ['01 · 발견', '국가·소스별 탐색'],
     publishing: ['04 · 게시', '게시·배포 관리'],
     operations: ['관리 · 운영', '운영·자동화 현황']
   };

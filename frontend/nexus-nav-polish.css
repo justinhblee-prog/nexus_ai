@@ -1,4 +1,4 @@
-/* NEXUS left menu polish: compass icon at the size of the other menu icons + count badge on "국가·트렌드 탐색". */
+/* NEXUS left menu polish: compass icon at the size of the other menu icons + count badge on "국가·소스별 탐색". */
 .sidebar .nav .nav-sub-item[data-view="discovery"] { position: relative; }
 .sidebar .nav .nav-sub-item[data-view="discovery"] .nxn-count {
   margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;

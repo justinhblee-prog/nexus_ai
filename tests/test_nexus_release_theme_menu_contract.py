@@ -60,7 +60,7 @@ class ReleaseThemeMenuContract(unittest.TestCase):
     def test_five_core_menus_in_work_order(self):
         """Sidebar follows the blueprint workflow: 발견 → 제작 → 검토·승인 → 게시 → 성과, with 관리 separate."""
         self.assertIn("const menuGroups=[['intelligence','◎','발견','dashboard'],['studio','✦','제작','studio'],['approve','✓','검토·승인','review'],['publish','↗','게시','publishing'],['insights','◫','성과','analytics']];", self.html)
-        self.assertIn("const navSubViews=[['discovery','국가·트렌드 탐색','intelligence'],['operations','운영·자동화','setup'],['settings','워크스페이스 설정','setup']];", self.html)
+        self.assertIn("const navSubViews=[['discovery','국가·소스별 탐색','intelligence'],['operations','운영·자동화','setup'],['settings','워크스페이스 설정','setup']];", self.html)
         self.assertIn("const viewGroup={dashboard:'intelligence',discovery:'intelligence',studio:'studio',review:'approve',publishing:'publish',analytics:'insights',operations:'setup',settings:'setup'};", self.html)
         self.assertIn('<span class="nav-flow-label" aria-hidden="true">업무 흐름</span>', self.html)
         self.assertIn('<div class="nav-sub nav-sub-admin" role="group" aria-label="관리 메뉴"><span class="nav-sub-label">관리</span>', self.html)

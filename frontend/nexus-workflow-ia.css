@@ -25,7 +25,7 @@
   background:color-mix(in srgb,var(--accent) 35%,var(--line));
 }
 
-/* sub screen that belongs to one step (발견 › 국가·트렌드 탐색) */
+/* sub screen that belongs to one step (발견 › 국가·소스별 탐색) */
 :root[data-layout] .nav .nav-sub.nav-sub-step{
   display:grid!important;margin:-1px 0 2px!important;padding:0 0 0 18px!important;border:0!important;
 }

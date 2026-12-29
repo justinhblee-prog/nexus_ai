@@ -574,7 +574,7 @@ html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]
 :root[data-layout][data-nexus-theme] .nav button:hover .nx-icon,
 :root[data-layout][data-nexus-theme] .nav-sub .nav-sub-item:hover .nx-icon{color:var(--text)!important}
 
-/* Sub-menu text (국가·트렌드 탐색, 운영·자동화, 워크스페이스 설정) measured 3.0–3.7:1
+/* Sub-menu text (국가·소스별 탐색, 운영·자동화, 워크스페이스 설정) measured 3.0–3.7:1
    on every theme; use the theme's muted text colour (≥4.5:1). */
 :root[data-layout][data-nexus-theme] .sidebar .nav-sub .nav-sub-item:not(.is-active):not(:hover){color:var(--muted)!important}
 
