@@ -22,3 +22,10 @@
 #lipsync-orders .lo-more-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
 #lipsync-orders .lo-past .lo-row { margin-top: 8px; }
 #lipsync-orders .lo-review { border-color: currentColor; }
+
+/* rejection (반려) */
+#lipsync-orders .lo-reject-box { margin-top: 8px; display: grid; gap: 8px; }
+#lipsync-orders .lo-reject-box textarea { width: 100%; box-sizing: border-box; }
+#lipsync-orders .lo-reject-box[hidden] { display: none; }
+#lipsync-orders .lo-reason { margin: 6px 0 0; }
+#lipsync-orders .lo-rejected .lo-badge { background: #fef3c7; color: #92400e; }

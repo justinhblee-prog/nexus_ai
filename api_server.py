@@ -2052,6 +2052,10 @@ class LipsyncOrderSpec(BaseModel):
     rights_confirmed: bool = False
 
 
+class LipsyncOrderRejectReq(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
 class LipsyncOrderCreateReq(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     spec: LipsyncOrderSpec
@@ -2203,6 +2207,27 @@ def hosted_lipsync_order_approve(workspace_id: str, request_id: UUID, request: R
             raise HTTPException(status_code=409, detail="Order is not ready for approval") from exc
         _hosted_rest_error(exc)
     return result if isinstance(result, dict) else {"request_id": str(request_id), "status": "approved"}
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/lipsync-orders/{request_id}/reject")
+def hosted_lipsync_order_reject(workspace_id: str, request_id: UUID, req: LipsyncOrderRejectReq, request: Request):
+    """REJECT a finished order with a reason (signed-in editor). Rejected orders are never published."""
+    _validate_workspace_id(workspace_id)
+    reason = req.reason.strip()
+    if not reason:
+        raise HTTPException(status_code=422, detail="Reason required")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Editor access required")
+        result = client.rpc("lipsync_order_reject", {"p_workspace_id": workspace_id, "p_request_id": str(request_id), "p_reason": reason})
+    except SupabaseRestError as exc:
+        if exc.provider_code == "55000":
+            raise HTTPException(status_code=409, detail="Order is not ready for review") from exc
+        _hosted_rest_error(exc)
+    return result if isinstance(result, dict) else {"request_id": str(request_id), "status": "rejected"}
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/lipsync-orders/{request_id}/file")
