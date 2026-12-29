@@ -209,6 +209,7 @@ def main() -> None:
         "feat/ui-simplify-flow",
         "feat/ui-more-tabs-fix",
         "feat/naming-rules",
+        "feat/flow-polish-2",
         "feat/lipsync-orders-no-rights-box",
     }
     if head_ref == "feat/publish-report-producers-20261226":
