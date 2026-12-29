@@ -3882,3 +3882,11 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 
 .ngd-prod{display:inline-flex;align-items:center;flex:none;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--ngi-chip,#eef1f6);color:var(--ngi-ink-2,#4a5568)}
 .ngd-prod.is-run{background:#e6f0ff;color:#1d4ed8}.ngd-prod.is-wait{background:#fff4dd;color:#9a5b00}.ngd-prod.is-done{background:#e2f6ea;color:#17803d}.ngd-prod.is-rej{background:#fde8e8;color:#b42318}
+
+/* 2026-12-29: discovery top tabs show only 화제 and 전체 목록 first; the rest sit behind "더 보기" (the active tab always stays visible). */
+#global-intelligence-root .ngi-subtabs:not(.is-more-open) .ngi-subtab[data-ngi-tab="map"]:not(.is-active),
+#global-intelligence-root .ngi-subtabs:not(.is-more-open) .ngi-subtab[data-ngi-tab="dash"]:not(.is-active),
+#global-intelligence-root .ngi-subtabs:not(.is-more-open) .ngi-subtab[data-ngi-tab="trending"]:not(.is-active),
+#global-intelligence-root .ngi-subtabs:not(.is-more-open) .ngi-subtab[data-ngi-tab="ops"]:not(.is-active){display:none!important}
+#global-intelligence-root .ngi-subtab-more::after{content:" \25BE";font-size:.85em}
+#global-intelligence-root .ngi-subtab-more[aria-expanded="true"]::after{content:" \25B4"}
