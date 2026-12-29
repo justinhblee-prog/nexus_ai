@@ -1,0 +1,28 @@
+/* NEXUS workspace settings navigator: sticky box list and fold/unfold headers. Theme variables only. */
+#view-settings .st-collapsed { display: none !important; }
+
+#view-settings .st-nav { display: contents; }
+#view-settings .st-bar {
+  position: sticky; top: var(--rv-sticky-top, 47px); z-index: 5;
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between;
+  margin-top: 12px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--line);
+}
+#view-settings .st-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#view-settings .st-chip {
+  cursor: pointer; font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px;
+  color: var(--text); background: var(--panel); border: 1px solid var(--line);
+}
+#view-settings .st-chip:hover { border-color: var(--accent); }
+#view-settings .st-all { display: flex; gap: 12px; }
+#view-settings .st-link { border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 13px; color: var(--accent); padding: 4px 0; }
+#view-settings .st-link:hover { text-decoration: underline; }
+
+#view-settings .st-head { margin: 18px 0 8px; scroll-margin-top: calc(var(--rv-sticky-top, 47px) + 64px); }
+#view-settings .st-toggle {
+  display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer; font: inherit; text-align: left;
+  padding: 11px 14px; border-radius: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+}
+#view-settings .st-toggle:hover { border-color: var(--accent); }
+#view-settings .st-title { font-weight: 700; font-size: 15px; }
+#view-settings .st-chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s ease; flex: none; }
+#view-settings .st-toggle[aria-expanded="true"] .st-chev { transform: rotate(45deg); }
