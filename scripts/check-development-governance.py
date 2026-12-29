@@ -203,6 +203,7 @@ def main() -> None:
         "feat/lipsync-orders-thumbs",
         "feat/review-screen-nav",
         "feat/lipsync-storage-mime",
+        "feat/lipsync-srt-download",
         "feat/lipsync-orders-no-rights-box",
     }
     if head_ref == "feat/publish-report-producers-20261226":
