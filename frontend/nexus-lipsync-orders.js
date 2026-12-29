@@ -357,7 +357,7 @@
         fileLink(t.dataset.loPreview, "mp4").then(function (res) {
           if (!res || !/^https:\/\//.test(res.url || "")) throw new Error("미리보기 링크가 올바르지 않습니다");
           box.hidden = false;
-          box.innerHTML = '<video controls preload="metadata" src="' + esc(res.url) + '"></video><p class="muted">미리보기 링크는 5분 뒤 만료됩니다.</p>';
+          box.innerHTML = '<video controls playsinline preload="metadata" src="' + esc(res.url) + '"></video><div class="lo-actions"><button class="btn" type="button" data-lo-fullscreen>크게 보기</button></div><p class="muted">미리보기 링크는 5분 뒤 만료됩니다.</p>';
         }).catch(function (e) { say("영상을 불러오지 못했습니다." + errorText(e), true); })
           .then(function () { t.disabled = false; });
       } else if (t.matches("[data-lo-srt-link]")) {
@@ -375,6 +375,11 @@
           say("자막 파일 받기를 시작했습니다. 다운로드 폴더를 확인해 주세요.");
         }).catch(function (e) { say("자막을 불러오지 못했습니다." + errorText(e), true); })
           .then(function () { t.disabled = false; });
+      } else if (t.matches("[data-lo-fullscreen]")) {
+        var vid = row && row.querySelector("video");
+        var rq = vid && (vid.requestFullscreen || vid.webkitRequestFullscreen);
+        if (rq) { try { var pr = rq.call(vid); if (pr && pr.catch) pr.catch(function () { say("전체 화면으로 전환하지 못했습니다. 영상 오른쪽 아래 확대 버튼을 써 주세요.", true); }); } catch (_) { say("전체 화면으로 전환하지 못했습니다.", true); } }
+        else say("이 브라우저는 전체 화면 전환을 지원하지 않습니다.", true);
       } else if (t.matches("[data-lo-reject-open]")) {
         var rb = row && row.querySelector("[data-lo-reject-box]");
         if (rb) { rb.hidden = !rb.hidden; if (!rb.hidden) { var ta = rb.querySelector("[data-lo-reject-reason]"); if (ta && ta.focus) ta.focus(); } }

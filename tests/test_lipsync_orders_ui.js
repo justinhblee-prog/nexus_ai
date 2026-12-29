@@ -52,6 +52,9 @@ assert.equal(grp.length, 2, "two people");
 assert.equal(grp[0].items.length, 4, "front, OTS and both standing views of the same person sit together");
 assert.ok(/data-lo-search/.test(src) && /applySearch/.test(src));
 
+// The preview has its own full-screen button (the browser one can be clipped in a narrow box).
+assert.ok(/data-lo-fullscreen/.test(src) && /requestFullscreen/.test(src));
+
 // Nothing is requested before the review tab is active (no polling in the background).
 assert.equal(created.length, 1, "panel is created once");
 assert.equal(calls(), 0);
