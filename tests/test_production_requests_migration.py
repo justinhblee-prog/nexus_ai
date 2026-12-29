@@ -30,6 +30,20 @@ class ProductionRequestsMigrationTests(unittest.TestCase):
         self.assertIn("create unique index if not exists production_requests_active_title_uniq", self.sql)
         self.assertIn("where status <> 'archived'", self.sql)
 
+    def test_job_backfill_reconciles_requests_created_from_topic_queue(self):
+        # The topic-queue INSERT runs first and creates status='new'. A matching
+        # shorts_jobs row must upgrade that existing active request to the job's
+        # derived lifecycle status instead of being discarded by DO NOTHING.
+        job_insert = self.sql.split("insert into public.production_requests", 2)[2]
+        self.assertIn(
+            "on conflict (workspace_id, kind, normalized_title) where status <> 'archived'",
+            job_insert,
+        )
+        self.assertIn("do update set", job_insert)
+        self.assertIn("status = excluded.status", job_insert)
+        self.assertIn("updated_at = now()", job_insert)
+        self.assertNotIn("on conflict do nothing", job_insert)
+
 
 if __name__ == "__main__":
     unittest.main()
