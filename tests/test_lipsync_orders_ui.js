@@ -98,4 +98,26 @@ assert.ok(!editorHtml.includes("javascript:"), "only https publish links are ren
 assert.ok(editorHtml.includes("PC 대기 중") && editorHtml.includes("검토 대기") && editorHtml.includes("게시됨"));
 const viewerHtml = await render("viewer");
 assert.ok(!viewerHtml.includes("data-lo-approve") && viewerHtml.includes("data-lo-preview"));
+// Announcer picker: choose by clicking, never by typing an ID. Only visible announcers with a loop video are offered.
+const cat = sandbox.NexusLipsyncOrders._parseCatalog({
+  items: [
+    { id: "seoa_3d", name: { ko: "서아 3D" }, loop: "assets/a.mp4", voice: "seoa", image: "assets/a.webp" },
+    { id: "old_hidden", name: { ko: "숨김" }, loop: "assets/b.mp4", voice: "x", hidden: true },
+    { id: "no_loop", name: { ko: "루프없음" }, loop: null, voice: "y" },
+    { id: "bad id!", name: { ko: "잘못된ID" }, loop: "assets/c.mp4", voice: "z" },
+    { id: "cg12_front", name: { ko: "하연 정면" }, loop: "x.mp4.b64", voice: "hayeon", thumb: "/_blob/abc" },
+    { id: "cg12_ots", name: { ko: "하연 OTS" }, loop: "x2.mp4", voice: "hayeon", image: "http://insecure.example/x.webp" }
+  ]
+});
+assert.equal(JSON.stringify(cat.announcers.map((a) => a.id)), JSON.stringify(["seoa_3d", "cg12_front", "cg12_ots"]));
+assert.equal(JSON.stringify(cat.voices), JSON.stringify([{ id: "seoa", label: "서아 3D" }, { id: "hayeon", label: "하연" }]), "one voice per preset, labelled by the announcer");
+assert.equal(cat.announcers[0].img, "https://ai-studio-site-853.pages.dev/assets/a.webp");
+assert.equal(cat.announcers[1].img, "https://ai-studio-site-853.pages.dev/_blob/abc");
+assert.equal(cat.announcers[2].img, "", "only https images are used");
+assert.equal(sandbox.NexusLipsyncOrders._siteUrl(""), "");
+assert.ok(/type="hidden" data-lo-announcer/.test(src), "the announcer is stored by clicking, not typed");
+assert.ok(!/<input data-lo-announcer/.test(src) && !/<input data-lo-voice/.test(src), "no free-text ID boxes");
+assert.ok(/아나운서를 선택해 주세요/.test(src), "ordering without a choice is refused");
+assert.ok(/credentials: "omit"/.test(src) && !/localStorage|sessionStorage/.test(src), "catalog is fetched without credentials and kept in memory");
+
 console.log("lipsync orders ui tests passed");

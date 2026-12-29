@@ -2,7 +2,7 @@
 #lipsync-orders .lo-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 #lipsync-orders .lo-form .lo-wide { grid-column: 1 / -1; }
 #lipsync-orders .lo-form .lo-check { flex-direction: row; align-items: center; gap: 6px; }
-#lipsync-orders .lo-form input:not([type=checkbox]), #lipsync-orders .lo-form textarea { padding: 8px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; }
+#lipsync-orders .lo-form input:not([type=checkbox]), #lipsync-orders .lo-form textarea, #lipsync-orders .lo-form select { padding: 8px; border-radius: 6px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; }
 #lipsync-orders .lo-list { display: grid; gap: 10px; }
 #lipsync-orders .lo-row { padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(128, 128, 128, .35); }
 #lipsync-orders .lo-main { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -11,3 +11,10 @@
 #lipsync-orders .lo-failed .lo-badge, #lipsync-orders .lo-expired .lo-badge { opacity: .75; }
 #lipsync-orders .lo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #lipsync-orders .lo-preview video { width: 100%; max-width: 640px; margin-top: 8px; border-radius: 6px; }
+#lipsync-orders .lo-legend { font-size: 13px; display: block; margin-bottom: 6px; }
+#lipsync-orders .lo-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+#lipsync-orders .lo-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border-radius: 8px; border: 2px solid rgba(128, 128, 128, .35); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+#lipsync-orders .lo-pick img, #lipsync-orders .lo-pick .lo-noimg { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: rgba(128, 128, 128, .2); }
+#lipsync-orders .lo-pick .lo-noimg { display: block; }
+#lipsync-orders .lo-pick:hover { border-color: rgba(128, 128, 128, .8); }
+#lipsync-orders .lo-pick[aria-pressed=true] { border-color: currentColor; font-weight: 700; }

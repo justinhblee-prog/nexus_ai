@@ -15,6 +15,92 @@
     published: "게시됨", failed: "실패", expired: "만료됨"
   };
 
+  /* Announcer / voice catalog: read from the AI STUDIO site (public, CORS-open JSON) so the order form
+     is a click-to-choose list and never asks anyone to know an ID. Only visible announcers that have a
+     loop video can be ordered (the home-PC agent needs the loop). Kept in memory only. */
+  var SITE = "https://ai-studio-site-853.pages.dev/";
+  var catalog = null;
+  var catalogLoading = null;
+
+  function siteUrl(p) {
+    if (typeof p !== "string" || !p) return "";
+    if (/^\/\//.test(p)) return "";
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(p)) return /^https:\/\//.test(p) ? p : "";
+    var u = p.charAt(0) === "/" ? SITE.replace(/\/$/, "") + p : SITE + p;
+    return /^https:\/\//.test(u) ? u : "";
+  }
+  function shortName(n) { return String(n || "").replace(/\s+(정면|OTS|스탠드|전신)$/, ""); }
+
+  function parseCatalog(doc) {
+    var items = (doc && doc.items) || [];
+    var announcers = [];
+    var voiceLabel = {};
+    var voiceOrder = [];
+    items.forEach(function (it) {
+      if (!it || it.hidden || !it.loop || !/^[A-Za-z0-9_-]{1,80}$/.test(String(it.id || ""))) return;
+      var name = (it.name && (it.name.ko || it.name.en)) || it.id;
+      var voice = /^[A-Za-z0-9_-]{1,40}$/.test(String(it.voice || "")) ? it.voice : "";
+      announcers.push({ id: it.id, name: String(name), voice: voice, img: siteUrl(it.thumb || it.image) });
+      if (voice && !voiceLabel[voice]) { voiceLabel[voice] = shortName(name); voiceOrder.push(voice); }
+    });
+    return {
+      announcers: announcers,
+      voices: voiceOrder.map(function (v) { return { id: v, label: voiceLabel[v] }; })
+    };
+  }
+
+  function loadCatalog() {
+    if (catalog) return Promise.resolve(catalog);
+    if (typeof fetch !== "function") return Promise.reject(new Error("fetch unavailable"));
+    if (!catalogLoading) {
+      catalogLoading = fetch(SITE + "assets/announcers/announcers.json", { cache: "no-cache", credentials: "omit" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(function (d) {
+          var c = parseCatalog(d);
+          if (!c.announcers.length) throw new Error("empty list");
+          catalog = c;
+          catalogLoading = null;
+          return c;
+        }, function (e) { catalogLoading = null; throw e; });
+    }
+    return catalogLoading;
+  }
+
+  function choose(el, id) {
+    var inp = el.querySelector("[data-lo-announcer]");
+    if (inp) inp.value = id || "";
+    var btns = el.querySelectorAll ? el.querySelectorAll("[data-lo-pick]") : [];
+    Array.prototype.forEach.call(btns, function (b) {
+      var on = !!id && b.dataset.loPick === id;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (b.classList) b.classList.toggle("lo-on", on);
+    });
+  }
+
+  function fillPicker(el) {
+    var box = el.querySelector("[data-lo-picker]");
+    if (!box) return;
+    box.innerHTML = '<p class="muted">아나운서 목록을 불러오는 중…</p>';
+    loadCatalog().then(function (c) {
+      var cur = el.querySelector("[data-lo-picker]");
+      if (!cur) return;
+      cur.innerHTML = c.announcers.map(function (a) {
+        return '<button type="button" class="lo-pick" data-lo-pick="' + esc(a.id) + '" aria-pressed="false">' +
+          (a.img ? '<img src="' + esc(a.img) + '" alt="" loading="lazy">' : '<span class="lo-noimg"></span>') +
+          "<span>" + esc(a.name) + "</span></button>";
+      }).join("");
+      var sel = el.querySelector("[data-lo-voice]");
+      if (sel) {
+        sel.innerHTML = '<option value="">아나운서 기본 목소리</option>' + c.voices.map(function (v) {
+          return '<option value="' + esc(v.id) + '">' + esc(v.label) + " 목소리</option>";
+        }).join("");
+      }
+    }).catch(function () {
+      var cur = el.querySelector("[data-lo-picker]");
+      if (cur) cur.innerHTML = '<p class="muted">아나운서 목록을 불러오지 못했습니다. <button type="button" class="btn" data-lo-retry>다시 불러오기</button></p>';
+    });
+  }
+
   function esc(v) {
     return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -60,8 +146,10 @@
   function formHtml() {
     return '<form class="lo-form" data-lo-form autocomplete="off">' +
       '<label>제목<input data-lo-title maxlength="200" placeholder="예: 12월 29일 뉴스 요약" required></label>' +
-      '<label>아나운서 ID<input data-lo-announcer maxlength="80" pattern="[A-Za-z0-9_-]+" placeholder="예: cg12" required></label>' +
-      '<label>목소리 ID (선택)<input data-lo-voice maxlength="40" pattern="[A-Za-z0-9_-]*" placeholder="비우면 아나운서 추천 목소리"></label>' +
+      '<div class="lo-field lo-wide"><span class="lo-legend">아나운서 선택</span>' +
+      '<div class="lo-picker" data-lo-picker><p class="muted">아나운서 목록을 불러오는 중…</p></div>' +
+      '<input type="hidden" data-lo-announcer></div>' +
+      '<label>목소리 (선택)<select data-lo-voice><option value="">아나운서 기본 목소리</option></select></label>' +
       '<label class="lo-wide">대본<textarea data-lo-script maxlength="3000" rows="4" required placeholder="읽을 문장을 입력하세요 (최대 3000자)"></textarea></label>' +
       '<label class="lo-check"><input type="checkbox" data-lo-srt checked> 자막(SRT) 함께 만들기</label>' +
       '<label class="lo-check"><input type="checkbox" data-lo-rights> 복제 목소리 사용 권한을 확인했습니다</label>' +
@@ -74,6 +162,7 @@
       '<p class="muted">주문하면 집 PC의 AI STUDIO가 24시간 안에 가져가 영상과 자막을 만듭니다. 완성되면 여기서 확인하고 <b>최종 승인</b>을 한 번만 누르세요. 승인 전에는 아무것도 게시되지 않습니다.</p></div></div>' +
       '<div data-lo-formhost></div><div class="lo-list" data-lo-list><p class="muted">불러오는 중…</p></div>';
     el.querySelector("[data-lo-formhost]").innerHTML = canEdit() ? formHtml() : '<p class="muted">보기 권한만 있어 주문할 수 없습니다.</p>';
+    if (canEdit()) fillPicker(el);
   }
 
   function rowHtml(it) {
@@ -129,16 +218,23 @@
           rights_confirmed: true
         }
       };
-      if (!body.title || !body.spec.announcer || !body.spec.script) return;
+      if (!body.spec.announcer) { say("아나운서를 선택해 주세요.", true); return; }
+      if (!body.title || !body.spec.script) return;
       var btn = f.querySelector("button[type=submit]");
       btn.disabled = true;
       bridge.api(base(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-        .then(function () { f.reset(); f.querySelector("[data-lo-srt]").checked = true; say("주문했습니다. 집 PC가 가져가면 제작이 시작됩니다."); return load(el); })
+        .then(function () { f.reset(); choose(el, ""); f.querySelector("[data-lo-srt]").checked = true; say("주문했습니다. 집 PC가 가져가면 제작이 시작됩니다."); return load(el); })
         .catch(function (e) { say("주문하지 못했습니다." + errorText(e), true); })
         .then(function () { btn.disabled = false; });
     });
+    el.addEventListener("error", function (ev) {
+      if (ev.target && ev.target.tagName === "IMG") ev.target.style.visibility = "hidden";
+    }, true);
     el.addEventListener("click", function (ev) {
       var t = ev.target;
+      var pick = t.closest ? t.closest("[data-lo-pick]") : null;
+      if (pick) { choose(el, pick.dataset.loPick); return; }
+      if (t.matches && t.matches("[data-lo-retry]")) { fillPicker(el); return; }
       var row = t.closest ? t.closest("[data-lo-id]") : null;
       if (t.matches("[data-lo-preview]")) {
         var box = row && row.querySelector("[data-lo-preview-box]");
@@ -204,5 +300,5 @@
     return { refresh: refresh };
   }
 
-  window.NexusLipsyncOrders = { init: init, _stateOf: stateOf, _when: when };
+  window.NexusLipsyncOrders = { init: init, _stateOf: stateOf, _when: when, _parseCatalog: parseCatalog, _siteUrl: siteUrl };
 })();
