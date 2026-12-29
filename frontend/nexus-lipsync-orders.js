@@ -30,7 +30,7 @@
     var u = p.charAt(0) === "/" ? SITE.replace(/\/$/, "") + p : SITE + p;
     return /^https:\/\//.test(u) ? u : "";
   }
-  function shortName(n) { return String(n || "").replace(/\s+(정면|OTS|스탠드|전신)$/, ""); }
+  function shortName(n) { return String(n || "").replace(/\s+(정면|OTS|스탠딩(\s*전신)?|전신)$/, ""); }
 
   function parseCatalog(doc) {
     var items = (doc && doc.items) || [];
