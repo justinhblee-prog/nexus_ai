@@ -28,3 +28,9 @@ def test_blog_package_message_matches_the_approval_path():
     html = _read("workspace.html")
     assert "네이버에는 직접 붙여넣어 주세요" not in html
     assert "네이버 임시저장은 승인 후 집 PC 워처가 처리합니다" in html
+
+
+def test_sticky_chip_bars_are_released_on_phone_width():
+    for css, sel in (("frontend/nexus-settings-nav.css", "#view-settings .st-bar"), ("frontend/nexus-review-nav.css", "#view-review .rv-bar")):
+        text = _read(css)
+        assert "@media (max-width: 900px)" in text and sel + " { position: static; }" in text
