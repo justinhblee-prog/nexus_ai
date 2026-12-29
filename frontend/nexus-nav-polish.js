@@ -1,4 +1,4 @@
-/* NEXUS left menu polish: the "국가·트렌드 탐색" item gets a compass icon the same size as the other menu icons and a
+/* NEXUS left menu polish: the "국가·소스별 탐색" item gets a compass icon the same size as the other menu icons and a
    small count badge (how many trends are collected, read from the source chips already on the discovery screen).
    Nothing is fetched and no existing node is removed: the item keeps opening the same screen. */
 (function () {

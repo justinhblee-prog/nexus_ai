@@ -208,6 +208,7 @@ def main() -> None:
         "feat/discovery-ui-fixes",
         "feat/ui-simplify-flow",
         "feat/ui-more-tabs-fix",
+        "feat/naming-rules",
         "feat/lipsync-orders-no-rights-box",
     }
     if head_ref == "feat/publish-report-producers-20261226":

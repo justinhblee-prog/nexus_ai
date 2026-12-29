@@ -287,7 +287,7 @@ class StudioTimelineUiContractTests(unittest.TestCase):
         i18n = Path("frontend/i18n.js").read_text(encoding="utf-8")
         labels = {
             "글로벌 인텔리전스": ("Global Intelligence", "グローバルインテリジェンス"),
-            "국가·트렌드 탐색": ("Country & Trend Discovery", "国・トレンド探索"),
+            "국가·소스별 탐색": ("Country & Trend Discovery", "国・トレンド探索"),
             "검토 및 승인 센터": ("Review & Approval Center", "レビュー・承認センター"),
             "성과 및 수익 분석": ("Performance & Revenue Analytics", "パフォーマンス・収益分析"),
         }
