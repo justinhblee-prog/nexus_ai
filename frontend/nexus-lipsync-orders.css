@@ -30,13 +30,14 @@
 #lipsync-orders .lo-reason { margin: 6px 0 0; }
 #lipsync-orders .lo-rejected .lo-badge { background: #fef3c7; color: #92400e; }
 
-/* announcer picker: grouped by person + search */
+/* announcer picker: library-style small cards side by side, grouped by shot type */
 #lipsync-orders .lo-picker { display: block; }
-#lipsync-orders .lo-search { width: 100%; max-width: 260px; box-sizing: border-box; margin-bottom: 10px; }
-#lipsync-orders .lo-group { margin-bottom: 12px; }
-#lipsync-orders .lo-group[hidden], #lipsync-orders .lo-pick[hidden] { display: none; }
-#lipsync-orders .lo-gname { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
-#lipsync-orders .lo-gitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-
-/* preview: big enough that the player controls (incl. full screen) are never clipped */
-#lipsync-orders .lo-preview video { display: block; width: 100%; min-width: 280px; max-width: 720px; max-height: 70vh; background: #000; border-radius: 8px; }
+#lipsync-orders .lo-ghead { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; font-size: 12px; font-weight: 700; opacity: .8; }
+#lipsync-orders .lo-ghead:first-child { margin-top: 0; }
+#lipsync-orders .lo-ghead::after { content: ""; flex: 1; height: 1px; background: rgba(128, 128, 128, .3); order: 2; }
+#lipsync-orders .lo-ghead i { font-style: normal; font-size: 11px; opacity: .7; order: 1; }
+#lipsync-orders .lo-gitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+#lipsync-orders .lo-gitems .lo-pick { padding: 3px; gap: 3px; font-size: 12px; border-width: 2px; position: relative; }
+#lipsync-orders .lo-gitems .lo-pick img, #lipsync-orders .lo-gitems .lo-pick .lo-noimg { aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 18%; }
+#lipsync-orders .lo-gitems .lo-pick span:not(.lo-noimg) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lipsync-orders .lo-gitems .lo-pick[aria-pressed=true]::after { content: "\2713"; position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: #6d4aff; color: #fff; font-size: 11px; font-weight: 800; }
