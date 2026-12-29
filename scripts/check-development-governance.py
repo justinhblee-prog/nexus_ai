@@ -197,6 +197,8 @@ def main() -> None:
         # Lip-sync video orders (stage 1: migration draft + API). Commissioned directly
         # on main as a Draft PR; no production DB apply or deploy without separate approval.
         "feat/lipsync-orders-api",
+        # Lip-sync order / review screen (stage 2), Draft PR on main like stage 1.
+        "feat/lipsync-orders-ui",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}

@@ -1,0 +1,101 @@
+/* Run: node tests/test_lipsync_orders_ui.js */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const src = readFileSync(fileURLToPath(new URL("../frontend/nexus-lipsync-orders.js", import.meta.url)), "utf8");
+
+function makeEnv(role) {
+  const created = [];
+  const view = { className: "view", hidden: false };
+  const sandbox = {
+    console,
+    document: {
+      getElementById: (id) => (id === "view-review" ? { ...view, appendChild: (el) => created.push(el) } : null),
+      createElement: () => ({
+        dataset: {}, hidden: false, addEventListener() {},
+        querySelector: () => ({ innerHTML: "" }),
+        set innerHTML(v) { this._html = v; }, get innerHTML() { return this._html; }
+      })
+    }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(src, sandbox);
+  let calls = 0;
+  sandbox.NexusLipsyncOrders.init({
+    state: () => ({ active: { workspace_id: "ws1", member_role: role } }),
+    api: () => { calls += 1; return Promise.resolve({ items: [] }); }
+  });
+  return { sandbox, created, calls: () => calls };
+}
+
+// The visible state follows the PC stage first, then the review/approval/publish stage.
+const { sandbox, created, calls } = makeEnv("viewer");
+const st = sandbox.NexusLipsyncOrders._stateOf;
+assert.equal(st({ status: "new", order_state: "queued" }), "queued");
+assert.equal(st({ status: "producing", order_state: "running" }), "running");
+assert.equal(st({ status: "review", order_state: "done" }), "review");
+assert.equal(st({ status: "approved", order_state: "done" }), "approved");
+assert.equal(st({ status: "published", order_state: "done" }), "published");
+assert.equal(st({ status: "rejected", order_state: "failed" }), "failed");
+assert.equal(st({ status: "rejected", order_state: "expired" }), "expired");
+
+// Nothing is requested before the review tab is active (no polling in the background).
+assert.equal(created.length, 1, "panel is created once");
+assert.equal(calls(), 0);
+
+// A viewer's panel has no order form and no approve button.
+assert.ok(/canEdit\(\) \? formHtml\(\)/.test(src));
+assert.ok(/s === "review" && canEdit\(\)/.test(src));
+
+// Approval needs a confirmation, goes through the bearer API only, and publishing is never triggered here.
+assert.ok(/window\.confirm\(/.test(src));
+assert.ok(/\/approve"/.test(src));
+assert.ok(!/\/api\/lipsync\//.test(src), "the browser never uses the X-Api-Key routes");
+assert.ok(!/published|publish_url/.test(src.replace(/s === "published"|"published"|publish_url|publish_privacy|published:/g, "")), "no publish call");
+
+// Links are signed https links only, never stored; JSON bodies declare their type; the rights box is required.
+assert.ok(!/localStorage|sessionStorage/.test(src));
+assert.ok(/\^https:\\\/\\\//.test(src));
+const posts = src.match(/bridge\.api\([^;]+?\{ method: "POST"[^;]+?\}\)/g) || [];
+assert.equal(posts.length, 2);
+for (const call of posts) assert.ok(/headers: \{ "Content-Type": "application\/json" \}/.test(call), call);
+assert.ok(/rights_confirmed: true/.test(src) && /data-lo-rights/.test(src));
+// All order text is escaped before it is written into the page.
+assert.ok(/esc\(it\.title\)/.test(src) && /esc\(it\.order_error\)/.test(src));
+
+// Rendering: an editor sees "최종 승인" only on a finished (review) order; a viewer never does.
+async function render(role) {
+  const parts = {};
+  const panel = { dataset: {}, hidden: false, addEventListener() {}, querySelector: (sel) => (parts[sel] = parts[sel] || { innerHTML: "" }), set innerHTML(v) {}, get innerHTML() { return ""; } };
+  const sb = {
+    console, setInterval: () => 1, clearInterval() {},
+    document: {
+      getElementById: (id) => (id === "view-review" ? { className: "view active", hidden: false, appendChild() {} } : id === "lipsync-orders" ? panel : null),
+      createElement: () => panel
+    }
+  };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  const files = { mp4: { bytes: 1 }, srt: { bytes: 1 } };
+  const items = [
+    { request_id: "r1", title: "<b>x</b>", status: "review", order_state: "done", order_spec: { announcer: "cg12" }, result_files: files },
+    { request_id: "r2", title: "q", status: "new", order_state: "queued", order_spec: {}, order_expires_at: "2026-12-30T00:00:00Z", result_files: {} },
+    { request_id: "r3", title: "p", status: "published", order_state: "done", order_spec: {}, result_files: files, publish_url: "javascript:alert(1)", publish_privacy: "public" }
+  ];
+  sb.NexusLipsyncOrders.init({ state: () => ({ active: { workspace_id: "ws1", member_role: role } }), api: () => Promise.resolve({ items }) });
+  await new Promise((r) => setTimeout(r, 20));
+  return parts["[data-lo-list]"].innerHTML;
+}
+const editorHtml = await render("editor");
+assert.ok(editorHtml.includes('data-lo-approve="r1"'));
+assert.ok(!editorHtml.includes('data-lo-approve="r2"') && !editorHtml.includes('data-lo-approve="r3"'));
+assert.ok(!editorHtml.includes("<b>x</b>") && editorHtml.includes("&lt;b&gt;x&lt;/b&gt;"), "titles are escaped");
+assert.ok(!editorHtml.includes("javascript:"), "only https publish links are rendered");
+assert.ok(editorHtml.includes("PC 대기 중") && editorHtml.includes("검토 대기") && editorHtml.includes("게시됨"));
+const viewerHtml = await render("viewer");
+assert.ok(!viewerHtml.includes("data-lo-approve") && viewerHtml.includes("data-lo-preview"));
+console.log("lipsync orders ui tests passed");

@@ -68,5 +68,20 @@ class LipsyncOrdersContractTests(unittest.TestCase):
         self.assertNotIn("youtube", block.lower())
 
 
+class LipsyncOrdersUiWiringTests(unittest.TestCase):
+    def test_review_screen_module_is_wired_into_workspace(self):
+        html = (ROOT / "workspace.html").read_text(encoding="utf-8")
+        self.assertIn('<script src="/frontend/nexus-lipsync-orders.js"></script>', html)
+        self.assertIn('<link rel="stylesheet" href="/frontend/nexus-lipsync-orders.css">', html)
+        self.assertIn("window.NexusLipsyncOrders?.init({state:()=>({active}),api,say})", html)
+        self.assertTrue((ROOT / "frontend" / "nexus-lipsync-orders.js").is_file())
+
+    def test_browser_module_only_uses_bearer_routes(self):
+        js = (ROOT / "frontend" / "nexus-lipsync-orders.js").read_text(encoding="utf-8")
+        self.assertIn("/lipsync-orders", js)
+        self.assertNotIn("/api/lipsync/", js)  # the X-Api-Key routes are never used from the browser
+        self.assertNotIn("X-Api-Key", js)
+
+
 if __name__ == "__main__":
     unittest.main()
