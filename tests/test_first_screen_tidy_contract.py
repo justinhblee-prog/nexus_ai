@@ -67,7 +67,8 @@ class FirstScreenTidyContractTests(unittest.TestCase):
 
     def test_sub_tabs_hold_feed_monetisation_and_ops_below_the_map(self):
         for marker in (
-            'class="ngi-subtabs" role="tablist"',
+            'class="ngi-subtabs${ngiMoreOpen ? " is-more-open" : ""}" role="tablist"',
+            'data-ngi-more',
             'ngiTabAttrs("map")',
             'ngiTabAttrs("feed")',
             'ngiTabAttrs("trending")',

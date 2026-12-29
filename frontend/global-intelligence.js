@@ -3535,18 +3535,20 @@
       root.__ngiHotRender = () => { const pane = root.querySelector('[data-ngi-pane="hot"]'); if (!pane) return; root.__ngiHotPend = null; pane.innerHTML = hotMarkup(); window.NEXUS_I18N?.apply?.(pane); };
     const ngiPaneAttrs = (key) => `data-ngi-pane="${key}"${activeNgTab === key ? "" : " hidden"}`;
     const ngiTabAttrs = (key) => `data-ngi-tab="${key}" aria-selected="${activeNgTab === key ? "true" : "false"}" class="ngi-subtab${activeNgTab === key ? " is-active" : ""}"`;
+    const ngiMoreOpen = window.__ngiMoreTabs === true;
     root.innerHTML = `
       <section class="ngi-shell" aria-label="글로벌 트렌드 인텔리전스 대시보드" data-ngi-active-tab="${activeNgTab}">
         ${designHeaderMarkup}
         ${kpiMarkup}
         <!-- Tabs sit above every pane (map included) so switching never moves them. -->
-        <nav class="ngi-subtabs" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
+        <nav class="ngi-subtabs${ngiMoreOpen ? " is-more-open" : ""}" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
           <button type="button" role="tab" ${ngiTabAttrs("hot")}>${esc(tr("화제"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("map")}>${esc(tr("지도 보기"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("dash")}>${esc(tr("수집 대시보드"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("feed")}>${esc(tr("전체 목록"))} <b>${number(trends.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("trending")}>${esc(tr("수익 기회"))} <b>${number(trendingRows.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("ops")}>${esc(tr("작업·활동"))}</button>
+          <button type="button" class="ngi-subtab ngi-subtab-more" data-ngi-more aria-expanded="${ngiMoreOpen ? "true" : "false"}">${esc(tr("더 보기"))}</button>
         </nav>
         <div class="ngi-pane ngi-pane-hot" ${ngiPaneAttrs("hot")}>${hotMarkup()}</div>
         <div class="ngi-command" ${ngiPaneAttrs("map")}>
@@ -3606,6 +3608,13 @@
       root.dataset.ngiTab = next;
       const shell = root.querySelector(".ngi-shell");
       if (shell) shell.dataset.ngiActiveTab = next;
+      root.querySelector("[data-ngi-more]")?.addEventListener("click", (event) => {
+        const open = window.__ngiMoreTabs !== true;
+        window.__ngiMoreTabs = open;
+        const nav = event.currentTarget.closest("[data-ngi-subtabs]");
+        nav?.classList.toggle("is-more-open", open);
+        event.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
+      });
       root.querySelectorAll("[data-ngi-tab]").forEach((button) => {
         const on = button.dataset.ngiTab === next;
         button.classList.toggle("is-active", on);

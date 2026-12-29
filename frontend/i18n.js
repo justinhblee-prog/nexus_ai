@@ -2824,4 +2824,5 @@ dictionaries.en["연관어"] = "Related terms"; dictionaries.ja["연관어"] = "
   dictionaries.en["평균 Outlier"] = "Avg Outlier"; dictionaries.ja["평균 Outlier"] = "平均Outlier";
   dictionaries.en["최고 속도"] = "Top speed"; dictionaries.ja["최고 속도"] = "最高速度";
   dictionaries.en["조회수 ÷ 게시 후 경과 시간(최소 1시간)"] = "Views ÷ hours since publish (minimum 1h)"; dictionaries.ja["조회수 ÷ 게시 후 경과 시간(최소 1시간)"] = "再生数 ÷ 投稿からの経過時間(最低1時間)";
+  dictionaries.en["더 보기"] = "More"; dictionaries.ja["더 보기"] = "もっと見る";
 })();

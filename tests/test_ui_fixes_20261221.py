@@ -79,7 +79,7 @@ def test_menu_tabs_and_theme_picker_fixes():
     # theme picker shows a mini screen per theme
     assert '.theme-choice[data-theme-choice="clean-light"] i{background:linear-gradient(#6c4cf1' in css
     # discovery tabs render above the map pane and tab clicks never scrollIntoView
-    assert gi.index('<nav class="ngi-subtabs"') < gi.index('<div class="ngi-command" ${ngiPaneAttrs("map")}>')
+    assert gi.index('<nav class="ngi-subtabs') < gi.index('<div class="ngi-command" ${ngiPaneAttrs("map")}>')
     assert 'root.querySelector(".ngi-trending")?.scrollIntoView?.({ block: "nearest" })' not in gi
     # clean-light: nested card heads (blog package etc.) are light panels
     assert ':root[data-layout][data-nexus-theme="clean-light"] .card .view-head,' in css
