@@ -55,8 +55,8 @@
     if (s === "cancelled" || s === "rejected" || a === "rejected") return { step: 4, label: "수정 필요", tone: "edit", alert: true };
     if (s === "rendered") return { step: 4, label: "편집·검수", tone: "edit" };
     if (s === "failed") return { step: 3, label: "제작 실패", tone: "make", alert: true };
-    if (s === "rendering") return { step: 3, label: "렌더 중", tone: "make" };
-    return { step: 3, label: "제작 대기", tone: "make" };
+    if (s === "rendering") return { step: 3, label: "렌더 중 · 몇 분", tone: "make" };
+    return { step: 3, label: "제작 대기 · 몇 분", tone: "make" };
   }
   function blogStage(item) {
     var s = norm(item.status);

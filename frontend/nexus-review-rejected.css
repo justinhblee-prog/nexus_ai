@@ -1,0 +1,9 @@
+/* NEXUS review screen: folded "past rejected" group. Uses the theme variables only. */
+#review-list .review-rejected-group.rrj-collapsed > article,
+#review-list .review-rejected-group.rrj-collapsed > .muted { display: none; }
+#review-list .review-rejected-group .rrj-toggle {
+  margin: 4px 0 8px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  background: transparent;
+}
