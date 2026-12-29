@@ -153,7 +153,14 @@ COUPANG_API_KEY_PATHS = {"/api/coupang-targets", "/api/coupang-links"}
 # The home-PC Naver/Tistory watcher also sends its workspace-scoped X-Api-Key to
 # the blog manifest and publish report paths (bearer tokens still work there).
 NAVER_WATCHER_API_KEY_PATHS = {"/api/naver-blog/manifest", "/api/publish/report"}
-WATCHER_API_KEY_PATHS = COUPANG_API_KEY_PATHS | NAVER_WATCHER_API_KEY_PATHS
+# Home-PC AI STUDIO agent (orders/claim/upload/result/fail) and the publishing assistant
+# (approved list, file link, published report) use the same workspace-scoped X-Api-Key.
+LIPSYNC_API_KEY_PATHS = {
+    "/api/lipsync/orders", "/api/lipsync/orders/claim", "/api/lipsync/orders/upload",
+    "/api/lipsync/orders/result", "/api/lipsync/orders/fail",
+    "/api/lipsync/approved", "/api/lipsync/file", "/api/lipsync/published",
+}
+WATCHER_API_KEY_PATHS = COUPANG_API_KEY_PATHS | NAVER_WATCHER_API_KEY_PATHS | LIPSYNC_API_KEY_PATHS
 _COUPANG_API_KEY_PATTERN = re.compile(r"^nxk_[A-Za-z0-9_-]{40,}$")
 _COUPANG_STATUSES = ("pending", "done", "failed")
 _COUPANG_DRAFT_KEY = re.compile(r"[A-Za-z0-9._:-]{1,200}")
@@ -2019,6 +2026,333 @@ def hosted_production_requests_archive(
         return {"archived": len(rows), "request_ids": [r.get("request_id") for r in rows]}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
+
+
+# ---------------------------------------------------------------------------
+# Lip-sync video orders (kind = 'lipsync_video' on production_requests).
+# DRAFT: needs migration 20261229120000_nexus_lipsync_orders.sql applied separately.
+#   editor (bearer)  : create order, list, approve, signed link to a result file
+#   home PC (X-Api-Key): list/claim order, upload mp4+srt, report result or failure
+#   assistant (X-Api-Key): list APPROVED orders, signed link, report published
+# Nothing here publishes anything, and nothing here can approve with an API key.
+# ---------------------------------------------------------------------------
+
+_LIPSYNC_ORDER_TTL_HOURS = 24
+_LIPSYNC_MAX_BYTES = {"mp4": 150 * 1024 * 1024, "srt": 1024 * 1024}
+_LIPSYNC_CONTENT_TYPE = {"mp4": "video/mp4", "srt": "application/x-subrip"}
+_LIPSYNC_FILE_NAME = {"mp4": "video.mp4", "srt": "subtitles.srt"}
+_LIPSYNC_PRIVACY = ("private", "unlisted", "public")
+
+
+class LipsyncOrderSpec(BaseModel):
+    announcer: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    script: str = Field(min_length=1, max_length=3000)
+    voice: str = Field(default="", max_length=40, pattern=r"^[A-Za-z0-9_-]*$")
+    srt: bool = True
+    rights_confirmed: bool = False
+
+
+class LipsyncOrderCreateReq(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    spec: LipsyncOrderSpec
+
+
+class LipsyncClaimReq(BaseModel):
+    request_id: UUID
+
+
+class LipsyncFileInfo(BaseModel):
+    bytes: int = Field(gt=0, le=150 * 1024 * 1024)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class LipsyncResultReq(BaseModel):
+    request_id: UUID
+    mp4: LipsyncFileInfo
+    srt: LipsyncFileInfo
+
+
+class LipsyncFailReq(BaseModel):
+    request_id: UUID
+    error: str = Field(default="", max_length=1000)
+
+
+class LipsyncPublishedReq(BaseModel):
+    request_id: UUID
+    url: str = Field(min_length=9, max_length=2048)
+    privacy: str = "public"
+
+
+def _lipsync_rpc(name: str, params: dict):
+    try:
+        result = SupabaseAnonRpcClient().rpc(name, params)
+    except SupabaseRestError as exc:
+        if exc.provider_code == "55000":
+            raise HTTPException(status_code=409, detail="Order is not in a state that allows this step") from exc
+        _watcher_publish_rpc_error(exc)
+    return result if isinstance(result, dict) else {}
+
+
+def _lipsync_admin_client() -> SupabaseAdminRestClient:
+    try:
+        client = SupabaseAdminRestClient()
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=503, detail="Lip-sync file storage is not configured on this server") from exc
+    return client
+
+
+def _lipsync_storage_error(exc: SupabaseAdminError):
+    raise HTTPException(status_code=exc.status_code if exc.status_code in (400, 403, 404, 413) else 502,
+                        detail="Lip-sync file storage is temporarily unavailable") from exc
+
+
+def _lipsync_files_from_row(row: dict, workspace_id: str, request_id: str) -> dict:
+    """Only storage keys of THIS workspace/order are ever returned or signed."""
+    files = row.get("result_files") if isinstance(row.get("result_files"), dict) else {}
+    prefix = f"{workspace_id}/lipsync/{request_id}/"
+    out = {}
+    for role in ("mp4", "srt"):
+        info = files.get(role) if isinstance(files.get(role), dict) else {}
+        path = str(info.get("path") or "")
+        if path == prefix + _LIPSYNC_FILE_NAME[role]:
+            out[role] = {"bytes": info.get("bytes"), "sha256": info.get("sha256")}
+    return out
+
+
+# --- editor (hosted bearer) -------------------------------------------------
+
+@app.post("/api/hosted/workspaces/{workspace_id}/lipsync-orders")
+def hosted_lipsync_order_create(workspace_id: str, req: LipsyncOrderCreateReq, request: Request):
+    """Create a lip-sync video order. Editors and above; the home PC picks it up within 24 h."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Editor access required")
+        title = req.title.strip()
+        now = datetime.now(timezone.utc)
+        rows = client.insert("production_requests", {
+            "workspace_id": workspace_id,
+            "kind": "lipsync_video",
+            "title": title,
+            "normalized_title": f"lipsync:{uuid4().hex}",
+            "region": "KR",
+            "source_name": "lipsync_order",
+            "status": "new",
+            "created_by": user_id,
+            "order_spec": req.spec.model_dump(),
+            "order_state": "queued",
+            "order_expires_at": (now + timedelta(hours=_LIPSYNC_ORDER_TTL_HOURS)).isoformat(),
+        }) or []
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    row = rows[0] if rows and isinstance(rows[0], dict) else {}
+    return {"request_id": row.get("request_id"), "order_state": "queued",
+            "expires_in_hours": _LIPSYNC_ORDER_TTL_HOURS}
+
+
+_LIPSYNC_FIELDS = (
+    "request_id,title,status,order_state,order_spec,order_expires_at,order_error,"
+    "result_files,approved_at,publish_url,publish_privacy,published_at,created_at,updated_at"
+)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/lipsync-orders")
+def hosted_lipsync_orders_list(workspace_id: str, request: Request):
+    """List the workspace's lip-sync orders (newest first); storage paths are never returned."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("production_requests", {
+            "select": _LIPSYNC_FIELDS,
+            "workspace_id": f"eq.{workspace_id}",
+            "kind": "eq.lipsync_video",
+            "archived_at": "is.null",
+            "order": "created_at.desc",
+            "limit": "100",
+        }) or []
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    items = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        item = dict(row)
+        item["result_files"] = _lipsync_files_from_row(row, workspace_id, str(row.get("request_id")))
+        items.append(item)
+    return {"items": items}
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/lipsync-orders/{request_id}/approve")
+def hosted_lipsync_order_approve(workspace_id: str, request_id: UUID, request: Request):
+    """FINAL approval by a signed-in editor. API keys cannot reach this route or its RPC."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Editor access required")
+        result = client.rpc("lipsync_order_approve", {"p_workspace_id": workspace_id, "p_request_id": str(request_id)})
+    except SupabaseRestError as exc:
+        if exc.provider_code == "55000":
+            raise HTTPException(status_code=409, detail="Order is not ready for approval") from exc
+        _hosted_rest_error(exc)
+    return result if isinstance(result, dict) else {"request_id": str(request_id), "status": "approved"}
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/lipsync-orders/{request_id}/file")
+def hosted_lipsync_order_file(workspace_id: str, request_id: UUID, role: str, request: Request):
+    """Short-lived signed link so a member can review the result before approving."""
+    _validate_workspace_id(workspace_id)
+    role = str(role or "").lower()
+    if role not in _LIPSYNC_FILE_NAME:
+        raise HTTPException(status_code=422, detail="role must be mp4 or srt")
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        _require_workspace_member(client, workspace_id, user_id)
+        rows = client.select("production_requests", {
+            "select": "request_id,order_state,result_files",
+            "workspace_id": f"eq.{workspace_id}",
+            "request_id": f"eq.{request_id}",
+            "kind": "eq.lipsync_video",
+            "limit": "1",
+        }) or []
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    if not rows or rows[0].get("order_state") != "done" or role not in _lipsync_files_from_row(rows[0], workspace_id, str(request_id)):
+        raise HTTPException(status_code=404, detail="File not found")
+    try:
+        url = _lipsync_admin_client().create_lipsync_signed_url(f"{workspace_id}/lipsync/{request_id}/{_LIPSYNC_FILE_NAME[role]}", 300)
+    except SupabaseAdminError as exc:
+        _lipsync_storage_error(exc)
+    return {"url": url, "expires_in": 300}
+
+
+# --- home PC agent (X-Api-Key) ----------------------------------------------
+
+@app.get("/api/lipsync/orders")
+def lipsync_orders_pending(request: Request, limit: int = 5):
+    """Queued orders for the home-PC AI STUDIO agent (also closes expired ones)."""
+    if limit < 1 or limit > 20:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 20")
+    payload = _lipsync_rpc("lipsync_orders_by_api_key", {"p_key": _validated_watcher_api_key(request), "p_limit": limit})
+    items = [r for r in (payload.get("items") or []) if isinstance(r, dict)]
+    return {"workspace_id": payload.get("workspace_id"), "count": len(items), "items": items}
+
+
+@app.post("/api/lipsync/orders/claim")
+def lipsync_order_claim(req: LipsyncClaimReq, request: Request):
+    payload = _lipsync_rpc("lipsync_order_claim_by_api_key", {"p_key": _validated_watcher_api_key(request), "p_request_id": str(req.request_id)})
+    return {"workspace_id": payload.get("workspace_id"), "item": payload.get("item")}
+
+
+@app.post("/api/lipsync/orders/upload")
+async def lipsync_order_upload(request: Request, request_id: UUID, role: str):
+    """Raw-body upload of one result file. The storage key is fixed by the server, never the caller."""
+    role = str(role or "").lower()
+    if role not in _LIPSYNC_FILE_NAME:
+        raise HTTPException(status_code=422, detail="role must be mp4 or srt")
+    key = _validated_watcher_api_key(request)
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > _LIPSYNC_MAX_BYTES[role]:
+        raise HTTPException(status_code=413, detail="File is too large")
+    target = _lipsync_rpc("lipsync_upload_target_by_api_key", {"p_key": key, "p_request_id": str(request_id), "p_role": role})
+    storage_key = str(target.get("storage_key") or "")
+    content = await request.body()
+    if not content or len(content) > _LIPSYNC_MAX_BYTES[role]:
+        raise HTTPException(status_code=413 if content else 422, detail="File is empty or too large")
+    if role == "mp4" and content[4:8] != b"ftyp":
+        raise HTTPException(status_code=422, detail="Not an mp4 file")
+    admin = _lipsync_admin_client()
+    try:
+        admin.upload_lipsync_object(storage_key, content, _LIPSYNC_CONTENT_TYPE[role])
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Upload target is invalid") from exc
+    except SupabaseAdminError as exc:
+        _lipsync_storage_error(exc)
+    return {"role": role, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest()}
+
+
+@app.post("/api/lipsync/orders/result")
+def lipsync_order_result(req: LipsyncResultReq, request: Request):
+    """Done only when BOTH mp4 and srt are described; the order then waits for a person's approval."""
+    rid = str(req.request_id)
+    key = _validated_watcher_api_key(request)
+    target = _lipsync_rpc("lipsync_upload_target_by_api_key", {"p_key": key, "p_request_id": rid, "p_role": "mp4"})
+    workspace_id = str(target.get("workspace_id") or "")
+    prefix = f"{workspace_id}/lipsync/{rid}/"
+    files = {
+        "mp4": {"path": prefix + "video.mp4", **req.mp4.model_dump()},
+        "srt": {"path": prefix + "subtitles.srt", **req.srt.model_dump()},
+    }
+    payload = _lipsync_rpc("lipsync_order_result_by_api_key", {"p_key": key, "p_request_id": rid, "p_files": files})
+    return {"workspace_id": payload.get("workspace_id"), "item": payload.get("item")}
+
+
+@app.post("/api/lipsync/orders/fail")
+def lipsync_order_fail(req: LipsyncFailReq, request: Request):
+    payload = _lipsync_rpc("lipsync_order_fail_by_api_key", {
+        "p_key": _validated_watcher_api_key(request), "p_request_id": str(req.request_id), "p_error": req.error})
+    return {"workspace_id": payload.get("workspace_id"), "item": payload.get("item")}
+
+
+# --- publishing assistant (X-Api-Key): approved orders only -------------------
+
+@app.get("/api/lipsync/approved")
+def lipsync_approved(request: Request, limit: int = 5):
+    """Orders a PERSON approved and that are not published yet. Nothing else is ever listed."""
+    if limit < 1 or limit > 20:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 20")
+    payload = _lipsync_rpc("lipsync_approved_by_api_key", {"p_key": _validated_watcher_api_key(request), "p_limit": limit})
+    workspace_id = str(payload.get("workspace_id") or "")
+    items = []
+    for row in payload.get("items") or []:
+        if not isinstance(row, dict):
+            continue
+        rid = str(row.get("request_id") or "")
+        items.append({
+            "request_id": rid, "title": row.get("title"), "order_spec": row.get("order_spec"),
+            "approved_at": row.get("approved_at"),
+            "files": _lipsync_files_from_row(row, workspace_id, rid),
+        })
+    return {"workspace_id": workspace_id, "count": len(items), "items": items}
+
+
+@app.get("/api/lipsync/file")
+def lipsync_approved_file(request: Request, request_id: UUID, role: str):
+    """Signed download link for a file of an APPROVED order (not available before approval)."""
+    role = str(role or "").lower()
+    if role not in _LIPSYNC_FILE_NAME:
+        raise HTTPException(status_code=422, detail="role must be mp4 or srt")
+    payload = _lipsync_rpc("lipsync_approved_by_api_key", {"p_key": _validated_watcher_api_key(request), "p_limit": 20})
+    workspace_id = str(payload.get("workspace_id") or "")
+    rid = str(request_id)
+    match = next((r for r in payload.get("items") or [] if isinstance(r, dict) and str(r.get("request_id")) == rid), None)
+    if not match or role not in _lipsync_files_from_row(match, workspace_id, rid):
+        raise HTTPException(status_code=404, detail="Approved file not found")
+    try:
+        url = _lipsync_admin_client().create_lipsync_signed_url(f"{workspace_id}/lipsync/{rid}/{_LIPSYNC_FILE_NAME[role]}", 300)
+    except SupabaseAdminError as exc:
+        _lipsync_storage_error(exc)
+    return {"url": url, "expires_in": 300}
+
+
+@app.post("/api/lipsync/published")
+def lipsync_mark_published(req: LipsyncPublishedReq, request: Request):
+    """Record where an approved order was posted. Fails (409) for anything not approved."""
+    privacy = str(req.privacy or "").lower()
+    if privacy not in _LIPSYNC_PRIVACY:
+        raise HTTPException(status_code=422, detail="privacy must be private, unlisted or public")
+    payload = _lipsync_rpc("lipsync_mark_published_by_api_key", {
+        "p_key": _validated_watcher_api_key(request), "p_request_id": str(req.request_id),
+        "p_url": req.url, "p_privacy": privacy})
+    return {"workspace_id": payload.get("workspace_id"), "item": payload.get("item")}
 
 
 def _workspace_preferences_locale_missing(exc: SupabaseRestError) -> bool:

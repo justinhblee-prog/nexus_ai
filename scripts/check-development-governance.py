@@ -194,6 +194,9 @@ def main() -> None:
         # morning cron + freshness guard). Commissioned directly on main as a
         # Draft PR until the user explicitly approves the merge.
         "feat/nexus-trend-collector-pr1-20261229",
+        # Lip-sync video orders (stage 1: migration draft + API). Commissioned directly
+        # on main as a Draft PR; no production DB apply or deploy without separate approval.
+        "feat/lipsync-orders-api",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
