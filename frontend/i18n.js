@@ -2361,6 +2361,7 @@ dictionaries.ja["시간순 출처 관측"] = "時系列のソース観測";
   dictionaries.en["승인된 항목은 다시 선택하면 Studio로 넘어갑니다."] = "Approved items go to Studio when you select them again."; dictionaries.ja["승인된 항목은 다시 선택하면 Studio로 넘어갑니다."] = "承認済みの項目は再選択するとStudioへ進みます。";
   dictionaries.en["화제"] = "Viral now"; dictionaries.ja["화제"] = "話題";
 dictionaries.en["지금 가장 화제"] = "Most viral right now"; dictionaries.ja["지금 가장 화제"] = "今いちばん話題";
+dictionaries.en["지금까지 수집한 신호 중 가장 많이 퍼지는 주제입니다. 조회수(없으면 출처 점수) 순서이고, 나라와 시간 범위를 바꿔 볼 수 있습니다. 항목을 체크하고 맨 아래 ‘선택 항목 제작 요청’을 누르면 제작으로 넘어갑니다."] = "These are the topics spreading fastest among the signals collected so far. They are ranked by views (or the source's own score), and you can change the country and the time range. Tick items and press \"Request production for selected\" at the bottom to send them to production."; dictionaries.ja["지금까지 수집한 신호 중 가장 많이 퍼지는 주제입니다. 조회수(없으면 출처 점수) 순서이고, 나라와 시간 범위를 바꿔 볼 수 있습니다. 항목을 체크하고 맨 아래 ‘선택 항목 제작 요청’을 누르면 제작으로 넘어갑니다."] = "これまでに収集したシグナルの中で、いま最も広がっている話題です。再生数(なければソースのスコア)順で、国と期間を切り替えられます。項目にチェックを入れ、下の「選択項目の制作を依頼」を押すと制作に進みます。";
 dictionaries.en["상위 10 전체 선택"] = "Select all listed"; dictionaries.ja["상위 10 전체 선택"] = "表示中をすべて選択";
 dictionaries.en["오늘"] = "Today";
 dictionaries.ja["오늘"] = "今日";
