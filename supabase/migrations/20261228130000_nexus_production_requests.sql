@@ -88,7 +88,13 @@ SELECT DISTINCT ON (j.workspace_id, lower(btrim(j.topic)))
   FROM public.shorts_jobs j
  WHERE btrim(j.topic) <> ''
  ORDER BY j.workspace_id, lower(btrim(j.topic)), j.created_at DESC
-ON CONFLICT DO NOTHING;
+-- A queued topic may already have created this request. The job is the more
+-- authoritative lifecycle signal, so reconcile the existing active row instead
+-- of silently keeping status='new' from the earlier queue backfill.
+ON CONFLICT (workspace_id, kind, normalized_title) WHERE status <> 'archived'
+DO UPDATE SET
+  status = EXCLUDED.status,
+  updated_at = now();
 
 UPDATE public.shorts_topic_queue t SET request_id = r.request_id
   FROM public.production_requests r
