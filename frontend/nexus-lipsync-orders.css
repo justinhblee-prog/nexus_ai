@@ -37,3 +37,6 @@
 #lipsync-orders .lo-group[hidden], #lipsync-orders .lo-pick[hidden] { display: none; }
 #lipsync-orders .lo-gname { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
 #lipsync-orders .lo-gitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+
+/* preview: big enough that the player controls (incl. full screen) are never clipped */
+#lipsync-orders .lo-preview video { display: block; width: 100%; min-width: 280px; max-width: 720px; max-height: 70vh; background: #000; border-radius: 8px; }
