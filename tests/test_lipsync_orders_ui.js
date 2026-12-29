@@ -132,4 +132,7 @@ assert.ok(/el\.dataset\.loSig === sig/.test(src), "an unchanged list is not repa
 assert.ok(/data-lo-b64/.test(src) && /data:image\/webp;base64,/.test(src), "b64 thumbnails are decoded");
 assert.ok(/\^\[A-Za-z0-9\+\\\/=\]\+\$/.test(src), "only plain base64 text is accepted");
 
+// the subtitle button saves the file (download link) instead of opening a tab that a pop-up blocker can swallow
+assert.ok(!/window\.open\(/.test(src), "subtitle button must not use window.open");
+assert.ok(/dl\.download = "subtitles\.srt"/.test(src) && /download=" \+ encodeURIComponent/.test(src), "subtitle button downloads subtitles.srt");
 console.log("lipsync orders ui tests passed");

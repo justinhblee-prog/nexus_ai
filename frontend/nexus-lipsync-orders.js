@@ -286,7 +286,15 @@
         t.disabled = true;
         fileLink(t.dataset.loSrtLink, "srt").then(function (res) {
           if (!res || !/^https:\/\//.test(res.url || "")) throw new Error("자막 링크가 올바르지 않습니다");
-          window.open(res.url, "_blank", "noopener");
+          var dl = document.createElement("a");
+          dl.href = res.url + (res.url.indexOf("?") < 0 ? "?" : "&") + "download=" + encodeURIComponent("subtitles.srt");
+          dl.download = "subtitles.srt";
+          dl.rel = "noopener";
+          dl.style.display = "none";
+          document.body.appendChild(dl);
+          dl.click();
+          document.body.removeChild(dl);
+          say("자막 파일 받기를 시작했습니다. 다운로드 폴더를 확인해 주세요.");
         }).catch(function (e) { say("자막을 불러오지 못했습니다." + errorText(e), true); })
           .then(function () { t.disabled = false; });
       } else if (t.matches("[data-lo-approve]")) {
