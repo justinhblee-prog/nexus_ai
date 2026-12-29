@@ -1,0 +1,14 @@
+/* NEXUS left menu polish: compass icon at the size of the other menu icons + count badge on "국가·트렌드 탐색". */
+.sidebar .nav .nav-sub-item[data-view="discovery"] { position: relative; }
+.sidebar .nav .nav-sub-item[data-view="discovery"] .nxn-count {
+  margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10.5px; font-weight: 700; line-height: 1; color: #fff; background: var(--accent);
+}
+.sidebar .nav .nav-sub-item[data-view="discovery"] .nxn-count[hidden] { display: none; }
+html:root[data-layout][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub-item[data-view="discovery"] .nx-icon {
+  width: 20px !important; height: 20px !important; flex: 0 0 20px !important;
+}
+html:root[data-layout][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub-item[data-view="discovery"] .nxn-count {
+  position: absolute; top: -3px; right: -3px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 9.5px;
+}

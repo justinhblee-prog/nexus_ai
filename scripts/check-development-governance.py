@@ -205,6 +205,7 @@ def main() -> None:
         "feat/lipsync-storage-mime",
         "feat/lipsync-srt-download",
         "feat/settings-screen-nav",
+        "feat/discovery-ui-fixes",
         "feat/lipsync-orders-no-rights-box",
     }
     if head_ref == "feat/publish-report-producers-20261226":

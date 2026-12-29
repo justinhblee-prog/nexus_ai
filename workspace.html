@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>NEXUS STUDIO PRO</title><link rel="stylesheet" href="/frontend/global-intelligence.css"><link rel="stylesheet" href="/frontend/studio-nle.css"><link rel="stylesheet" href="/frontend/nexus-console-v3.css"><link rel="stylesheet" href="/frontend/nexus-dashboard-v4.css">
-<link rel="stylesheet" href="/frontend/nexus-workflow-ia.css"><link rel="stylesheet" href="/frontend/nexus-design-pro.css"><link rel="stylesheet" href="/frontend/nexus-production-board.css"><link rel="stylesheet" href="/frontend/nexus-lipsync-orders.css"><link rel="stylesheet" href="/frontend/nexus-review-nav.css"><link rel="stylesheet" href="/frontend/nexus-settings-nav.css"><link rel="stylesheet" href="/frontend/nexus-studio-workbench.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="/frontend/nexus-workflow-ia.css"><link rel="stylesheet" href="/frontend/nexus-design-pro.css"><link rel="stylesheet" href="/frontend/nexus-production-board.css"><link rel="stylesheet" href="/frontend/nexus-lipsync-orders.css"><link rel="stylesheet" href="/frontend/nexus-review-nav.css"><link rel="stylesheet" href="/frontend/nexus-settings-nav.css"><link rel="stylesheet" href="/frontend/nexus-nav-polish.css"><link rel="stylesheet" href="/frontend/nexus-studio-workbench.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>/* Apply the saved NEXUS visual theme before first paint so the workspace never flashes the wrong palette. */
 (function(){var allowed=["modern-dark","clean-light","warm-amber","deep-blue"],theme="clean-light";try{var ls=window.localStorage;if(ls.getItem("nexus-theme-default-v2")!=="clean-light"){ls.setItem("nexus-theme-default-v2","clean-light");ls.setItem("nexus-theme","clean-light")}var stored=ls.getItem("nexus-theme");if(allowed.indexOf(stored)>=0)theme=stored}catch(_){}
 document.documentElement.setAttribute("data-nexus-theme",theme);})();</script>
@@ -3307,7 +3307,7 @@ body #global-intelligence-root .ngi-ops-row{display:block!important}
 <script src="/frontend/naver-blog-package.js"></script>
 <script src="/frontend/publish-status.js"></script>
 <script src="/frontend/approval-preview.js"></script>
-<script src="/frontend/studio-nle.js"></script><script src="/frontend/nexus-console-v3.js"></script><script src="/frontend/nexus-shorts-track.js"></script><script src="/frontend/nexus-blog-blocks.js"></script><script src="/frontend/nexus-production-board.js"></script><script src="/frontend/nexus-studio-workbench.js"></script><script src="/frontend/nexus-coupang-links.js"></script><script src="/frontend/nexus-api-keys.js"></script><script src="/frontend/nexus-lipsync-orders.js"></script><script src="/frontend/nexus-review-nav.js"></script><script src="/frontend/nexus-settings-nav.js"></script><script src="/frontend/nexus-studio-simplify.js"></script><script src="/frontend/nexus-shell.js"></script>
+<script src="/frontend/studio-nle.js"></script><script src="/frontend/nexus-console-v3.js"></script><script src="/frontend/nexus-shorts-track.js"></script><script src="/frontend/nexus-blog-blocks.js"></script><script src="/frontend/nexus-production-board.js"></script><script src="/frontend/nexus-studio-workbench.js"></script><script src="/frontend/nexus-coupang-links.js"></script><script src="/frontend/nexus-api-keys.js"></script><script src="/frontend/nexus-lipsync-orders.js"></script><script src="/frontend/nexus-review-nav.js"></script><script src="/frontend/nexus-settings-nav.js"></script><script src="/frontend/nexus-nav-polish.js"></script><script src="/frontend/nexus-studio-simplify.js"></script><script src="/frontend/nexus-shell.js"></script>
 <script>
 (async()=>{
 const root=document.getElementById('app'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5577,7 +5577,7 @@ try{window.NexusConsoleV3?.init({state:()=>({data,active,samplePreview,verify,se
 try{window.NexusProductionBoard?.init({state:()=>({data,active,samplePreview,verify,settings,layout,approvalCanReview,approvalPreventSelf,reviewBlogItems,reviewBlogServerMessage,workflowState,studioHandoff,selectedTrendContext,naverBlogPackage,activeStudioProject,activeStudioProjectEditable,activeStudioProjectJobId}),api,go,say,loadReviewBlogQueue,loadSocialAccounts})}catch(_){}
 try{window.NexusStudioWorkbench?.init({state:()=>({active,samplePreview,workflowState,studioHandoff}),say,go})}catch(_){}
 try{window.NexusApiKeys?.init({state:()=>({active}),api,say})}catch(_){}
-try{window.NexusLipsyncOrders?.init({state:()=>({active}),api,say})}catch(_){}try{window.NexusReviewNav?.init()}catch(_){}try{window.NexusSettingsNav?.init()}catch(_){}
+try{window.NexusLipsyncOrders?.init({state:()=>({active}),api,say})}catch(_){}try{window.NexusReviewNav?.init()}catch(_){}try{window.NexusSettingsNav?.init()}catch(_){}try{window.NexusNavPolish?.init()}catch(_){}
 try{window.NexusContentTranslate?.init({state:()=>({active,samplePreview}),api,say})}catch(_){}
 try{window.NexusCoupangLinks?.init({state:()=>({active}),api,say})}catch(_){}
 applyTheme(currentThemeName());
