@@ -66,6 +66,28 @@
     return catalogLoading;
   }
 
+  /* Most thumbnails on the AI STUDIO site are base64 text files (*.webp.b64), not images: fetch the text and
+     show it as a data: image. Decoded thumbnails are kept in memory only. */
+  var thumbCache = {};
+  function hydrateThumbs(root) {
+    var imgs = root && root.querySelectorAll ? root.querySelectorAll("img[data-lo-b64]") : [];
+    Array.prototype.forEach.call(imgs, function (img) {
+      var u = img.getAttribute("data-lo-b64") || "";
+      if (!/^https:\/\//.test(u)) return;
+      if (thumbCache[u]) { img.src = thumbCache[u]; return; }
+      if (typeof fetch !== "function") return;
+      fetch(u, { credentials: "omit" })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+        .then(function (t) {
+          t = String(t).trim();
+          if (!/^[A-Za-z0-9+\/=]+$/.test(t) || t.length > 600000) throw new Error("not an image");
+          thumbCache[u] = "data:image/webp;base64," + t;
+          img.src = thumbCache[u];
+        })
+        .catch(function () { img.style.visibility = "hidden"; });
+    });
+  }
+
   function choose(el, id) {
     var inp = el.querySelector("[data-lo-announcer]");
     if (inp) inp.value = id || "";
@@ -86,9 +108,10 @@
       if (!cur) return;
       cur.innerHTML = c.announcers.map(function (a) {
         return '<button type="button" class="lo-pick" data-lo-pick="' + esc(a.id) + '" aria-pressed="false">' +
-          (a.img ? '<img src="' + esc(a.img) + '" alt="" loading="lazy">' : '<span class="lo-noimg"></span>') +
+          (a.img ? (/\.b64$/.test(a.img) ? '<img data-lo-b64="' + esc(a.img) + '" alt="">' : '<img src="' + esc(a.img) + '" alt="" loading="lazy">') : '<span class="lo-noimg"></span>') +
           "<span>" + esc(a.name) + "</span></button>";
       }).join("");
+      hydrateThumbs(cur);
       var sel = el.querySelector("[data-lo-voice]");
       if (sel) {
         sel.innerHTML = '<option value="">아나운서 기본 목소리</option>' + c.voices.map(function (v) {

@@ -127,4 +127,8 @@ assert.ok(editorHtml.indexOf('data-lo-approve="r1"') < editorHtml.indexOf('class
 assert.ok(editorHtml.includes("지난 주문 (1)") && editorHtml.indexOf("게시됨") > editorHtml.indexOf('class="lo-past"'), "published orders are folded");
 assert.ok(/el\.dataset\.loSig === sig/.test(src), "an unchanged list is not repainted (keeps an open preview playing)");
 
+// Thumbnails stored as base64 text (*.webp.b64) are decoded into a data: image, only after a strict base64 check.
+assert.ok(/data-lo-b64/.test(src) && /data:image\/webp;base64,/.test(src), "b64 thumbnails are decoded");
+assert.ok(/\^\[A-Za-z0-9\+\\\/=\]\+\$/.test(src), "only plain base64 text is accepted");
+
 console.log("lipsync orders ui tests passed");
