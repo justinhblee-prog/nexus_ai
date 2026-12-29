@@ -27,3 +27,10 @@ def test_discovery_tabs_show_hot_and_list_first_and_fold_the_rest():
 def test_more_label_is_localized():
     i18n = _read("frontend/i18n.js")
     assert 'dictionaries.en["더 보기"]' in i18n and 'dictionaries.ja["더 보기"]' in i18n
+
+
+def test_more_button_is_bound_on_every_render_not_only_inside_set_tab():
+    js = _read("frontend/global-intelligence.js")
+    bind = js.index('querySelector("[data-ngi-more]")?.addEventListener')
+    set_tab = js.index("root.__nexusSetTab = ")
+    assert bind < set_tab
