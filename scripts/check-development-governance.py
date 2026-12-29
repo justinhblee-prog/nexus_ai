@@ -200,6 +200,7 @@ def main() -> None:
         # Lip-sync order / review screen (stage 2), Draft PR on main like stage 1.
         "feat/lipsync-orders-ui",
         "feat/lipsync-orders-picker",
+        "feat/lipsync-orders-thumbs",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
