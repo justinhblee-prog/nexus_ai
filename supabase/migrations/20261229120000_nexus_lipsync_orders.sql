@@ -149,7 +149,7 @@ BEGIN
   END IF;
   RETURN jsonb_build_object('workspace_id', v_workspace_id, 'storage_key',
     v_workspace_id || '/lipsync/' || p_request_id::text || '/' ||
-    CASE v_role WHEN 'mp4' THEN 'video.mp4' ELSE 'subtitles.srt' END);
+    (CASE WHEN v_role = 'mp4' THEN 'video.mp4' ELSE 'subtitles.srt' END));
 END;
 $function$;
 
@@ -167,6 +167,7 @@ DECLARE
   v_workspace_id text;
   v_prefix text;
   v_role text;
+  v_name text;
   v_file jsonb;
   v_row public.production_requests%ROWTYPE;
 BEGIN
@@ -178,8 +179,9 @@ BEGIN
   END IF;
   FOREACH v_role IN ARRAY ARRAY['mp4','srt'] LOOP
     v_file := p_files -> v_role;
+    v_name := CASE WHEN v_role = 'mp4' THEN 'video.mp4' ELSE 'subtitles.srt' END;
     IF v_file IS NULL OR jsonb_typeof(v_file) <> 'object'
-       OR coalesce(v_file ->> 'path', '') <> v_prefix || CASE v_role WHEN 'mp4' THEN 'video.mp4' ELSE 'subtitles.srt' END
+       OR coalesce(v_file ->> 'path', '') <> v_prefix || v_name
        OR coalesce((v_file ->> 'bytes')::bigint, 0) <= 0
        OR coalesce(v_file ->> 'sha256', '') !~ '^[0-9a-f]{64}$' THEN
       RAISE EXCEPTION 'both mp4 and srt must be uploaded and described' USING ERRCODE = '22023';
