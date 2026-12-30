@@ -19,6 +19,7 @@ class MobileShellTests(unittest.TestCase):
         self.assertIn("#nx-guide-open", css)
         self.assertRegex(css, r"#nx-guide-open\s*\{[^}]*left:\s*12px")
         self.assertNotRegex(css, r"position:\s*sticky")
+        self.assertRegex(css, r"\.brand[^{]*\{[^}]*overflow:\s*visible\s*!important")
 
 
 if __name__ == "__main__":
