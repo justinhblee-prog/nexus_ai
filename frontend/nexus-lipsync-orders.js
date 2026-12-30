@@ -249,6 +249,78 @@
     return out + "</div>";
   }
 
+  /* A repaint (a new or changed order) rebuilds the whole list. Keep what the person is in the middle of: an open
+     reject box with its typed reason, and an open preview (the video node itself, so it keeps its position). */
+  function rowsOf(list) { return list && list.querySelectorAll ? Array.prototype.slice.call(list.querySelectorAll("[data-lo-id]")) : []; }
+  function snapshot(list) {
+    var snap = {};
+    rowsOf(list).forEach(function (row) {
+      var id = row.getAttribute("data-lo-id");
+      var rb = row.querySelector("[data-lo-reject-box]");
+      var pv = row.querySelector("[data-lo-preview-box]");
+      var ta = rb && rb.querySelector("[data-lo-reject-reason]");
+      var s = {};
+      if (rb && !rb.hidden) { s.reject = true; s.reason = ta ? ta.value : ""; }
+      if (pv && !pv.hidden && pv.firstChild) s.preview = pv;
+      if (s.reject || s.preview) snap[id] = s;
+    });
+    return snap;
+  }
+  function restore(list, snap) {
+    rowsOf(list).forEach(function (row) {
+      var s = snap[row.getAttribute("data-lo-id")];
+      if (!s) return;
+      var rb = row.querySelector("[data-lo-reject-box]");
+      if (s.reject && rb) {
+        rb.hidden = false;
+        var ta = rb.querySelector("[data-lo-reject-reason]");
+        if (ta) ta.value = s.reason;
+      }
+      var nb = row.querySelector("[data-lo-preview-box]");
+      if (s.preview && nb && nb.parentNode) nb.parentNode.replaceChild(s.preview, nb);
+    });
+  }
+
+  /* "크게 보기": the browser's own full screen where it works (Chrome). Some embedded browsers (the desktop app's pane)
+     ignore the request without any error, so when the page is not in full screen shortly after, the video is
+     enlarged inside the page instead (a full-window view with a close button). */
+  function enlarge(vid) {
+    var home = vid.parentNode;
+    var next = vid.nextSibling;
+    var wasPlaying = !vid.paused;
+    var ov = document.createElement("div");
+    ov.className = "lo-overlay";
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-label", "영상 크게 보기");
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn lo-overlay-close";
+    close.textContent = "닫기";
+    ov.appendChild(close);
+    ov.appendChild(vid);
+    document.body.appendChild(ov);
+    function onKey(e) { if (e && e.key === "Escape") done(); }
+    function done() {
+      document.removeEventListener("keydown", onKey);
+      if (home) home.insertBefore(vid, next && next.parentNode === home ? next : null);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+    close.addEventListener("click", done);
+    ov.addEventListener("click", function (e) { if (e.target === ov) done(); });
+    document.addEventListener("keydown", onKey);
+    if (wasPlaying && vid.play) { try { var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {} }
+  }
+  function inFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function openLarge(vid) {
+    var rq = vid.requestFullscreen || vid.webkitRequestFullscreen;
+    if (rq) {
+      try { var pr = rq.call(vid); if (pr && pr.catch) pr.catch(function () { if (!inFullscreen()) enlarge(vid); }); } catch (_) { enlarge(vid); return; }
+      setTimeout(function () { if (!inFullscreen() && vid.parentNode && !(vid.parentNode.className || "").match(/lo-overlay/)) enlarge(vid); }, 500);
+    } else {
+      enlarge(vid);
+    }
+  }
+
   function paint(el, items) {
     lastItems = items;
     var list = el.querySelector("[data-lo-list]");
@@ -267,7 +339,9 @@
     now.sort(function (a, b) { return (stateOf(a) === "review" ? 0 : 1) - (stateOf(b) === "review" ? 0 : 1); });
     var html = now.length ? now.map(rowHtml).join("") : '<p class="muted">지금 확인할 주문이 없습니다.</p>';
     if (past.length) html += '<details class="lo-past"' + (wasOpen ? " open" : "") + "><summary>지난 주문 (" + past.length + ")</summary>" + past.map(rowHtml).join("") + "</details>";
+    var snap = snapshot(list);
     list.innerHTML = html;
+    restore(list, snap);
   }
 
   function load(el) {
@@ -358,9 +432,7 @@
           .then(function () { t.disabled = false; });
       } else if (t.matches("[data-lo-fullscreen]")) {
         var vid = row && row.querySelector("video");
-        var rq = vid && (vid.requestFullscreen || vid.webkitRequestFullscreen);
-        if (rq) { try { var pr = rq.call(vid); if (pr && pr.catch) pr.catch(function () { say("전체 화면으로 전환하지 못했습니다. 영상 오른쪽 아래 확대 버튼을 써 주세요.", true); }); } catch (_) { say("전체 화면으로 전환하지 못했습니다.", true); } }
-        else say("이 브라우저는 전체 화면 전환을 지원하지 않습니다.", true);
+        if (vid) openLarge(vid);
       } else if (t.matches("[data-lo-reject-open]")) {
         var rb = row && row.querySelector("[data-lo-reject-box]");
         if (rb) { rb.hidden = !rb.hidden; if (!rb.hidden) { var ta = rb.querySelector("[data-lo-reject-reason]"); if (ta && ta.focus) ta.focus(); } }
@@ -426,5 +498,5 @@
     return { refresh: refresh };
   }
 
-  window.NexusLipsyncOrders = { init: init, _stateOf: stateOf, _when: when, _parseCatalog: parseCatalog, _siteUrl: siteUrl, _groupAnnouncers: groupAnnouncers };
+  window.NexusLipsyncOrders = { init: init, _stateOf: stateOf, _when: when, _parseCatalog: parseCatalog, _siteUrl: siteUrl, _groupAnnouncers: groupAnnouncers, _snapshot: snapshot, _restore: restore };
 })();

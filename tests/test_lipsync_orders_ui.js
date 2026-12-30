@@ -152,4 +152,31 @@ assert.ok(/\^\[A-Za-z0-9\+\\\/=\]\+\$/.test(src), "only plain base64 text is acc
 // the subtitle button saves the file (download link) instead of opening a tab that a pop-up blocker can swallow
 assert.ok(!/window\.open\(/.test(src), "subtitle button must not use window.open");
 assert.ok(/dl\.download = "subtitles\.srt"/.test(src) && /download=" \+ encodeURIComponent/.test(src), "subtitle button downloads subtitles.srt");
+// An open reject box (with the typed reason) and an open preview survive a repaint of the order list.
+const mkNode = (attrs, kids) => Object.assign({ hidden: false, firstChild: null, parentNode: null, kids }, attrs);
+const taOld = { value: "3번째 문장 발음 수정" };
+const rbOld = { hidden: false, querySelector: (s) => (s === "[data-lo-reject-reason]" ? taOld : null) };
+const pvOld = { hidden: false, firstChild: {}, tag: "old-preview" };
+const rowOld = { getAttribute: () => "id1", querySelector: (s) => (s === "[data-lo-reject-box]" ? rbOld : s === "[data-lo-preview-box]" ? pvOld : null) };
+const listOld = { querySelectorAll: () => [rowOld] };
+const snap = sandbox.NexusLipsyncOrders._snapshot(listOld);
+assert.equal(snap.id1.reject, true);
+assert.equal(snap.id1.reason, "3번째 문장 발음 수정");
+assert.equal(snap.id1.preview, pvOld);
+const taNew = { value: "" };
+const rbNew = { hidden: true, querySelector: (s) => (s === "[data-lo-reject-reason]" ? taNew : null) };
+let replaced = null;
+const pvNew = { parentNode: { replaceChild: (a, b) => { replaced = [a, b]; } } };
+const rowNew = { getAttribute: () => "id1", querySelector: (s) => (s === "[data-lo-reject-box]" ? rbNew : s === "[data-lo-preview-box]" ? pvNew : null) };
+sandbox.NexusLipsyncOrders._restore({ querySelectorAll: () => [rowNew] }, snap);
+assert.equal(rbNew.hidden, false, "the reject box stays open");
+assert.equal(taNew.value, "3번째 문장 발음 수정", "the typed reason is kept");
+assert.equal(replaced[0], pvOld, "the open preview is put back");
+// A row that was not open is untouched, and a vanished row is ignored.
+const rbIdle = { hidden: true, querySelector: () => ({ value: "" }) };
+sandbox.NexusLipsyncOrders._restore({ querySelectorAll: () => [{ getAttribute: () => "other", querySelector: () => rbIdle }] }, snap);
+assert.equal(rbIdle.hidden, true);
+// "크게 보기" falls back to an in-page enlarged view when the browser ignores the full screen request.
+assert.ok(/function enlarge\(vid\)/.test(src) && /lo-overlay/.test(src) && /fullscreenElement/.test(src));
+assert.ok(/Escape/.test(src), "the enlarged view closes with Esc");
 console.log("lipsync orders ui tests passed");
