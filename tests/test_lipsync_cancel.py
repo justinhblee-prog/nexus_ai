@@ -43,3 +43,7 @@ def test_ui_cancel_button_only_for_waiting_or_running_and_shows_cancelled():
     assert '(s === "queued" || s === "running") && canEdit()' in JS
     assert 'cancelled: "취소됨"' in JS
     assert "CANCELLED:" in JS
+
+
+def test_build_number_was_bumped_for_this_change():
+    assert (ROOT / "BUILD").read_text(encoding="utf-8").strip() == "3"
