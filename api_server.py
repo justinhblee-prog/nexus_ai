@@ -2289,6 +2289,24 @@ def hosted_lipsync_order_reject(workspace_id: str, request_id: UUID, req: Lipsyn
     return result if isinstance(result, dict) else {"request_id": str(request_id), "status": "rejected"}
 
 
+@app.post("/api/hosted/workspaces/{workspace_id}/lipsync-orders/{request_id}/cancel")
+def hosted_lipsync_order_cancel(workspace_id: str, request_id: UUID, request: Request):
+    """CANCEL an order that is still waiting or being made (signed-in editor)."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in {"owner", "admin", "editor"}:
+            raise HTTPException(status_code=403, detail="Editor access required")
+        result = client.rpc("lipsync_order_cancel", {"p_workspace_id": workspace_id, "p_request_id": str(request_id)})
+    except SupabaseRestError as exc:
+        if exc.provider_code == "55000":
+            raise HTTPException(status_code=409, detail="Order is not cancellable") from exc
+        _hosted_rest_error(exc)
+    return result if isinstance(result, dict) else {"request_id": str(request_id), "status": "rejected", "order_state": "failed"}
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/lipsync-orders/{request_id}/file")
 def hosted_lipsync_order_file(workspace_id: str, request_id: UUID, role: str, request: Request):
     """Short-lived signed link so a member can review the result before approving."""
