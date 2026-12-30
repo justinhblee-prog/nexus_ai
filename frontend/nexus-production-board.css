@@ -164,6 +164,8 @@
 #watcher-api-keys .ak-key code{word-break:break-all}
 #watcher-api-keys .ak-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 #watcher-api-keys .ak-row.is-off{opacity:.55}
+#watcher-api-keys .ak-off{margin-top:8px}
+#watcher-api-keys .ak-off>summary{cursor:pointer;color:var(--muted,#667085);font-size:.9em;padding:6px 0}
 /* v2 header: one pipeline infographic (ring + connected stage nodes + next-step cards).
    Clicking a stage filters the request list below. */
 #production-board .pb-seg button .pb-c{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:1px}
