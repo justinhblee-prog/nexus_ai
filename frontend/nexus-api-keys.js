@@ -51,15 +51,35 @@
       '<div class="ak-list" data-ak-list><p class="muted">불러오는 중…</p></div>';
   }
 
+  // Revoked keys pile up as keys are rotated: the list shows the active keys, and the revoked ones sit in a
+  // collapsed fold (newest first, at most MAX_OFF shown). Nothing is deleted - only hidden from this view.
+  var MAX_OFF = 5;
+  function split(items) {
+    var on = [], off = [];
+    (items || []).forEach(function (k) { (k.revoked_at ? off : on).push(k); });
+    off.sort(function (a, b) { return String(b.revoked_at).localeCompare(String(a.revoked_at)); });
+    return { on: on, off: off.slice(0, MAX_OFF), hidden: Math.max(0, off.length - MAX_OFF), total: off.length };
+  }
+  function row(k) {
+    var off = !!k.revoked_at;
+    return '<div class="ak-row' + (off ? " is-off" : "") + '"><b>' + esc(k.name) + '</b><code>' + esc(k.key_prefix) + '…</code>' +
+      '<span class="muted">' + (off ? "폐기됨" : "마지막 사용 " + esc(when(k.last_used_at))) + "</span>" +
+      (off ? "" : '<button class="btn" type="button" data-ak-revoke="' + esc(k.id) + '">폐기</button>') + "</div>";
+  }
+
   function paint(el, items) {
     var list = el.querySelector("[data-ak-list]");
     if (!items.length) { list.innerHTML = '<p class="muted">아직 만든 키가 없습니다.</p>'; return; }
-    list.innerHTML = items.map(function (k) {
-      var off = !!k.revoked_at;
-      return '<div class="ak-row' + (off ? " is-off" : "") + '"><b>' + esc(k.name) + '</b><code>' + esc(k.key_prefix) + '…</code>' +
-        '<span class="muted">' + (off ? "폐기됨" : "마지막 사용 " + esc(when(k.last_used_at))) + "</span>" +
-        (off ? "" : '<button class="btn" type="button" data-ak-revoke="' + esc(k.id) + '">폐기</button>') + "</div>";
-    }).join("");
+    var old = list.querySelector("details");
+    var wasOpen = !!(old && old.open);
+    var g = split(items);
+    var html = g.on.length ? g.on.map(row).join("") : '<p class="muted">사용 중인 키가 없습니다.</p>';
+    if (g.total) {
+      html += '<details class="ak-off"' + (wasOpen ? " open" : "") + '><summary>폐기된 키 ' + g.total + '개</summary>' +
+        g.off.map(row).join("") +
+        (g.hidden ? '<p class="muted">이전 폐기 키 ' + g.hidden + '개는 목록에서 생략했습니다.</p>' : "") + "</details>";
+    }
+    list.innerHTML = html;
   }
 
   function load(el) {
@@ -125,5 +145,5 @@
     return { refresh: refresh };
   }
 
-  window.NexusApiKeys = { init: init, _when: when };
+  window.NexusApiKeys = { init: init, _when: when, _split: split };
 })();
