@@ -13,7 +13,7 @@
 
   var STATUS = {
     queued: "PC 대기 중", running: "PC에서 제작 중", review: "검토 대기", approved: "승인됨 (게시 대기)",
-    published: "게시됨", failed: "실패", expired: "만료됨", rejected: "보완 필요"
+    published: "게시됨", failed: "실패", expired: "만료됨", rejected: "보완 필요", cancelled: "취소됨"
   };
 
   /* Announcer / voice catalog: read from the AI STUDIO site (public, CORS-open JSON) so the order form
@@ -179,6 +179,7 @@
      from order_state. A failed/expired order is shown as such even though its status is 'rejected'. */
   function stateOf(item) {
     var os = item && item.order_state;
+    if (os === "failed" && /^CANCELLED:/.test(String((item && item.order_error) || ""))) return "cancelled";
     if (os === "failed" || os === "expired") return os;
     if (item && item.status === "rejected" && os === "done") return "rejected";
     var st = item && item.status;
@@ -234,6 +235,7 @@
     }
     if (s === "failed" && it.order_error) out += '<p class="muted">' + esc(it.order_error) + "</p>";
     if (s === "queued" || s === "running") out += '<p class="muted">만료: ' + esc(when(it.order_expires_at)) + " (PC가 꺼져 있으면 만료됩니다)</p>";
+    if ((s === "queued" || s === "running") && canEdit()) out += '<div class="lo-actions"><button class="btn" type="button" data-lo-cancel="' + esc(it.request_id) + '">제작 취소</button></div>';
     if (files.mp4 && (s === "review" || s === "approved" || s === "published")) {
       out += '<div class="lo-actions"><button class="btn" type="button" data-lo-preview="' + esc(it.request_id) + '">영상 미리보기</button>' +
         (files.srt ? '<button class="btn" type="button" data-lo-srt-link="' + esc(it.request_id) + '">자막 받기</button>' : "") +
@@ -447,6 +449,12 @@
         bridge.api(base() + "/" + encodeURIComponent(t.dataset.loRejectSubmit) + "/reject", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: reason }) })
           .then(function () { say("반려했습니다. 사유를 남겼고, 이 영상은 게시되지 않습니다."); return load(el); })
           .catch(function (e) { t.disabled = false; say("반려하지 못했습니다." + errorText(e), true); });
+      } else if (t.matches("[data-lo-cancel]")) {
+        if (typeof window.confirm === "function" && !window.confirm("이 주문의 제작을 취소할까요? 취소한 주문은 되돌릴 수 없습니다. (이미 PC에서 만들던 영상은 버려집니다)")) return;
+        t.disabled = true;
+        bridge.api(base() + "/" + encodeURIComponent(t.dataset.loCancel) + "/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+          .then(function () { say("제작을 취소했습니다."); return load(el); })
+          .catch(function (e) { t.disabled = false; say("취소하지 못했습니다." + errorText(e), true); });
       } else if (t.matches("[data-lo-redo]")) {
         redo(el, t.dataset.loRedo);
       } else if (t.matches("[data-lo-approve]")) {
