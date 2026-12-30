@@ -16,8 +16,10 @@ class AppVersionTest(unittest.TestCase):
 
     def test_ui_label_matches_version(self):
         html = (ROOT / "workspace.html").read_text(encoding="utf-8")
-        labels = re.findall(r"<small>v(\d+\.\d+\.\d+)</small>", html)
-        self.assertEqual(labels, [self.version])
+        build = (ROOT / "BUILD").read_text(encoding="utf-8").strip()
+        self.assertRegex(build, r"^[1-9]\d*$")
+        labels = re.findall(r"<small>v(\d+\.\d+\.\d+) \(빌드 (\d+)\)</small>", html)
+        self.assertEqual(labels, [(self.version, build)])
 
     def test_changelog_top_entry_matches_version(self):
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
