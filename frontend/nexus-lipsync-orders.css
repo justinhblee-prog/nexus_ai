@@ -27,6 +27,9 @@
 #lipsync-orders .lo-reject-box { margin-top: 8px; display: grid; gap: 8px; }
 #lipsync-orders .lo-reject-box textarea { width: 100%; box-sizing: border-box; }
 #lipsync-orders .lo-reject-box[hidden] { display: none; }
+.lo-overlay { position: fixed; inset: 0; z-index: 2147483000; background: rgba(0,0,0,.92); display: flex; align-items: center; justify-content: center; padding: 48px 8px 8px; box-sizing: border-box; }
+.lo-overlay video { width: 100%; height: auto; max-width: 100vw; max-height: calc(100vh - 64px); }
+.lo-overlay .lo-overlay-close { position: absolute; top: 8px; right: 8px; }
 #lipsync-orders .lo-reason { margin: 6px 0 0; }
 #lipsync-orders .lo-rejected .lo-badge { background: #fef3c7; color: #92400e; }
 
