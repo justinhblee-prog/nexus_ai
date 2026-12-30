@@ -1,5 +1,5 @@
 /* Phone layout (<= 980px): the top menu scrolls away with the page instead of staying pinned,
-   its sub links sit in one compact row, and the "사용 순서" guide button no longer covers text. */
+   its sub links sit in one compact row, and the "사용 순서" guide button stays small at the bottom left (the busy pill uses the right). */
 @media (max-width: 980px) {
   html:root[data-layout] .sidebar,
   html:root[data-layout][data-nexus-theme] .sidebar {
@@ -17,10 +17,10 @@
   }
   html:root[data-layout] .main { padding-bottom: 84px !important; }
   #nx-guide-open {
-    left: auto !important; right: 12px !important; bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 12px !important; right: auto !important; bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
     padding: 7px 11px !important; font-size: 12px !important;
   }
   #nx-guide-panel {
-    left: auto !important; right: 12px !important; bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 12px !important; right: auto !important; bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
