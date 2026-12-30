@@ -194,6 +194,10 @@ def main() -> None:
         # morning cron + freshness guard). Commissioned directly on main as a
         # Draft PR until the user explicitly approves the merge.
         "feat/nexus-trend-collector-pr1-20261229",
+        # Manual channel expansion (Facebook/LinkedIn/Threads/X presets + 기타 직접
+        # 입력) and Korean guidance instead of raw English OAuth setup errors.
+        # Commissioned directly on main as a Draft PR until the user approves.
+        "feat/nexus-manual-channel-expand-20261230",
         # Lip-sync video orders (stage 1: migration draft + API). Commissioned directly
         # on main as a Draft PR; no production DB apply or deploy without separate approval.
         "feat/lipsync-orders-api",

@@ -28,9 +28,15 @@ class ManualSocialChannelsUiContractTests(unittest.TestCase):
             self.assertIn(marker, WORKSPACE)
 
     def test_manual_platform_catalog_exposes_five_platforms_with_honest_statuses(self):
-        for platform in ("youtube", "tiktok", "instagram", "naver_blog", "tistory"):
+        for platform in (
+            "youtube", "tiktok", "instagram", "naver_blog", "tistory",
+            "facebook", "linkedin", "threads", "x", "custom",
+        ):
             self.assertIn("id:'" + platform + "'", WORKSPACE)
-        for label in ("YouTube", "TikTok", "Instagram", "네이버 블로그", "티스토리"):
+        for label in (
+            "YouTube", "TikTok", "Instagram", "네이버 블로그", "티스토리",
+            "Facebook", "LinkedIn", "Threads", "X", "기타 (직접 입력)",
+        ):
             self.assertIn("label:'" + label + "'", WORKSPACE)
         self.assertIn("수동 등록 · 워처/직접 발행", WORKSPACE)
         self.assertIn("수동 등록 · 직접 발행", WORKSPACE)
@@ -77,10 +83,39 @@ class ManualSocialChannelsUiContractTests(unittest.TestCase):
         self.assertIn("Promise.all([loadSocialAccounts(true),refreshWorkspaceChannels()])", WORKSPACE)
         self.assertIn("data.channels=result.items||[];", WORKSPACE)
 
+    def test_custom_platform_needs_a_typed_name_before_submit(self):
+        self.assertIn('id="manual-channel-platform-custom"', WORKSPACE)
+        self.assertIn("const MANUAL_CUSTOM_PLATFORM_ID='custom'", WORKSPACE)
+        self.assertIn("customInput.hidden=!custom", WORKSPACE)
+        self.assertIn("if(platform===MANUAL_CUSTOM_PLATFORM_ID&&!platform_label)", WORKSPACE)
+        self.assertIn("payload.platform_label=platform_label", WORKSPACE)
+        self.assertIn("기타 플랫폼 이름을 입력하세요", WORKSPACE.replace("\\", ""))
+        self.assertIn("'수동 등록 · 직접 관리'", WORKSPACE)
+
+    def test_manual_registration_can_be_edited_in_place(self):
+        self.assertIn('id="manual-channel-cancel"', WORKSPACE)
+        self.assertIn("dataset.manualEdit=item.connection_id", WORKSPACE)
+        self.assertIn("manualChannelEditingId", WORKSPACE)
+        self.assertIn("method:editingId?'PATCH':'POST'", WORKSPACE)
+        self.assertIn("function beginManualChannelEdit(item)", WORKSPACE)
+        self.assertIn("function resetManualChannelForm()", WORKSPACE)
+        self.assertIn("수동 등록 수정", WORKSPACE)
+        self.assertIn("'수정 저장'", WORKSPACE)
+
+    def test_setup_required_oauth_buttons_explain_themselves_in_korean(self):
+        self.assertIn('id="oauth-setup-hint"', WORKSPACE)
+        self.assertIn("oauthSetupMessage", WORKSPACE)
+        self.assertIn("운영자 OAuth 키 설정 전에는", WORKSPACE)
+        self.assertIn("아래 수동 등록에서 채널을 관리하세요.", WORKSPACE)
+        self.assertIn("const needsSetup=!!p&&p.status==='setup_required'", WORKSPACE)
+        self.assertIn("button.disabled=needsSetup", WORKSPACE)
+
     def test_i18n_dictionary_has_en_and_ja_copy_for_new_labels(self):
         for key in (
             "수동 계정 · 블로그 등록", "수동 등록", "수동 등록 · 직접 발행",
             "수동 등록 · 워처/직접 발행", "수동 등록 삭제", "발행 등록 현황 보기",
+            "기타 (직접 입력)", "수동 등록 · 직접 관리", "수동 등록 수정",
+            "수정 저장", "수정 취소", "수정 중",
         ):
             self.assertIn(f'dictionaries.en["{key}"]', I18N)
             self.assertIn(f'dictionaries.ja["{key}"]', I18N)

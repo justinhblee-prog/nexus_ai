@@ -22,6 +22,7 @@ from starlette.requests import Request
 
 from social_platforms import (
     MANUAL_CARRIER_PROVIDERS,
+    MANUAL_PLATFORM_IDS,
     MANUAL_SCOPE_MARKER,
     decode_manual_connection,
     get_manual_channel_catalog,
@@ -66,12 +67,21 @@ def _carrier_row(platform="naver_blog", handle="nexustrend", url="https://blog.n
 
 
 class ManualPlatformCatalogTests(unittest.TestCase):
-    def test_manual_catalog_has_the_five_required_platforms(self):
+    def test_manual_catalog_keeps_the_five_original_platforms_first_and_adds_presets(self):
         items = get_manual_channel_catalog()
         self.assertEqual(
             [item["id"] for item in items],
-            ["youtube", "tiktok", "instagram", "naver_blog", "tistory"],
+            [
+                "youtube", "tiktok", "instagram", "naver_blog", "tistory",
+                "facebook", "linkedin", "threads", "x", "custom",
+            ],
         )
+        self.assertEqual(
+            [item["label"] for item in items[:5]],
+            ["YouTube", "TikTok", "Instagram", "네이버 블로그", "티스토리"],
+        )
+        self.assertEqual(items[-1]["label"], "기타 (직접 입력)")
+        self.assertEqual(items[-1]["kind"], "custom")
         for item in items:
             self.assertFalse(item["auto_publish_supported"])
             self.assertTrue(item["status_label"].startswith("수동 등록"))
@@ -93,9 +103,16 @@ class ManualPlatformCatalogTests(unittest.TestCase):
 
     def test_carrier_providers_stay_inside_the_live_schema_provider_domain(self):
         allowed = {"youtube", "tiktok", "instagram", "facebook", "linkedin"}
-        self.assertEqual(set(MANUAL_CARRIER_PROVIDERS), {"youtube", "tiktok", "instagram", "naver_blog", "tistory"})
+        self.assertEqual(set(MANUAL_CARRIER_PROVIDERS), set(MANUAL_PLATFORM_IDS))
         self.assertTrue(set(MANUAL_CARRIER_PROVIDERS.values()).issubset(allowed))
-        self.assertEqual(len(set(MANUAL_CARRIER_PROVIDERS.values())), 5)
+        # Every manual platform still reuses an existing value of the live CHECK constraint.
+        self.assertEqual(MANUAL_CARRIER_PROVIDERS["naver_blog"], "facebook")
+        self.assertEqual(MANUAL_CARRIER_PROVIDERS["tistory"], "linkedin")
+        self.assertEqual(MANUAL_CARRIER_PROVIDERS["facebook"], "facebook")
+        self.assertEqual(MANUAL_CARRIER_PROVIDERS["linkedin"], "linkedin")
+        self.assertEqual(MANUAL_CARRIER_PROVIDERS["threads"], "facebook")
+        self.assertEqual(MANUAL_CARRIER_PROVIDERS["x"], "linkedin")
+        self.assertEqual(MANUAL_CARRIER_PROVIDERS["custom"], "linkedin")
 
     def test_oauth_catalog_membership_is_unchanged(self):
         self.assertEqual(
@@ -282,7 +299,11 @@ class HostedManualSocialChannelTests(unittest.TestCase):
 
     def test_input_validation_rejects_unknown_platform_bad_handle_and_unsafe_urls(self):
         bad_models = [
-            dict(platform="facebook"),
+            dict(platform="myspace"),
+            dict(platform="threads\n"),
+            dict(platform="custom"),
+            dict(platform="custom", platform_label="   "),
+            dict(platform="naver_blog", platform_label="브런치"),
             dict(platform="naver_blog\n"),
             dict(platform=""),
             dict(handle=""),
@@ -441,7 +462,11 @@ class HostedManualSocialChannelTests(unittest.TestCase):
         self.assertEqual(by_id["youtube"]["manual_account_count"], 0)
         self.assertIsNone(by_id.get("naver_blog"))  # manual-only blog platforms stay in manual_platforms
         manual_by_id = {item["id"]: item for item in platforms["manual_platforms"]}
-        self.assertEqual(set(manual_by_id), {"youtube", "tiktok", "instagram", "naver_blog", "tistory"})
+        self.assertEqual(
+            set(manual_by_id),
+            {"youtube", "tiktok", "instagram", "naver_blog", "tistory",
+             "facebook", "linkedin", "threads", "x", "custom"},
+        )
         self.assertEqual(manual_by_id["naver_blog"]["registered_count"], 1)
         self.assertEqual(manual_by_id["tistory"]["registered_count"], 1)
         self.assertEqual(manual_by_id["youtube"]["connected_account_count"], 1)
@@ -553,6 +578,324 @@ class HostedManualSocialChannelTests(unittest.TestCase):
         rows = client.list_social_connections_for_workspaces([WORKSPACE_ID])
         self.assertEqual([row["connection_id"] for row in rows], [CONNECTION_ID])
         self.assertNotIn(MANUAL_SCOPE_MARKER, rows[0]["scopes"])
+
+    # ------------------------------------------------------------------
+    # Extensible manual registration (2026-12-30): Facebook / LinkedIn /
+    # Threads / X presets and 기타(custom) with an operator-typed label.
+    # ------------------------------------------------------------------
+
+    def _patch_request(self, **overrides):
+        values = dict(
+            platform="threads", display_name="NEXUS 스레드", handle="nexus.official",
+            profile_url="https://www.threads.net/@nexus.official",
+        )
+        values.update(overrides)
+        return self.api.ManualSocialChannelReq(**values)
+
+    def test_legacy_five_rows_still_decode_and_keep_their_honest_labels(self):
+        for platform, status_label in (
+            ("youtube", "수동 등록 · 자동 업로드는 OAuth 연결 필요"),
+            ("tiktok", "수동 등록 · 직접 발행"),
+            ("instagram", "수동 등록 · 직접 발행"),
+            ("naver_blog", "수동 등록 · 워처/직접 발행"),
+            ("tistory", "수동 등록 · 워처/직접 발행"),
+        ):
+            with self.subTest(platform=platform):
+                row = _carrier_row(platform=platform, handle="legacy")
+                # A row written before this change carries exactly the six legacy scopes.
+                self.assertEqual(len(row["scopes"]), 6)
+                self.assertFalse(any(scope.startswith("manual_platform_label=") for scope in row["scopes"]))
+                decoded = decode_manual_connection(row)
+                self.assertEqual(decoded["platform"], platform)
+                self.assertEqual(decoded["platform_label"], dict(
+                    (item["id"], item["label"]) for item in get_manual_channel_catalog()
+                )[platform])
+                self.assertFalse(decoded["custom_platform"])
+                self.assertEqual(decoded["status_label"], status_label)
+                self.assertEqual(decoded["handle"], "legacy")
+
+    def test_preset_platform_registration_borrows_only_allowed_carrier_providers(self):
+        for platform, carrier in (
+            ("facebook", "facebook"),
+            ("linkedin", "linkedin"),
+            ("threads", "facebook"),
+            ("x", "linkedin"),
+        ):
+            with self.subTest(platform=platform):
+                client = Mock()
+                client.select.side_effect = [[{"role": "owner"}], []]
+                holder = {}
+
+                def insert(table, payload, _platform=platform):
+                    row = _carrier_row(platform=_platform, handle="nexus", url=f"https://example.test/{_platform}")
+                    row.update({
+                        "provider": payload["provider"],
+                        "provider_account_id": payload["provider_account_id"],
+                        "display_name": payload["display_name"],
+                        "scopes": payload["scopes"],
+                    })
+                    holder["row"] = row
+                    return [row]
+
+                def update(table, filters, payload):
+                    holder["row"] = {**holder["row"], **payload}
+                    return [dict(holder["row"])]
+
+                client.insert.side_effect = insert
+                client.update.side_effect = update
+                req = self.api.ManualSocialChannelReq(
+                    platform=platform, display_name=f"NEXUS {platform}", handle="nexus",
+                    profile_url=f"https://example.test/{platform}",
+                )
+                with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                    result = self.api.hosted_manual_social_channel_create(WORKSPACE_ID, req, self.request("/x"))
+                payload = client.insert.call_args.args[1]
+                self.assertEqual(payload["provider"], carrier)
+                self.assertEqual(payload["provider_account_id"], f"manual:{platform}:nexus")
+                self.assertIn(f"manual_platform={platform}", payload["scopes"])
+                self.assertFalse(any(scope.startswith("manual_platform_label=") for scope in payload["scopes"]))
+                item = result["item"]
+                self.assertEqual(item["platform"], platform)
+                self.assertFalse(item["custom_platform"])
+                self.assertEqual(item["handle"], "nexus")
+
+    def test_custom_platform_registration_stores_label_and_slug_without_migration(self):
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], []]
+        holder = {}
+
+        def insert(table, payload):
+            row = _carrier_row(platform="custom", handle="nexusbrunch", url="https://brunch.co.kr/@nexusbrunch")
+            row.update({
+                "provider": payload["provider"],
+                "provider_account_id": payload["provider_account_id"],
+                "display_name": payload["display_name"],
+                "scopes": payload["scopes"],
+            })
+            holder["row"] = row
+            return [row]
+
+        def update(table, filters, payload):
+            holder["row"] = {**holder["row"], **payload}
+            return [dict(holder["row"])]
+
+        client.insert.side_effect = insert
+        client.update.side_effect = update
+        req = self.api.ManualSocialChannelReq(
+            platform="custom", platform_label="  브런치  ", display_name="NEXUS 브런치",
+            handle="@nexusbrunch", profile_url="https://brunch.co.kr/@nexusbrunch",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_manual_social_channel_create(WORKSPACE_ID, req, self.request("/x"))
+        payload = client.insert.call_args.args[1]
+        self.assertEqual(payload["provider"], "linkedin")
+        scopes = payload["scopes"]
+        self.assertIn("manual_platform=custom", scopes)
+        self.assertIn("manual_platform_label=브런치", scopes)
+        slug = next(scope[len("manual_platform_slug="):] for scope in scopes if scope.startswith("manual_platform_slug="))
+        self.assertTrue(slug.startswith("custom-"))
+        self.assertEqual(payload["provider_account_id"], f"manual:custom:{slug}:nexusbrunch")
+        self.assertLessEqual(len(payload["provider_account_id"]), 120)
+        item = result["item"]
+        self.assertEqual(item["platform"], "custom")
+        self.assertEqual(item["platform_label"], "브런치")
+        self.assertTrue(item["custom_platform"])
+        self.assertEqual(item["platform_slug"], slug)
+        self.assertEqual(item["display_name"], "NEXUS 브런치")
+        self.assertEqual(item["handle"], "nexusbrunch")
+        self.assertEqual(item["profile_url"], "https://brunch.co.kr/@nexusbrunch")
+        self.assertEqual(item["status"], "manual_registered")
+        # Stored as a disconnected carrier row so OAuth workers never treat it as a grant.
+        self.assertEqual(client.update.call_args.args[2]["status"], "disconnected")
+
+    def test_custom_platform_ascii_label_gets_a_readable_slug(self):
+        normalized = self.api._normalize_manual_channel_request(
+            self.api.ManualSocialChannelReq(
+                platform="custom", platform_label="Blogspot KR", display_name="블로그스팟",
+                handle="nexusblog", profile_url="https://nexusblog.blogspot.com/",
+            )
+        )
+        self.assertEqual(normalized["platform_slug"], "blogspot-kr")
+        self.assertEqual(normalized["platform_label"], "Blogspot KR")
+        self.assertEqual(normalized["publish_mode"], "manual_only")
+
+    def test_admin_can_edit_manual_channel_and_legacy_rows_are_editable(self):
+        legacy = _carrier_row()
+        client = Mock()
+        client.select.side_effect = [[{"role": "admin"}], [dict(legacy)]]
+        client.update.side_effect = lambda table, filters, payload: [{**legacy, **payload}]
+        req = self.api.ManualSocialChannelReq(
+            platform="naver_blog", display_name="NEXUS 트렌드 노트 v2", handle="nexustrend",
+            profile_url="https://blog.naver.com/nexustrend2",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_manual_social_channel_update(
+                WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), req, self.request("/x"),
+            )
+        self.assertTrue(result["updated"])
+        self.assertEqual(result["item"]["display_name"], "NEXUS 트렌드 노트 v2")
+        self.assertEqual(result["item"]["profile_url"], "https://blog.naver.com/nexustrend2")
+        update_payload = client.update.call_args.args[2]
+        self.assertEqual(update_payload["provider"], "facebook")
+        self.assertEqual(update_payload["provider_account_id"], "manual:naver_blog:nexustrend")
+        self.assertEqual(update_payload["status"], "disconnected")
+        self.assertEqual(update_payload["disconnected_at"], legacy["disconnected_at"])
+        self.assertIn("handle=nexustrend", update_payload["scopes"])
+
+    def test_edit_switches_platform_and_handle_but_blocks_duplicates(self):
+        legacy = _carrier_row()
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [dict(legacy)], []]
+        client.update.side_effect = lambda table, filters, payload: [{**legacy, **payload}]
+        req = self.api.ManualSocialChannelReq(
+            platform="custom", platform_label="브런치", display_name="NEXUS 브런치",
+            handle="nexusbrunch", profile_url="https://brunch.co.kr/@nexusbrunch",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_manual_social_channel_update(
+                WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), req, self.request("/x"),
+            )
+        self.assertEqual(result["item"]["platform"], "custom")
+        self.assertEqual(result["item"]["platform_label"], "브런치")
+        tried = client.select.call_args_list[2].args[1]
+        self.assertEqual(tried["provider"], "eq.linkedin")
+        self.assertTrue(tried["provider_account_id"].startswith("eq.manual:custom:custom-"))
+
+        duplicate_client = Mock()
+        duplicate_client.select.side_effect = [
+            [{"role": "owner"}], [dict(legacy)], [{"connection_id": "99999999-9999-4999-8999-999999999999"}],
+        ]
+        with patch.object(self.api, "_hosted_rest_client", return_value=duplicate_client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_manual_social_channel_update(
+                    WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), req, self.request("/x"),
+                )
+        self.assertEqual(raised.exception.status_code, 409)
+        duplicate_client.update.assert_not_called()
+
+    def test_edit_rejects_oauth_rows_missing_rows_and_read_only_roles(self):
+        oauth = Mock()
+        oauth.select.side_effect = [[{"role": "owner"}], [{
+            "connection_id": CONNECTION_ID, "provider": "youtube",
+            "scopes": ["openid", "https://www.googleapis.com/auth/youtube.upload"],
+        }]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=oauth):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_manual_social_channel_update(
+                    WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), self._patch_request(), self.request("/x"),
+                )
+        self.assertEqual(raised.exception.status_code, 404)
+        oauth.update.assert_not_called()
+
+        missing = Mock()
+        missing.select.side_effect = [[{"role": "owner"}], []]
+        with patch.object(self.api, "_hosted_rest_client", return_value=missing):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_manual_social_channel_update(
+                    WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), self._patch_request(), self.request("/x"),
+                )
+        self.assertEqual(raised.exception.status_code, 404)
+        missing.update.assert_not_called()
+
+        for role in ("editor", "viewer"):
+            with self.subTest(role=role):
+                client = Mock()
+                client.select.return_value = [{"role": role}]
+                with patch.object(self.api, "_hosted_rest_client", return_value=client):
+                    with self.assertRaises(HTTPException) as raised:
+                        self.api.hosted_manual_social_channel_update(
+                            WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), self._patch_request(), self.request("/x"),
+                        )
+                self.assertEqual(raised.exception.status_code, 403)
+                client.update.assert_not_called()
+
+    def test_edit_storage_failures_never_surface_as_500(self):
+        legacy = _carrier_row()
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [dict(legacy)], []]
+        client.update.side_effect = SupabaseRestError(
+            400, "Supabase rejected the workspace data request", provider_code="23514",
+            table="youtube_connections", operation="PATCH",
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_manual_social_channel_update(
+                    WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), self._patch_request(), self.request("/x"),
+                )
+        self.assertEqual(raised.exception.status_code, 422)
+
+        empty_client = Mock()
+        empty_client.select.side_effect = [[{"role": "owner"}], [dict(legacy)], []]
+        empty_client.update.return_value = []
+        with patch.object(self.api, "_hosted_rest_client", return_value=empty_client):
+            with self.assertRaises(HTTPException) as raised:
+                self.api.hosted_manual_social_channel_update(
+                    WORKSPACE_ID, __import__("uuid").UUID(CONNECTION_ID), self._patch_request(), self.request("/x"),
+                )
+        self.assertEqual(raised.exception.status_code, 502)
+
+    def test_platform_counts_include_new_presets_and_custom_rows(self):
+        rows = [
+            {"provider": "youtube", "status": "connected", "scopes": ["openid"]},
+            _carrier_row(platform="facebook", handle="nexuspage", connection_id="aaaaaaa1-1111-4111-8111-111111111111"),
+            _carrier_row(platform="threads", handle="nexusth", connection_id="aaaaaaa2-2222-4222-8222-222222222222"),
+            _carrier_row(platform="x", handle="nexusx", connection_id="aaaaaaa3-3333-4333-8333-333333333333"),
+            {
+                "connection_id": "aaaaaaa4-4444-4444-8444-444444444444",
+                "provider": "linkedin",
+                "provider_account_id": "manual:custom:custom-1a2b3c4d:nexusbrunch",
+                "display_name": "NEXUS 브런치",
+                "status": "disconnected",
+                "scopes": [
+                    MANUAL_SCOPE_MARKER, "nexus_manual_v1", "manual_platform=custom",
+                    "manual_platform_label=브런치", "manual_platform_slug=custom-1a2b3c4d",
+                    "handle=nexusbrunch", "url=https://brunch.co.kr/@nexusbrunch", "publish_mode=manual_only",
+                ],
+                "created_at": "2026-12-30T01:00:00+00:00",
+            },
+        ]
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], rows]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            platforms = self.api.hosted_social_platforms(WORKSPACE_ID, self.request("/x"))
+        by_id = {item["id"]: item for item in platforms["items"]}
+        # The OAuth catalogue counts stay untouched by manual carrier rows.
+        self.assertEqual(by_id["youtube"]["connected_account_count"], 1)
+        self.assertEqual(by_id["facebook"]["manual_account_count"], 1)
+        self.assertEqual(by_id["linkedin"]["manual_account_count"], 0)  # custom rows count under "custom"
+        self.assertEqual(by_id["facebook"]["connected_account_count"], 0)
+        manual_by_id = {item["id"]: item for item in platforms["manual_platforms"]}
+        self.assertEqual(manual_by_id["facebook"]["registered_count"], 1)
+        self.assertEqual(manual_by_id["threads"]["registered_count"], 1)
+        self.assertEqual(manual_by_id["x"]["registered_count"], 1)
+        self.assertEqual(manual_by_id["custom"]["registered_count"], 1)
+        self.assertEqual(manual_by_id["custom"]["label"], "기타 (직접 입력)")
+        self.assertEqual(manual_by_id["threads"]["connected_account_count"], 0)
+
+    def test_connections_api_exposes_custom_platform_label(self):
+        custom_row = {
+            "connection_id": "aaaaaaa4-4444-4444-8444-444444444444",
+            "provider": "linkedin",
+            "provider_account_id": "manual:custom:custom-1a2b3c4d:nexusbrunch",
+            "display_name": "NEXUS 브런치",
+            "status": "disconnected",
+            "scopes": [
+                MANUAL_SCOPE_MARKER, "nexus_manual_v1", "manual_platform=custom",
+                "manual_platform_label=브런치", "manual_platform_slug=custom-1a2b3c4d",
+                "handle=nexusbrunch", "url=https://brunch.co.kr/@nexusbrunch", "publish_mode=manual_only",
+            ],
+            "created_at": "2026-12-30T01:00:00+00:00",
+        }
+        client = Mock()
+        client.select.side_effect = [[{"role": "owner"}], [custom_row]]
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_social_connections(WORKSPACE_ID, self.request("/x"))
+        item = result["items"][0]
+        self.assertEqual(item["platform"], "custom")
+        self.assertEqual(item["platform_label"], "브런치")
+        self.assertTrue(item["custom_platform"])
+        self.assertEqual(item["handle"], "nexusbrunch")
+        self.assertEqual(item["connection_mode"], "manual")
 
 
 if __name__ == "__main__":
