@@ -17,7 +17,7 @@ class MobileShellTests(unittest.TestCase):
         self.assertIn("@media (max-width: 980px)", css)
         self.assertRegex(css, r"\.sidebar[^{]*\{[^}]*position:\s*static\s*!important")
         self.assertIn("#nx-guide-open", css)
-        self.assertRegex(css, r"#nx-guide-open\s*\{[^}]*right:\s*12px")
+        self.assertRegex(css, r"#nx-guide-open\s*\{[^}]*left:\s*12px")
         self.assertNotRegex(css, r"position:\s*sticky")
 
 
