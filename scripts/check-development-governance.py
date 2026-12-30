@@ -227,6 +227,7 @@ def main() -> None:
         "feat/lipsync-orders-no-rights-box",
         "feat/build-number-label",
         "feat/lipsync-cancel",
+        "feat/mobile-nav-static",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
