@@ -51,6 +51,7 @@ from trend_fallback_limits import (
 from shorts_trend_taxonomy import classify_shorts_topic
 from social_platforms import (
     MANUAL_CARRIER_PROVIDERS,
+    MANUAL_CUSTOM_PLATFORM_ID,
     MANUAL_PLATFORM_IDS,
     MANUAL_PROVIDER_ACCOUNT_PREFIX,
     MANUAL_SCOPE_MARKER,
@@ -206,12 +207,24 @@ class WorkspaceApiKeyReq(BaseModel):
         extra = "forbid"
 
 
+# OAuth start failures must read as plain Korean guidance in the workspace, never as
+# raw provider/config error text, so nobody is left guessing why connecting fails.
+_OAUTH_SETUP_REQUIRED_MESSAGE = (
+    "운영자 OAuth 키 설정 전에는 자동 연결을 쓸 수 없어요. 아래 수동 등록에서 채널을 관리하세요."
+)
+_OAUTH_CONNECT_STORAGE_MESSAGE = (
+    "계정 연결 준비 정보를 저장하지 못했습니다. 잠시 후 다시 시도하고, 계속 실패하면 수동 등록으로 채널을 관리하세요."
+)
+
+
 class ManualSocialChannelReq(BaseModel):
     """Manually register an SNS channel or blog without an OAuth grant."""
     platform: str = Field(min_length=1, max_length=40)
     display_name: str = Field(min_length=1, max_length=80)
     handle: str = Field(min_length=1, max_length=80)
     profile_url: str = Field(min_length=1, max_length=2048)
+    # Display name typed by the user when platform == "custom" (기타 직접 입력).
+    platform_label: str | None = Field(default=None, max_length=40)
 
     class Config:
         extra = "forbid"
@@ -240,14 +253,40 @@ def _manual_channel_url_is_safe(url: str) -> bool:
     )
 
 
+_MANUAL_CUSTOM_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{0,29}$")
+
+
+def _manual_custom_platform_slug(label: str) -> str:
+    """Stable storage slug for a user-typed custom platform name."""
+    ascii_slug = re.sub(r"[\s_]+", "-", label.strip().lower())
+    if _MANUAL_CUSTOM_SLUG_PATTERN.fullmatch(ascii_slug):
+        return ascii_slug
+    return "custom-" + hashlib.sha1(label.encode("utf-8")).hexdigest()[:8]
+
+
 def _normalize_manual_channel_request(req: ManualSocialChannelReq) -> dict:
     platform = str(req.platform or "")
     if platform not in MANUAL_PLATFORM_IDS:
         raise HTTPException(
             status_code=422,
-            detail="지원하지 않는 수동 등록 플랫폼입니다. (youtube, tiktok, instagram, naver_blog, tistory)",
+            detail="지원하지 않는 수동 등록 플랫폼입니다. (" + ", ".join(MANUAL_PLATFORM_IDS) + ")",
         )
     definition = get_manual_channel_definition(platform)
+    requested_label = " ".join(str(req.platform_label or "").split())
+    platform_label = definition["label"]
+    platform_slug = ""
+    if platform == MANUAL_CUSTOM_PLATFORM_ID:
+        if not requested_label or len(requested_label) > 40 or any(
+            ord(char) < 0x20 or ord(char) == 0x7F for char in requested_label
+        ):
+            raise HTTPException(status_code=422, detail="기타 플랫폼 이름은 1~40자로 입력하세요.")
+        platform_label = requested_label
+        platform_slug = _manual_custom_platform_slug(platform_label)
+    elif requested_label:
+        raise HTTPException(
+            status_code=422,
+            detail="기타 플랫폼 이름은 플랫폼을 '기타 (직접 입력)'으로 선택했을 때만 입력하세요.",
+        )
     display_name = " ".join(str(req.display_name or "").split())
     if not display_name or len(display_name) > 80:
         raise HTTPException(status_code=422, detail="채널명/블로그명은 1~80자로 입력하세요.")
@@ -273,22 +312,42 @@ def _normalize_manual_channel_request(req: ManualSocialChannelReq) -> dict:
         "handle": handle,
         "profile_url": profile_url,
         "publish_mode": definition["publish_mode"],
+        "platform_label": platform_label,
+        "platform_slug": platform_slug,
+        "custom": platform == MANUAL_CUSTOM_PLATFORM_ID,
     }
 
 
-def _manual_provider_account_id(platform: str, handle: str) -> str:
+def _manual_provider_account_id(platform: str, handle: str, platform_slug: str = "") -> str:
+    if platform == MANUAL_CUSTOM_PLATFORM_ID and platform_slug:
+        return f"{MANUAL_PROVIDER_ACCOUNT_PREFIX}{platform}:{platform_slug}:{handle.lower()}"
     return f"{MANUAL_PROVIDER_ACCOUNT_PREFIX}{platform}:{handle.lower()}"
 
 
-def _manual_channel_scopes(platform: str, handle: str, profile_url: str, publish_mode: str) -> list[str]:
-    return [
+def _manual_channel_scopes(
+    platform: str,
+    handle: str,
+    profile_url: str,
+    publish_mode: str,
+    platform_label: str = "",
+    platform_slug: str = "",
+) -> list[str]:
+    scopes = [
         MANUAL_SCOPE_MARKER,
         MANUAL_SCOPE_VERSION,
         f"manual_platform={platform}",
+    ]
+    if platform == MANUAL_CUSTOM_PLATFORM_ID:
+        scopes.extend([
+            f"manual_platform_label={platform_label}",
+            f"manual_platform_slug={platform_slug}",
+        ])
+    scopes.extend([
         f"handle={handle}",
         f"url={profile_url}",
         f"publish_mode={publish_mode}",
-    ]
+    ])
+    return scopes
 
 
 def _list_manual_channel_rows(client, workspace_id: str) -> list[dict]:
@@ -4506,7 +4565,9 @@ def hosted_manual_social_channel_create(workspace_id: str, req: ManualSocialChan
     platform = normalized["platform"]
     handle = normalized["handle"]
     carrier_provider = MANUAL_CARRIER_PROVIDERS[platform]
-    provider_account_id = _manual_provider_account_id(platform, handle)
+    provider_account_id = _manual_provider_account_id(
+        platform, handle, normalized["platform_slug"]
+    )
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
         if role not in {"owner", "admin"}:
@@ -4533,7 +4594,12 @@ def hosted_manual_social_channel_create(workspace_id: str, req: ManualSocialChan
             "provider_account_id": provider_account_id,
             "display_name": normalized["display_name"],
             "scopes": _manual_channel_scopes(
-                platform, handle, normalized["profile_url"], normalized["publish_mode"]
+                platform,
+                handle,
+                normalized["profile_url"],
+                normalized["publish_mode"],
+                normalized["platform_label"],
+                normalized["platform_slug"],
             ),
             "connected_by": user_id,
         }) or []
@@ -4581,6 +4647,93 @@ def hosted_manual_social_channel_create(workspace_id: str, req: ManualSocialChan
             raise HTTPException(status_code=422, detail="수동 채널 등록 값이 현재 계정 저장소 스키마 제약과 호환되지 않습니다.") from exc
         if exc.status_code == 404:
             raise HTTPException(status_code=503, detail="계정 연결 저장소를 사용할 수 없어 수동 등록을 저장하지 못했습니다.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.patch("/api/hosted/workspaces/{workspace_id}/social/manual-channels/{channel_id}")
+def hosted_manual_social_channel_update(
+    workspace_id: str, channel_id: UUID, req: ManualSocialChannelReq, request: Request
+):
+    """Edit one manually registered channel/blog in place without touching OAuth rows."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    normalized = _normalize_manual_channel_request(req)
+    platform = normalized["platform"]
+    handle = normalized["handle"]
+    carrier_provider = MANUAL_CARRIER_PROVIDERS[platform]
+    provider_account_id = _manual_provider_account_id(
+        platform, handle, normalized["platform_slug"]
+    )
+    try:
+        role = _require_workspace_member(client, workspace_id, user_id)
+        if role not in {"owner", "admin"}:
+            raise HTTPException(
+                status_code=403,
+                detail="워크스페이스 소유자 또는 관리자만 수동 채널을 수정할 수 있습니다.",
+            )
+        rows = client.select("youtube_connections", {
+            "select": "connection_id,provider,provider_account_id,display_name,scopes,status,disconnected_at,created_at,updated_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "connection_id": f"eq.{channel_id}",
+            "limit": "1",
+        }) or []
+        if not rows or not isinstance(rows[0], dict) or not is_manual_registration_scopes(rows[0].get("scopes")):
+            raise HTTPException(status_code=404, detail="수동 등록 채널을 찾을 수 없습니다.")
+        existing_row = rows[0]
+        if (
+            existing_row.get("provider") != carrier_provider
+            or existing_row.get("provider_account_id") != provider_account_id
+        ):
+            duplicates = client.select("youtube_connections", {
+                "select": "connection_id",
+                "workspace_id": f"eq.{workspace_id}",
+                "provider": f"eq.{carrier_provider}",
+                "provider_account_id": f"eq.{provider_account_id}",
+                "limit": "1",
+            }) or []
+            if duplicates:
+                raise HTTPException(
+                    status_code=409,
+                    detail="이미 같은 플랫폼에 동일한 핸들/ID가 등록되어 있습니다.",
+                )
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        updated = client.update(
+            "youtube_connections",
+            {"workspace_id": f"eq.{workspace_id}", "connection_id": f"eq.{channel_id}"},
+            {
+                "provider": carrier_provider,
+                "provider_account_id": provider_account_id,
+                "display_name": normalized["display_name"],
+                "scopes": _manual_channel_scopes(
+                    platform,
+                    handle,
+                    normalized["profile_url"],
+                    normalized["publish_mode"],
+                    normalized["platform_label"],
+                    normalized["platform_slug"],
+                ),
+                "status": "disconnected",
+                "disconnected_at": existing_row.get("disconnected_at") or now,
+                "updated_at": now,
+            },
+        ) or []
+        if not updated or not isinstance(updated[0], dict):
+            raise HTTPException(status_code=502, detail="수동 채널 수정 결과를 확인할 수 없습니다.")
+        row = {**existing_row, **updated[0]}
+        item = decode_manual_connection(row)
+        if not item:
+            raise HTTPException(status_code=502, detail="수동 채널 수정 결과를 해석할 수 없습니다.")
+        return {"item": item, "storage": "hosted", "connection_mode": "manual", "updated": True}
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if exc.provider_code == "23505":
+            raise HTTPException(status_code=409, detail="이미 같은 플랫폼에 동일한 핸들/ID가 등록되어 있습니다.") from exc
+        if exc.provider_code == "23514":
+            raise HTTPException(status_code=422, detail="수동 채널 수정 값이 현재 계정 저장소 스키마 제약과 호환되지 않습니다.") from exc
+        if exc.status_code == 404:
+            raise HTTPException(status_code=503, detail="계정 연결 저장소를 사용할 수 없어 수동 채널을 수정하지 못했습니다.") from exc
         _hosted_rest_error(exc)
 
 
@@ -4672,8 +4825,10 @@ def hosted_youtube_connect(workspace_id: str, request: Request):
         return {"authorization_url": config.authorization_url(state, challenge)}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
-    except (GoogleOAuthError, SupabaseAdminError) as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except GoogleOAuthError as exc:
+        raise HTTPException(status_code=503, detail=_OAUTH_SETUP_REQUIRED_MESSAGE) from exc
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=503, detail=_OAUTH_CONNECT_STORAGE_MESSAGE) from exc
 
 
 @app.post("/api/hosted/workspaces/{workspace_id}/tiktok/connect")
@@ -4703,8 +4858,10 @@ def hosted_tiktok_connect(workspace_id: str, request: Request):
         return {"authorization_url": config.authorization_url(state)}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
-    except (TikTokOAuthError, SupabaseAdminError) as exc:
-        raise HTTPException(status_code=503, detail="TikTok OAuth is not configured") from exc
+    except TikTokOAuthError as exc:
+        raise HTTPException(status_code=503, detail=_OAUTH_SETUP_REQUIRED_MESSAGE) from exc
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=503, detail=_OAUTH_CONNECT_STORAGE_MESSAGE) from exc
 
 
 @app.get("/api/hosted/tiktok/callback")
@@ -5670,8 +5827,10 @@ def hosted_instagram_connect(workspace_id: str, request: Request):
         return {"authorization_url": config.authorization_url(state)}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
-    except (InstagramOAuthError, SupabaseAdminError) as exc:
-        raise HTTPException(status_code=503, detail="Instagram OAuth is not configured") from exc
+    except InstagramOAuthError as exc:
+        raise HTTPException(status_code=503, detail=_OAUTH_SETUP_REQUIRED_MESSAGE) from exc
+    except SupabaseAdminError as exc:
+        raise HTTPException(status_code=503, detail=_OAUTH_CONNECT_STORAGE_MESSAGE) from exc
 
 
 @app.get("/api/hosted/instagram/callback")
