@@ -20,6 +20,9 @@
 .nfm-talk{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,380px);gap:8px 20px;align-items:center}
 .nfm-talk p{font-size:18px;font-weight:500;text-wrap:pretty}.nfm-talk form{display:flex;gap:8px}
 .nfm-talk input{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid var(--nfm-line);border-radius:8px;background:var(--nfm-soft);color:inherit;font:inherit}
+/* the page totals count every channel in every market; the flow map counts chart videos in one time range, so the two never share a screen */
+#global-intelligence-root:has([data-ngi-pane="map"]:not([hidden]) .ngi-market-map.nfm-on) :is(.ngi-kpis,#ngi-kpi-panel),.ngi-market-map.nfm-on .ngi-section-actions>span:first-child{display:none!important}
+#nfm-top .nfm-seg small{font-size:12.5px;font-weight:500;margin-left:2px}
 .nfm-tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .nfm-seg{display:inline-flex;border:1px solid var(--nfm-line);border-radius:8px;overflow:hidden}
 #nfm-top .nfm-seg button{min-height:38px;padding:0 13px;font-size:14px;font-weight:600;color:var(--nfm-dim)}
@@ -37,6 +40,11 @@
 .nfm-chips{display:flex;flex-wrap:wrap;gap:6px}
 #nfm-panel .nfm-chips button{min-height:34px;padding:0 11px;border:1px solid var(--nfm-line);border-radius:17px;font-size:14px;color:var(--nfm-dim)}
 #nfm-panel .nfm-chips button[aria-pressed="true"]{background:var(--nfm-main);border-color:var(--nfm-main);color:#fff;font-weight:600}
+.nfm-matrix{width:100%;border-collapse:collapse;font-size:14px;table-layout:auto}.nfm-matrix caption{text-align:left;font-size:13.5px;color:var(--nfm-dim);padding-bottom:6px}
+.nfm-matrix :is(th,td){border-top:1px solid var(--nfm-line);text-align:center;font-weight:600;padding:0;height:36px}.nfm-matrix thead th{border-top:0;font-size:13px}.nfm-matrix tr>:first-child{text-align:left}
+.nfm-matrix td>span{color:var(--nfm-dim);opacity:.6}
+#nfm-panel .nfm-matrix button{width:100%;min-height:36px;padding:0 6px;border-radius:6px;text-align:inherit;font-weight:600}#nfm-panel .nfm-matrix button:hover{background:var(--nfm-soft)}
+#nfm-panel .nfm-matrix button[aria-pressed="true"]{background:var(--nfm-main);color:#fff}
 .nfm-row{display:flex;align-items:center;border-top:1px solid var(--nfm-line)}.nfm-row.is-on,.nfm-row:hover{background:var(--nfm-soft)}
 .nfm-check{flex:none;width:40px;height:44px;display:grid;place-items:center;cursor:pointer}.nfm-check input{width:19px;height:19px;accent-color:var(--nfm-main);margin:0}
 .nfm-state{flex:none;width:40px;text-align:center;font-size:13px;color:var(--nfm-dim)}
