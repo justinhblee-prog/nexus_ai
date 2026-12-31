@@ -21,6 +21,19 @@
     height: auto !important; min-height: 40px !important; overflow: visible !important; line-height: 1.25 !important;
     align-items: center !important; flex-shrink: 0 !important;
   }
+  /* Five main tabs in one even row; the two sub link rows follow underneath. */
+  html:root[data-layout] .sidebar .nav,
+  html:root[data-layout][data-nexus-theme] .sidebar .nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 6px !important;
+  }
+  html:root[data-layout] .sidebar .nav > .nav-sub-step { order: 2 !important; }
+  html:root[data-layout] .sidebar .nav > .nav-sub-admin { order: 3 !important; }
+  html:root[data-layout] .sidebar .nav > button,
+  html:root[data-layout][data-nexus-theme] .sidebar .nav > button {
+    flex-direction: column !important; justify-content: center !important; align-items: center !important;
+    gap: 3px !important; padding: 8px 2px !important; min-height: 54px !important; font-size: 11px !important;
+  }
+  html:root[data-layout] .sidebar .nav > button .nav-label { text-align: center !important; white-space: normal !important; line-height: 1.2 !important; }
   html:root[data-layout] .main { padding-bottom: 84px !important; }
   #nx-guide-open {
     left: 12px !important; right: auto !important; bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
