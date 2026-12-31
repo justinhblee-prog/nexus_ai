@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import sqlite3
 import requests
@@ -107,7 +108,7 @@ RSS_FEEDS = tuple(
 COLLECTION_FIELD_COLUMNS = (
     "velocity_score", "search_track", "track", "format",
     "duration_seconds", "published_at", "views",
-    "subscriber_count", "outlier_ratio", "is_auto_music_topic", "outlier_eligible",
+    "subscriber_count", "outlier_ratio", "is_auto_music_topic", "outlier_eligible", "category_id",
 )
 
 
@@ -166,6 +167,10 @@ def collection_field_values(item):
             if outlier_ratio is not None or is_auto_music_topic is not None
             else None
         )
+    # YouTube snippet.categoryId (digits only); other sources have none.
+    category_id = str(item.get("category_id") or "").strip()
+    if not re.fullmatch(r"[0-9]{1,4}", category_id):
+        category_id = None
     return {
         "velocity_score": _number(item.get("velocity_score")),
         "search_track": _label(item.get("search_track")),
@@ -178,6 +183,7 @@ def collection_field_values(item):
         "outlier_ratio": outlier_ratio,
         "is_auto_music_topic": is_auto_music_topic,
         "outlier_eligible": outlier_eligible,
+        "category_id": category_id,
     }
 
 
@@ -236,6 +242,7 @@ def init_radar_db():
         ("outlier_ratio", "REAL"),
         ("is_auto_music_topic", "INTEGER"),
         ("outlier_eligible", "INTEGER"),
+        ("category_id", "TEXT"),
     ):
         if column not in recommendation_columns:
             conn.execute(f"ALTER TABLE trend_recommendations ADD COLUMN {column} {definition}")
@@ -1272,8 +1279,9 @@ def scan_global_trends(period_type="daily"):
                      est_views, avg_cat_views, growth_pct, viral_score, ai_reason, created_at,
                      velocity_score, search_track, track, format,
                      duration_seconds, published_at, views,
-                     subscriber_count, outlier_ratio, is_auto_music_topic, outlier_eligible)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                     subscriber_count, outlier_ratio, is_auto_music_topic, outlier_eligible,
+                     category_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (period_type, item["region"], item["rank_no"], item["source_rank"],
                      item["is_global_top10"], item["topic"], item["matched_channel"],
                      item["source_name"], item["source_url"], item["source_score"],
