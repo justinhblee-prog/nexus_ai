@@ -353,6 +353,141 @@
     };
   }
 
+  /* ------------------------------------------------------------ in/out flows --
+   * Set by nexus-flow-map.js through handle.setFlows({arcs, nodes}). While flows are set they
+   * replace the shared-topic arcs on BOTH the flat map and the globe.
+   *  - one line shows both meanings: orange where it leaves, blue where it arrives
+   *  - the ring around a country shows 들어옴 / 나감 / 동시에 / 여기만 at once
+   * An arc is the order in which charts first showed the topic, never proof of movement. */
+  const FLOW_LIGHT = { in: "#0878b8", out: "#d05a08", same: "#7a5fd3", only: "#8f8aa8", ink: "#1c1833", plate: "#ffffff" };
+  const FLOW_DARK = { in: "#62cdf5", out: "#ffa552", same: "#c9bcff", only: "#7f93a8", ink: "#f2f7fb", plate: "#0c1a2a" };
+  const flowColors = (palette) => (palette && palette.isLight ? FLOW_LIGHT : FLOW_DARK);
+  /* A→B and B→A bend differently, so two opposite flows never hide each other. */
+  const flowCurvature = (from, to) => (from.x <= to.x ? 0.22 : 0.36);
+  function flowGradient(ctx, a, b, colors, same) {
+    if (same) return colors.same;
+    const gradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    gradient.addColorStop(0.12, colors.out);
+    gradient.addColorStop(0.88, colors.in);
+    return gradient;
+  }
+  function drawFlowLine(ctx, pts, arc, time, colors, reduced) {
+    if (pts.length < 2) return;
+    const a = pts[0], b = pts[pts.length - 1], n = Math.max(1, Number(arc.topicCount) || 1);
+    ctx.save();
+    ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.shadowBlur = 0;
+    ctx.globalAlpha = arc.dim ? 0.1 : (arc.same ? 0.6 : 0.95);
+    ctx.strokeStyle = flowGradient(ctx, a, b, colors, arc.same);
+    ctx.lineWidth = arc.same ? 1.1 : 1.3 + Math.min(3.2, (n - 1) * 0.55);
+    if (arc.same) ctx.setLineDash([1, 5]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y);
+    pts.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+    ctx.stroke();
+    if (!arc.same) {
+      const back = pts[Math.max(0, pts.length - 3)], angle = Math.atan2(b.y - back.y, b.x - back.x), size = 7 + Math.min(4, n);
+      ctx.fillStyle = colors.in;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y);
+      ctx.lineTo(b.x - size * Math.cos(angle - 0.42), b.y - size * Math.sin(angle - 0.42));
+      ctx.lineTo(b.x - size * Math.cos(angle + 0.42), b.y - size * Math.sin(angle + 0.42));
+      ctx.closePath(); ctx.fill();
+      if (!reduced && !arc.dim) {
+        const phase = ((time * 0.3 + (hashString(arc.id) % 100) / 100) % 1 + 1) % 1;
+        const point = pts[Math.min(pts.length - 1, Math.round(phase * (pts.length - 1)))];
+        ctx.fillStyle = "#ffffff"; ctx.strokeStyle = phase < 0.5 ? colors.out : colors.in; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(point.x, point.y, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  /* Neighbouring countries (Europe above all) are pushed apart until no ring covers another; a thin
+     lead line keeps each ring tied to its real place. Zooming in brings the rings back home. */
+  function spreadFlowNodes(nodes, locate, size) {
+    const list = Object.keys(nodes || {}).map((code) => {
+      const at = locate(code);
+      return at ? { code, r: nodes[code].radius || 8, x: at.x, y: at.y, home: at, visible: at.visible !== false } : null;
+    }).filter(Boolean);
+    const live = list.filter((node) => node.visible);
+    for (let round = 0; round < 70; round += 1) {
+      let moved = false;
+      for (let i = 0; i < live.length; i += 1) for (let j = i + 1; j < live.length; j += 1) {
+        const a = live[i], b = live[j], need = a.r + b.r + 7;
+        let dx = b.x - a.x, dy = b.y - a.y, gap = Math.hypot(dx, dy);
+        if (gap >= need) continue;
+        if (gap < 0.01) { dx = (hashString(a.code + b.code) % 7) - 3 || 1; dy = 1; gap = Math.hypot(dx, dy); }
+        const push = (need - gap) / 2 + 0.05, total = a.r + b.r;
+        a.x -= dx / gap * push * 2 * b.r / total; a.y -= dy / gap * push * 2 * b.r / total;
+        b.x += dx / gap * push * 2 * a.r / total; b.y += dy / gap * push * 2 * a.r / total;
+        moved = true;
+      }
+      if (size) live.forEach((node) => {
+        if (node.home.x < 0 || node.home.y < 0 || node.home.x > size.width || node.home.y > size.height) return;
+        node.x = Math.max(node.r + 4, Math.min(size.width - node.r - 4, node.x)); node.y = Math.max(node.r + 4, Math.min(size.height - node.r - 4, node.y));
+      });
+      if (!moved) break;
+    }
+    const out = {}; list.forEach((node) => { out[node.code] = node; }); return out;
+  }
+  function drawFlowLeads(ctx, spots, colors) {
+    ctx.save(); ctx.strokeStyle = colors.ink; ctx.fillStyle = colors.ink; ctx.globalAlpha = 0.4; ctx.lineWidth = 1;
+    Object.values(spots).forEach((node) => {
+      if (!node.visible || Math.hypot(node.x - node.home.x, node.y - node.home.y) < node.r * 0.7) return;
+      ctx.beginPath(); ctx.moveTo(node.home.x, node.home.y); ctx.lineTo(node.x, node.y); ctx.stroke();
+      ctx.beginPath(); ctx.arc(node.home.x, node.home.y, 2, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+  }
+  /* Rings first, then labels: the most important countries keep their label, the rest get theirs back when zoomed in. */
+  function drawFlowNodes(ctx, nodes, locate, colors, size) {
+    const placed = [], drawn = [];
+    const list = Object.keys(nodes || {}).map((code) => ({ code, ...nodes[code], at: locate(code) }))
+      .filter((node) => node.at && node.at.visible !== false && node.at.x > -20 && node.at.y > -20 && node.at.x < size.width + 20 && node.at.y < size.height + 20)
+      .sort((a, b) => (b.rank || 0) - (a.rank || 0));
+    ctx.save(); ctx.shadowBlur = 0;
+    list.slice().reverse().forEach((node) => {
+      const total = (node.in || 0) + (node.out || 0) + (node.same || 0) + (node.only || 0), radius = node.radius || 8, width = Math.max(2.5, radius * 0.26);
+      ctx.globalAlpha = node.dim ? 0.35 : 1;
+      ctx.fillStyle = node.hot ? "#d02f4a" : colors.plate;
+      ctx.beginPath(); ctx.arc(node.at.x, node.at.y, radius, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = width; ctx.lineCap = "butt";
+      let start = -Math.PI / 2;
+      [["in", colors.in], ["out", colors.out], ["same", colors.same], ["only", colors.only]].forEach(([key, color]) => {
+        const share = total ? (node[key] || 0) / total : (key === "only" ? 1 : 0);
+        if (!share) return;
+        ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(node.at.x, node.at.y, radius, start, start + share * Math.PI * 2); ctx.stroke();
+        start += share * Math.PI * 2;
+      });
+      if (node.text !== "" && node.text != null && radius >= 8) {
+        ctx.fillStyle = node.hot ? "#ffffff" : colors.ink; ctx.font = `700 ${Math.round(Math.max(radius < 10 ? 10.5 : 12, radius * 0.86))}px system-ui, sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(node.text), node.at.x, node.at.y + 0.5);
+      }
+      drawn.push({ x: node.at.x - radius - 1, y: node.at.y - radius - 1, w: radius * 2 + 2, h: radius * 2 + 2, code: node.code });
+    });
+    const clear = (box, code) => box.x >= 2 && box.y >= 2 && box.x + box.w <= size.width - 2 && box.y + box.h <= size.height - 2
+      && !placed.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h)
+      && !drawn.some((o) => o.code !== code && box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h);
+    ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
+    list.filter((node) => !node.dim).forEach((node) => {
+      const parts = (node.parts || []).filter((part) => part && part.text), radius = (node.radius || 8) + 5;
+      ctx.font = "600 13px system-ui, sans-serif";
+      const nameWidth = ctx.measureText(node.name || node.code).width;
+      const partWidth = parts.reduce((sum, part) => sum + ctx.measureText(part.text).width + 5, 0);
+      const w = Math.max(nameWidth, partWidth), h = parts.length ? 32 : 17;
+      const spots = [[radius, -h / 2, "left"], [-radius - w, -h / 2, "left"], [-w / 2, radius - 1, "left"], [-w / 2, -radius - h + 2, "left"]];
+      const spot = spots.map(([x, y]) => ({ x: node.at.x + x, y: node.at.y + y, w, h })).find((box) => clear(box, node.code));
+      if (!spot) return;
+      placed.push(spot);
+      ctx.textAlign = "left"; ctx.lineWidth = 3.5; ctx.strokeStyle = colors.plate; ctx.globalAlpha = 1;
+      ctx.strokeText(node.name || node.code, spot.x, spot.y + 13); ctx.fillStyle = colors.ink; ctx.fillText(node.name || node.code, spot.x, spot.y + 13);
+      let x = spot.x;
+      parts.forEach((part) => {
+        ctx.strokeText(part.text, x, spot.y + 28); ctx.fillStyle = colors[part.tone] || colors.ink; ctx.fillText(part.text, x, spot.y + 28);
+        x += ctx.measureText(part.text).width + 5;
+      });
+    });
+    ctx.restore();
+    return placed.length;
+  }
+
   function normalizeTopic(value) { return String(value || "").trim().replace(/\s+/g, " ").toLowerCase(); }
 
   /* Arc network derived from observed data only:
@@ -1092,7 +1227,8 @@
         if (same) {
           markClickSuppressed();
           if (hit.kind === "arc") showArcTip(hit, event.clientX, event.clientY);
-          options.onHit?.(hit);
+          if (flowsOn()) document.dispatchEvent(new CustomEvent("nexus:flow-hit", { detail: hit }));
+          else options.onHit?.(hit);
         }
       }
     };
@@ -1296,6 +1432,29 @@
       }
     }
 
+    /* Lines start and end at the edge of the rings, so an arrowhead is never hidden under a number. */
+    /* the gesture handlers below keep their own local "state" (the drag), so they ask through this */
+    function flowsOn() { return Boolean(state.flows); }
+    function flowSpots() {
+      const key = [view.k, view.tx, view.ty, width, height].map((value) => Math.round(value * 10)).join(",");
+      if (state.flowSpotsFor !== state.flows || state.flowSpotsKey !== key) {
+        state.flowSpots = spreadFlowNodes(state.flows.nodes, (code) => { const point = resolvePoint(code); return point ? { x: sx(point.x), y: sy(point.y) } : null; }, { width, height });
+        state.flowSpotsFor = state.flows; state.flowSpotsKey = key;
+      }
+      return state.flowSpots;
+    }
+    function trimFlow(pts, arc) {
+      const nodes = state.flows?.nodes || {}, r1 = (nodes[arc.from]?.radius || 6) + 3, r2 = (nodes[arc.to]?.radius || 6) + 4;
+      const a = pts[0], b = pts[pts.length - 1];
+      return pts.filter((point) => Math.hypot(point.x - a.x, point.y - a.y) >= r1 && Math.hypot(point.x - b.x, point.y - b.y) >= r2);
+    }
+    function flowPath(arc) {
+      const spots = flowSpots(), from = spots[arc.from], to = spots[arc.to];
+      if (!from || !to) return [];
+      const curve = quadraticArc(from, to, { curvature: arc.same ? 0.06 : flowCurvature(from, to) }), pts = [];
+      for (let step = 0; step <= 44; step += 1) pts.push(pointOnQuadratic(curve, step / 44));
+      return trimFlow(pts, arc);
+    }
     function drawHub(point, time) {
       const px = sx(point.x), py = sy(point.y);
       const selected = String(point.code).toUpperCase() === state.selectedRegion;
@@ -1363,6 +1522,13 @@
        only reacting to the country polygon underneath. */
     function arcHitAt(cx, cy) {
       let best = null;
+      if (state.flows) {
+        (state.flows.arcs || []).filter((arc) => !arc.dim && !arc.same).forEach((arc) => flowPath(arc).forEach((point) => {
+          const distance = Math.hypot(point.x - cx, point.y - cy);
+          if (distance <= 9 && (!best || distance < best.distance)) best = { kind: "arc", distance, from: arc.from, to: arc.to, topic: arc.topics[0] || "", topics: arc.topics, directed: true, leadMs: Number(arc.leadMs) || 0, arcKind: "flow", platform: "" };
+        }));
+        return best;
+      }
       const groups = [state.arcs.focus || [], state.arcs.ambient || []];
       groups.forEach((list) => {
         list.forEach((arc) => {
@@ -1391,6 +1557,13 @@
     }
     function hubHitAt(cx, cy) {
       let best = null;
+      if (state.flows) {
+        Object.values(flowSpots()).forEach((node) => {
+          const distance = Math.hypot(node.x - cx, node.y - cy);
+          if (distance <= Math.max(13, node.r + 3) && (!best || distance < best.distance)) best = { kind: "hub", distance, code: node.code };
+        });
+        return best;
+      }
       state.points.forEach((point) => {
         if (!point || !point.code) return;
         const distance = Math.hypot(sx(point.x) - cx, sy(point.y) - cy);
@@ -1428,6 +1601,14 @@
       }
       ctx.drawImage(staticLayer, 0, 0, staticLayer.width, staticLayer.height, view.tx + region.x * s, view.ty + region.y * s, region.w * s, region.h * s);
 
+      if (state.flows) {
+        const colors = flowColors(palette);
+        (state.flows.arcs || []).forEach((arc) => drawFlowLine(ctx, flowPath(arc), arc, time, colors, prefersReduced));
+        const spots = flowSpots();
+        drawFlowLeads(ctx, spots, colors);
+        state.flowLabels = drawFlowNodes(ctx, state.flows.nodes, (code) => spots[code] || null, colors, { width, height });
+        return;
+      }
       // Ambient network arcs, then the selected market's highlighted spread arcs.
       const ambient = state.arcs.ambient || [];
       const focus = state.arcs.focus || [];
@@ -1505,6 +1686,7 @@
           dotCount: dots.length, width, height, zoom: view.k, tx: view.tx, ty: view.ty,
           goalZoom: goal.k, goalTx: goal.tx, goalTy: goal.ty, staticZoom: staticK,
           selectedRegion: state.selectedRegion, activeTopic: state.activeTopic || "",
+          flowArcs: state.flows ? (state.flows.arcs || []).length : null, flowLabels: state.flowLabels || 0,
           ambientArcs: state.arcs.ambient || [], focusArcs: state.arcs.focus || [], reducedMotion: prefersReduced,
           theme: palette.themeId, isLight: palette.isLight,
           palette: {
@@ -1521,6 +1703,11 @@
       setTopic(topicKey) {
         state.activeTopic = String(topicKey || "");
         paint();
+      },
+      setFlows(flows) {
+        state.flows = flows || null;
+        ensureSize();
+        if (prefersReduced) paint(0);
       },
       /* Re-render at the current element size (used when the map is expanded to the
          viewport): keep the selection and topics, rebuild the static dot layer. */
@@ -1711,6 +1898,17 @@
       return gc.points.map((sample) => project(sample.v, 1 + lift * Math.sin(Math.PI * sample.t)));
     }
 
+    let globeSpots = {};
+    function globeFlowPath(arc) {
+      /* bend each line toward the laid-out rings, so it still starts and ends at them */
+      const full = arcPath(arc) || [], a0 = globeSpots[arc.from], b0 = globeSpots[arc.to], last = Math.max(1, full.length - 1);
+      const shift = (spot, axis) => (spot ? spot[axis] - spot.home[axis] : 0);
+      const path = full.map((point, index) => { const t = index / last; return { ...point, x: point.x + shift(a0, "x") * (1 - t) + shift(b0, "x") * t, y: point.y + shift(a0, "y") * (1 - t) + shift(b0, "y") * t, seen: visible(point) }; }).filter((point) => point.seen);
+      if (path.length < 3) return [];
+      const nodes = state.flows?.nodes || {}, a = path[0], b = path[path.length - 1];
+      return path.filter((point) => Math.hypot(point.x - a.x, point.y - a.y) >= (nodes[arc.from]?.radius || 6) + 3 && Math.hypot(point.x - b.x, point.y - b.y) >= (nodes[arc.to]?.radius || 6) + 4);
+    }
+
     function drawGlobeBase() {
       ctx.fillStyle = palette.ocean3;
       ctx.fillRect(0, 0, width, height);
@@ -1859,6 +2057,17 @@
       ensureSize();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawGlobeBase();
+      if (state.flows) {
+        const colors = flowColors(palette);
+        globeSpots = spreadFlowNodes(state.flows.nodes, (code) => {
+          const ll = mapPointToLonLat(resolvePoint(code)); if (!ll) return null;
+          const p = project(unitVector(ll.lon, ll.lat)); return { x: p.x, y: p.y, visible: p.z > 0.05 };
+        });
+        (state.flows.arcs || []).forEach((arc) => drawFlowLine(ctx, globeFlowPath(arc), arc, time, colors, false));
+        drawFlowLeads(ctx, globeSpots, colors);
+        drawFlowNodes(ctx, state.flows.nodes, (code) => globeSpots[code] || null, colors, { width, height });
+        return;
+      }
       (state.arcs.ambient || []).forEach((arc) => strokeGlobeArc(arc, time, false));
       (state.arcs.focus || []).forEach((arc) => strokeGlobeArc(arc, time, true));
       state.points.forEach((point) => drawGlobeHub(point, time));
@@ -1902,6 +2111,13 @@
     /* Hit testing: market point → arc → country under the cursor. */
     function hubAt(x, y) {
       let best = null;
+      if (state.flows) {
+        Object.values(globeSpots).forEach((node) => {
+          const d = Math.hypot(node.x - x, node.y - y);
+          if (node.visible && d <= Math.max(12, node.r + 3) && (!best || d < best.distance)) best = { kind: "hub", distance: d, code: node.code };
+        });
+        return best;
+      }
       const list = state.points.slice();
       if (state.selectedRegion && !pointByCode.has(state.selectedRegion) && state.extraPoints[state.selectedRegion]) {
         list.push({ code: state.selectedRegion, ...state.extraPoints[state.selectedRegion] });
@@ -1918,6 +2134,13 @@
     }
     function arcAt(x, y) {
       let best = null;
+      if (state.flows) {
+        (state.flows.arcs || []).filter((arc) => !arc.dim && !arc.same).forEach((arc) => globeFlowPath(arc).forEach((p) => {
+          const d = Math.hypot(p.x - x, p.y - y);
+          if (d <= 8 && (!best || d < best.distance)) best = { kind: "arc", distance: d, from: arc.from, to: arc.to, topic: arc.topics[0] || "", topics: arc.topics, directed: true, leadMs: Number(arc.leadMs) || 0, arcKind: "flow", platform: "" };
+        }));
+        return best;
+      }
       [state.arcs.focus || [], state.arcs.ambient || []].forEach((list) => list.forEach((arc) => {
         const path = arcPath(arc);
         if (!path) return;
@@ -2022,6 +2245,7 @@
       if (wasDrag || event.type === "pointercancel") return;
       const hit = hitTest(event.clientX, event.clientY);
       if (!hit) return;
+      if (state.flows) { if (hit.kind === "arc") showTip(hit, event.clientX, event.clientY); document.dispatchEvent(new CustomEvent("nexus:flow-hit", { detail: hit })); return; }
       if (hit.kind === "arc") { showTip(hit, event.clientX, event.clientY); options.onHit?.(hit); return; }
       options.onSelect?.(hit.code);
     };
@@ -2082,6 +2306,7 @@
         else if (active) paint(0);
       },
       setTopic(topicKey) { state.activeTopic = String(topicKey || ""); if (active && !raf) paint(0); },
+      setFlows(flows) { state.flows = flows || null; if (active && !raf) paint(0); },
       rotateTo(lon, lat) { target = { lon: Number(lon) || 0, lat: Math.max(-80, Math.min(80, Number(lat) || 0)) }; startLoop(); },
       hitTest,
       refreshTheme,

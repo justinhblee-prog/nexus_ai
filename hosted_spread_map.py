@@ -8,6 +8,10 @@ Everything is derived from stored observations (public_trend_signal_observations
   marked ``started_before_window``.
 - Rows found by keyword search (shortsSearch) say nothing about the country's audience.
   They are marked ``basis: "search"`` and never become part of a route.
+- Countries are compared on ONE chart each (YouTube mostPopular).  Korea also has category
+  charts; they are listed in ``charts`` and give a category, but never count as "in Korea's
+  chart", otherwise Korea would look several times bigger than every other country.
+- Search terms (Google Trends, 46 countries) are a separate view: ``build_search_spread``.
 - Speed is measured between two runs at least one hour apart.  With a single measurement it
   is the average since upload and is marked ``rate_basis: "average"``.  Unknown stays None.
 Nothing is written to the database and no external service is called.
@@ -16,17 +20,24 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
 
 WINDOW_HOURS = 60
 MAX_AGE_HOURS = 48
 MAX_ROWS = 12000
 MAX_ITEMS = 300
+MAX_SEARCH_ITEMS = 1200
 RUN_GAP = timedelta(minutes=30)
 MIN_RATE_GAP_HOURS = 1.0
 _SELECT = (
     "observation_id,region,topic,source_name,source_url,source_rank,observed_at,"
     "published_at,views,subscriber_count,duration_seconds,is_auto_music_topic"
 )
+_CATEGORY_CHART = re.compile(r"차트\s+(.+)$")
+_CATEGORIES = {
+    "Comedy": "코미디", "Pets & Animals": "동물", "Entertainment": "연예·방송",
+    "Howto & Style": "생활정보", "Science & Technology": "테크·AI",
+}
 _VIDEO_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
 _KINDS = (
     ("music", re.compile(
@@ -123,7 +134,7 @@ def build_spread_map(rows, now=None):
         searched = "shortssearch" in source.casefold()
         latest_run[source] = max(at, latest_run.get(source, at))
         video = videos.setdefault(match.group(1), {
-            "title": "", "published": published, "history": {}, "markets": {}, "found_by_search": set(),
+            "title": "", "published": published, "history": {}, "markets": {}, "found_by_search": set(), "charts": set(),
             "subs": None, "duration": None, "music": False, "seen": None,
         })
         if video["seen"] is None or at >= video["seen"]:
@@ -134,6 +145,10 @@ def build_spread_map(rows, now=None):
         video["history"][at] = max(views, video["history"].get(at, 0))
         if searched:
             video["found_by_search"].add(code)
+            continue
+        chart = _CATEGORY_CHART.search(source)
+        if chart:
+            video["charts"].add((code, _CATEGORIES.get(chart.group(1).strip(), chart.group(1).strip())))
             continue
         rank = _count(row.get("source_rank"))
         entry = video["markets"].setdefault(code, {"first": at, "last": {}, "rank": rank})
@@ -165,6 +180,8 @@ def build_spread_map(rows, now=None):
             "url": f"https://www.youtube.com/watch?v={video_id}",
             "network": "youtube",
             "kind": content_kind(video["title"], video["music"]),
+            "category": next(iter(sorted(name for _, name in video["charts"])), ""),
+            "charts": sorted({code for code, _ in video["charts"]}),
             "published_at": _iso(video["published"]),
             "age_hours": round(age, 1),
             "band": "now" if age <= 12 else ("today" if age <= 24 else "late"),
@@ -195,6 +212,71 @@ def build_spread_map(rows, now=None):
         ],
         "note": "나라별 인기 차트에서 처음 발견된 순서입니다. 실제 이동이나 인과를 뜻하지 않습니다.",
     }
+
+
+_SPORTS = re.compile(r"\bvs\.?\b| v | - |対|standing|league|\bcup\b|\bfc\b|f\.c|championship|cricket|football|\bnba\b|powerball|lottery", re.I)
+_ROUTINE = re.compile(
+    r"weather|wetter|погода|hava durumu|m[ée]t[ée]o|cuaca|clima|天[気气氣]|날씨|طقس|new year|happy 20|\b20(?:26|27)\b|跨年|"
+    r"s[iy]lvester|r[ée]veillon|a[ñn]o nuevo|새해|capodanno|ny[åa]r", re.I)
+
+
+def build_search_spread(rows, now=None):
+    """Google Trends terms per country, grouped by the run that first saw them."""
+    now = now or datetime.now(timezone.utc)
+    terms, stamps = {}, []
+    for row in rows or []:
+        at, code = _ts(row.get("observed_at")), str(row.get("region") or "").strip().upper()
+        title = re.sub(r"\s+", " ", str(row.get("topic") or "")).strip()
+        if not (at and title and re.fullmatch(r"[A-Z]{2}", code)):
+            continue
+        stamps.append(at)
+        term = terms.setdefault(title.casefold(), {"title": title, "markets": {}})
+        entry = term["markets"].setdefault(code, {"first": at, "last": at, "rank": None})
+        entry["first"], entry["last"] = min(entry["first"], at), max(entry["last"], at)
+    latest = max(stamps) if stamps else None
+    window_start = min(stamps) if stamps else None
+    items = []
+    for key, term in terms.items():
+        route, before = _route(term["markets"], window_start)
+        first = min(entry["first"] for entry in term["markets"].values())
+        items.append({
+            "id": "q:" + key[:120],
+            "title": term["title"][:200],
+            "url": "https://www.google.com/search?q=" + quote(term["title"][:200]),
+            "network": "google_trends",
+            "kind": "sports" if _SPORTS.search(term["title"]) else ("routine" if _ROUTINE.search(term["title"]) else "topic"),
+            "age_hours": round((latest - first).total_seconds() / 3600, 1),
+            "markets": [{"code": code, "first": _iso(entry["first"]), "active": latest - entry["last"] <= RUN_GAP}
+                        for code, entry in sorted(term["markets"].items(), key=lambda kv: (kv[1]["first"], kv[0]))],
+            "route": route,
+            "started_before_window": before,
+        })
+    items.sort(key=lambda item: (-len(item["markets"]), item["id"]))
+    shared = [item for item in items if len(item["markets"]) > 1]
+    single = [item for item in items if len(item["markets"]) == 1 and item["markets"][0]["active"]]
+    return {
+        "generated_at": _iso(now), "collected_at": _iso(latest), "window_start": _iso(window_start),
+        "markets": sorted({code for term in terms.values() for code in term["markets"]}),
+        "items": (shared + single)[:MAX_SEARCH_ITEMS], "item_count": len(items),
+        "networks": [{"id": "google_trends", "label": "구글 트렌드", "status": "connected" if stamps else "no_data"}],
+        "note": "나라별 검색어 순위에서 처음 발견된 순서입니다. 실제 이동이나 인과를 뜻하지 않습니다.",
+    }
+
+
+def load_search_spread(client, now=None):
+    from hosted_trend_store import _select_bounded_pages
+
+    now = now or datetime.now(timezone.utc)
+    since = (now - timedelta(hours=WINDOW_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = _select_bounded_pages(client, "public_trend_signal_observations", {
+        "select": "observation_id,region,topic,source_name,observed_at",
+        "source_name": "like.Google Trends*",
+        "observed_at": f"gte.{since}",
+        "order": "observed_at.desc,observation_id.asc",
+    }, max_rows=MAX_ROWS, page_size=1000) or []
+    result = build_search_spread(rows, now)
+    result["truncated"] = len(rows) >= MAX_ROWS
+    return result
 
 
 def load_spread_map(client, now=None):
