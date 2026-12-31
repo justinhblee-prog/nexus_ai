@@ -4858,7 +4858,7 @@
       });
       let statusText = "";
       if (state === "loading") statusText = window.NEXUS_I18N?.translate?.("불러오는 중…") || "불러오는 중…";
-      else if (state === "done") statusText = (window.NEXUS_I18N?.translate?.("동기화 완료") || "동기화 완료") + (refreshFeedback.asOf ? " · " + refreshFeedback.asOf : "");
+      else if (state === "done") statusText = (window.NEXUS_I18N?.translate?.("동기화 완료") || "동기화 완료") + (refreshFeedback.asOf ? " · " + recordedTimeLabel(refreshFeedback.asOf) : "");
       else if (state === "warn") statusText = window.NEXUS_I18N?.translate?.("동기화 지연 · 표시 중인 화면 유지") || "동기화 지연 · 표시 중인 화면 유지";
       root.querySelectorAll("[data-refresh-status]").forEach((status) => {
         status.hidden = !statusText;
