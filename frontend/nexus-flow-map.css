@@ -46,6 +46,7 @@
 .nfm-matrix td>span{color:var(--nfm-dim);opacity:.6}
 #nfm-panel .nfm-matrix button{width:100%;min-height:36px;padding:0 6px;border-radius:6px;text-align:inherit;font-weight:600}#nfm-panel .nfm-matrix button:hover{background:var(--nfm-soft)}
 #nfm-panel .nfm-matrix button[aria-pressed="true"]{background:var(--nfm-main);color:#fff}
+#nfm-panel .nfm-matrix .nfm-tops{text-align:left;font-weight:400;font-size:13px;padding-left:8px;color:var(--nfm-dim)}
 .nfm-row{display:flex;align-items:center;border-top:1px solid var(--nfm-line)}.nfm-row.is-on,.nfm-row:hover{background:var(--nfm-soft)}
 .nfm-check{flex:none;width:40px;height:44px;display:grid;place-items:center;cursor:pointer}.nfm-check input{width:19px;height:19px;accent-color:var(--nfm-main);margin:0}
 .nfm-state{flex:none;width:40px;text-align:center;font-size:13px;color:var(--nfm-dim)}

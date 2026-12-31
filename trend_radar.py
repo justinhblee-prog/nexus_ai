@@ -14,6 +14,7 @@ from shorts_trend_taxonomy import classify_shorts_topic
 from revenue_taxonomy import annotate_trend_item as _annotate_revenue_item, classify_revenue_topic
 import kr_search_shopping as _kr_search_shopping
 import social_viral_sources as _social_viral
+import youtube_category_discovery
 from youtube_shorts_discovery import (
     DEFAULT_VIRAL_SEARCH_MARKETS,
     KR_CHART_CATEGORIES,
@@ -37,11 +38,11 @@ DEFAULT_YOUTUBE_DISCOVERY_MARKETS = "KR,US,JP,GB,CA,AU,DE,FR,ES,IT,BR,MX,IN,ID,S
 DEFAULT_YOUTUBE_DISCOVERY_LIMIT = 14
 GOOGLE_NEWS_ITEMS_PER_FEED = 4
 YOUTUBE_SEARCH_MARKETS_PER_SCAN = 4
-# 2026-12-29: KR is pinned on every daily scan (KR_SEARCH_QUERIES_PER_RUN
-# search.list calls = 100 quota units each) and the remaining search budget
-# rotates through the other configured markets two at a time.
-KR_SEARCH_QUERIES_PER_RUN = 3
-GLOBAL_SEARCH_MARKETS_PER_RUN = 2
+# search.list costs 100 quota units a call and five calls a run found 68 videos, while one
+# category chart costs 1 unit. Since 2027-01-01 the search budget is two calls (KR pinned, one
+# other market in turn) and the rest pays for youtube_category_discovery.
+KR_SEARCH_QUERIES_PER_RUN = 1
+GLOBAL_SEARCH_MARKETS_PER_RUN = 1
 YOUTUBE_KR_CHART_SOURCE_PREFIX = "YouTube KR차트"
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_TOP_STORIES_URL = f"{HN_API_BASE}/topstories.json"
@@ -1191,7 +1192,8 @@ def scan_global_trends(period_type="daily"):
                         failed_sources += int(not success)
                 # KR category charts (1 unit each): verified Shorts-rich categories
                 # only; daily scans only so the weekly re-scan stays at mostPopular.
-                if period_type == "daily":
+                # The wide scan reads the same charts for Korea as for everyone else.
+                if period_type == "daily" and not youtube_category_discovery.wide_discovery_enabled():
                     for category_id, category_label in KR_CHART_CATEGORIES.items():
                         source_name = f"{YOUTUBE_KR_CHART_SOURCE_PREFIX} {category_label}"
                         source_url = "https://www.youtube.com/feed/trending"
@@ -1260,6 +1262,31 @@ def scan_global_trends(period_type="daily"):
             market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
             identity_candidates = build_cross_language_candidates(all_items, market_languages, period_type=period_type)
             persist_identity_candidates(conn, identity_candidates, now)
+
+            # Same category charts in all configured countries. Added after identity matching:
+            # these rows only feed the flow map's history, not the shared topic list.
+            if period_type == "daily" and youtube_category_discovery.wide_discovery_enabled():
+                try:
+                    wide_rows, wide_sources, funnel = youtube_category_discovery.collect_wide_charts(
+                        [code for code, *_ in MARKET_REGIONS])
+                    print("Wide discovery: " + json.dumps(funnel, ensure_ascii=False))
+                except Exception as exc:  # noqa: BLE001 - keep everything collected so far
+                    wide_rows, wide_sources = [], {}
+                    print(f"Wide discovery unavailable: {type(exc).__name__}")
+                for source_name, details in wide_sources.items():
+                    source_summary[source_name] = details
+                    success = details["status"] == "success"
+                    record_source_health(conn, details["region"], source_name, "https://www.youtube.com/feed/trending",
+                                         success, details["item_count"], error=details["error"], now=now)
+                    successful_sources += int(success)
+                    failed_sources += int(not success)
+                for video in wide_rows:
+                    all_items.append({
+                        **video, "rank_no": video.get("source_rank") or 1, "is_global_top10": 0,
+                        "matched_channel": video.get("content_category"),
+                        "est_views": None, "avg_cat_views": None, "growth_pct": None, "viral_score": None,
+                        "ai_reason": video.get("shorts_recommendation_reason"),
+                    })
 
             # Replace rows for every successfully checked source, including valid empty
             # feeds and a curated fallback source. Failed feeds retain their last good

@@ -773,6 +773,7 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
                         now: datetime | None = None,
                         category_id: str | None = None,
                         source_name: str = "YouTube mostPopular",
+                        with_channels: bool = True,
                         ) -> tuple[list[dict[str, Any]], str | None]:
     """Fetch a market's most-popular videos (optionally one category chart).
 
@@ -884,7 +885,8 @@ def fetch_market_shorts(region: str, *, api_key: str | None = None,
             "source_status": "success",
             "stale": False,
         })
-    return sort_by_velocity(attach_outlier_scores(items, api_key=key)), None
+    # the wide scan looks every channel up once for all charts instead of once per chart
+    return sort_by_velocity(attach_outlier_scores(items, api_key=key) if with_channels else items), None
 
 
 def fetch_market_category_chart(

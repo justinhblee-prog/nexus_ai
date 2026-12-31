@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timezone
 
 import trend_radar
+import youtube_category_discovery
 from hosted_intelligence import normalize_source_url
 from trend_identity import normalize_topic_identity
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
@@ -85,6 +86,9 @@ def _unique_signal_rows(rows):
     return list(unique.values())
 
 
+# Category charts of every country go to the observation history only: the current-signal table
+# feeds the shared dashboard lists, and one cleanup call per country would be wasted there.
+HISTORY_ONLY_PREFIX = youtube_category_discovery.SOURCE_PREFIX
 BATCH_SIZE = 50
 WRITE_RETRY_SECONDS = 3
 # Morning retry slots (06:05 / 06:35 KST) skip collection when the latest daily
@@ -93,7 +97,7 @@ WRITE_RETRY_SECONDS = 3
 DEFAULT_FRESHNESS_GUARD_MINUTES = 75
 # The radar currently scans 46 markets and multiple feeds per market. Keep the
 # hosted sync bounded, but do not silently truncate a normal full scan at 500.
-MAX_SCAN_ROWS = 5000
+MAX_SCAN_ROWS = 8000
 OBSERVATION_REGIONS = frozenset(region for region, *_ in trend_radar.MARKET_REGIONS)
 
 
@@ -189,7 +193,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             **collection_values,
         })
     payload = _unique_signal_rows(payload)
-    for batch in _chunks(payload):
+    for batch in _chunks([row for row in payload if not row["source_name"].startswith(HISTORY_ONLY_PREFIX)]):
         _upsert_with_collection_fallback(admin, "upsert_public_trend_signals", batch)
 
     observation_payload = [
@@ -230,7 +234,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
 
     if scan_row:
         if scan_row["status"] in ("success", "partial") and scan_row["started_at"]:
-            for source_name in sorted(successful_sources):
+            for source_name in sorted(name for name in successful_sources if not name.startswith(HISTORY_ONLY_PREFIX)):
                 admin.delete_stale_public_trend_signals(
                     period_type, source_name, scan_row["started_at"]
                 )

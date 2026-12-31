@@ -11,6 +11,12 @@ Everything is derived from stored observations (public_trend_signal_observations
 - Countries are compared on ONE chart each (YouTube mostPopular).  Korea also has category
   charts; they are listed in ``charts`` and give a category, but never count as "in Korea's
   chart", otherwise Korea would look several times bigger than every other country.
+- Since 2027-01-01 the same seven category charts are read in all 46 countries
+  (``YouTube categoryCharts XX``) and count as being on that country's chart. When such a chart
+  is read for the first time, its videos have an unknown arrival time, so they never become an
+  "in" or "out"; they join the first step of the route.
+- "In the last N hours" means uploaded in that time OR new on a chart in that time
+  (``range_hours``). A video already listed in a chart's first run has no known entry time.
 - Search terms (Google Trends, 46 countries) are a separate view: ``build_search_spread``.
 - Speed is measured between two runs at least one hour apart.  With a single measurement it
   is the average since upload and is marked ``rate_basis: "average"``.  Unknown stays None.
@@ -23,9 +29,12 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 WINDOW_HOURS = 60
-MAX_AGE_HOURS = 48
-MAX_ROWS = 12000
-MAX_ITEMS = 300
+MAX_AGE_HOURS = 168
+RANGE_HOURS = 48
+MAX_ROWS = 24000
+MAX_ITEMS = 900
+PER_CATEGORY = 80
+WIDE_PREFIX = "YouTube categoryCharts"
 MAX_SEARCH_ITEMS = 1200
 RUN_GAP = timedelta(minutes=30)
 MIN_RATE_GAP_HOURS = 1.0
@@ -128,7 +137,7 @@ def _rate(history, published):
 
 def build_spread_map(rows, now=None):
     now = now or datetime.now(timezone.utc)
-    videos, latest_run, stamps = {}, {}, []
+    videos, latest_run, first_run, stamps = {}, {}, {}, []
     for row in rows or []:
         at, views, published = _ts(row.get("observed_at")), _count(row.get("views")), _ts(row.get("published_at"))
         match = _VIDEO_ID.search(str(row.get("source_url") or ""))
@@ -139,6 +148,7 @@ def build_spread_map(rows, now=None):
         source = str(row.get("source_name") or "")
         searched = "shortssearch" in source.casefold()
         latest_run[source] = max(at, latest_run.get(source, at))
+        first_run[source] = min(at, first_run.get(source, at))
         video = videos.setdefault(match.group(1), {
             "title": "", "published": published, "history": {}, "markets": {}, "found_by_search": set(), "charts": set(),
             "subs": None, "duration": None, "music": False, "seen": None, "category": "",
@@ -160,8 +170,9 @@ def build_spread_map(rows, now=None):
             video["charts"].add((code, _CATEGORIES.get(chart.group(1).strip(), chart.group(1).strip())))
             continue
         rank = _count(row.get("source_rank"))
-        entry = video["markets"].setdefault(code, {"first": at, "last": {}, "rank": rank})
-        entry["first"] = min(entry["first"], at)
+        entry = video["markets"].setdefault(code, {"first": at, "source": source, "last": {}, "rank": rank})
+        if at < entry["first"]:
+            entry["first"], entry["source"] = at, source
         entry["last"][source] = max(at, entry["last"].get(source, at))
         if rank and (entry["rank"] is None or rank < entry["rank"]):
             entry["rank"] = rank
@@ -172,6 +183,19 @@ def build_spread_map(rows, now=None):
         age = (now - video["published"]).total_seconds() / 3600
         if age < 0 or age > MAX_AGE_HOURS or not video["title"]:
             continue
+        entries = list(video["markets"].values())
+        # new on a chart: the chart had been read before without this video
+        entered = [entry["first"] for entry in entries if entry["first"] - first_run[entry["source"]] > RUN_GAP]
+        begin = min((entry["first"] for entry in entries), default=None)
+        entered_at = begin if entered and min(entered) - begin <= RUN_GAP else None
+        range_hours = min(age, (now - entered_at).total_seconds() / 3600) if entered_at else age
+        if range_hours > RANGE_HOURS:
+            continue
+        for entry in entries:
+            source = entry["source"]
+            if (source.startswith(WIDE_PREFIX) and entry["first"] - first_run[source] <= RUN_GAP
+                    and first_run[source] - window_start > RUN_GAP):
+                entry["first"] = begin
         history = _runs(video["history"])
         rate, basis = _rate(history, video["published"])
         route, before = _route(video["markets"], window_start)
@@ -193,7 +217,9 @@ def build_spread_map(rows, now=None):
             "charts": sorted({code for code, _ in video["charts"]}),
             "published_at": _iso(video["published"]),
             "age_hours": round(age, 1),
-            "band": "now" if age <= 12 else ("today" if age <= 24 else "late"),
+            "range_hours": round(range_hours, 1),
+            "entered_at": _iso(entered_at),
+            "band": "now" if range_hours <= 12 else ("today" if range_hours <= 24 else "late"),
             "views": views,
             "rate_per_hour": rate,
             "rate_basis": basis,
@@ -207,6 +233,15 @@ def build_spread_map(rows, now=None):
             "started_before_window": before,
         })
     items.sort(key=lambda item: (-(item["rate_per_hour"] or 0), item["id"]))
+    if len(items) > MAX_ITEMS:
+        # shared videos and the fastest of every category stay, so one big category cannot push the others out
+        taken, chosen = {}, set()
+        for item in items:
+            name = item["category"]
+            if len(item["markets"]) > 1 or taken.get(name, 0) < PER_CATEGORY:
+                taken[name] = taken.get(name, 0) + 1
+                chosen.add(item["id"])
+        items = [item for item in items if item["id"] in chosen][:MAX_ITEMS]
     chart_markets = sorted({code for video in videos.values() for code in video["markets"]})
     return {
         "generated_at": _iso(now),
@@ -214,7 +249,7 @@ def build_spread_map(rows, now=None):
         "window_start": _iso(window_start),
         "run_count": len({stamp.replace(second=0, microsecond=0) for stamp in stamps}),
         "markets": chart_markets,
-        "items": items[:MAX_ITEMS],
+        "items": items,
         "item_count": len(items),
         "networks": [
             {"id": "youtube", "label": "유튜브", "status": "connected" if stamps else "no_data"},
@@ -296,6 +331,7 @@ def load_spread_map(client, now=None):
     rows = _select_bounded_pages(client, "public_trend_signal_observations", {
         "select": _SELECT,
         "views": "not.is.null",
+        "published_at": f"gte.{(now - timedelta(hours=MAX_AGE_HOURS)).strftime('%Y-%m-%dT%H:%M:%SZ')}",
         "observed_at": f"gte.{since}",
         "order": "observed_at.desc,observation_id.asc",
     }, max_rows=MAX_ROWS, page_size=1000) or []

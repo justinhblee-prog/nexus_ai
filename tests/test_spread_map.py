@@ -76,7 +76,7 @@ def test_already_present_in_oldest_run_is_flagged_and_old_videos_are_dropped():
 
 def test_bands_kinds_and_empty_input():
     assert one([row("aaaaaaaaaaa", "US", 2, 5, published=6)])["band"] == "now"
-    assert one([row("aaaaaaaaaaa", "US", 2, 5, published=30)])["band"] == "late"
+    assert one([row("aaaaaaaaaaa", "US", 2, 5, published=30)])["band"] == "now"  # older upload, new on the chart 5 hours ago
     assert sm.content_kind("SZA - Low (Official Video) ft. Travis Scott") == "music"
     assert sm.content_kind("Star Wars Ahsoka Season 2 | Official Trailer 3") == "trailer"
     assert sm.content_kind("말귀 못 알아듣는 집사가 답답한 고양이") == "video"
