@@ -9,6 +9,7 @@ import time
 from datetime import datetime, timezone
 
 import trend_radar
+import youtube_category_discovery
 from hosted_intelligence import normalize_source_url
 from trend_identity import normalize_topic_identity
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
@@ -351,6 +352,32 @@ def _emit_quota_report() -> None:
         logger.debug("quota meter report skipped", exc_info=True)
 
 
+def persist_wide_videos(admin, *, now=None) -> int:
+    """Read the category charts of every country and store one row per video for this run.
+
+    A failure is reported but never fails the cycle: the topic scan above is already saved.
+    """
+    if not youtube_category_discovery.wide_discovery_enabled():
+        return 0
+    run_at = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    try:
+        videos, regions, funnel = youtube_category_discovery.collect_wide_videos(
+            [code for code, *_ in trend_radar.MARKET_REGIONS], now=run_at)
+        print("Wide discovery: " + json.dumps(funnel, ensure_ascii=False))
+        if not videos:
+            raise RuntimeError("no_videos")
+        stamp = run_at.isoformat()
+        admin.insert_public_trend_video_run(
+            {"run_at": stamp, "regions": regions, "video_count": len(videos), "funnel": funnel},
+            [{"run_at": stamp, **video} for video in videos])
+        admin.purge_public_trend_video_runs(youtube_category_discovery.KEEP_DAYS)
+        return len(videos)
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning title=NEXUS wide discovery::not saved ({type(exc).__name__} "
+              f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)})")
+        return 0
+
+
 def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
     configured_path = db_path or os.getenv("NEXUS_TREND_RADAR_DB_PATH") or trend_radar.DB_PATH
     trend_radar.DB_PATH = configured_path
@@ -381,6 +408,9 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
                 type(exc).__name__, getattr(exc, "provider_status", None),
                 getattr(exc, "provider_code", None),
             )
+    wide = persist_wide_videos(admin)
+    if wide:
+        result["wide_videos"] = wide
     _emit_quota_report()
     _warn_failed_sources(configured_path)
     if cycle_errors:

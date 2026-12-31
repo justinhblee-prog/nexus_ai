@@ -37,11 +37,11 @@ DEFAULT_YOUTUBE_DISCOVERY_MARKETS = "KR,US,JP,GB,CA,AU,DE,FR,ES,IT,BR,MX,IN,ID,S
 DEFAULT_YOUTUBE_DISCOVERY_LIMIT = 14
 GOOGLE_NEWS_ITEMS_PER_FEED = 4
 YOUTUBE_SEARCH_MARKETS_PER_SCAN = 4
-# 2026-12-29: KR is pinned on every daily scan (KR_SEARCH_QUERIES_PER_RUN
-# search.list calls = 100 quota units each) and the remaining search budget
-# rotates through the other configured markets two at a time.
-KR_SEARCH_QUERIES_PER_RUN = 3
-GLOBAL_SEARCH_MARKETS_PER_RUN = 2
+# search.list costs 100 quota units a call and five calls a run found 68 videos, while one
+# category chart costs 1 unit. Since 2027-01-01 the search budget is two calls (KR pinned, one
+# other market in turn) and the rest pays for youtube_category_discovery.
+KR_SEARCH_QUERIES_PER_RUN = 1
+GLOBAL_SEARCH_MARKETS_PER_RUN = 1
 YOUTUBE_KR_CHART_SOURCE_PREFIX = "YouTube KR차트"
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_TOP_STORIES_URL = f"{HN_API_BASE}/topstories.json"

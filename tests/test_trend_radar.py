@@ -772,7 +772,8 @@ class YouTubeSearchPlanAndKRChartTests(unittest.TestCase):
             plan = trend_radar._youtube_viral_search_plan("daily")
         slot = moment.toordinal() * 4 + moment.hour // 6
         self.assertEqual([code for code, _ in plan].count("KR"), trend_radar.KR_SEARCH_QUERIES_PER_RUN)
-        self.assertEqual(plan[:3], [("KR", slot), ("KR", slot + 1), ("KR", slot + 2)])
+        pinned = trend_radar.KR_SEARCH_QUERIES_PER_RUN
+        self.assertEqual(plan[:pinned], [("KR", slot + step) for step in range(pinned)])
         non_kr = [code for code, _ in plan if code != "KR"]
         self.assertEqual(len(non_kr), trend_radar.GLOBAL_SEARCH_MARKETS_PER_RUN)
         self.assertEqual(len(set(non_kr)), len(non_kr))
@@ -815,7 +816,7 @@ class YouTubeSearchPlanAndKRChartTests(unittest.TestCase):
         seen = set()
         base = datetime(2026, 12, 20, 0, 0, tzinfo=timezone.utc)
         with patch.dict(os.environ, env):
-            for hour_offset in range(0, 24 * 4, 6):
+            for hour_offset in range(0, 24 * 10, 6):  # one KR query a run since 2027-01-01
                 moment = base + timedelta(hours=hour_offset)
                 with self._fixed_datetime(moment):
                     plan = trend_radar._youtube_viral_search_plan("daily")

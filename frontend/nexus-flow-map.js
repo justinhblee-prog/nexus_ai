@@ -28,20 +28,25 @@
     if (v >= 1e4) return (v / 1e4).toFixed(v >= 1e5 ? 0 : 1) + "만";
     return Number(v).toLocaleString("ko-KR");
   }
-  function hours(h) { return h < 1 ? "1시간 이내" : Math.round(h) + "시간"; }
+  function hours(h) { return h < 1 ? "1시간 이내" : h >= 48 ? Math.round(h / 24) + "일" : Math.round(h) + "시간"; }
+  function entered(i) { return i.entered_at && i.age_hours - i.range_hours >= 3 ? " · " + hours(i.range_hours) + " 전 차트에 새로 오름" : ""; }
   function clock(iso) { var d = new Date(iso); return isNaN(d) ? "시각 미상" : (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function norm(v) { return String(v || "").toLowerCase().replace(/\s+/g, " ").trim(); }
   function eun(w) { var k = w.charCodeAt(w.length - 1) - 44032; return w + (k >= 0 && k % 28 ? "은" : "는"); }
 
   /* ---------- data ---------- */
   function data() { return S.data[S.src] || null; }
-  function items(max) { var d = data(); return d ? (S.src === "video" ? d.items.filter(function (i) { return i.age_hours <= (max || S.max); }) : d.items) : []; }
-  /* what the map, the ranking and the in/out counts show: the chosen category only */
-  function shown() { return S.cat ? items().filter(function (i) { return category(i) === S.cat; }) : items(); }
+  /* hours since upload, or since it was new on a chart, whichever is later in time */
+  function span(i) { return i.range_hours == null ? i.age_hours : i.range_hours; }
+  function items(max) { var d = data(); return d ? (S.src === "video" ? d.items.filter(function (i) { return span(i) <= (max || S.max); }) : d.items) : []; }
+  /* one basis for every number (stage, time buttons, table, map, ranking, list): topics that can be made.
+     Music, trailers and match footage are counted apart and only shown when that row is chosen. */
+  function pool() { return S.src === "video" ? ranked() : items(); }
+  function shown() { return S.cat ? pool().filter(function (i) { return category(i) === S.cat; }) : useful(pool()); }
   function find(id) { var d = data(); return id && d ? d.items.filter(function (i) { return i.id === id; })[0] || null : null; }
   function all(i) { return i.markets.map(function (m) { return m.code; }); }
   function origins(i) { return i.route[0] ? i.route[0].markets : []; }
-  function category(i) { return i.category || KIND[i.kind] || "분야 미확인"; }
+  function category(i) { return (SKIP[i.kind] && KIND[i.kind]) || i.category || KIND[i.kind] || "분야 미확인"; }
   /* how this topic relates to one country; "chart" = only on that country's category chart */
   function flow(i, c) {
     var codes = all(i);
@@ -52,11 +57,12 @@
   }
   function count(c) {
     var key = S.src + S.max + c + "|" + S.cat; if (MEMO[key]) return MEMO[key];
-    var o = { in: 0, out: 0, same: 0, only: 0, now: 0, sum: 0, top: 0 };
+    var o = { in: 0, out: 0, same: 0, only: 0, now: 0, sum: 0, top: 0, cat: "" }, cats = {};
     shown().forEach(function (i) {
       var f = flow(i, c); if (f && f !== "chart") o[f] += 1;
-      if (i.markets.some(function (m) { return m.code === c && m.active; })) { o.now += 1; o.sum += i.rate_per_hour || 0; if (!SKIP[i.kind]) o.top = Math.max(o.top, i.rate_per_hour || 0); }
+      if (i.markets.some(function (m) { return m.code === c && m.active; })) { o.now += 1; o.sum += i.rate_per_hour || 0; if (!SKIP[i.kind]) { o.top = Math.max(o.top, i.rate_per_hour || 0); if (i.category) cats[i.category] = (cats[i.category] || 0) + 1; } }
     });
+    o.cat = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; })[0] || "";
     return (MEMO[key] = o);
   }
   /* Past record (stored observations, December 2026): share of videos that doubled 16-36 hours later, by age. */
@@ -77,7 +83,7 @@
   function whyEmpty() {
     if (S.src !== "video") return "여러 나라로 번진 검색어가 아직 없습니다.";
     var gap = Math.round(since()), next = wider();
-    return (gap >= 1 && gap >= S.max / 4 ? "마지막 수집이 " + gap + "시간 전이라 그 뒤에 올라온 영상은 아직 모릅니다. " : "") + "올린 지 " + S.max + "시간 이내인 소재는 0개입니다." + (next ? " " + next + "시간 이내에는 " + useful(ranked(next)).length + "개 있습니다." : "");
+    return (gap >= 1 && gap >= S.max / 4 ? "마지막 수집이 " + gap + "시간 전이라 그 뒤에 올라온 영상은 아직 모릅니다. " : "") + "최근 " + S.max + "시간에 올라왔거나 새로 뜬 소재는 0개입니다." + (next ? " " + next + "시간 이내에는 " + useful(ranked(next)).length + "개 있습니다." : "");
   }
   function jobs() {
     var b = window.NexusProductionBoard, l = []; JOBS = {};
@@ -134,10 +140,17 @@
         n.hot = !c && S.src === "video" && k.top >= 100000;
         if (x === c) n.rank = 9999;
         n.parts = [k.in ? { text: "↓" + k.in, tone: "in" } : null, k.out ? { text: "↑" + k.out, tone: "out" } : null].filter(Boolean);
+        if (!n.parts.length && k.cat && !S.cat) n.parts = [{ text: k.cat, tone: "ink" }];
       }
       if (small) n.radius = Math.max(n.text === "" ? 3.5 : 8, n.radius * 0.72);
       nodes[x] = n;
     });
+    /* 46 big circles push each other off their countries: the leaders and Korea keep theirs, the rest are dots that can still be pressed */
+    if (!it && !c && S.src === "video" && d.markets.length > 20) {
+      var lead = d.markets.slice().sort(function (a, b) { return count(b).sum - count(a).sum; }), keep = {};
+      lead.slice(0, small ? 7 : 13).concat("KR").forEach(function (x) { keep[x] = 1; });
+      Object.keys(nodes).forEach(function (x) { var n = nodes[x]; if (keep[x]) { n.rank += 1000; n.hot = lead.indexOf(x) < 5; } else { n.radius = 5; n.text = ""; n.parts = []; n.hot = false; } });
+    }
     return { arcs: arcs, nodes: nodes };
   }
   function handles() {
@@ -199,7 +212,7 @@
   function row(i) {
     var w = job(i), on = !!S.sel[i.id];
     return '<li class="nfm-row' + (on ? " is-on" : "") + '">' + (w ? '<span class="nfm-state">' + esc(STAGES[w.at].replace("최종 ", "")) + "</span>" : '<label class="nfm-check"><input type="checkbox" data-nfm-pick="' + esc(i.id) + '"' + (on ? " checked" : "") + ' aria-label="' + esc(i.title) + ' 선택"></label>') +
-      '<button type="button" class="nfm-open" data-nfm-id="' + esc(i.id) + '">' + thumb(i) + "<span><strong>" + esc(i.title) + "</strong><small>" + tag(i, S.country) + "</small><small>" + esc(category(i)) + (S.src === "video" ? " · 올린 지 " : " · 처음 잡힌 지 ") + hours(i.age_hours) + "</small></span>" +
+      '<button type="button" class="nfm-open" data-nfm-id="' + esc(i.id) + '">' + thumb(i) + "<span><strong>" + esc(i.title) + "</strong><small>" + tag(i, S.country) + "</small><small>" + esc(category(i)) + (S.src === "video" ? " · 올린 지 " : " · 처음 잡힌 지 ") + hours(i.age_hours) + entered(i) + "</small></span>" +
       '<span class="nfm-rate">' + (S.src === "video" ? "<b>" + (i.rate_per_hour == null ? "—" : "+" + num(i.rate_per_hour)) + "</b><small>시간당" + (i.rate_basis === "average" ? " 평균" : "") + "</small>" : "<b>" + i.markets.length + "개국</b><small>검색어</small>") + "</span></button></li>";
   }
   function chips(l) {
@@ -208,22 +221,38 @@
     if (S.cat && !n[S.cat]) S.cat = "";
     return '<div class="nfm-chips" role="group" aria-label="분야">' + ['<button type="button" data-nfm-cat="" aria-pressed="' + !S.cat + '">전체 ' + l.length + "</button>"].concat(k.map(function (c) { return '<button type="button" data-nfm-cat="' + esc(c) + '" aria-pressed="' + (S.cat === c) + '">' + esc(c) + " " + n[c] + "</button>"; })).join("") + "</div>";
   }
+  /* the world view starts from categories: how many, how many spread, and from which countries */
+  function origin(l) {
+    if (S.src !== "video") return chips(l);
+    var by = {}, total = { n: 0, wide: 0, by: {} };
+    l.forEach(function (i) {
+      var k = category(i), r = by[k] = by[k] || { n: 0, wide: 0, by: {}, skip: !!SKIP[i.kind] };
+      (r.skip ? [r] : [r, total]).forEach(function (x) { x.n += 1; if (i.markets.length > 1) x.wide += 1; (origins(i).length ? origins(i) : (i.charts || []).slice(0, 1)).forEach(function (c) { x.by[c] = (x.by[c] || 0) + 1; }); });
+    });
+    if (S.cat && !by[S.cat]) S.cat = "";
+    var line = function (k, r) {
+      var top = Object.keys(r.by).sort(function (a, b) { return r.by[b] - r.by[a]; }).slice(0, 3);
+      return '<tr><th scope="row"><button type="button" data-nfm-cat="' + esc(k) + '" aria-pressed="' + (S.cat === k) + '">' + esc(k || "전체") + (r.skip ? " <small>제외</small>" : "") + "</button></th><td>" + r.n + "</td><td>" + (r.wide || '<span aria-hidden="true">·</span>') + '</td><td class="nfm-tops">' + (top.map(function (c) { return esc(nm(c)) + " " + r.by[c]; }).join(" · ") || "검색으로 발견") + "</td></tr>";
+    };
+    return '<table class="nfm-matrix"><caption>어떤 분야가 어디서 뜨는지. 분야를 누르면 지도와 목록이 그 분야만 보입니다.</caption><thead><tr><th scope="col">분야</th><th scope="col">영상</th><th scope="col">여러 나라</th><th scope="col">많이 뜬 나라</th></tr></thead><tbody>' + line("", total) +
+      Object.keys(by).sort(function (a, b) { return by[a].skip - by[b].skip || by[b].n - by[a].n; }).map(function (k) { return line(k, by[k]); }).join("") + "</tbody></table>";
+  }
   /* 분야 x 방향: every number opens exactly the videos it counted */
   function matrix(c) {
     var by = {}, sum = { n: 0 }, cols = FLOW.concat([["chart", "분야 차트만"]]);
-    items().forEach(function (i) {
-      var f = flow(i, c); if (!f) return; var k = category(i), r = by[k] = by[k] || { n: 0 };
-      r.n += 1; r[f] = (r[f] || 0) + 1; sum.n += 1; sum[f] = (sum[f] || 0) + 1;
+    pool().forEach(function (i) {
+      var f = flow(i, c); if (!f) return; var k = category(i), r = by[k] = by[k] || { n: 0, skip: !!SKIP[i.kind] };
+      r.n += 1; r[f] = (r[f] || 0) + 1; if (!r.skip) { sum.n += 1; sum[f] = (sum[f] || 0) + 1; }
     });
-    if (!sum.n) return "";
-    cols = cols.filter(function (f) { return sum[f[0]]; });
+    var kinds = Object.keys(by); if (!kinds.length) return "";
+    cols = cols.filter(function (f) { return kinds.some(function (k) { return by[k][f[0]]; }); });
     if (S.cat && !by[S.cat]) S.cat = "";
     var line = function (k, r) {
       var cell = function (em, n) { return n ? '<button type="button" data-nfm-cell="' + em + '" data-nfm-of="' + esc(k) + '" aria-pressed="' + (S.cat === k && S.em === em) + '">' + n + "</button>" : '<span aria-hidden="true">·</span>'; };
-      return '<tr><th scope="row"><button type="button" data-nfm-cell="" data-nfm-of="' + esc(k) + '" aria-pressed="' + (S.cat === k && !S.em) + '">' + esc(k || "전체") + " <small>" + r.n + "</small></button></th>" + cols.map(function (f) { return '<td class="nfm-' + f[0] + '">' + cell(f[0], r[f[0]]) + "</td>"; }).join("") + "</tr>";
+      return '<tr><th scope="row"><button type="button" data-nfm-cell="" data-nfm-of="' + esc(k) + '" aria-pressed="' + (S.cat === k && !S.em) + '">' + esc(k || "전체") + " <small>" + r.n + (r.skip ? " 제외" : "") + "</small></button></th>" + cols.map(function (f) { return '<td class="nfm-' + f[0] + '">' + cell(f[0], r[f[0]]) + "</td>"; }).join("") + "</tr>";
     };
     return '<table class="nfm-matrix"><caption>분야별로 들어온 것과 나간 것. 숫자를 누르면 그 영상만 보입니다.</caption><thead><tr><th scope="col">분야</th>' + cols.map(function (f) { return '<th scope="col" class="nfm-' + f[0] + '">' + f[1] + "</th>"; }).join("") + "</tr></thead><tbody>" + line("", sum) +
-      Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; }).map(function (k) { return line(k, by[k]); }).join("") + "</tbody></table>";
+      kinds.sort(function (a, b) { return by[a].skip - by[b].skip || by[b].n - by[a].n; }).map(function (k) { return line(k, by[k]); }).join("") + "</tbody></table>";
   }
   /* which countries are on the other end of the chosen direction */
   function partners(l, c) {
@@ -242,12 +271,12 @@
     return w.at === 1 ? '<button type="button" class="nfm-btn is-main" data-nfm-studio>제작 이어가기</button>' : w.at === 2 ? '<button type="button" class="nfm-btn is-main" data-goto="review">완성본 보고 승인하기</button>' : '<button type="button" class="nfm-btn is-main" data-goto="publishing">게시 상태 보기</button>';
   }
   function home() {
-    var l = ranked(), good = useful(l), pool = S.cat ? l : good, next = wider(), a = listOf(pool, S.src === "video" ? S.max + "시간 이내에 올라온 소재가 없습니다." : whyEmpty());
+    var l = ranked(), good = useful(l), pool = S.cat ? l : good, next = wider(), a = listOf(pool, S.src === "video" ? "최근 " + S.max + "시간에 올라왔거나 새로 뜬 소재가 없습니다." : whyEmpty());
     if (!pool.length && next) a.html += '<button type="button" class="nfm-btn is-main" data-nfm-max="' + next + '">' + next + "시간으로 보기 (" + useful(ranked(next)).length + "개)</button>";
-    return '<div class="nfm-head"><h3>' + (S.src === "video" ? "지금 만들 소재" : "여러 나라로 번진 검색어") + "</h3>" + a.top + "</div>" + (l.length ? chips(l) : "") + (S.cat || !l.length ? "" : '<p class="nfm-note">' + (S.src === "video" ? "음악·예고편·경기" : "경기·날씨·새해") + "를 뺀 " + good.length + "개입니다.</p>") + a.html;
+    return '<div class="nfm-head"><h3>' + (S.src === "video" ? "지금 만들 소재" : "여러 나라로 번진 검색어") + "</h3>" + a.top + "</div>" + (l.length ? origin(l) : "") + (S.cat || !l.length || S.src === "video" ? "" : '<p class="nfm-note">' + (S.src === "video" ? "음악·예고편·경기" : "경기·날씨·새해") + "를 뺀 " + good.length + "개입니다.</p>") + a.html;
   }
   function country() {
-    var c = S.country, l = items().filter(function (i) { return flow(i, c); }).filter(function (i) { return !S.em || flow(i, c) === S.em; });
+    var c = S.country, l = shown().filter(function (i) { return flow(i, c); }).filter(function (i) { return !S.em || flow(i, c) === S.em; });
     l.sort(function (x, y) { return S.src === "video" ? (y.rate_per_hour || 0) - (x.rate_per_hour || 0) : y.markets.length - x.markets.length; });
     var h = matrix(c), v = l.filter(function (i) { return !S.cat || category(i) === S.cat; }), a = listOf(l, "해당하는 소재가 없습니다."); h += partners(v, c);
     return '<div class="nfm-head"><h3>' + esc(nm(c)) + "에서 보이는 것</h3>" + a.top + "</div>" + h + a.html;
@@ -261,7 +290,7 @@
   function detail(i) {
     var video = S.src === "video", ratio = i.subscribers ? i.views / i.subscribers : null, why = [], w = job(i);
     if (video) {
-      why.push("올린 지 " + hours(i.age_hours) + ". 지난 기록에서 이 나이대 영상은 10개 중 " + odds(i.age_hours) + "개가 하루 안팎에 2배로 컸습니다.");
+      why.push("올린 지 " + hours(i.age_hours) + (i.age_hours <= 48 ? ". 지난 기록에서 이 나이대 영상은 10개 중 " + odds(i.age_hours) + "개가 하루 안팎에 2배로 컸습니다." : entered(i) + ". 이틀이 넘은 영상이 얼마나 더 크는지는 아직 기록이 없습니다."));
       if (ratio >= 3) why.push("조회수가 구독자의 " + Math.round(ratio).toLocaleString("ko-KR") + "배입니다. 구독자가 아닌 사람들에게도 많이 퍼졌습니다.");
       if (all(i).indexOf("KR") < 0 && (i.charts || []).indexOf("KR") < 0) why.push("한국 차트에는 아직 없습니다.");
     } else why.push("검색어만으로는 왜 뜨는지 알 수 없습니다. 의뢰하기 전에 검색 결과를 확인하세요.");
@@ -287,13 +316,13 @@
   function set(el, html) { if (el.__html !== html) { el.__html = html; el.innerHTML = html; } }
   function hello() { var i = useful(ranked())[0]; return !i ? whyEmpty() : S.src === "video" ? "지금 가장 먼저 볼 소재는 '" + i.title.slice(0, 40) + "'입니다. 시간당 " + num(i.rate_per_hour) + "회씩 늘고 있습니다." : "시차를 두고 다른 나라로 번진 검색어가 " + ranked().length + "개 있습니다."; }
   function sayCountry(c) {
-    var k = count(c), b = useful(items()).filter(function (i) { return flow(i, c); }).sort(function (x, y) { return (y.rate_per_hour || 0) - (x.rate_per_hour || 0); })[0];
-    return eun(nm(c)) + " 들어온 것 " + k.in + "개, 나간 것 " + k.out + "개, 동시에 뜬 것 " + k.same + "개입니다." + (S.src === "video" ? (b ? " 음악을 빼면 '" + b.title.slice(0, 34) + "'이 가장 빠릅니다." : " 음악·예고편을 빼면 잡힌 소재가 없습니다.") : "");
+    var k = count(c), b = shown().filter(function (i) { return flow(i, c); }).sort(function (x, y) { return (y.rate_per_hour || 0) - (x.rate_per_hour || 0); })[0];
+    return eun(nm(c)) + " 들어온 것 " + k.in + "개, 나간 것 " + k.out + "개, 동시에 뜬 것 " + k.same + "개입니다." + (S.src === "video" ? (b ? " 가장 빠른 것은 '" + b.title.slice(0, 34) + "'입니다." : " 잡힌 소재가 없습니다.") : "");
   }
   function cellSay() {
     if (!S.country) return "";
     var label = { in: "들어온 것", out: "나간 것", same: "동시에 뜬 것", only: "여기서만 뜬 것", chart: "분야 차트에만 있는 것" }[S.em] || "보이는 것";
-    return nm(S.country) + (S.cat ? " · " + S.cat : "") + " · " + label + " " + items().filter(function (i) { var f = flow(i, S.country); return f && (!S.em || f === S.em) && (!S.cat || category(i) === S.cat); }).length + "개입니다.";
+    return nm(S.country) + (S.cat ? " · " + S.cat : "") + " · " + label + " " + shown().filter(function (i) { var f = flow(i, S.country); return f && (!S.em || f === S.em); }).length + "개입니다.";
   }
   function top() {
     var n = jobs(), d = data(), age = since(); n[0] = d ? useful(ranked()).length : 0;
@@ -301,7 +330,7 @@
     return '<ol class="nfm-rail" aria-label="제작 흐름">' + STAGES.map(function (s, k) { return '<li><button type="button" data-nfm-stage="' + k + '" class="' + (k === 2 && n[k] ? "is-wait" : n[k] ? "is-on" : "") + '"><i>' + n[k] + "</i><b>" + s + "</b><small>" + (k === 0 ? "소재" : k === 2 ? (n[k] ? "결정 필요" : "사람은 여기만") : "") + "</small></button></li>"; }).join("") + "</ol>" +
       (S.mode === "flow" ? '<div class="nfm-talk"><p aria-live="polite">' + esc(S.say || (d ? hello() : "")) + '</p><form data-nfm-ask><input type="text" autocomplete="off" aria-label="무엇을 볼지 쓰기" placeholder="예: 일본, 영국 나간 것, 가장 새로운 것"><button class="nfm-btn">보기</button></form></div>' : "") +
       '<div class="nfm-tools">' + seg("mode", [["flow", "흐름 지도"], ["market", "시장 지도"]], S.mode) + (S.mode === "flow" ? seg("src", [["video", "유튜브 영상"], ["search", "검색어"]], S.src) + (S.src === "video" ? seg("max", RANGES.map(function (h) { return [h, h + "시간" + (d ? " <small>" + useful(ranked(h)).length + "</small>" : "")]; }), S.max) : "") + collectButton() +
-      (d ? '<span class="nfm-note">' + (d.collected_at ? "마지막 수집 " + clock(d.collected_at) + (age > 8 ? " (" + Math.round(age) + "시간 전)" : "") : "수집 기록 없음") + " · " + (S.src === "video" ? d.markets.length + "개 나라의 유튜브 인기 차트" : d.markets.length + "개 나라의 인기 검색어") + (S.busy[S.src] ? " · 새로 확인 중" : "") + "</span>" : "") : "") + "</div>";
+      (d ? '<span class="nfm-note">' + (d.collected_at ? "마지막 수집 " + clock(d.collected_at) + (age > 8 ? " (" + Math.round(age) + "시간 전)" : "") : "수집 기록 없음") + " · " + (S.src === "video" ? d.markets.length + "개 나라의 유튜브 차트" : d.markets.length + "개 나라의 인기 검색어") + (S.busy[S.src] ? " · 새로 확인 중" : "") + "</span>" : "") : "") + "</div>";
   }
   function bar() {
     if (!data()) return "";
@@ -309,7 +338,7 @@
     if (S.id) return '<button type="button" class="nfm-btn" data-nfm-world>세계 전체 보기</button>';
     var l = data().markets.map(function (c) { return [c, count(c)]; }).sort(function (a, b) { return S.src === "video" ? b[1].sum - a[1].sum : b[1].out - a[1].out; }).slice(0, 5);
     if (!l.some(function (x) { return S.src === "video" ? x[1].sum : x[1].out; })) return "";
-    return '<div class="nfm-head"><h3>나라 순위</h3><small class="nfm-note">' + (S.src === "video" ? "인기 차트 영상의 시간당 조회수 합" : "먼저 뜬 뒤 다른 나라로 번진 검색어 수") + '</small></div><ol class="nfm-rank">' + l.map(function (x, n) { return '<li><button type="button" data-nfm-country="' + x[0] + '"><small>' + (n + 1) + " " + esc(nm(x[0])) + "</small><b>" + (S.src === "video" ? "+" + num(x[1].sum) : x[1].out + "개") + "</b></button></li>"; }).join("") + '</ol><p class="nfm-note">' + (S.src === "video" ? "원 안 숫자는 고른 시간 안에 올라온 영상 중 그 나라 차트에 있는 수입니다(음악 포함). " : "") + "↓는 다른 나라에서 먼저 뜬 뒤 들어온 것, ↑는 여기서 먼저 뜬 것입니다. " + '나라별 차트에서 처음 발견된 순서입니다. 실제 이동이나 원인을 증명하지는 않습니다.</p>';
+    return '<div class="nfm-head"><h3>나라 순위</h3><small class="nfm-note">' + (S.src === "video" ? "인기 차트 영상의 시간당 조회수 합" : "먼저 뜬 뒤 다른 나라로 번진 검색어 수") + '</small></div><ol class="nfm-rank">' + l.map(function (x, n) { return '<li><button type="button" data-nfm-country="' + x[0] + '"><small>' + (n + 1) + " " + esc(nm(x[0])) + "</small><b>" + (S.src === "video" ? "+" + num(x[1].sum) : x[1].out + "개") + "</b></button></li>"; }).join("") + '</ol><p class="nfm-note">' + (S.src === "video" ? "원 안 숫자는 그 나라 차트에 지금 있는 소재 수입니다(음악·예고편·경기 제외). " + (data().markets.length > 20 ? "큰 원은 조회수가 가장 빨리 느는 나라들과 한국이고, 작은 점도 누르면 열립니다. " : "") : "") + "↓는 다른 나라에서 먼저 뜬 뒤 들어온 것, ↑는 여기서 먼저 뜬 것입니다. " + '나라별 차트에서 처음 발견된 순서입니다. 실제 이동이나 원인을 증명하지는 않습니다.</p>';
   }
   function panel() {
     var d = data(), i = find(S.id);
@@ -347,7 +376,7 @@
   function pickCountry(c) {
     if (!data()) return;
     if (data().markets.indexOf(c) < 0) { S.say = eun(nm(c)) + (S.src === "video" ? " 유튜브 차트를 수집하지 않는 나라입니다. '검색어'에서 볼 수 있는지 확인해 보세요." : " 검색어를 수집하지 않는 나라입니다."); render(); return; }
-    var cat = S.cat && items().some(function (i) { return flow(i, c) && category(i) === S.cat; }) ? S.cat : "";
+    var cat = S.cat && pool().some(function (i) { return flow(i, c) && category(i) === S.cat; }) ? S.cat : "";
     go({ country: c, cat: cat }); S.say = cat ? cellSay() : sayCountry(c); render();
   }
   function openItem(id) {
