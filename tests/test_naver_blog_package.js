@@ -96,7 +96,7 @@ assert(longTopic.titles.every(item => Array.from(item.text).length <= lib.MAX_TI
 
 /* Affiliate monetisation: platform presets, disclosure top/bottom, safe links. */
 equal(lib.AFFILIATE_PLATFORM_ORDER, ["none", "coupang", "musinsa", "custom"], "affiliate platform order");
-const coupangDisclosure = "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+const coupangDisclosure = "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
 const musinsaDisclosure = "이 포스팅은 무신사 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
 equal(lib.AFFILIATE_PLATFORMS.coupang.disclosure, coupangDisclosure, "Coupang disclosure copy");
 equal(lib.AFFILIATE_PLATFORMS.musinsa.disclosure, musinsaDisclosure, "Musinsa disclosure copy");
@@ -121,7 +121,10 @@ assert(coupangMarkdown.lastIndexOf(coupangDisclosure) > coupangMarkdown.indexOf(
 assert(coupangMarkdown.includes("https://link.coupang.com/a/abc123"), "markdown keeps the affiliate link");
 
 const coupangHtml = lib.toHtml(coupangPkg);
-assert(coupangHtml.includes('<p class="affiliate-disclosure" data-placement="top">' + coupangDisclosure + '</p>'), "HTML top disclosure");
+assert(coupangHtml.includes('<p class="affiliate-disclosure" data-placement="top" style="color:#C0392B;font-size:19px;font-weight:bold;'), "HTML top disclosure carries the required red bold 19px style");
+const topDisclosureMatch = coupangHtml.match(/<p class="affiliate-disclosure" data-placement="top"[^>]*>([^<]+)<\/p>/);
+assert(topDisclosureMatch && topDisclosureMatch[1] === coupangDisclosure, "HTML top disclosure text is the definitive Coupang sentence");
+assert(coupangHtml.indexOf('data-placement="top"') < coupangHtml.indexOf('<p class="summary">'), "HTML top disclosure precedes the summary and body");
 assert(coupangHtml.includes('<p class="affiliate-disclosure" data-placement="bottom">' + coupangDisclosure + '</p>'), "HTML bottom disclosure");
 assert(coupangHtml.includes('href="https://link.coupang.com/a/abc123"'), "HTML keeps the affiliate link");
 assert(coupangHtml.includes('rel="sponsored nofollow noopener"'), "affiliate link is marked as sponsored");
@@ -226,6 +229,32 @@ assert(!lib.toHtml(noLinks).includes('class="naver-cta-button'), "no CTA anchors
 assert(lib.toHtml(noLinks).includes('data-cta-state="compare_only"'), "all-empty links become compare-only");
 const slotPkg = lib.build({ ...sourceInput, images: [{ asset_id: "a1", url: "https://cdn.example/a.png", label: "시착", slot: "tryon" }] });
 assert(slotPkg.image_plan.some(img => String(img.source).includes("시착 이미지")), "AI Studio try-on slot label in image plan");
+
+/* ---------- 2026-12-31 Coupang disclosure top rule + AI virtual person notice/label ---------- */
+assert(lib.hasConditionalAffiliateWording("수수료를 받을 수 있습니다.") === true, "conditional wording is detected");
+assert(lib.hasConditionalAffiliateWording("제공받을 수 있음") === true, "conditional 제공받을 수 있음 is detected");
+assert(lib.hasConditionalAffiliateWording(coupangDisclosure) === false, "definitive sentence passes");
+equal(pkg.ai_virtual_person, false, "plain source without AI person images needs no AI notice");
+assert(!lib.toHtml(pkg).includes("ai-virtual-person-notice"), "no AI notice without AI virtual person images");
+const aiPersonSource = { ...sourceInput, images: [{ asset_id: "ai-1", url: "https://cdn.example.com/model.png", slot: "tryon", label: "시착 모델" }] };
+const aiPkg = lib.build(aiPersonSource);
+equal(aiPkg.ai_virtual_person, true, "tryon slot is an AI virtual person image");
+equal(aiPkg.ai_virtual_person_notice, lib.AI_VIRTUAL_PERSON_NOTICE, "AI virtual person notice is attached");
+assert(aiPkg.image_plan.some(item => item.ai_virtual_person === true && item.label === "광고, 가상 인물"), "image plan carries the AI virtual person label");
+const aiCoupang = lib.build({ ...aiPersonSource, affiliate: { platform: "coupang", url: "https://link.coupang.com/a/abc123" } });
+const aiNotice = "광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.";
+equal(lib.AI_VIRTUAL_PERSON_NOTICE, aiNotice, "AI notice exact copy");
+equal(lib.AI_VIRTUAL_PERSON_LABEL, "광고, 가상 인물", "AI image label exact copy");
+const aiMd = lib.toMarkdown(aiCoupang);
+assert(aiMd.indexOf(coupangDisclosure) < aiMd.indexOf(aiNotice) && aiMd.indexOf(aiNotice) < aiMd.indexOf("## 들어가며"), "markdown: disclosure, then AI notice, before the body");
+assert(aiMd.includes("![광고, 가상 인물 · "), "markdown image alt carries the AI person label");
+const aiHtml = lib.toHtml(aiCoupang);
+assert(aiHtml.indexOf('data-placement="top"') < aiHtml.indexOf('data-ai-virtual-person-notice') && aiHtml.indexOf('data-ai-virtual-person-notice') < aiHtml.indexOf('<p class="summary">'), "HTML: disclosure, then AI notice, before the body");
+assert(aiHtml.includes('data-ai-virtual-person-notice style="color:#C0392B;font-size:16px;font-weight:bold;'), "AI notice is visually prominent at the top");
+assert(/<figure class="ai-virtual-person-image" style="position:relative;">[\s\S]*?data-ai-virtual-person-label[^>]*>광고, 가상 인물<\/span>/.test(aiHtml), "AI person figure carries the top-left high-contrast label");
+const aiPlain = lib.toPlainText(aiCoupang);
+assert(aiPlain.indexOf(coupangDisclosure) < aiPlain.indexOf(aiNotice) && aiPlain.indexOf(aiNotice) < aiPlain.indexOf("들어가며"), "plain text: disclosure, then AI notice, before the body");
+assert(!lib.build(sourceInput).ai_virtual_person, "ordinary image does not trigger AI person notice");
 
 console.log(JSON.stringify({
   result: "passed",

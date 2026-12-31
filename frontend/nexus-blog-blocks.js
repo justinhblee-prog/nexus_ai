@@ -27,8 +27,17 @@
     caution: "주의할 점", checklist: "체크리스트", cta: "최저가 확인 버튼", disclosure: "파트너스 고지"
   };
   var TEMPLATES = { compare: "비교 가이드형", lookbook: "AI 시착 룩북형" };
-  var DISCLOSURE = "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
-  var AI_NOTICE = "이 글의 일부 이미지는 AI로 만든 연출·시착 이미지입니다. 실제 제품의 색상·핏과 다를 수 있습니다.";
+  /* 2026-12-31 쿠팡 파트너스 1·2차 반려 + 공정위 지침으로 확정한 필수 문구.
+     - 대가성 문구는 쿠팡 링크가 있는 글의 본문 최상단 첫 요소(대표 이미지보다 위)에 확정형으로.
+     - AI 생성 가상인물 이미지가 1장이라도 있으면 글 최상단 고지 + 사진 좌상단 라벨.
+     규칙 원문/근거: docs/BLOG_AFFILIATE_AI_DISCLOSURE_RULES.md */
+  var DISCLOSURE = "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+  var DISCLOSURE_STYLE = "margin:0 0 18px;padding:12px 16px;border:1.5px solid #C0392B;border-radius:10px;background:#fff4ef;color:#C0392B;font-size:19px;font-weight:bold;line-height:1.55;";
+  var AI_NOTICE = "광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.";
+  var AI_NOTICE_STYLE = "margin:0 0 18px;padding:12px 16px;border:1.5px solid #C0392B;border-radius:10px;background:#fff;color:#C0392B;font-size:16px;font-weight:bold;line-height:1.55;";
+  var AI_PERSON_LABEL = "광고, 가상 인물";
+  var AI_PERSON_LABEL_STYLE = "position:absolute;top:8px;left:8px;z-index:2;display:inline-block;padding:4px 10px;border-radius:999px;background:#111;color:#fff;border:1.5px solid #fff;font-size:13px;font-weight:800;line-height:1.2;letter-spacing:-0.2px;";
+  var CONDITIONAL_DISCLOSURE = /(?:받을|제공받을)\s*수\s*(?:있|도)|수\s*있(?:습니다|음)|될\s*수\s*있/;
   var COUPANG_AFFILIATE = { platform: "coupang", disclosure: DISCLOSURE, active: true };
 
   function esc(v) {
@@ -49,18 +58,70 @@
   function paras(text) {
     return lines(text).map(function (p) { return '<p style="margin:0 0 14px;">' + esc(p) + "</p>"; }).join("");
   }
+  function truthy(v) { return v === true || v === 1 || v === "1" || v === "true" || v === "on"; }
+  function isDefinitiveDisclosure(text) {
+    var t = clean(text);
+    return t.indexOf("쿠팡 파트너스") >= 0 && t.indexOf("제공받습니다") >= 0 && !CONDITIONAL_DISCLOSURE.test(t);
+  }
+  /* 저장된 옛 문구("이 포스팅은...")나 조건부 문구는 렌더링 시 확정형 표준 문구로 바꾼다. */
+  function normalizedDisclosureText(text) {
+    var t = clean(text);
+    if (!t || /쿠팡\s*파트너스|파트너스/.test(t)) return DISCLOSURE;
+    return t;
+  }
+  function hasRequiredAiNotice(text) {
+    var t = clean(text) || AI_NOTICE;
+    return /광고/.test(t) && /인공지능|AI/.test(t) && /가상\s*인물|가상인물/.test(t);
+  }
+  /* 옛 상세 고지("이 글의 일부 이미지는 AI로 만든...")도 렌더링 시 필수 문장을 앞에 붙여 통과시킨다. */
+  function isAiNoticeText(text) {
+    var t = clean(text) || AI_NOTICE;
+    return hasRequiredAiNotice(t) || (/AI/i.test(t) && /이미지|시착|연출/.test(t));
+  }
+  function isVirtualPersonBlock(b) {
+    if (!b || (b.type !== "hero" && b.type !== "look")) return false;
+    if (b.virtual_person === false || b.virtual_person === "false") return false;
+    if (truthy(b.virtual_person)) return true;
+    if (b.type === "look") return true;
+    return /AI\s*(?:시착|화보|모델)|가상\s*인물|가상인물|시착\s*(?:연출|이미지)|인물\s*연출/i.test(clean([b.caption, b.alt, b.title].join(" ")));
+  }
+  function hasVirtualPerson(blocks) { return (blocks || []).some(isVirtualPersonBlock); }
+  function aiPersonBadge() {
+    return '<span class="ai-virtual-person-label" data-ai-virtual-person-label style="' + AI_PERSON_LABEL_STYLE + '">' + AI_PERSON_LABEL + "</span>";
+  }
+  /* 본문 최상단 맨 첫 요소는 대가성 고지, 그 바로 뒤(또는 위)가 AI 가상인물 고지.
+     첫 고지 블록을 맨 앞으로 올리고, 쿠팡 CTA가 있는데 고지가 없으면 자동으로 넣는다.
+     두 번째 이후 고지 블록은 원래 자리(보통 하단)에 남긴다. */
+  function orderedForRender(blocks) {
+    var list = (blocks || []).filter(Boolean);
+    var rest = list.slice();
+    var disc = null, ai = null, i;
+    for (i = 0; i < rest.length; i += 1) { if (rest[i].type === "disclosure") { disc = rest.splice(i, 1)[0]; break; } }
+    for (i = 0; i < rest.length; i += 1) { if (rest[i].type === "ai_notice") { ai = rest.splice(i, 1)[0]; break; } }
+    var hasCta = list.some(function (b) { return b.type === "cta"; });
+    if (!disc && hasCta) disc = { type: "disclosure", text: DISCLOSURE, auto: true };
+    if (!ai && hasVirtualPerson(list)) ai = { type: "ai_notice", text: AI_NOTICE, auto: true };
+    var out = [];
+    if (disc) out.push(disc);
+    if (ai) out.push(ai);
+    return out.concat(rest);
+  }
 
   /* ---------- blocks -> Tistory HTML (inline styles) ---------- */
   var R = {
     hero: function (b) {
       var src = safeUrl(b.src);
-      return '<figure style="margin:0 0 22px;text-align:center;">' +
-        (src ? '<img src="' + esc(src) + '" alt="' + esc(b.alt || b.caption) + '" style="max-width:100%;border-radius:14px;">'
+      var person = isVirtualPersonBlock(b) && !!src;
+      return '<figure style="position:relative;margin:0 0 22px;text-align:center;">' +
+        (person ? aiPersonBadge() : "") +
+        (src ? '<img src="' + esc(src) + '" alt="' + esc(person ? AI_PERSON_LABEL + " · " + (b.alt || b.caption) : (b.alt || b.caption)) + '" style="max-width:100%;border-radius:14px;">'
           : '<div style="padding:60px 12px;border:1.5px dashed ' + C.softLine + ';border-radius:14px;color:' + C.sub + ';background:' + C.soft + ';">대표 이미지 자리 (AI 연출 이미지)</div>') +
-        (b.caption ? '<figcaption style="margin-top:8px;font-size:13px;color:' + C.sub + ';">' + esc(b.caption) + "</figcaption>" : "") + "</figure>";
+        (b.caption ? '<figcaption style="margin-top:8px;font-size:13px;color:' + C.sub + ';">' + (person ? '<b>' + esc(AI_PERSON_LABEL) + '</b> · ' : "") + esc(b.caption) + "</figcaption>" : "") + "</figure>";
     },
     ai_notice: function (b) {
-      return '<div style="margin:0 0 22px;padding:12px 16px;border:1.5px dashed #d9d3cc;border-radius:12px;background:' + C.note + ';font-size:14px;color:' + C.sub + ';">🤖 ' + esc(b.text || AI_NOTICE) + "</div>";
+      var text = clean(b.text) || AI_NOTICE;
+      if (!hasRequiredAiNotice(text)) text = AI_NOTICE + " " + text;
+      return '<div data-ai-virtual-person-notice style="' + AI_NOTICE_STYLE + '">' + esc(text) + "</div>";
     },
     intro: function (b) { return '<div style="margin:0 0 22px;">' + paras(b.text) + "</div>"; },
     summary: function (b) {
@@ -110,11 +171,13 @@
     },
     look: function (b) {
       var src = safeUrl(b.src);
+      var person = isVirtualPersonBlock(b) && !!src;
       return (b.title ? '<h3 style="margin:24px 0 10px;font-size:18px;font-weight:800;">' + esc(b.title) + "</h3>" : "") +
-        '<figure style="margin:0 0 22px;text-align:center;">' +
-        (src ? '<img src="' + esc(src) + '" alt="' + esc(b.caption || b.title) + '" style="max-width:100%;border-radius:14px;">'
+        '<figure style="position:relative;margin:0 0 22px;text-align:center;">' +
+        (person ? aiPersonBadge() : "") +
+        (src ? '<img src="' + esc(src) + '" alt="' + esc(person ? AI_PERSON_LABEL + " · " + (b.caption || b.title) : (b.caption || b.title)) + '" style="max-width:100%;border-radius:14px;">'
           : '<div style="padding:80px 12px;border:1.5px dashed #d9d3cc;border-radius:14px;color:' + C.sub + ";background:" + C.note + ';">AI 시착 이미지 자리</div>') +
-        (b.caption ? '<figcaption style="margin-top:8px;font-size:13px;color:' + C.sub + ';">' + esc(b.caption) + "</figcaption>" : "") + "</figure>";
+        (b.caption ? '<figcaption style="margin-top:8px;font-size:13px;color:' + C.sub + ';">' + (person ? '<b>' + esc(AI_PERSON_LABEL) + '</b> · ' : "") + esc(b.caption) + "</figcaption>" : "") + "</figure>";
     },
     caution: function (b) {
       return '<h2 style="margin:34px 0 14px;padding-left:12px;border-left:4.8px solid ' + C.coral + ';font-size:21px;font-weight:800;">' + esc(b.heading || "주의할 점") + "</h2>" +
@@ -138,7 +201,7 @@
         "</div>";
     },
     disclosure: function (b) {
-      return '<p style="margin:18px 0 0;padding:12px 16px;background:' + C.grey + ";border:1px solid " + C.greyLine + ';border-radius:10px;font-size:13.5px;color:' + C.sub + ';">' + esc(b.text || DISCLOSURE) + "</p>";
+      return '<p data-coupang-disclosure style="' + DISCLOSURE_STYLE + '">' + esc(normalizedDisclosureText(b.text)) + "</p>";
     }
   };
 
@@ -149,7 +212,7 @@
 
   /* opts.exportMode: a CTA without a link keeps its {{LINK_n}} placeholder for the queue. */
   function toHtml(blocks, opts) {
-    return '<div class="nexus-jtrends-post" style="' + FONT + '">' + (blocks || []).map(function (b) {
+    return '<div class="nexus-jtrends-post" style="' + FONT + '">' + orderedForRender(blocks).map(function (b) {
       var fn = R[b && b.type];
       return fn ? fn(b, opts) : "";
     }).join("") + "</div>";
@@ -160,14 +223,22 @@
     var out = [], images = [], k = 0;
     var push = function (v) { lines(v).forEach(function (l) { out.push(l); }); };
     var head = function (v) { if (clean(v)) out.push("■ " + clean(v)); };
-    (blocks || []).forEach(function (b) {
+    orderedForRender(blocks).forEach(function (b) {
       var src = safeUrl(b.src);
       switch (b.type) {
         case "hero": case "look":
           if (b.type === "look") head(b.title);
-          if (src) { k += 1; out.push("{{image:img_" + k + "}}"); images.push({ placeholder: "img_" + k, url: src, alt: clean(b.alt || b.caption || b.title), caption: clean(b.caption) }); }
-          push(b.caption); break;
-        case "ai_notice": push("🤖 " + (b.text || AI_NOTICE)); break;
+          if (src) {
+            k += 1;
+            var person = isVirtualPersonBlock(b);
+            var alt = clean(b.alt || b.caption || b.title);
+            out.push("{{image:img_" + k + "}}");
+            images.push({ placeholder: "img_" + k, url: src, alt: person ? AI_PERSON_LABEL + " · " + alt : alt, caption: clean(b.caption), label: person ? AI_PERSON_LABEL : "", ai_virtual_person: person });
+          }
+          if (isVirtualPersonBlock(b)) out.push(AI_PERSON_LABEL + (clean(b.caption) ? " · " + clean(b.caption) : ""));
+          else push(b.caption);
+          break;
+        case "ai_notice": push((hasRequiredAiNotice(b.text) ? (clean(b.text) || AI_NOTICE) : AI_NOTICE + " " + clean(b.text || ""))); break;
         case "intro": push(b.text); break;
         case "summary": out.push("💡 3줄 결론 요약"); lines(b.items).forEach(function (l, i) { out.push((CIRCLED[i] || i + 1 + ".") + " " + l); }); break;
         case "price_date": out.push("※ 가격 기준일 " + (clean(b.text) || today())); break;
@@ -177,7 +248,7 @@
           var cols = String(b.columns || "").split(/[|\n]/).map(clean).filter(Boolean);
           if (cols.length) out.push(cols.join(" | "));
           lines(b.rows).forEach(function (r) { out.push(r.split("|").map(clean).join(" | ")); }); break;
-        case "picks": head(b.heading || "상황별 추천"); lines(b.items).forEach(function (l, i) { var p = l.split("|"); out.push((CIRCLED[i] || i + 1 + ".") + " " + clean(p[0]) + (p.length > 1 ? " — " + clean(p.slice(1).join("|")) : "")); }); break;
+        case "picks": head(b.heading || "상황별 추천"); lines(b.items).forEach(function (l, i) { var p = l.split("|"); out.push((CIRCLED[i] || i + 1 + ".") + " " + clean(p[0]) + (p.length > 1 ? " - " + clean(p.slice(1).join("|")) : "")); }); break;
         case "product":
           out.push("▶ " + clean(b.name)); if (clean(b.spec)) out.push("스펙 · " + clean(b.spec));
           lines(b.points).slice(0, 3).forEach(function (l) { out.push("- " + l); });
@@ -189,7 +260,7 @@
           var url = safeUrl(b.url) || (slotOf(b) ? "{{LINK_" + slotOf(b) + "}}" : "");
           if (clean(b.note)) out.push(clean(b.note));
           out.push("👉 " + (clean(b.product) || "상품") + " 쿠팡 최저가 확인하기" + (url ? ": " + url : "")); break;
-        case "disclosure": push(b.text || DISCLOSURE); break;
+        case "disclosure": push(normalizedDisclosureText(b.text)); break;
       }
     });
     return { lines: out, images: images };
@@ -207,10 +278,12 @@
     var imgs = list.filter(function (b) { return (b.type === "hero" || b.type === "look") && safeUrl(b.src); }).length;
     var len = textLength(list);
     var ctas = list.filter(function (b) { return b.type === "cta"; });
+    var aiPerson = hasVirtualPerson(list);
     return [
       { key: "images", label: "이미지 " + imgs + "장 (2장 이상)", ok: imgs >= 2, gate: true },
       { key: "length", label: "본문 " + len.toLocaleString() + "자 (2,000~2,800 권장)", ok: len >= JT_MIN && len <= JT_MAX, gate: false },
-      { key: "disclosure", label: "파트너스 고지문", ok: list.some(function (b) { return b.type === "disclosure" && /파트너스/.test(b.text || DISCLOSURE); }), gate: true },
+      { key: "disclosure", label: "파트너스 고지문", ok: list.some(function (b) { return b.type === "disclosure" && isDefinitiveDisclosure(normalizedDisclosureText(b.text)); }), gate: true },
+      { key: "ai_person", label: "AI 가상인물 고지", ok: !aiPerson || list.some(function (b) { return b.type === "ai_notice" && isAiNoticeText(b.text); }), gate: true },
       { key: "cta", label: "{{LINK_N}} CTA", ok: ctas.length > 0 && ctas.every(function (b) { return !!safeUrl(b.url) || !!slotOf(b); }), gate: true }
     ];
   }
@@ -222,11 +295,12 @@
     var has = function (t) { return list.some(function (b) { return b.type === t; }); };
     var ctas = list.filter(function (b) { return b.type === "cta"; });
     var images = list.filter(function (b) { return b.type === "hero" || b.type === "look"; });
+    var aiPerson = hasVirtualPerson(list);
     return [
       { label: "3줄 결론 요약", ok: has("summary") },
-      { label: "파트너스 고지", ok: !ctas.length || has("disclosure") },
+      { label: "파트너스 고지", ok: !ctas.length || list.some(function (b) { return b.type === "disclosure" && isDefinitiveDisclosure(normalizedDisclosureText(b.text)); }) },
       { label: "구매 링크 https", ok: ctas.every(function (b) { return !!safeUrl(b.url); }) },
-      { label: "AI 이미지 고지", ok: !has("look") || has("ai_notice") },
+      { label: "AI 이미지 고지", ok: !aiPerson || list.some(function (b) { return b.type === "ai_notice" && isAiNoticeText(b.text); }) },
       { label: "이미지 대체 텍스트", ok: images.every(function (b) { return !safeUrl(b.src) || clean(b.alt || b.caption || b.title); }) },
       { label: "가격 기준일", ok: !list.some(function (b) { return b.type === "table" || b.type === "cta"; }) || has("price_date") }
     ];
@@ -271,13 +345,13 @@
     (pkg.ctas || []).some(function (c) { if (c && c.active && safeUrl(c.url)) { url = c.url; return true; } return false; });
     if (template === "lookbook") {
       return [
-        { type: "hero", src: "", caption: topic + " · AI 시착 연출 이미지", alt: topic + " 대표 이미지" },
+        { type: "hero", src: "", caption: topic + " · AI 시착 연출 이미지", alt: topic + " 대표 이미지", virtual_person: true },
         { type: "ai_notice", text: AI_NOTICE },
         { type: "intro", text: intro },
         { type: "summary", items: summary },
         { type: "price_date", text: today() },
-        { type: "look", title: "Look 1", src: "", caption: topic + " 코디 1" },
-        { type: "look", title: "Look 2", src: "", caption: topic + " 코디 2" }
+        { type: "look", title: "Look 1", src: "", caption: topic + " 코디 1", virtual_person: true },
+        { type: "look", title: "Look 2", src: "", caption: topic + " 코디 2", virtual_person: true }
       ].concat(products.slice(0, 3).map(function (p) {
         return { type: "product", name: p.name, spec: p.spec + (p.price && !/확인/.test(p.price) ? " · " + p.price : ""), points: "핏·소재 포인트\n코디 활용도\n가격 대비 만족도", cons: "후기에서 많이 나온 아쉬운 점", verdict: "이런 분께 추천", quote: p.note };
       })).concat([
@@ -287,7 +361,7 @@
       ]);
     }
     return [
-      { type: "hero", src: "", caption: topic + " · AI 연출 이미지", alt: topic + " 대표 이미지" },
+      { type: "hero", src: "", caption: topic + " · AI 연출 이미지", alt: topic + " 대표 이미지", virtual_person: false },
       { type: "intro", text: intro },
       { type: "summary", items: summary },
       { type: "price_date", text: today() }
@@ -308,18 +382,20 @@
     if (type === "ai_notice") b.text = AI_NOTICE;
     if (type === "price_date") b.text = today();
     if (type === "cta") b.slot = "1";
+    if (type === "hero") b.virtual_person = false;
+    if (type === "look") b.virtual_person = true;
     return b;
   }
 
   /* ---------- editor ---------- */
   var FIELDS = {
-    hero: [["src", "이미지 주소 (https)"], ["caption", "캡션"], ["alt", "대체 텍스트"]],
+    hero: [["src", "이미지 주소 (https)"], ["caption", "캡션"], ["alt", "대체 텍스트"], ["virtual_person", "AI 가상인물 이미지 (본문 고지 + 사진 '광고, 가상 인물' 라벨)", "checkbox"]],
     ai_notice: [["text", "고지 문구", 2]], intro: [["text", "도입 (줄마다 문단)", 4]], summary: [["items", "요약 3줄 (줄마다 1개)", 3]],
     price_date: [["text", "기준일"]], section: [["heading", "소제목"], ["text", "본문 (줄마다 문단)", 5]],
     table: [["heading", "소제목"], ["columns", "열 (| 로 구분)"], ["rows", "행 (줄마다 1행, | 로 구분)", 5]],
     picks: [["heading", "소제목"], ["items", "추천 (줄마다: 제목 | 설명)", 4]],
     product: [["name", "제품명"], ["spec", "스펙"], ["points", "포인트 3개 (줄마다)", 3], ["cons", "아쉬운 점(후기)"], ["verdict", "추천·패스"], ["quote", "💬 한마디"]],
-    look: [["title", "제목 (예: Look 1)"], ["src", "이미지 주소 (https)"], ["caption", "캡션"]],
+    look: [["title", "제목 (예: Look 1)"], ["src", "이미지 주소 (https)"], ["caption", "캡션"], ["virtual_person", "AI 가상인물 이미지 (본문 고지 + 사진 '광고, 가상 인물' 라벨)", "checkbox"]],
     caution: [["heading", "소제목"], ["items", "주의할 점 (줄마다)", 3]], checklist: [["heading", "소제목"], ["items", "체크 항목 (줄마다)", 5]],
     cta: [["product", "상품명"], ["keyword", "쿠팡 검색어 (봇이 링크 발급)"], ["slot", "링크 번호 (LINK_n)"], ["url", "구매 링크 (https, 비우면 {{LINK_n}})"], ["note", "안내 문구"]], disclosure: [["text", "고지 문구", 2]]
   };
@@ -464,6 +540,7 @@
     var rows = doc.blocks.map(function (b, i) {
       var fields = (FIELDS[b.type] || []).map(function (f) {
         var v = b[f[0]] == null ? "" : String(b[f[0]]);
+        if (f[2] === "checkbox") return '<label class="bb-check"><input type="checkbox" data-bb-field="' + f[0] + '" data-bb-index="' + i + '"' + (isVirtualPersonBlock(b) ? " checked" : "") + "> <span>" + esc(f[1]) + "</span></label>";
         return '<label class="bb-field"><span>' + esc(f[1]) + "</span>" + (f[2] ? '<textarea rows="' + f[2] + '" data-bb-field="' + f[0] + '" data-bb-index="' + i + '">' + esc(v) + "</textarea>"
           : '<input type="text" value="' + esc(v) + '" data-bb-field="' + f[0] + '" data-bb-index="' + i + '">') + "</label>";
       }).join("");
@@ -540,7 +617,8 @@
     var doc = load(current);
     var b = doc.blocks[Number(node.dataset.bbIndex)];
     if (!b) return;
-    b[node.dataset.bbField] = node.value;
+    if (node.type === "checkbox") b[node.dataset.bbField] = Boolean(node.checked);
+    else b[node.dataset.bbField] = node.value;
     if (!m(current).dirty) { m(current).dirty = true; showSaved(); }
     refreshPreview();
   }
@@ -656,9 +734,13 @@
         platform: "coupang"
       });
     });
+    var aiPerson = hasVirtualPerson(doc.blocks);
     return {
       topic: clean(item.title),
       products: coupons,
+      ai_virtual_person: aiPerson,
+      ai_virtual_person_notice: aiPerson ? AI_NOTICE : "",
+      ai_virtual_person_label: aiPerson ? AI_PERSON_LABEL : "",
       affiliate: coupons.length || info.coupangQueued ? {
         platform: "coupang",
         active: true,
@@ -672,7 +754,7 @@
   function sendToQueue(item, channel, button) {
     var doc = load(item);
     if (channel !== "naver_blog" && channel !== "tistory") return;
-    if (!queueReady(doc.blocks)) { say("JTRENDS 규격(이미지 2장, 파트너스 고지문, {{LINK_N}} CTA)을 먼저 채워 주세요.", true); return; }
+    if (!queueReady(doc.blocks)) { say("JTRENDS 규격(이미지 2장, 최상단 파트너스 고지문, AI 가상인물 고지, {{LINK_N}} CTA)을 먼저 채워 주세요.", true); return; }
     if (!serverReady() || !canWrite()) { say("로그인한 워크스페이스의 편집자만 발행 큐로 보낼 수 있습니다.", true); return; }
     var out = toLines(doc.blocks);
     var label = channel === "tistory" ? "티스토리 발행 대기열" : "네이버 발행 큐";
@@ -728,5 +810,6 @@
   document.addEventListener("change", onChange);
   document.addEventListener("click", onClick);
 
-  window.NexusBlogBlocks = { mount: mount, toHtml: toHtml, toLines: toLines, seed: seed, checks: checks, jtrends: jtrends, queueReady: queueReady, textLength: textLength, TEMPLATES: TEMPLATES, _draftMeta: draftMeta };
+  window.NexusBlogBlocks = { mount: mount, toHtml: toHtml, toLines: toLines, seed: seed, checks: checks, jtrends: jtrends, queueReady: queueReady, textLength: textLength, TEMPLATES: TEMPLATES, _draftMeta: draftMeta,
+    DISCLOSURE: DISCLOSURE, AI_NOTICE: AI_NOTICE, AI_PERSON_LABEL: AI_PERSON_LABEL, isVirtualPersonBlock: isVirtualPersonBlock, hasVirtualPerson: hasVirtualPerson, orderedForRender: orderedForRender };
 })();

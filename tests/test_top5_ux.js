@@ -127,7 +127,7 @@ const load = (rel, extra = {}) => {
     post_id: "t:topic-1:naver_blog", title: "캠핑 난로 추천", topic: "캠핑 난로 추천",
     body_lines: ["👉 캠핑 난로 추천 쿠팡 최저가 확인하기: {{LINK_1}}"],
     products: [{ variable: "LINK_1", name: "캠핑 난로 추천", url: "" }],
-    affiliate: { platform: "coupang", disclosure: "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다." }
+    affiliate: { platform: "coupang", disclosure: "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다." }
   });
   assert.match(editor, /data-ap-var-label[^>]*value="캠핑 난로 추천"/, "variable panel shows the actual product name");
   assert.ok(!editor.includes("제품 1"), "placeholder product name is gone");

@@ -842,12 +842,24 @@
 
   /* Convert a NEXUS_NAVER_BLOG package (frontend/naver-blog-package.js) into the
      draft payload the manifest/watcher understands. */
+  /* 2026-12-31 필수 고지(문서: docs/BLOG_AFFILIATE_AI_DISCLOSURE_RULES.md).
+     body_lines 로 넘기는 모든 초안의 첫 줄은 대가성 고지, 그 바로 뒤가 AI 가상인물 고지다. */
+  var COUPANG_DISCLOSURE_FALLBACK = "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+  var AI_VIRTUAL_PERSON_NOTICE = "광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.";
+  var AI_VIRTUAL_PERSON_LABEL = "광고, 가상 인물";
+
   function buildDraftPayload(pkg, options) {
     var source = pkg || {};
     var opts = options || {};
     var titles = Array.isArray(source.titles) ? source.titles : [];
     var title = clean(opts.title) || clean(source.headline) || clean(titles[0] && titles[0].text) || clean(source.topic) || "네이버 블로그 초안";
     var lines = [];
+    var affiliate = source.affiliate || {};
+    var disclosures = Array.isArray(affiliate.disclosures) ? affiliate.disclosures.filter(Boolean) : (affiliate.disclosure ? [affiliate.disclosure] : []);
+    var topDisclosure = clean(disclosures[0] || "");
+    if (/쿠팡\s*파트너스/.test(topDisclosure)) topDisclosure = (global.NEXUS_NAVER_BLOG && global.NEXUS_NAVER_BLOG.COUPANG_DISCLOSURE) || COUPANG_DISCLOSURE_FALLBACK;
+    if (topDisclosure) lines.push(topDisclosure);
+    if (source.ai_virtual_person === true) lines.push(AI_VIRTUAL_PERSON_NOTICE);
     var sections = Array.isArray(source.sections) ? source.sections : [];
     sections.forEach(function (section) {
       var heading = clean(section && section.heading);
@@ -869,7 +881,9 @@
         url: src,
         filename: "image-" + (index + 1) + ".jpg",
         alt: clean(entry && entry.alt),
-        caption: clean(entry && entry.caption)
+        caption: clean(entry && entry.caption),
+        label: entry && entry.ai_virtual_person === true ? AI_VIRTUAL_PERSON_LABEL : clean(entry && entry.label),
+        ai_virtual_person: Boolean(entry && entry.ai_virtual_person === true)
       });
     });
     var tags = (Array.isArray(source.hashtags) ? source.hashtags : [])

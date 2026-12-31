@@ -284,3 +284,24 @@
 - `hosted_trend_worker.py`: `run_once()`가 실패 소스를 `::warning title=NEXUS collector source failures::`로 출력, `is_daily_collection_fresh()` 신선도 가드. `supabase_admin.py`: `latest_public_trend_signal_created_at()`.
 - 쿼터 예산(1회 576유닛, 6슬롯 환산 3,456/10,000 = 34.6%, 화제 확산 상한 3,000 포함 최악 64.6%).
 - 거버넌스 허용목록에 `feat/nexus-trend-collector-pr1-20261229` 추가(Draft 전용). PR-2(채널 적합 점수)·PR-3(채널 메타)는 미착수.
+
+## 2026-12-31 작업 기록 (쿠팡 파트너스 1·2차 반려 대응 + NEXUS 필수 규칙 반영)
+
+### 오늘 실측 완료 결과
+- **네이버 쿠팡 26편 전부**: 본문 최상단 대표 이미지보다 위에 확정형 대가성 문구(`이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.`, `#C0392B` 19px 볼드) 반영 26/26 확인.
+- **AI 가상인물 4편**: `224524798322`(시어링 봄버), `224523628929`(패딩 시우 2컷), `224528819275`(손난로), `224535124823`(문풍지) - 글 최상단 `광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.` 4/4 반영 + 사진 5컷 좌상단 `광고, 가상 인물` 라벨 교체 5/5 라이브 확인.
+- **티스토리 쿠팡 3종 공개 완료** (`39→42편`, 3편 모두 비로그인 HTTP 200 · 최상단 빨간 볼드 19px 확인):
+  - `https://jtrends.tistory.com/entry/electrolux-500-efc52611-corded-vacuum-20261231`
+  - `https://jtrends.tistory.com/entry/yeosu-dolsan-gatmul-kimchi-myeongdong-2kg-20261231`
+  - `https://jtrends.tistory.com/entry/esodang-misugaru-365-60g-10bottle-20261231`
+- **문장부호**: 제목·본문에서 긴 대시(`—`, em dash)를 쓰지 않고 하이픈(`-`)으로 쓴다(2026-12-30 지시).
+
+### NEXUS 반영 (규칙 문서 + 코드 + 테스트, DB 마이그레이션 없음)
+- 규칙 원문: `docs/BLOG_AFFILIATE_AI_DISCLOSURE_RULES.md`
+- `frontend/nexus-blog-blocks.js`: 대가성 고지 블록을 본문 최상단(대표 이미지 위)으로 자동 배치하고, 쿠팡 CTA가 있는데 고지 블록이 없으면 자동 삽입. AI 가상인물 이미지가 있으면 그 바로 뒤에 AI 고지를 배치하고 발행 게이트(`jtrends`)에 `AI 가상인물 고지` 추가. `hero`/`look` 블록 `virtual_person` 체크로 사진 좌상단 `광고, 가상 인물` 라벨 + Naver 이미지 `label` 표시. 옛 문구·조건부 문구는 확정형 표준 문구로 자동 교체.
+- `frontend/naver-blog-package.js`: 쿠팡 확정형 문구(상단 `#C0392B` 19px 볼드), AI 가상인물 고지/라벨, `tryon`/`lookbook`/`model` 등 가상인물 이미지 판별을 Markdown·HTML·평문 내보내기에 반영. 제목·소제목의 `—`를 `-`로 교체.
+- `frontend/approval-preview.js`: 승인 미리보기 상단에 대가성 고지(빨간 19px 볼드)·AI 가상인물 고지·이미지 라벨 표시, 옛 쿠팡 문구 정규화.
+- `scripts/naver_blog_auto_poster.py`: `blog_compliance_issues()` / `assert_blog_compliance()` 발행 가드 추가(누락·조건부 표현·최상단 아님·AI 고지/라벨 누락 검출).
+- `api_server.py`: 초안 저장 시 이미지의 `label`·`ai_virtual_person` 메타를 보존.
+- 테스트: `tests/test_blog_blocks.js`, `tests/test_naver_blog_package.js`, `tests/test_approval_preview.js`, `tests/test_blog_disclosure_compliance.py` 갱신·추가.
+- 반영 브랜치: `feat/coupang-disclosure-and-ai-person-rules` (PR은 사용자/CI 확인 후 머지, 자동 머지 금지).

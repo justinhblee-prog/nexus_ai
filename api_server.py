@@ -9243,9 +9243,14 @@ def _save_hosted_blog_draft(client, workspace_id: str, user_id: str, req: NaverB
         if not isinstance(image, dict):
             continue
         clean = {}
-        for key in ("placeholder", "filename", "url", "alt", "caption"):
+        for key in ("placeholder", "filename", "url", "alt", "caption", "label"):
             if key in image and image[key] is not None:
                 clean[key] = str(image[key])[:2048]
+        # 2026-12-31: keep the AI virtual person flag so the approval preview can show the
+        # "광고, 가상 인물" label after the draft round-trips through the server.
+        for key in ("ai_virtual_person", "virtual_person"):
+            if key in image and isinstance(image[key], bool):
+                clean[key] = image[key]
         if clean:
             images.append(clean)
     tags = [str(tag).lstrip("#")[:60] for tag in (req.tags or []) if str(tag).strip()][:100]
@@ -9603,9 +9608,14 @@ def naver_blog_draft_save(req: NaverBlogDraftReq, request: Request, workspace_id
         if not isinstance(image, dict):
             continue
         clean = {}
-        for key in ("placeholder", "filename", "url", "alt", "caption"):
+        for key in ("placeholder", "filename", "url", "alt", "caption", "label"):
             if key in image and image[key] is not None:
                 clean[key] = str(image[key])[:2048]
+        # 2026-12-31: keep the AI virtual person flag so the approval preview can show the
+        # "광고, 가상 인물" label after the draft round-trips through the server.
+        for key in ("ai_virtual_person", "virtual_person"):
+            if key in image and isinstance(image[key], bool):
+                clean[key] = image[key]
         if clean:
             images.append(clean)
     tags = [str(tag).lstrip("#")[:60] for tag in (req.tags or []) if str(tag).strip()][:100]

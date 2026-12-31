@@ -26,7 +26,7 @@ assert.equal(lib.isAwaitingApprovalBlogStatus("cancelled"), false);
 const markdown = [
   "# 경량패딩 핵심 정리",
   "",
-  "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+  "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
   "",
   "> 왜 지금 찾는지 한 줄 요약",
   "",
@@ -57,7 +57,7 @@ const blog = lib.renderBlogPreview({
   markdown,
   images: [{ url: "https://cdn.example.com/padding.jpg", alt: "경량패딩 비교 이미지", caption: "비교 표" }],
   tags: ["#경량패딩", "패션", "겨울"],
-  affiliate: { platform: "coupang", label: "쿠팡 파트너스", url: "https://link.coupang.com/a/xyz123", disclosure: "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.", active: true },
+  affiliate: { platform: "coupang", label: "쿠팡 파트너스", url: "https://link.coupang.com/a/xyz123", disclosure: "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.", active: true },
   status: "pending"
 });
 assert.match(blog, /data-ap-blog-preview/);
@@ -97,10 +97,25 @@ assert.match(tistory, /data-ap-affiliate-empty>제휴·쿠팡 링크 없음/);
 
 /* Affiliate link detected from markdown when no structured affiliate object is passed. */
 const detected = lib.renderBlogPreview({
-  channel: "naver_blog", title: "감지", markdown: "본문\n\n제휴 링크: https://link.coupang.com/a/detect\n\n이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
+  channel: "naver_blog", title: "감지", markdown: "본문\n\n제휴 링크: https://link.coupang.com/a/detect\n\n이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다."
 });
 assert.match(detected, /href="https:\/\/link\.coupang\.com\/a\/detect"/);
 assert.match(detected, /ap-affiliate-disclosure/);
+
+/* 2026-12-31: Coupang top disclosure style, AI virtual person notice + image label. */
+const aiPreview = lib.renderBlogPreview({
+  channel: "naver_blog", title: "패딩 시착",
+  body_lines: [lib.COUPANG_DISCLOSURE, lib.AI_VIRTUAL_PERSON_NOTICE, "본문"],
+  images: [{ url: "https://cdn.example.com/model.png", alt: "AI 시착 모델", ai_virtual_person: true, label: "광고, 가상 인물" }],
+  affiliate: { platform: "coupang" }
+});
+assert.match(aiPreview, /data-ap-affiliate-disclosure data-placement="top" style="color:#C0392B;font-size:19px;font-weight:bold;/);
+assert.match(aiPreview, /data-ap-ai-virtual-person-notice[^>]*>광고, 인공지능\(AI\)을 기반으로 생성된 가상인물이 포함된 게시물입니다\.</);
+assert.ok(aiPreview.indexOf("data-ap-affiliate-disclosure") < aiPreview.indexOf("data-ap-ai-virtual-person-notice") && aiPreview.indexOf("data-ap-ai-virtual-person-notice") < aiPreview.indexOf("data-ap-blog-body"), "top disclosure then AI notice before the body");
+assert.match(aiPreview, /data-ap-ai-virtual-person-label[^>]*>광고, 가상 인물<\/span><img/);
+const legacyPreview = lib.renderBlogPreview({ channel: "naver_blog", title: "옛 문구", markdown: "본문", affiliate: { platform: "coupang", disclosure: "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.", active: true } });
+assert.ok(legacyPreview.includes(lib.COUPANG_DISCLOSURE) && !legacyPreview.includes("이 포스팅은"), "legacy Coupang copy is normalized to the required sentence");
+assert.equal(lib.COUPANG_DISCLOSURE, "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.");
 
 /* ---- Video preview: target channel, scenes, captions, voice script,
         per-platform title/description/hashtags ---- */

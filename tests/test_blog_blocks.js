@@ -23,6 +23,23 @@ assert.match(html, /linear-gradient\(120deg,#ff7a3d 0%,#f25555 50%,#e02d6a 100%\
 assert.match(html, /쿠팡 파트너스 활동의 일환/);
 assert.match(html, /①/);
 
+// 2026-12-31 필수 규칙: 대가성 문구는 본문 최상단 첫 요소(대표 이미지보다 위), 확정형, #C0392B 19px 볼드.
+const DISCLOSURE = "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.";
+const AI_NOTICE = "광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.";
+assert.equal(bb.DISCLOSURE, DISCLOSURE);
+assert.equal(bb.AI_NOTICE, AI_NOTICE);
+assert.equal(bb.AI_PERSON_LABEL, "광고, 가상 인물");
+assert.ok(html.indexOf(DISCLOSURE) > 0 && html.indexOf(DISCLOSURE) < html.indexOf("대표 이미지 자리"), "disclosure is the first body element, before the representative image");
+assert.ok(html.indexOf("data-coupang-disclosure") < html.indexOf("<figure"), "disclosure precedes the hero figure");
+assert.match(html, /color:#C0392B;font-size:19px;font-weight:bold;/);
+// 옛 문구·조건부 문구는 렌더링 시 확정형 표준 문구로 바뀐다.
+const legacy = bb.toHtml([{ type: "cta", product: "X", url: "https://link.coupang.com/a/x" }, { type: "disclosure", text: "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 수수료를 받을 수 있습니다." }]);
+assert.ok(legacy.includes(DISCLOSURE) && !/받을 수 있/.test(legacy), "legacy/conditional Coupang copy is replaced by the definitive sentence");
+assert.ok(legacy.indexOf(DISCLOSURE) < legacy.indexOf("최저가 확인하기"), "auto hoisted above the CTA");
+// Coupang CTA without a disclosure block still renders the top disclosure in the HTML.
+const auto = bb.toHtml([{ type: "intro", text: "본문" }, { type: "cta", product: "X", url: "https://link.coupang.com/a/x" }]);
+assert.ok(auto.indexOf(DISCLOSURE) < auto.indexOf("본문"), "renderer auto-inserts the top disclosure when a Coupang CTA exists");
+
 // Lookbook: AI notice, two looks, product reviews and the 5-minute checklist.
 const look = bb.seed("lookbook", { topic: "무신사 겨울 패딩" });
 const lt = Array.from(look, (b) => b.type);
@@ -61,6 +78,12 @@ assert.equal(c["파트너스 고지"], false);
 assert.equal(c["가격 기준일"], false);
 c = names([{ type: "look", src: "" }]);
 assert.equal(c["AI 이미지 고지"], false);
+c = names([{ type: "look", src: "https://img.example/a.png" }, { type: "ai_notice" }]);
+assert.equal(c["AI 이미지 고지"], true, "AI notice satisfies the virtual person check");
+c = names([{ type: "look", src: "https://img.example/a.png" }, { type: "ai_notice", text: "이 글의 일부 이미지는 AI로 만든 연출·시착 이미지입니다." }]);
+assert.equal(c["AI 이미지 고지"], true);
+const oldNoticeHtml = bb.toHtml([{ type: "ai_notice", text: "이 글의 일부 이미지는 AI로 만든 연출·시착 이미지입니다." }]);
+assert.ok(oldNoticeHtml.includes(AI_NOTICE), "legacy AI notice is prefixed with the required sentence");
 assert.ok(bb.textLength(compare) > 200);
 
 // Server drafts: a newer server copy replaces the local seed; save writes blocks with PUT.
@@ -92,14 +115,16 @@ assert.ok(bb.textLength(compare) > 200);
     { type: "intro", text: long },
     { type: "look", src: "https://img.example/b.png", title: "Look 1" },
     { type: "cta", product: "미닉스", slot: "2", keyword: "미닉스 음식물 처리기" },
-    { type: "disclosure" }
+    { type: "disclosure" },
+    { type: "ai_notice" }
   ];
   const jt = Object.fromEntries(Array.from(bb.jtrends(post), (c) => [c.key, c.ok]));
-  assert.deepEqual(jt, { images: true, length: true, disclosure: true, cta: true });
+  assert.deepEqual(jt, { images: true, length: true, disclosure: true, ai_person: true, cta: true });
   assert.equal(bb.queueReady(post), true);
   assert.equal(bb.queueReady(post.filter((b) => b.type !== "look")), false, "one image is not enough");
   assert.equal(bb.queueReady(post.filter((b) => b.type !== "disclosure")), false);
-  assert.equal(bb.queueReady([...post.slice(0, 3), { type: "cta", product: "x" }, post[4]]), false, "CTA needs a link or slot");
+  assert.equal(bb.queueReady(post.filter((b) => b.type !== "ai_notice")), false, "AI virtual person image needs the top AI notice");
+  assert.equal(bb.queueReady([...post.slice(0, 3), { type: "cta", product: "x" }, post[4], post[5]]), false, "CTA needs a link or slot");
   assert.equal(bb.queueReady(post.map((b) => (b.type === "intro" ? { ...b, text: "짧음" } : b))), true, "length is advisory");
   // Export keeps {{LINK_2}} for the bot; preview still asks for a link.
   assert.match(bb.toHtml(post, { exportMode: true }), /href="\{\{LINK_2\}\}" target="_blank" rel="noopener sponsored"/);
@@ -109,6 +134,25 @@ assert.ok(bb.textLength(compare) > 200);
   assert.ok(out.lines.includes("{{image:img_1}}"));
   assert.ok(out.lines.some((l) => l.endsWith(": {{LINK_2}}")));
   assert.ok(out.lines.some((l) => /쿠팡 파트너스 활동의 일환/.test(l)));
+  // Top order in both HTML and Naver plain lines: disclosure, AI notice, then images/body.
+  const postHtml = bb.toHtml(post);
+  assert.ok(postHtml.indexOf(DISCLOSURE) < postHtml.indexOf(AI_NOTICE) && postHtml.indexOf(AI_NOTICE) < postHtml.indexOf("<img"), "top notices precede the first image");
+  assert.equal(out.lines[0], DISCLOSURE, "Naver body lines start with the disclosure");
+  assert.equal(out.lines[1], AI_NOTICE, "AI notice follows right after the disclosure");
+  assert.ok(out.lines.indexOf(DISCLOSURE) < out.lines.indexOf("{{image:img_1}}"));
+  // The look image is an AI virtual person: badge in HTML and label on the Naver image entry.
+  assert.match(postHtml, /data-ai-virtual-person-label[^>]*>광고, 가상 인물<\/span><img src="https:\/\/img\.example\/b\.png"/);
+  assert.equal(out.images[1].label, "광고, 가상 인물");
+  assert.equal(out.images[1].ai_virtual_person, true);
+  assert.ok(out.images[1].alt.startsWith("광고, 가상 인물 · "));
+  assert.equal(out.images[0].ai_virtual_person, false);
+
+  // Lookbook template: hero + looks are virtual person images, AI notice above them.
+  const lookbook = bb.seed("lookbook", { topic: "겨울 패딩" });
+  assert.equal(bb.hasVirtualPerson(lookbook), true);
+  assert.ok(lookbook.filter((b) => b.type === "hero" || b.type === "look").every((b) => b.virtual_person === true));
+  const lookbookHtml = bb.toHtml(lookbook);
+  assert.ok(lookbookHtml.indexOf(DISCLOSURE) < lookbookHtml.indexOf(AI_NOTICE) && lookbookHtml.indexOf(AI_NOTICE) < lookbookHtml.indexOf("<figure"));
 }
 
 // Seeded CTAs carry LINK_1 and a search keyword for the Coupang bot.
