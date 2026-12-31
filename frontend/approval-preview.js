@@ -68,9 +68,17 @@
      Fair Trade Commission disclosure. These mirror frontend/naver-blog-package.js
      so the approval preview can resolve the same variables after a draft was
      stored as markdown. */
+  /* 2026-12-31 쿠팡 파트너스 1·2차 반려 + 공정위 지침으로 확정한 필수 문구.
+     규칙 원문/근거: docs/BLOG_AFFILIATE_AI_DISCLOSURE_RULES.md */
+  var COUPANG_DISCLOSURE = '이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+  var AI_VIRTUAL_PERSON_NOTICE = '광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.';
+  var AI_VIRTUAL_PERSON_LABEL = '광고, 가상 인물';
+  var DISCLOSURE_TOP_STYLE = 'color:#C0392B;font-size:19px;font-weight:bold;margin:0 0 12px;line-height:1.55;';
+  var AI_VIRTUAL_PERSON_STYLE = 'color:#C0392B;font-size:16px;font-weight:bold;margin:0 0 12px;line-height:1.55;';
+  var AI_LABEL_STYLE = 'position:absolute;top:8px;left:8px;z-index:2;display:inline-block;padding:3px 9px;border-radius:999px;background:#111;color:#fff;border:1.5px solid #fff;font-size:12px;font-weight:800;line-height:1.2;';
   var AFFILIATE_PLATFORMS = {
     none: { label: '제휴 없음', disclosure: '' },
-    coupang: { label: '쿠팡 파트너스', disclosure: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.' },
+    coupang: { label: '쿠팡 파트너스', disclosure: COUPANG_DISCLOSURE },
     musinsa: { label: '무신사 큐레이터', disclosure: '이 포스팅은 무신사 큐레이터 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.' },
     custom: { label: '직접 입력', disclosure: '' }
   };
@@ -630,9 +638,44 @@
       if (!image) return;
       var src = safeUrl(typeof image === 'string' ? image : image.url || image.src);
       if (!src) return;
-      out.push({ url: src, alt: clean(image.alt || image.caption || ''), caption: clean(image.caption || image.alt || ''), placeholder: clean(image.placeholder || '') });
+      out.push({
+        url: src,
+        alt: clean(image.alt || image.caption || ''),
+        caption: clean(image.caption || image.alt || ''),
+        placeholder: clean(image.placeholder || ''),
+        label: clean(image.label || ''),
+        ai_virtual_person: typeof image === 'object' && (image.ai_virtual_person === true || image.virtual_person === true || image.ai_person === true)
+      });
     });
     return out;
+  }
+
+  function looksLikeAiVirtualPersonImage(image) {
+    if (!image) return false;
+    if (image.ai_virtual_person === true || image.virtual_person === true || image.ai_person === true) return true;
+    if (/광고\s*,\s*가상\s*인물/.test(clean(image.label))) return true;
+    return /가상\s*인물|가상인물|AI\s*(?:시착|화보|모델|인물)|시착\s*이미지|화보\s*이미지|인물\s*연출/i.test(clean([image.label, image.alt, image.caption].join(' ')));
+  }
+
+  function aiVirtualPersonContent(data, images) {
+    if (data.ai_virtual_person === true || (data.package && data.package.ai_virtual_person === true)) return true;
+    var plan = data.package && Array.isArray(data.package.image_plan) ? data.package.image_plan : [];
+    if (plan.some(function (item) {
+      return item && (item.ai_virtual_person === true || /시착\s*이미지|화보\s*이미지|가상\s*인물|가상인물/.test(clean([item.source, item.alt, item.caption].join(' '))));
+    })) return true;
+    if ((images || []).some(looksLikeAiVirtualPersonImage)) return true;
+    var text = [String(data.markdown || '')].concat(Array.isArray(data.body_lines) ? data.body_lines : []).join('\n');
+    return text.indexOf(AI_VIRTUAL_PERSON_NOTICE) >= 0 || /인공지능\s*\(AI\)을\s*기반으로\s*생성된\s*가상인물/.test(text);
+  }
+
+  function imageIsAiVirtualPerson(image, data) {
+    if (looksLikeAiVirtualPersonImage(image)) return true;
+    var plan = data && data.package && Array.isArray(data.package.image_plan) ? data.package.image_plan : [];
+    return plan.some(function (item) { return item && item.ai_virtual_person === true && clean(item.src) === clean(image && image.url); });
+  }
+
+  function aiPersonImageBadge() {
+    return '<span class="ap-ai-virtual-person-label" data-ap-ai-virtual-person-label style="' + AI_LABEL_STYLE + '">' + AI_VIRTUAL_PERSON_LABEL + '</span>';
   }
 
   function renderBlogPreview(input) {
@@ -643,6 +686,7 @@
     var rawMarkdown = String(data.markdown || '');
     var bodyLines = Array.isArray(data.body_lines) ? data.body_lines : [];
     var images = normalizeImages(data.images);
+    var aiPerson = aiVirtualPersonContent(data, images);
     var usedImages = [];
     function imageForPlaceholder(placeholder) {
       var token = clean(placeholder).toLowerCase();
@@ -655,7 +699,8 @@
     function placeholderFigure(image) {
       if (!image || usedImages.indexOf(image) >= 0) return '';
       usedImages.push(image);
-      return '<figure class="ap-md-figure" data-ap-md-image><img src="' + esc(image.url) + '" alt="' + esc(image.alt) + '" loading="lazy">' +
+      var aiLabel = aiPerson && imageIsAiVirtualPerson(image, data);
+      return '<figure class="ap-md-figure"' + (aiLabel ? ' style="position:relative;"' : '') + ' data-ap-md-image>' + (aiLabel ? aiPersonImageBadge() : '') + '<img src="' + esc(image.url) + '" alt="' + esc(image.alt) + '" loading="lazy">' +
         (image.caption ? '<figcaption>' + esc(image.caption) + '</figcaption>' : '') + '</figure>';
     }
     function placeholderImageMarkup(placeholder) {
@@ -669,6 +714,7 @@
     var remainingImages = images.filter(function (image) { return usedImages.indexOf(image) < 0; });
     var tags = (Array.isArray(data.tags) ? data.tags : []).map(normalizeTag).filter(Boolean);
     var affiliate = normalizeAffiliate(data.affiliate, markdown, bodyLines);
+    if (affiliate.disclosure && /쿠팡\s*파트너스/.test(affiliate.disclosure)) affiliate.disclosure = platformDisclosure('coupang');
     var ctas = resolveBlogCtas(data, markdown, bodyLines);
     if (!affiliate.disclosure && (!affiliate.platform || affiliate.platform !== 'none')) {
       var activeDisclosure = ctas.find(function (cta) { return cta.active && cta.disclosure; });
@@ -691,13 +737,18 @@
     html.push('    <h2 class="ap-blog-title" data-ap-blog-title>' + esc(title) + '</h2>');
     if (meta) html.push('    <p class="ap-blog-meta">' + esc(meta) + '</p>');
     if (affiliate.disclosure) {
-      html.push('    <p class="ap-affiliate-disclosure" data-ap-affiliate-disclosure data-placement="top">' + esc(affiliate.disclosure) + '</p>');
+      var isCoupangDisclosure = /쿠팡\s*파트너스/.test(affiliate.disclosure);
+      html.push('    <p class="ap-affiliate-disclosure" data-ap-affiliate-disclosure data-placement="top"' + (isCoupangDisclosure ? ' style="' + DISCLOSURE_TOP_STYLE + '"' : '') + '>' + esc(affiliate.disclosure) + '</p>');
+    }
+    if (aiPerson) {
+      html.push('    <p class="ap-ai-virtual-person-notice" data-ap-ai-virtual-person-notice style="' + AI_VIRTUAL_PERSON_STYLE + '">' + esc(AI_VIRTUAL_PERSON_NOTICE) + '</p>');
     }
     html.push('    <div class="ap-blog-body" data-ap-blog-body>' + bodyHtml + '</div>');
     if (remainingImages.length) {
       html.push('    <div class="ap-blog-images" data-ap-blog-images>');
       remainingImages.forEach(function (image) {
-        html.push('      <figure class="ap-blog-image" data-ap-blog-image><img src="' + esc(image.url) + '" alt="' + esc(image.alt) + '" loading="lazy">' +
+        var aiLabel = aiPerson && imageIsAiVirtualPerson(image, data);
+        html.push('      <figure class="ap-blog-image" data-ap-blog-image' + (aiLabel ? ' style="position:relative;"' : '') + '>' + (aiLabel ? aiPersonImageBadge() : '') + '<img src="' + esc(image.url) + '" alt="' + esc(image.alt) + '" loading="lazy">' +
           (image.caption ? '<figcaption>' + esc(image.caption) + '</figcaption>' : '') + '</figure>');
       });
       html.push('    </div>');
@@ -950,6 +1001,9 @@
     looksLikeUrl: looksLikeUrl,
     AFFILIATE_PLATFORMS: AFFILIATE_PLATFORMS,
     AFFILIATE_PLATFORM_ORDER: AFFILIATE_PLATFORM_ORDER.slice(),
+    COUPANG_DISCLOSURE: COUPANG_DISCLOSURE,
+    AI_VIRTUAL_PERSON_NOTICE: AI_VIRTUAL_PERSON_NOTICE,
+    AI_VIRTUAL_PERSON_LABEL: AI_VIRTUAL_PERSON_LABEL,
     COMPARE_ONLY_LABEL: COMPARE_ONLY_LABEL,
     extractLinkVariables: extractLinkVariablesOf,
     platformDisclosure: platformDisclosure,

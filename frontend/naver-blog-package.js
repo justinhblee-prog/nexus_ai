@@ -38,11 +38,20 @@
   /* Affiliate (제휴) monetisation: the platform fixes the Fair Trade Commission
    * disclosure sentence so every export carries the exact wording at the top
    * and the bottom of the post. "custom" lets the operator type their own. */
+  /* 2026-12-31 쿠팡 파트너스 1·2차 반려 + 공정위 지침으로 확정한 필수 문구.
+     규칙 원문/근거: docs/BLOG_AFFILIATE_AI_DISCLOSURE_RULES.md */
+  var COUPANG_DISCLOSURE = '이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+  var AI_VIRTUAL_PERSON_NOTICE = '광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.';
+  var AI_VIRTUAL_PERSON_LABEL = '광고, 가상 인물';
+  var DISCLOSURE_TOP_STYLE = 'color:#C0392B;font-size:19px;font-weight:bold;margin:0 0 14px;line-height:1.55;';
+  var AI_VIRTUAL_PERSON_STYLE = 'color:#C0392B;font-size:16px;font-weight:bold;margin:0 0 14px;line-height:1.55;';
+  var AI_VIRTUAL_PERSON_IMAGE_STYLE = 'position:absolute;top:8px;left:8px;z-index:2;display:inline-block;padding:4px 10px;border-radius:999px;background:#111;color:#fff;border:1.5px solid #fff;font-size:13px;font-weight:800;line-height:1.2;';
+  var CONDITIONAL_AFFILIATE_WORDING = /(?:받을|제공받을)\s*수\s*(?:있|도)|수\s*있(?:습니다|음)|될\s*수\s*있/;
   var AFFILIATE_PLATFORMS = {
     none: { label: '없음', disclosure: '' },
     coupang: {
       label: '쿠팡 파트너스',
-      disclosure: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.'
+      disclosure: COUPANG_DISCLOSURE
     },
     musinsa: {
       label: '무신사 큐레이터',
@@ -300,6 +309,40 @@
     return safeAffiliateUrl(text) ? '' : '제휴 링크 URL은 http:// 또는 https:// 주소여야 합니다.';
   }
 
+  function hasConditionalAffiliateWording(text) {
+    return CONDITIONAL_AFFILIATE_WORDING.test(String(text == null ? '' : text));
+  }
+
+  /* AI로 생성된 가상인물(모델·시착·화보·인물 연출컷) 이미지 판별.
+     AI Studio 자산의 slot(tryon/lookbook/model/person) 또는 명시 플래그·라벨 키워드로 찾는다. */
+  function isAiVirtualPersonImage(image) {
+    if (!image || typeof image !== 'object') return false;
+    if (image.ai_virtual_person === true || image.virtual_person === true || image.ai_person === true) return true;
+    var slot = clean(image.slot).toLowerCase();
+    if (['tryon', 'lookbook', 'model', 'person', 'ai_person', 'virtual_person', 'ai_model'].indexOf(slot) >= 0) return true;
+    return /가상\s*인물|가상인물|AI\s*(?:시착|화보|모델|인물)|시착\s*이미지|화보\s*이미지|인물\s*연출/i.test(clean([image.label, image.alt, image.caption, image.title].join(' ')));
+  }
+
+  function detectAiVirtualPerson(source) {
+    if (!source) return false;
+    if (source.ai_virtual_person === true || source.aiVirtualPerson === true) return true;
+    return (Array.isArray(source.images) ? source.images : []).some(isAiVirtualPersonImage);
+  }
+
+  function pkgHasAiVirtualPerson(pkg) {
+    if (!pkg) return false;
+    if (pkg.ai_virtual_person === true) return true;
+    if (Array.isArray(pkg.image_plan) && pkg.image_plan.some(function (item) {
+      return item && (item.ai_virtual_person === true || /시착\s*이미지|화보\s*이미지|가상\s*인물|가상인물/.test(clean([item.source, item.alt, item.caption].join(' '))));
+    })) return true;
+    return pkgHasAiNoticeInText(pkg);
+  }
+
+  function pkgHasAiNoticeInText(pkg) {
+    var text = [String((pkg && pkg.markdown) || '')].concat((pkg && pkg.image_plan) ? pkg.image_plan.map(function (i) { return clean(i && (i.label || i.alt || i.caption)); }) : []).join(' ');
+    return text.indexOf(AI_VIRTUAL_PERSON_NOTICE) >= 0;
+  }
+
   function normalizeAffiliate(input) {
     var source = input || {};
     var platform = clean(source.platform).toLowerCase();
@@ -366,13 +409,13 @@
     var base = [
       topic + ' ' + labelSuffix,
       region + '에서 주목받는 ' + topic,
-      topic + ' — 지금 읽어야 할 ' + label + ' 포인트',
+      topic + ' - 지금 읽어야 할 ' + label + ' 포인트',
       topic + ' 총정리 · 키워드와 활용법'
     ];
     var longTail = [
       topic + ' 솔직 후기 · 가성비 비교 추천',
       topic + ' 고르는 기준 3가지 · 가격 비교',
-      topic + ' 후기 비교 — 구매 전 체크리스트',
+      topic + ' 후기 비교 - 구매 전 체크리스트',
       topic + ' 추천 · 스펙·가격 한눈에 정리',
       topic + ' 실제 사용 후기 · 장단점 비교',
       topic + ' 비교표 · 가성비 최저가 정리'
@@ -438,7 +481,7 @@
     }
 
     sections.push({
-      heading: hooking ? '마무리 — 저장해두고 최저가 확인' : '마무리',
+      heading: hooking ? '마무리 - 저장해두고 최저가 확인' : '마무리',
       paragraphs: hooking
         ? [topic + ' 비교는 여기까지입니다. 구매 전 아래 가격표와 최저가 링크를 꼭 확인하세요.', '저장해두고 다음 업데이트도 이어서 확인하세요.']
         : [
@@ -481,13 +524,16 @@
       if (index === 0) return;
       var image = images[cursor % Math.max(1, images.length)] || null;
       cursor += 1;
+      var aiPerson = isAiVirtualPersonImage(image);
       plan.push({
         after: section.heading,
         src: image ? (image.url || image.asset_id) : null,
         source: image ? (image.sample ? 'AI Studio 샘플 프리뷰' : image.slot === 'tryon' ? 'AI Studio 시착 이미지' : image.slot === 'lookbook' ? 'AI Studio 화보 이미지' : 'AI Studio 자산') : '직접 업로드',
         alt: truncate(clean(source.topic) + ' ' + section.heading + ' 설명 이미지', 60),
         caption: truncate(section.heading + ' · ' + clean(source.topic), 60),
-        note: image ? '본문 소제목 아래에 배치하고 대체 텍스트를 유지하세요.' : 'AI Studio에서 생성한 이미지를 올린 뒤 대체 텍스트를 채우세요.'
+        note: image ? '본문 소제목 아래에 배치하고 대체 텍스트를 유지하세요.' : 'AI Studio에서 생성한 이미지를 올린 뒤 대체 텍스트를 채우세요.',
+        ai_virtual_person: aiPerson,
+        label: aiPerson ? AI_VIRTUAL_PERSON_LABEL : ''
       });
     });
     if (plan.length < 2) {
@@ -497,7 +543,9 @@
         source: '직접 업로드',
         alt: truncate(clean(source.topic) + ' 대표 이미지', 60),
         caption: truncate(clean(source.topic) + ' 대표 이미지', 60),
-        note: '글 상단 대표 이미지로 배치하세요.'
+        note: '글 상단 대표 이미지로 배치하세요.',
+        ai_virtual_person: false,
+        label: ''
       });
     }
     return plan;
@@ -604,6 +652,7 @@
     var selectedIndex = Math.max(0, Math.min(titles.length - 1, Math.floor(Number(source.selected_title) || 0)));
     var headline = titles[selectedIndex] ? titles[selectedIndex].text : truncate(topic, MAX_TITLE_LENGTH);
     var affiliate = normalizeAffiliate(source.affiliate);
+    var aiVirtualPerson = detectAiVirtualPerson(source);
     var rawLinks = source.links || (source.affiliate && source.affiliate.links) || {};
     var links = normalizeLinks(rawLinks);
     var products = normalizeProducts(source, links);
@@ -646,6 +695,15 @@
     if (disclosureLines.length) {
       seoNotes.push('제휴 대가성 고지 문구를 글 상단과 하단에 모두 넣어 공정위 표시광고 기준을 지킵니다.');
     }
+    if (disclosureLines.some(function (d) { return /쿠팡\s*파트너스/.test(d); })) {
+      seoNotes.push('쿠팡 파트너스 링크가 있는 글은 본문 최상단 첫 요소(대표 이미지보다 위)에 확정형 대가성 문구를 color:#C0392B·19px·굵게 넣습니다.');
+    }
+    if (aiVirtualPerson) {
+      seoNotes.push('AI 생성 가상인물 이미지에는 글 최상단 고지 문구와 사진 좌상단 "광고, 가상 인물" 라벨을 함께 넣습니다.');
+    }
+    if (hasConditionalAffiliateWording(affiliate.disclosure)) {
+      seoNotes.push('대가성 문구에 "받을 수 있음" 같은 조건부 표현을 쓰지 말고 확정형으로 씁니다.');
+    }
     if (ctas.length) {
       seoNotes.push('제휴 링크가 비어 있는 비교 상품은 깨진 링크 대신 "비교 참고용"으로 표시됩니다.');
     }
@@ -677,6 +735,9 @@
       hashtags: buildHashtags(source, keywords),
       image_plan: buildImagePlan(imagePlanSections, source),
       affiliate: affiliate,
+      ai_virtual_person: aiVirtualPerson,
+      ai_virtual_person_notice: aiVirtualPerson ? AI_VIRTUAL_PERSON_NOTICE : '',
+      ai_virtual_person_label: AI_VIRTUAL_PERSON_LABEL,
       schedule_at: clean(source.schedule_at || source.scheduled_at),
       seo_notes: seoNotes
     };
@@ -707,12 +768,17 @@
     var affiliate = pkg.affiliate || normalizeAffiliate(null);
     var disclosures = pkgDisclosures(pkg, affiliate);
     var ctas = pkgCtas(pkg);
+    var aiNotice = pkgHasAiVirtualPerson(pkg) ? AI_VIRTUAL_PERSON_NOTICE : '';
     lines.push('# ' + pkgHeadline(pkg));
     lines.push('');
     disclosures.forEach(function (disclosure) {
       lines.push(disclosure);
       lines.push('');
     });
+    if (aiNotice) {
+      lines.push(aiNotice);
+      lines.push('');
+    }
     if (pkg.meta_description) {
       lines.push('> ' + pkg.meta_description);
       lines.push('');
@@ -750,9 +816,10 @@
       }
       var image = (pkg.image_plan || []).find(function (item) { return item.after === section.heading; });
       if (image) {
-        lines.push(image.src ? '![' + image.alt + '](' + image.src + ')' : '![' + image.alt + '](이미지 경로를 입력하세요)');
+        var mdLabel = image.ai_virtual_person ? AI_VIRTUAL_PERSON_LABEL + ' · ' : '';
+        lines.push(image.src ? '![' + mdLabel + image.alt + '](' + image.src + ')' : '![' + mdLabel + image.alt + '](이미지 경로를 입력하세요)');
         lines.push('');
-        lines.push('*' + image.caption + '*');
+        lines.push('*' + mdLabel + image.caption + '*');
         lines.push('');
       }
     });
@@ -813,9 +880,10 @@
       }
       var image = (pkg.image_plan || []).find(function (item) { return item.after === section.heading; });
       if (image) {
-        lines.push(image.src ? '![' + image.alt + '](' + image.src + ')' : '![' + image.alt + '](이미지 경로를 입력하세요)');
+        var mdLabel = image.ai_virtual_person ? AI_VIRTUAL_PERSON_LABEL + ' · ' : '';
+        lines.push(image.src ? '![' + mdLabel + image.alt + '](' + image.src + ')' : '![' + mdLabel + image.alt + '](이미지 경로를 입력하세요)');
         lines.push('');
-        lines.push('*' + image.caption + '*');
+        lines.push('*' + mdLabel + image.caption + '*');
         lines.push('');
       }
     });
@@ -843,11 +911,13 @@
     var affiliate = pkg.affiliate || normalizeAffiliate(null);
     var disclosures = pkgDisclosures(pkg, affiliate);
     var ctas = pkgCtas(pkg);
+    var aiNotice = pkgHasAiVirtualPerson(pkg) ? AI_VIRTUAL_PERSON_NOTICE : '';
     html.push('<article class="naver-blog-post">');
     html.push('  <h1>' + escapeHtml(pkgHeadline(pkg)) + '</h1>');
-    disclosures.forEach(function (disclosure) {
-      html.push('  <p class="affiliate-disclosure" data-placement="top">' + escapeHtml(disclosure) + '</p>');
+    disclosures.forEach(function (disclosure, index) {
+      html.push('  <p class="affiliate-disclosure" data-placement="top"' + (index === 0 ? ' style="' + DISCLOSURE_TOP_STYLE + '"' : '') + '>' + escapeHtml(disclosure) + '</p>');
     });
+    if (aiNotice) html.push('  <p class="ai-virtual-person-notice" data-ai-virtual-person-notice style="' + AI_VIRTUAL_PERSON_STYLE + '">' + escapeHtml(aiNotice) + '</p>');
     if (pkg.meta_description) html.push('  <p class="summary">' + escapeHtml(pkg.meta_description) + '</p>');
     if (Array.isArray(pkg.key_summary) && pkg.key_summary.length) {
       html.push('  <div class="naver-key-summary" data-key-summary><b>3줄 핵심 요약</b><ol>' +
@@ -873,9 +943,11 @@
       }
       var image = (pkg.image_plan || []).find(function (item) { return item.after === section.heading; });
       if (image) {
-        html.push('    <figure>');
-        html.push('      <img src="' + escapeHtml(image.src || '') + '" alt="' + escapeHtml(image.alt) + '">');
-        html.push('      <figcaption>' + escapeHtml(image.caption) + '</figcaption>');
+        var aiImg = image.ai_virtual_person === true;
+        html.push('    <figure' + (aiImg ? ' class="ai-virtual-person-image" style="position:relative;"' : '') + '>');
+        if (aiImg) html.push('      <span class="ai-virtual-person-label" data-ai-virtual-person-label style="' + AI_VIRTUAL_PERSON_IMAGE_STYLE + '">' + escapeHtml(AI_VIRTUAL_PERSON_LABEL) + '</span>');
+        html.push('      <img src="' + escapeHtml(image.src || '') + '" alt="' + escapeHtml(aiImg ? AI_VIRTUAL_PERSON_LABEL + ' · ' + image.alt : image.alt) + '">');
+        html.push('      <figcaption>' + (aiImg ? '<b>' + escapeHtml(AI_VIRTUAL_PERSON_LABEL) + '</b> · ' : '') + escapeHtml(image.caption) + '</figcaption>');
         html.push('    </figure>');
       }
       html.push('  </section>');
@@ -904,6 +976,7 @@
     var ctas = pkgCtas(pkg);
     blocks.push(pkgHeadline(pkg));
     disclosures.forEach(function (disclosure) { blocks.push(disclosure); });
+    if (pkgHasAiVirtualPerson(pkg)) blocks.push(AI_VIRTUAL_PERSON_NOTICE);
     if (pkg.meta_description) blocks.push(pkg.meta_description);
     if (Array.isArray(pkg.key_summary) && pkg.key_summary.length) {
       blocks.push('3줄 핵심 요약');
@@ -937,6 +1010,12 @@
     MAX_HASHTAGS: MAX_HASHTAGS,
     MIN_HASHTAGS: MIN_HASHTAGS,
     AFFILIATE_PLATFORMS: AFFILIATE_PLATFORMS,
+    COUPANG_DISCLOSURE: COUPANG_DISCLOSURE,
+    AI_VIRTUAL_PERSON_NOTICE: AI_VIRTUAL_PERSON_NOTICE,
+    AI_VIRTUAL_PERSON_LABEL: AI_VIRTUAL_PERSON_LABEL,
+    DISCLOSURE_TOP_STYLE: DISCLOSURE_TOP_STYLE,
+    hasConditionalAffiliateWording: hasConditionalAffiliateWording,
+    isAiVirtualPersonImage: isAiVirtualPersonImage,
     AFFILIATE_PLATFORM_ORDER: AFFILIATE_PLATFORM_ORDER.slice(),
     DEFAULT_CUSTOM_DISCLOSURE: DEFAULT_CUSTOM_DISCLOSURE,
     COMPARE_ONLY_LABEL: COMPARE_ONLY_LABEL,

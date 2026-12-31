@@ -71,6 +71,21 @@ assert.ok(autoId.post_id.startsWith("nexus-ai안경-"));
 assert.equal(autoId.images.length, 0);
 assert.equal(autoId.title, "AI안경");
 
+/* 2026-12-31: body_lines start with the Coupang disclosure, then the AI virtual person notice; image labels survive. */
+const disclosed = lib.buildDraftPayload({
+  topic: "경량패딩 시착",
+  headlines: ["경량패딩 시착"], title: "경량패딩 시착",
+  sections: [{ heading: "입어보니", paragraphs: ["핏이 좋았습니다."] }],
+  image_plan: [{ src: "https://cdn.example.test/model.jpg", alt: "시착", caption: "시착 컷", ai_virtual_person: true, label: "광고, 가상 인물" }],
+  affiliate: { platform: "coupang", disclosure: "이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다." },
+  ai_virtual_person: true
+}, { post_id: "nexus-ai-001" });
+assert.equal(disclosed.body_lines[0], "이 게시물은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.");
+assert.equal(disclosed.body_lines[1], "광고, 인공지능(AI)을 기반으로 생성된 가상인물이 포함된 게시물입니다.");
+assert.ok(disclosed.body_lines.indexOf("## 입어보니") > 1, "top notices come before the body");
+assert.equal(disclosed.images[0].label, "광고, 가상 인물");
+assert.equal(disclosed.images[0].ai_virtual_person, true);
+
 /* Initial load() must keep the server totals (78) instead of recounting the capped 50-row list. */
 {
   const workspaceHtml = readFileSync(fileURLToPath(new URL("../workspace.html", import.meta.url)), "utf8");
