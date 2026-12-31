@@ -242,3 +242,31 @@
     restore: restore
   };
 })();
+
+/* OpenReel 정밀 편집: 편집기는 이 PC(127.0.0.1:5599)에서 돈다. 휴대폰에서는 숨긴다. */
+(function () {
+  if (typeof navigator === "undefined" || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "")) return;
+  document.addEventListener("toggle", function (event) {
+    var d = event.target;
+    if (d?.id !== "studio-openreel" || !d.open) return;
+    var f = d.querySelector("iframe");
+    if (f && !f.src) f.src = f.dataset.src;
+  }, true);
+  document.addEventListener("change", function (event) {
+    if (event.target?.id !== "studio-openreel-files") return;
+    var frame = document.querySelector("#studio-openreel iframe");
+    var files = Array.from(event.target.files || []);
+    if (frame?.src && files.length) frame.contentWindow.postMessage({ type: "nexus:import", files: files }, new URL(frame.src).origin);
+    event.target.value = "";
+  });
+  window.addEventListener("message", function (event) {
+    if (event.data?.type !== "nexus:status") return;
+    var frame = document.querySelector("#studio-openreel iframe");
+    var status = document.getElementById("studio-openreel-status");
+    if (frame && event.source === frame.contentWindow && status) status.textContent = String(event.data.text);
+  });
+  var timer = setInterval(function () {
+    var d = document.getElementById("studio-openreel");
+    if (d) { d.hidden = false; clearInterval(timer); }
+  }, 500);
+})();

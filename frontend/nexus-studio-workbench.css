@@ -73,7 +73,14 @@
 
 /* The NLE workbench and the topic form scroll inside the workbench instead of
    stretching the whole page. */
-#view-studio [data-sw-panel="nle"] #studio-nle-editor { max-height: calc(100vh - 190px); overflow: auto; }
+/* 편집기 탭은 화면 전체 폭을 쓰고, 요청 목록은 아래로 내려간다. */
+#view-studio .sw-layout:has([data-sw-panel="nle"]:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+#view-studio .sw-layout:has([data-sw-panel="nle"]:not([hidden])) > .sw-main { order: -1; }
+#view-studio #studio-nle-editor { container-type: inline-size; }
+@container (max-width: 860px) {
+  #studio-nle-editor .nle-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #studio-nle-editor .nle-center { grid-column: 1 / -1; order: -1; }
+}
 #view-studio [data-sw-panel="nle"] #studio-timeline-panel { margin-top: 12px !important; }
 #view-studio [data-sw-panel="tools"] > * + * { margin-top: 12px; }
 #view-studio [data-sw-panel="tools"] #production-planner,
