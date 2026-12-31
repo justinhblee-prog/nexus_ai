@@ -31,12 +31,18 @@ RUN_GAP = timedelta(minutes=30)
 MIN_RATE_GAP_HOURS = 1.0
 _SELECT = (
     "observation_id,region,topic,source_name,source_url,source_rank,observed_at,"
-    "published_at,views,subscriber_count,duration_seconds,is_auto_music_topic"
+    "published_at,views,subscriber_count,duration_seconds,is_auto_music_topic,category_id"
 )
 _CATEGORY_CHART = re.compile(r"차트\s+(.+)$")
 _CATEGORIES = {
     "Comedy": "코미디", "Pets & Animals": "동물", "Entertainment": "연예·방송",
     "Howto & Style": "생활정보", "Science & Technology": "테크·AI",
+}
+# YouTube's own category number for the video, saved with every chart row since 2027-01-01.
+_CATEGORY_IDS = {
+    "1": "영화·애니", "2": "자동차", "10": "음악", "15": "동물", "17": "스포츠", "19": "여행", "20": "게임",
+    "22": "일상·인물", "23": "코미디", "24": "연예·방송", "25": "뉴스", "26": "생활정보", "27": "교육",
+    "28": "테크·AI", "29": "공익",
 }
 _VIDEO_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
 _KINDS = (
@@ -135,13 +141,16 @@ def build_spread_map(rows, now=None):
         latest_run[source] = max(at, latest_run.get(source, at))
         video = videos.setdefault(match.group(1), {
             "title": "", "published": published, "history": {}, "markets": {}, "found_by_search": set(), "charts": set(),
-            "subs": None, "duration": None, "music": False, "seen": None,
+            "subs": None, "duration": None, "music": False, "seen": None, "category": "",
         })
         if video["seen"] is None or at >= video["seen"]:
             video["seen"], video["title"] = at, str(row.get("topic") or "").strip()
             video["subs"] = _count(row.get("subscriber_count"))
             video["duration"] = _count(row.get("duration_seconds"))
         video["music"] = video["music"] or bool(row.get("is_auto_music_topic"))
+        category_id = str(row.get("category_id") or "").strip()
+        video["category"] = _CATEGORY_IDS.get(category_id, "") or video["category"]
+        video["music"] = video["music"] or category_id == "10"
         video["history"][at] = max(views, video["history"].get(at, 0))
         if searched:
             video["found_by_search"].add(code)
@@ -180,7 +189,7 @@ def build_spread_map(rows, now=None):
             "url": f"https://www.youtube.com/watch?v={video_id}",
             "network": "youtube",
             "kind": content_kind(video["title"], video["music"]),
-            "category": next(iter(sorted(name for _, name in video["charts"])), ""),
+            "category": video["category"] or next(iter(sorted(name for _, name in video["charts"])), ""),
             "charts": sorted({code for code, _ in video["charts"]}),
             "published_at": _iso(video["published"]),
             "age_hours": round(age, 1),

@@ -102,7 +102,30 @@ def test_api_route_requires_membership_and_page_uses_the_new_module():
     # the tap handler has a local "state" (the drag); it must not read flows from it
     tap = engine.split("const onStagePointerUpPan")[1].split("const nameOf")[0]
     assert "flowsOn()" in tap and "state.flows" not in tap
+    # one basis: page-wide totals are hidden on the flow map, and an empty range says why
+    css = (ROOT / "frontend" / "nexus-flow-map.css").read_bytes().decode("utf-8", "replace")
+    assert ".ngi-market-map.nfm-on) :is(.ngi-kpis,#ngi-kpi-panel)" in css and "function whyEmpty()" in script
+    # in/out can be opened by category, and the saved category number reaches the map
+    assert "function matrix(c)" in script and "data-nfm-cell" in script
     # several topics can be requested at once
     assert "data-nfm-pick" in script and "data-nfm-bulk" in script
     # publishing stays behind the existing human approval screens
     assert "nexus:studio-queue" in script and "/approve" not in script and "/publish" not in script
+
+
+def test_saved_category_number_names_the_video_and_marks_music():
+    from datetime import datetime, timezone
+    import hosted_spread_map as spread
+
+    def row(video, category):
+        return {"observation_id": video, "region": "US", "topic": "clip " + video, "source_name": "YouTube US",
+                "source_url": "https://www.youtube.com/watch?v=" + video, "source_rank": 1, "views": 90000,
+                "observed_at": "2027-01-01T06:00:00Z", "published_at": "2027-01-01T01:00:00Z", "category_id": category}
+
+    now = datetime(2027, 1, 1, 7, tzinfo=timezone.utc)
+    rows = [row("aaaaaaaaaaa", "20"), row("bbbbbbbbbbb", "10"), row("ccccccccccc", None)]
+    found = {item["id"]: item for item in spread.build_spread_map(rows, now)["items"]}
+    assert found["aaaaaaaaaaa"]["category"] == "게임"
+    assert found["bbbbbbbbbbb"]["kind"] == "music"
+    assert found["ccccccccccc"]["category"] == ""  # unknown stays unknown
+    assert "category_id" in spread._SELECT
