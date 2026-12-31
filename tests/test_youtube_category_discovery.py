@@ -51,10 +51,14 @@ class Admin:
     def purge_public_trend_video_runs(self, days):
         self.purged = days
 
+    def list_public_trend_videos_to_recheck(self, run_at):
+        return ["aaaaaaaaaaa", "gone0000000"]
+
 
 def persist(admin):
     row = {"video_id": "aaaaaaaaaaa", "regions": ["KR"]}
     with patch.object(wide, "wide_discovery_enabled", return_value=True), \
+            patch.object(wide, "recheck_videos", side_effect=lambda ids: [{"video_id": i, "regions": []} for i in ids]), \
             patch.object(wide, "collect_wide_videos", return_value=([row], ["KR"], {"videos": 1})):
         return hosted_trend_worker.persist_wide_videos(admin, now=NOW)
 
@@ -64,6 +68,9 @@ def test_a_run_is_saved_then_old_runs_are_removed():
     assert persist(admin) == 1 and admin.purged == 7
     scan, videos = admin.saved
     assert videos[0]["run_at"] == scan["run_at"] == NOW.isoformat() and scan["regions"] == ["KR"]
+    # the video that left the charts is measured again without a country; the one still listed is not asked twice
+    assert [(v["video_id"], v["regions"]) for v in videos] == [("aaaaaaaaaaa", ["KR"]), ("gone0000000", [])]
+    assert scan["funnel"]["rechecked"] == 1
 
 
 def test_a_missing_table_does_not_fail_the_collection(capsys):

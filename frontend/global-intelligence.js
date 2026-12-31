@@ -3004,7 +3004,7 @@
     root.__nexusKpiClose = closeKpiDetailView;
     root.__nexusKpiReopen = () => { const kind = root.dataset.kpiDetail; if (kind && kpiDetails[kind]) applyKpiDetailView(kind); };
 
-    const ngiTabKeys = ["hot", "map", "dash", "feed", "trending", "ops"];
+    const ngiTabKeys = ["hot", "map", "sim", "dash", "feed", "trending", "ops"];
     const activeNgTab = ngiTabKeys.includes(String(root.dataset.ngiTab || "")) ? String(root.dataset.ngiTab) : "map";
     const dashboardMarkup = (() => {
       const todayLocal = (() => { const d = new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
@@ -3543,6 +3543,7 @@
         <!-- Tabs sit above every pane (map included) so switching never moves them. -->
         <nav class="ngi-subtabs${ngiMoreOpen ? " is-more-open" : ""}" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
           <button type="button" role="tab" ${ngiTabAttrs("map")}>${esc(tr("지도 보기"))}</button>
+          <button type="button" role="tab" ${ngiTabAttrs("sim")}>${esc(tr("시뮬레이션"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("hot")}>${esc(tr("화제"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("dash")}>${esc(tr("수집 대시보드"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("feed")}>${esc(tr("전체 목록"))} <b>${number(trends.length)}</b></button>
@@ -3554,6 +3555,7 @@
         <div class="ngi-command" ${ngiPaneAttrs("map")}>
           <div class="ngi-map-intelligence">${mapMarkupWithPipeline}</div>
         </div>
+        <div class="ngi-pane ngi-pane-sim" ${ngiPaneAttrs("sim")}></div>
         <div class="ngi-pane ngi-pane-dash" ${ngiPaneAttrs("dash")}>${dashboardMarkup}</div>
         <div class="ngi-pane ngi-pane-feed" ${ngiPaneAttrs("feed")}>${collectedFeedMarkup}</div>
         <div class="ngi-pane ngi-trend-pane" ${ngiPaneAttrs("trending")}>

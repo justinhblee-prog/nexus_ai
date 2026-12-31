@@ -92,6 +92,7 @@ _ALLOWED_RPCS = {
     "reserve_naver_search_trend_request",
     "finish_hosted_studio_asset_cleanup",
     "purge_public_trend_video_runs",
+    "list_public_trend_videos_to_recheck",
 }
 
 
@@ -339,6 +340,10 @@ class SupabaseAdminRestClient:
         for start in range(0, len(videos), 500):
             self._call("POST", "public_trend_video_runs", params={"on_conflict": "run_at,video_id"},
                        payload=videos[start:start + 500], prefer="resolution=ignore-duplicates,return=minimal")
+
+    def list_public_trend_videos_to_recheck(self, run_at):
+        rows = self.rpc("list_public_trend_videos_to_recheck", {"p_run_at": str(run_at)})
+        return [value for value in rows if isinstance(value, str)] if isinstance(rows, list) else []
 
     def purge_public_trend_video_runs(self, days):
         return self.rpc("purge_public_trend_video_runs", {"p_days": int(days)})

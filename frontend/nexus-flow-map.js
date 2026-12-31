@@ -463,5 +463,5 @@
   new MutationObserver(function () { clearTimeout(wait); wait = setTimeout(mount, 120); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   setInterval(function () { if (!document.hidden && document.getElementById("nfm-top") && !document.querySelector('[data-ngi-pane="map"][hidden]') && !S.play) render(); }, 15000);
   mount();
-  window.NexusFlowMap = { _state: S, _flows: mapFlows };
+  window.NexusFlowMap = { _state: S, _flows: mapFlows, names: NAMES };
 })();
