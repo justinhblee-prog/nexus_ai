@@ -280,9 +280,11 @@ class HostedWorkerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             admin = Mock()
             admin.upsert_public_trend_signals.side_effect = [
+                SupabaseAdminError("missing column", 400),
                 SupabaseAdminError("missing column", 400), None,
             ]
             admin.insert_public_trend_observations.side_effect = [
+                SupabaseAdminError("missing column", 400),
                 SupabaseAdminError("missing column", 400), None,
             ]
             self.assertEqual(persist_period(admin, "daily", _radar_db(directory)), 1)
@@ -319,7 +321,10 @@ class SharedStoreAndDashboardTests(unittest.TestCase):
         client = self._client([row])
         result = read_shared_trends(client)
         select = client.select.call_args_list[0].args[1]["select"]
-        for field in COLLECTION_FIELDS:
+        # The dashboard does not read category_id: asking for it before the
+        # migration would make the fallback drop every collection column.
+        self.assertNotIn("category_id", select.split(","))
+        for field in set(COLLECTION_FIELDS) - {"category_id"}:
             self.assertIn(field, select.split(","))
         item = result["items"][0]
         self.assertEqual(item["velocity_score"], 45000.0)
@@ -481,7 +486,8 @@ class MigrationTests(unittest.TestCase):
                 continue
             self.assertNotIn("not null", statement)
         self.assertEqual(
-            set(self.LEGACY_COLLECTION_FIELDS) | set(self.OUTLIER_COLLECTION_FIELDS),
+            set(self.LEGACY_COLLECTION_FIELDS) | set(self.OUTLIER_COLLECTION_FIELDS)
+            | {"category_id"},
             set(COLLECTION_FIELDS),
         )
         self.assertEqual(

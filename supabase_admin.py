@@ -21,9 +21,22 @@ from social_platforms import is_manual_registration_scopes
 
 
 class SupabaseAdminError(RuntimeError):
-    def __init__(self, message: str, status_code: int = 502):
+    def __init__(self, message: str, status_code: int = 502,
+                 provider_status: int | None = None, provider_code: str | None = None):
         super().__init__(message)
         self.status_code = status_code
+        # HTTP status and short error code from the server, for logs only.
+        self.provider_status = provider_status
+        self.provider_code = provider_code
+
+
+def _error_code(response) -> str | None:
+    """PostgREST/SQLSTATE code only; messages and details can quote row data."""
+    try:
+        code = response.json().get("code")
+    except (ValueError, AttributeError):
+        return None
+    return code if isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9]{1,12}", code) else None
 
 
 _ALLOWED_RPCS = {
@@ -148,7 +161,12 @@ class SupabaseAdminRestClient:
         if response.status_code == 204:
             return None
         if not 200 <= response.status_code < 300:
-            raise SupabaseAdminError("Supabase admin operation failed", response.status_code if 400 <= response.status_code < 500 else 502)
+            raise SupabaseAdminError(
+                "Supabase admin operation failed",
+                response.status_code if 400 <= response.status_code < 500 else 502,
+                provider_status=response.status_code,
+                provider_code=_error_code(response),
+            )
         try:
             return response.json()
         except ValueError:

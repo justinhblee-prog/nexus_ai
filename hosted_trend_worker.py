@@ -20,38 +20,73 @@ logger = logging.getLogger("nexus.hosted_trend_worker")
 COLLECTION_FIELDS = (
     "velocity_score", "search_track", "track", "format",
     "duration_seconds", "published_at", "views",
-    "subscriber_count", "outlier_ratio", "is_auto_music_topic", "outlier_eligible",
+    "subscriber_count", "outlier_ratio", "is_auto_music_topic", "outlier_eligible", "category_id",
 )
 # SQLite stores booleans as 0/1; Supabase columns are real boolean, so the
 # payload converts them back instead of sending an integer.
 BOOLEAN_COLLECTION_FIELDS = ("is_auto_music_topic", "outlier_eligible")
 
 
-def _upsert_with_collection_fallback(admin, method_name, batch):
-    """Write one batch, tolerating a pre-migration Supabase schema.
+# Newest columns first: a database that lacks only these keeps the older ones.
+NEWEST_COLLECTION_FIELDS = ("category_id",)
 
-    During a staged rollout the new collection columns may not exist yet;
-    PostgREST then rejects the whole batch (400). Retry once without the new
-    fields so current signals keep flowing, and surface any other failure.
-    """
+
+def _write_batch(admin, method_name, batch):
+    """Call one idempotent write, retrying a single time on a server-side error."""
     try:
         getattr(admin, method_name)(batch)
     except SupabaseAdminError as exc:
-        if exc.status_code != 400 or not any(
-            field in row for row in batch for field in COLLECTION_FIELDS
-        ):
+        if exc.status_code < 500:
             raise
         logger.warning(
-            "Collection-field columns unavailable; retrying %s without them.",
-            method_name,
+            "%s failed (status=%s code=%s); retrying once.",
+            method_name, exc.provider_status, exc.provider_code,
         )
-        getattr(admin, method_name)([
-            {key: value for key, value in row.items() if key not in COLLECTION_FIELDS}
-            for row in batch
-        ])
+        time.sleep(WRITE_RETRY_SECONDS)
+        getattr(admin, method_name)(batch)
+
+
+def _upsert_with_collection_fallback(admin, method_name, batch):
+    """Write one batch, tolerating a pre-migration Supabase schema.
+
+    During a staged rollout new collection columns may not exist yet;
+    PostgREST then rejects the whole batch (400). Retry without the newest
+    columns first, then without every collection column, and surface any
+    other failure.
+    """
+    dropped_sets = ((), NEWEST_COLLECTION_FIELDS, COLLECTION_FIELDS)
+    for index, dropped in enumerate(dropped_sets):
+        try:
+            _write_batch(admin, method_name, [
+                {key: value for key, value in row.items() if key not in dropped}
+                for row in batch
+            ])
+            return
+        except SupabaseAdminError as exc:
+            if exc.status_code != 400 or index == len(dropped_sets) - 1 or not any(
+                field in row for row in batch for field in COLLECTION_FIELDS
+            ):
+                raise
+            logger.warning(
+                "Collection-field columns unavailable; retrying %s without %s.",
+                method_name, ", ".join(dropped_sets[index + 1]),
+            )
+
+
+def _unique_signal_rows(rows):
+    """Keep the first (best ranked) row per current-signal conflict key.
+
+    Two videos can share a title within one source and market. PostgREST
+    rejects a whole upsert batch that touches the same key twice.
+    """
+    unique = {}
+    for row in rows:
+        unique.setdefault((row["region"], row["source_name"], row["topic"]), row)
+    return list(unique.values())
 
 
 BATCH_SIZE = 50
+WRITE_RETRY_SECONDS = 3
 # Morning retry slots (06:05 / 06:35 KST) skip collection when the latest daily
 # row in Supabase was written within this window, so the extra cron slots
 # cannot double-spend YouTube quota.
@@ -153,6 +188,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             "created_at": row.get("created_at"),
             **collection_values,
         })
+    payload = _unique_signal_rows(payload)
     for batch in _chunks(payload):
         _upsert_with_collection_fallback(admin, "upsert_public_trend_signals", batch)
 
@@ -340,7 +376,11 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
             result[period] = persist_period(admin, period, trend_radar.DB_PATH)
         except Exception as exc:
             cycle_errors.append((period, "persistence", exc))
-            logger.warning("Trend persistence failed for %s (%s)", period, type(exc).__name__)
+            logger.warning(
+                "Trend persistence failed for %s (%s status=%s code=%s)", period,
+                type(exc).__name__, getattr(exc, "provider_status", None),
+                getattr(exc, "provider_code", None),
+            )
     _emit_quota_report()
     _warn_failed_sources(configured_path)
     if cycle_errors:
