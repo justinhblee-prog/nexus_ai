@@ -23,5 +23,13 @@ class MobileShellTests(unittest.TestCase):
         self.assertRegex(css, r"\.brand[^{]*\{[^}]*overflow:\s*visible\s*!important")
 
 
+    def test_phone_version_card_sits_at_bottom_in_one_line(self):
+        css = (ROOT / "frontend" / "nexus-mobile-shell.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.sidefoot\s*\{[^}]*position:\s*absolute\s*!important")
+        self.assertRegex(css, r"\.sidefoot\s*\{[^}]*bottom:\s*56px")
+        self.assertIn(".nexus-version-note", css)
+        self.assertRegex(css, r"\.main\s*\{[^}]*padding-bottom:\s*150px")
+
+
 if __name__ == "__main__":
     unittest.main()

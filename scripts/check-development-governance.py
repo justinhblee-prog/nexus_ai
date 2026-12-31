@@ -230,7 +230,7 @@ def main() -> None:
         "feat/mobile-nav-static",
         "fix/mobile-guide-left",
         "fix/mobile-brand-clip",
-        "fix/mobile-nav-row",
+        "fix/mobile-nav-row", "fix/mobile-version-card",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
