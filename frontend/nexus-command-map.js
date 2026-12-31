@@ -1843,11 +1843,14 @@
     };
     let palette = readPalette(readVar, currentThemeId(typeof document !== "undefined" ? document : null));
     const dots = globeLandDots(state.countries);
+    const landRings = shapes.map((shape) => ({ code: shape.code, rings: shape.rings.map((ring) => ring.map((p) => unitVector(MAP_LON(Array.isArray(p) ? p[0] : p.x), MAP_LAT(Array.isArray(p) ? p[1] : p.y)))) }));
+    const litCodes = new Set();
     // Countries with collected data glow in the hub colour, like the flat map.
     function markLitDots() {
       const lit = new Set();
       state.points.forEach((point) => { if (["observed", "stale_only", "source_failed", "scanned_no_signals"].includes(point.status)) lit.add(String(point.code).toUpperCase()); });
       if (state.selectedRegion) lit.add(state.selectedRegion);
+      litCodes.clear(); lit.forEach((code) => litCodes.add(code));
       const litShapes = shapes.filter((shape) => lit.has(shape.code));
       dots.forEach((dot) => {
         dot.code = "";
@@ -1938,10 +1941,34 @@
       };
       for (let lon = -180; lon < 180; lon += 30) line(Array.from({ length: 37 }, (_, i) => [lon, -90 + i * 5]));
       for (let lat = -60; lat <= 60; lat += 30) line(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat]));
+      // Light theme: pale particles vanish on a pale ocean, so draw real continents
+      // with borders. Points behind the sphere are pushed onto its edge.
+      if (palette.isLight) {
+        ctx.lineWidth = 0.8;
+        ctx.lineJoin = "round";
+        landRings.forEach((land) => {
+          ctx.beginPath();
+          land.rings.forEach((ring) => {
+            const pts = ring.map((v) => project(v));
+            if (!pts.some((p) => p.z > 0)) return;
+            pts.forEach((p, i) => {
+              let x = p.x, y = p.y;
+              if (p.z <= 0) { const len = Math.hypot(x - cx, y - cy) || 1; x = cx + (x - cx) / len * radius; y = cy + (y - cy) / len * radius; }
+              if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+            });
+            ctx.closePath();
+          });
+          const picked = land.code === state.selectedRegion;
+          ctx.fillStyle = picked ? hexToRgba(palette.arcFocus, 0.55) : litCodes.has(land.code) ? hexToRgba(palette.hub, 0.42) : hexToRgba(palette.land2, 0.95);
+          ctx.fill("evenodd");
+          ctx.strokeStyle = hexToRgba(palette.coast, 0.5);
+          ctx.stroke();
+        });
+      }
       // Land particles, shaded towards the limb; countries with data glow.
       const size = Math.max(1.1, Math.min(2.6, radius / 170));
       const buckets = [[], [], [], []], litBucket = [], selBucket = [];
-      dots.forEach((dot) => {
+      (palette.isLight ? [] : dots).forEach((dot) => {
         const p = project(dot.v);
         if (p.z <= 0.02) return;
         if (dot.code && dot.code === state.selectedRegion) selBucket.push(p);
