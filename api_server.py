@@ -3249,6 +3249,19 @@ def hosted_topic_spread_lookup(workspace_id: str, req: TopicSpreadLookupRequest,
     return topic_spread_lookup.lookup_topic_spread(req.topic, req.markets)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/spread-map")
+def hosted_spread_map_view(workspace_id: str, request: Request):
+    """Read-only: where collected videos rise and the order country charts first showed them."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+    from hosted_spread_map import load_spread_map
+    try:
+        return load_spread_map(client)
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
 def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
     """Read shared public trend signals and market aggregates after membership verification."""
