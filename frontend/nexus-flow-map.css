@@ -64,6 +64,8 @@
 #global-intelligence-root .ngi-market-map.nfm-on .ngi-map-side{max-height:none!important;overflow:visible!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
 #global-intelligence-root .ngi-market-map.nfm-on,#global-intelligence-root .ngi-market-map.nfm-on .ngi-section{overflow:visible}
 @media (min-width:1101px){#global-intelligence-root .ngi-market-map.nfm-on:not(.is-map-expanded) .ngi-map-column{position:sticky;top:8px}}
+/* keep the whole map on screen: a wider column (menu folded, large window) must not push it below the fold */
+@media (min-width:1101px){#global-intelligence-root .ngi-market-map.nfm-on:not(.is-map-expanded) .ngi-map-frame{width:min(100%,max(720px,calc((100vh - 500px) * 2)))!important;margin-inline:auto!important}}
 #global-intelligence-root .ngi-market-map.nfm-on .ngi-map-side>:not(#nfm-panel,#nfm-bulk),
 #global-intelligence-root .ngi-market-map.nfm-on :is(.ngi-filter-bar,.ngi-topic-focus,.ngi-map-callouts,.ngi-map-bubbles,.ngi-topic-labels,.ngi-map-estimated-routes,.ngi-map-hubs,.ngi-map-legend,.ngi-map-honesty,.ngi-platform-legend,.ngi-route-legend,.ngi-map-label,.ngi-map-replay-overlay,.ngi-graticule){display:none!important}
 #global-intelligence-root .ngi-market-map.nfm-on .ngi-map-points .ngi-map-point :is(.ngi-map-dot,.ngi-map-pulse,text){display:none}
