@@ -243,9 +243,9 @@
   };
 })();
 
-/* OpenReel 정밀 편집: 이 PC(localhost)에서 열었을 때만 보인다. 운영 화면에는 나타나지 않는다. */
+/* OpenReel 정밀 편집: 편집기는 이 PC(127.0.0.1:5599)에서 돈다. 휴대폰에서는 숨긴다. */
 (function () {
-  if (!["127.0.0.1", "localhost"].includes(window.location?.hostname)) return;
+  if (typeof navigator === "undefined" || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "")) return;
   document.addEventListener("toggle", function (event) {
     var d = event.target;
     if (d?.id !== "studio-openreel" || !d.open) return;
