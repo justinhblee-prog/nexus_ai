@@ -477,6 +477,7 @@
     second.id = newId(clip.kind === "caption" ? "c" : clip.kind === "audio" ? "a" : "v") + "-b";
     second.start_ms = cut;
     second.duration_ms = secondDuration;
+    if (Number.isFinite(Number(clip.source_in_ms))) second.source_in_ms = Number(clip.source_in_ms) + firstDuration;
     if (clip.kind === "caption") {
       const words = String(clip.text || clip.label || "").trim().split(/\s+/).filter(Boolean);
       if (words.length >= 2) {
@@ -574,6 +575,53 @@
     return clips.map((clip, index) => `${index + 1}\n${srtTime(clip.start_ms)} --> ${srtTime(clipEnd(clip))}\n${String(clip.text || clip.label || "").trim() || " "}\n`).join("\n");
   }
   function timelineToJson(timeline) { return JSON.stringify(timeline, null, 2); }
+
+  /* 만들어진 영상 파일 편집: SRT 읽기, 영상 타임라인 구성, 구간 잘라내기(뒤를 당김). */
+  function parseSrt(text) {
+    const toMs = (t) => {
+      const m = /(\d+):(\d{2}):(\d{2})[,.](\d{1,3})/.exec(t);
+      return m ? (+m[1] * 3600 + +m[2] * 60 + +m[3]) * 1000 + +m[4].padEnd(3, "0") : null;
+    };
+    return String(text || "").replace(/^\uFEFF/, "").replace(/\r/g, "").split(/\n{2,}/).map((block) => {
+      const lines = block.split("\n");
+      const at = lines.findIndex((line) => line.includes("-->"));
+      if (at < 0) return null;
+      const [a, b] = lines[at].split("-->");
+      const start = toMs(a), end = toMs(b || "");
+      const body = lines.slice(at + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+      return start === null || end === null || end <= start || !body ? null : { start_ms: start, end_ms: end, text: body };
+    }).filter(Boolean);
+  }
+
+  function buildMediaTimeline({ mediaId, name, durationMs, ratio, cues = [] }) {
+    let timeline = emptyTimeline({ title: name, ratio, durationMs });
+    timeline.source = { kind: "media-file", name: String(name || "") };
+    const total = timeline.duration_ms;
+    timeline = addClip(timeline, "video", { start_ms: 0, duration_ms: total, source_in_ms: 0, label: String(name || "video"), source: { media_id: mediaId } });
+    cues.forEach((cue) => {
+      if (cue.start_ms >= total) return;
+      timeline = addClip(timeline, "caption", { start_ms: cue.start_ms, duration_ms: Math.max(MIN_CLIP_MS, Math.min(total, cue.end_ms) - cue.start_ms), text: cue.text, label: cue.text });
+    });
+    return timeline;
+  }
+
+  function rippleDelete(timeline, clipId) {
+    const next = clone(timeline);
+    const found = findClip(next, clipId);
+    if (!found) return next;
+    const from = Number(found.clip.start_ms) || 0;
+    const to = clipEnd(found.clip);
+    const length = to - from;
+    const move = (ms) => (ms <= from ? ms : ms >= to ? ms - length : from);
+    next.tracks.forEach((track) => {
+      track.clips = track.clips.filter((clip) => clip.id !== clipId).map((clip) => {
+        const start = move(Number(clip.start_ms) || 0);
+        return { ...clip, start_ms: start, duration_ms: move(clipEnd(clip)) - start };
+      }).filter((clip) => clip.duration_ms >= MIN_CLIP_MS);
+    });
+    next.duration_ms = Math.max(1000, (Number(next.duration_ms) || 0) - length);
+    return next;
+  }
 
   function ensureTimeline(raw) {
     if (!raw || typeof raw !== "object" || !Array.isArray(raw.tracks)) throw new Error("타임라인 JSON 형식이 올바르지 않습니다.");
@@ -899,6 +947,102 @@
       rendering: false,
       shortsKit: null
     };
+    const media = new Map();
+    let audioContext = null;
+    let audioOut = null;
+    const mediaClips = () => (trackOf(state.timeline, "video")?.clips || []).filter((clip) => clip.source?.media_id);
+
+    function pauseMedia(except) {
+      media.forEach((item) => { if (item !== except && !item.video.paused) item.video.pause(); });
+    }
+    function syncMedia(clip, timeMs) {
+      const item = clip?.source?.media_id ? media.get(clip.source.media_id) : null;
+      pauseMedia(item);
+      if (!item) return null;
+      const video = item.video;
+      const want = ((Number(clip.source_in_ms) || 0) + timeMs - clip.start_ms) / 1000;
+      if (state.playing || state.rendering) {
+        if (Math.abs(video.currentTime - want) > 0.25) video.currentTime = want;
+        if (video.paused) video.play().catch(() => {});
+      } else {
+        if (!video.paused) video.pause();
+        if (Math.abs(video.currentTime - want) > 0.03) video.currentTime = want;
+      }
+      return item;
+    }
+    function drawMedia(W, H, item) {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, W, H);
+      if (!item) {
+        ctx.fillStyle = "#cfe8ff";
+        ctx.textAlign = "center";
+        ctx.font = `600 ${Math.round(W * 0.045)}px sans-serif`;
+        ctx.fillText("영상 파일을 다시 불러오세요", W / 2, H / 2);
+        return;
+      }
+      const video = item.video;
+      if (video.readyState < 2) return;
+      const scale = Math.max(W / video.videoWidth, H / video.videoHeight);
+      const w = video.videoWidth * scale, h = video.videoHeight * scale;
+      ctx.drawImage(video, (W - w) / 2, (H - h) / 2, w, h);
+    }
+    function mediaAudioTrack() {
+      if (!mediaClips().length) return null;
+      if (!audioContext) {
+        audioContext = new AudioContext();
+        audioOut = audioContext.createMediaStreamDestination();
+      }
+      media.forEach((item) => {
+        if (item.node) return;
+        item.node = audioContext.createMediaElementSource(item.video);
+        item.node.connect(audioContext.destination);
+        item.node.connect(audioOut);
+      });
+      audioContext.resume();
+      return audioOut.stream.getAudioTracks()[0] || null;
+    }
+    async function loadMediaFiles(files) {
+      const list = Array.from(files || []);
+      const videoFile = list.find((file) => file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name));
+      const srtFile = list.find((file) => /\.srt$/i.test(file.name));
+      if (!videoFile && !srtFile) { notify("영상(mp4·webm) 또는 자막(srt) 파일을 선택하세요."); return; }
+      try {
+        const cues = srtFile ? parseSrt(await srtFile.text()) : [];
+        if (srtFile && !cues.length) { notify("자막 파일에서 읽을 수 있는 자막이 없습니다."); return; }
+        pause();
+        if (!videoFile) {
+          if (!state.timeline) { notify("먼저 영상 파일을 불러오세요."); return; }
+          let next = clone(state.timeline);
+          const track = trackOf(next, "caption");
+          if (track) track.clips = [];
+          cues.forEach((cue) => { if (cue.start_ms < next.duration_ms) next = addClip(next, "caption", { start_ms: cue.start_ms, duration_ms: Math.min(next.duration_ms, cue.end_ms) - cue.start_ms, text: cue.text, label: cue.text }); });
+          applyTimeline(next);
+          notify(`자막 ${cues.length}개를 불러왔습니다.`);
+          return;
+        }
+        const video = document.createElement("video");
+        const url = URL.createObjectURL(videoFile);
+        video.preload = "auto";
+        video.playsInline = true;
+        video.src = url;
+        await new Promise((resolve, reject) => {
+          video.onloadeddata = resolve;
+          video.onerror = () => reject(new Error("이 브라우저에서 열 수 없는 영상입니다."));
+        });
+        const mediaId = newId("media");
+        media.set(mediaId, { video, url, node: null });
+        video.onseeked = () => { if (!state.playing && !state.rendering) drawPreview(); };
+        const ratio = video.videoWidth > video.videoHeight ? "16:9" : "9:16";
+        const next = buildMediaTimeline({ mediaId, name: videoFile.name, durationMs: video.duration * 1000, ratio, cues });
+        state.ratio = ratio;
+        state.playMs = 0;
+        state.selectedClipId = null;
+        applyTimeline(next);
+        notify(`영상을 불러왔습니다 · ${formatTimecode(next.duration_ms)} · 자막 ${cues.length}개`);
+      } catch (error) {
+        notify(error?.message || "파일을 불러오지 못했습니다.");
+      }
+    }
 
     const notify = (text) => {
       const status = $("nle-render-status");
@@ -912,7 +1056,8 @@
         button.classList.toggle("is-active", active);
         button.setAttribute("aria-pressed", String(active));
       });
-      const [w, h] = state.ratio === "16:9" ? [960, 540] : [540, 960];
+      const long = mediaClips().length ? 1280 : 960;
+      const [w, h] = state.ratio === "16:9" ? [long, long * 9 / 16] : [long * 9 / 16, long];
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
       canvas.dataset.ratio = state.ratio;
     }
@@ -932,6 +1077,15 @@
       const transition = state.transitionOverride !== "auto" ? state.transitionOverride : (video?.transition?.type || "none");
       const transitionMs = 620;
       const progress = video && transition !== "none" ? clamp((time - video.start_ms) / transitionMs, 0, 1) : 1;
+
+      const isMedia = Boolean(video?.source?.media_id);
+      const item = syncMedia(video, time);
+      if (isMedia) {
+        drawMedia(W, H, item);
+        const cue = activeCaptionAt(timeline, time);
+        if (cue) drawCaption(ctx, W, H, cue, timeline);
+        return;
+      }
 
       if (previous && progress < 1) drawShot(ctx, W, H, previous, timeline, 0);
       else if (!video) drawBackdrop(ctx, W, H, time / Math.max(1, timeline.duration_ms));
@@ -1222,6 +1376,7 @@
 
     function pause() {
       state.playing = false;
+      if (!state.rendering) pauseMedia();
       if (state.raf) { cancelAnimationFrame(state.raf); state.raf = 0; }
       updateTransport();
     }
@@ -1247,6 +1402,15 @@
     }
 
     function deleteSelectedClip() {
+      const target = state.selectedClipId && state.timeline ? findClip(state.timeline, state.selectedClipId) : null;
+      if (target?.clip.source?.media_id) {
+        pause();
+        const next = rippleDelete(state.timeline, state.selectedClipId);
+        state.selectedClipId = null;
+        applyTimeline(next);
+        notify("선택한 구간을 잘라내고 뒤를 당겼습니다.");
+        return;
+      }
       if (!state.timeline || !state.selectedClipId) { notify("삭제할 클립을 먼저 선택하세요."); return; }
       const id = state.selectedClipId;
       applyTimeline(deleteClip(state.timeline, id), { label: "클립 삭제" });
@@ -1310,7 +1474,9 @@
       if (!mime) { notify("이 브라우저에서 지원하는 WebM 코덱이 없습니다."); return; }
       const duration = state.timeline.duration_ms;
       const stream = canvas.captureStream(FPS);
-      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000 });
+      const audioTrack = mediaAudioTrack();
+      if (audioTrack) stream.addTrack(audioTrack);
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: audioTrack ? 6000000 : 2500000 });
       const chunks = [];
       recorder.ondataavailable = (event) => { if (event.data && event.data.size) chunks.push(event.data); };
       const done = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); });
@@ -1340,6 +1506,7 @@
       try { if (recorder.state !== "inactive") recorder.stop(); } catch (_) {}
       const blob = await done;
       state.rendering = false;
+      pauseMedia();
       const bytes = blob.size || 0;
       if (!bytes) { notify("영상 렌더 결과가 비어 있습니다."); return; }
       downloadFile(`nexus-timeline-${Date.now()}.webm`, blob, "video/webm");
@@ -1599,6 +1766,13 @@
         notify(`현재 프레임(${formatTimecode(state.playMs)})을 PNG로 저장했습니다.`);
       }, "image/png");
     });
+    $("nle-media-open") && ($("nle-media-open").onclick = () => {
+      if (audioContext) audioContext.resume();
+      $("nle-media-input")?.click();
+    });
+    $("nle-media-input") && ($("nle-media-input").onchange = (event) => {
+      void loadMediaFiles(event.target.files).finally(() => { event.target.value = ""; });
+    });
     $("nle-render-webm") && ($("nle-render-webm").onclick = () => void renderWebm());
     $("nle-naver-package") && ($("nle-naver-package").onclick = () => { try { options.onRequestNaver?.(); } catch (_) {} });
     $("nle-open-publishing") && ($("nle-open-publishing").onclick = () => { try { options.onOpenPublishing?.(); } catch (_) {} });
@@ -1684,7 +1858,7 @@
     formatTimecode, formatRuler, srtTime, splitSentences, splitScenes, cleanNarrationLine, cleanSceneLabel, waveformPeaks,
     SHORTS_TONES, shortsHookVariants, buildShortsKit, shortsKitToScript, shortsKitToScenes,
     emptyTimeline, timelineStats, timelineEnd, allClips, findClip, trackOf, clipEnd,
-    buildAiDraftTimeline, distributeCaptions,
+    buildAiDraftTimeline, distributeCaptions, parseSrt, buildMediaTimeline, rippleDelete,
     snapTimes, snapValue, moveClip, trimClip, splitClip, deleteClip, updateClip, addClip, setTimelineMeta,
     activeClipAt, activeCaptionAt, timelineToSrt, timelineToJson, ensureTimeline, parseTimeline, projectToTimeline,
     mount
