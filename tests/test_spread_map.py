@@ -50,6 +50,23 @@ def test_search_hits_never_become_a_country_on_the_route():
     assert item["markets"] == [] and item["route"] == [] and item["found_by_search"] == ["CA"]
 
 
+def test_korean_category_chart_gives_a_category_but_is_not_a_country_chart():
+    item = one([row("aaaaaaaaaaa", "KR", 5, 100, source="YouTube KR차트 Pets & Animals")])
+    assert item["markets"] == [] and item["charts"] == ["KR"] and item["category"] == "동물"
+
+
+def test_search_terms_are_grouped_by_first_run_and_routine_terms_are_marked():
+    def term(topic, region, hours_ago):
+        return {"topic": topic, "region": region, "observed_at": (NOW - timedelta(hours=hours_ago)).isoformat()}
+    data = sm.build_search_spread([term("Roblox Replay", "US", 9), term("roblox replay", "KR", 3), term("Arsenal vs Chelsea", "GB", 3),
+                                   term("wetter morgen", "DE", 3), term("gone", "FR", 20)], NOW)
+    by = {i["title"]: i for i in data["items"]}
+    assert [(s["markets"], s["after_hours"]) for s in by["Roblox Replay"]["route"]] == [(["US"], 0.0), (["KR"], 6.0)]
+    assert (by["Arsenal vs Chelsea"]["kind"], by["wetter morgen"]["kind"], by["Roblox Replay"]["kind"]) == ("sports", "routine", "topic")
+    assert "gone" not in by and data["markets"] == ["DE", "FR", "GB", "KR", "US"]
+    assert sm.build_search_spread([], NOW)["items"] == []
+
+
 def test_already_present_in_oldest_run_is_flagged_and_old_videos_are_dropped():
     item = one([row("aaaaaaaaaaa", "US", 50, 10, published=40), row("aaaaaaaaaaa", "US", 5, 20, published=40)])
     assert item["started_before_window"] is True
@@ -72,12 +89,20 @@ def test_api_route_requires_membership_and_page_uses_the_new_module():
     block = api.split('"/api/hosted/workspaces/{workspace_id}/spread-map"')[1][:900]
     assert "_require_workspace_member(" in block and "load_spread_map" in block
     page = (ROOT / "workspace.html").read_text(encoding="utf-8")
-    assert '<script src="/frontend/nexus-spread-map.js"></script>' in page
+    assert '<script src="/frontend/nexus-flow-map.js"></script>' in page and "nexus-spread-map.js" not in page
     assert "nexus-spread-replay.js" not in page
     assert "nexus:spread-map-request" in page
-    script = (ROOT / "frontend" / "nexus-spread-map.js").read_text(encoding="utf-8")
+    script = (ROOT / "frontend" / "nexus-flow-map.js").read_text(encoding="utf-8")
     for forbidden in ("fetch(", "XMLHttpRequest", "WebSocket"):
         assert forbidden not in script
-    assert "prefers-reduced-motion" in script and "처음 발견된 순서" in script
+    assert "처음 발견된 순서" in script and "증명하지는 않습니다" in script
+    # one map: the flow lens draws through the existing flat map and globe, never a second map
+    engine = (ROOT / "frontend" / "nexus-command-map.js").read_text(encoding="utf-8")
+    assert engine.count("setFlows(flows)") == 2 and "<svg viewBox=\"0 0 360" not in script
+    # the tap handler has a local "state" (the drag); it must not read flows from it
+    tap = engine.split("const onStagePointerUpPan")[1].split("const nameOf")[0]
+    assert "flowsOn()" in tap and "state.flows" not in tap
+    # several topics can be requested at once
+    assert "data-nfm-pick" in script and "data-nfm-bulk" in script
     # publishing stays behind the existing human approval screens
     assert "nexus:studio-queue" in script and "/approve" not in script and "/publish" not in script

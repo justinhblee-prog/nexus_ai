@@ -14,13 +14,13 @@ def test_trend_handoff_replaces_a_title_that_belongs_to_another_topic():
     assert "!titleInput.value.includes(topic.slice(0,12))" in html
 
 
-def test_discovery_tabs_show_hot_and_list_first_and_fold_the_rest():
+def test_discovery_tabs_show_map_and_list_first_and_fold_the_rest():
     js = _read("frontend/global-intelligence.js")
     css = _read("frontend/global-intelligence.css")
     assert "data-ngi-more" in js and "window.__ngiMoreTabs" in js
-    for key in ("map", "dash", "trending", "ops"):
+    for key in ("hot", "dash", "trending", "ops"):
         assert f'.ngi-subtab[data-ngi-tab="{key}"]:not(.is-active)' in css
-    for key in ("hot", "feed"):
+    for key in ("map", "feed"):
         assert f'.ngi-subtab[data-ngi-tab="{key}"]:not(.is-active)' not in css
 
 

@@ -3005,7 +3005,7 @@
     root.__nexusKpiReopen = () => { const kind = root.dataset.kpiDetail; if (kind && kpiDetails[kind]) applyKpiDetailView(kind); };
 
     const ngiTabKeys = ["hot", "map", "dash", "feed", "trending", "ops"];
-    const activeNgTab = ngiTabKeys.includes(String(root.dataset.ngiTab || "")) ? String(root.dataset.ngiTab) : "hot";
+    const activeNgTab = ngiTabKeys.includes(String(root.dataset.ngiTab || "")) ? String(root.dataset.ngiTab) : "map";
     const dashboardMarkup = (() => {
       const todayLocal = (() => { const d = new Date(); const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })();
       const DEFAULT_FILTER = { q: "", inc: "", exc: "", from: todayLocal, to: todayLocal, country: "", off: [], gran: "day", hide: [], tab: "volume", win: "24" };
@@ -3542,8 +3542,8 @@
         ${kpiMarkup}
         <!-- Tabs sit above every pane (map included) so switching never moves them. -->
         <nav class="ngi-subtabs${ngiMoreOpen ? " is-more-open" : ""}" role="tablist" aria-label="${esc(tr("01 발견 보기 전환"))}" data-ngi-subtabs>
-          <button type="button" role="tab" ${ngiTabAttrs("hot")}>${esc(tr("화제"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("map")}>${esc(tr("지도 보기"))}</button>
+          <button type="button" role="tab" ${ngiTabAttrs("hot")}>${esc(tr("화제"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("dash")}>${esc(tr("수집 대시보드"))}</button>
           <button type="button" role="tab" ${ngiTabAttrs("feed")}>${esc(tr("전체 목록"))} <b>${number(trends.length)}</b></button>
           <button type="button" role="tab" ${ngiTabAttrs("trending")}>${esc(tr("수익 기회"))} <b>${number(trendingRows.length)}</b></button>
@@ -3611,7 +3611,7 @@
       event.currentTarget.setAttribute("aria-expanded", open ? "true" : "false");
     });
     root.__nexusSetTab = (tab) => {
-      const next = ngiTabKeys.includes(String(tab || "")) ? String(tab) : "hot";
+      const next = ngiTabKeys.includes(String(tab || "")) ? String(tab) : "map";
       root.dataset.ngiTab = next;
       const shell = root.querySelector(".ngi-shell");
       if (shell) shell.dataset.ngiActiveTab = next;
@@ -3999,7 +3999,7 @@
              appear/disappear, so shift the scroll by however far the bar moved. */
           const bar = ngiTabButton.closest(".ngi-subtabs");
           const before = bar ? bar.getBoundingClientRect().top : null;
-          root.__nexusSetTab?.(String(ngiTabButton.dataset.ngiTab || "hot"));
+          root.__nexusSetTab?.(String(ngiTabButton.dataset.ngiTab || "map"));
           if (bar && before !== null) {
             const delta = bar.getBoundingClientRect().top - before;
             if (Math.abs(delta) > 1) {

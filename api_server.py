@@ -3250,14 +3250,16 @@ def hosted_topic_spread_lookup(workspace_id: str, req: TopicSpreadLookupRequest,
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/spread-map")
-def hosted_spread_map_view(workspace_id: str, request: Request):
+def hosted_spread_map_view(workspace_id: str, request: Request, source: str = "video"):
     """Read-only: where collected videos rise and the order country charts first showed them."""
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-    from hosted_spread_map import load_spread_map
+    from hosted_spread_map import load_search_spread, load_spread_map
+    if source not in ("video", "search"):
+        raise HTTPException(status_code=422, detail="source must be video or search")
     try:
-        return load_spread_map(client)
+        return load_search_spread(client) if source == "search" else load_spread_map(client)
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
