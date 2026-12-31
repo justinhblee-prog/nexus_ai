@@ -145,6 +145,12 @@
       if (small) n.radius = Math.max(n.text === "" ? 3.5 : 8, n.radius * 0.72);
       nodes[x] = n;
     });
+    /* 46 big circles push each other off their countries: the leaders and Korea keep theirs, the rest are dots that can still be pressed */
+    if (!it && !c && S.src === "video" && d.markets.length > 20) {
+      var lead = d.markets.slice().sort(function (a, b) { return count(b).sum - count(a).sum; }), keep = {};
+      lead.slice(0, small ? 7 : 13).concat("KR").forEach(function (x) { keep[x] = 1; });
+      Object.keys(nodes).forEach(function (x) { var n = nodes[x]; if (keep[x]) { n.rank += 1000; n.hot = lead.indexOf(x) < 5; } else { n.radius = 5; n.text = ""; n.parts = []; n.hot = false; } });
+    }
     return { arcs: arcs, nodes: nodes };
   }
   function handles() {
@@ -332,7 +338,7 @@
     if (S.id) return '<button type="button" class="nfm-btn" data-nfm-world>세계 전체 보기</button>';
     var l = data().markets.map(function (c) { return [c, count(c)]; }).sort(function (a, b) { return S.src === "video" ? b[1].sum - a[1].sum : b[1].out - a[1].out; }).slice(0, 5);
     if (!l.some(function (x) { return S.src === "video" ? x[1].sum : x[1].out; })) return "";
-    return '<div class="nfm-head"><h3>나라 순위</h3><small class="nfm-note">' + (S.src === "video" ? "인기 차트 영상의 시간당 조회수 합" : "먼저 뜬 뒤 다른 나라로 번진 검색어 수") + '</small></div><ol class="nfm-rank">' + l.map(function (x, n) { return '<li><button type="button" data-nfm-country="' + x[0] + '"><small>' + (n + 1) + " " + esc(nm(x[0])) + "</small><b>" + (S.src === "video" ? "+" + num(x[1].sum) : x[1].out + "개") + "</b></button></li>"; }).join("") + '</ol><p class="nfm-note">' + (S.src === "video" ? "원 안 숫자는 그 나라 차트에 지금 있는 소재 수입니다(음악·예고편·경기 제외). " : "") + "↓는 다른 나라에서 먼저 뜬 뒤 들어온 것, ↑는 여기서 먼저 뜬 것입니다. " + '나라별 차트에서 처음 발견된 순서입니다. 실제 이동이나 원인을 증명하지는 않습니다.</p>';
+    return '<div class="nfm-head"><h3>나라 순위</h3><small class="nfm-note">' + (S.src === "video" ? "인기 차트 영상의 시간당 조회수 합" : "먼저 뜬 뒤 다른 나라로 번진 검색어 수") + '</small></div><ol class="nfm-rank">' + l.map(function (x, n) { return '<li><button type="button" data-nfm-country="' + x[0] + '"><small>' + (n + 1) + " " + esc(nm(x[0])) + "</small><b>" + (S.src === "video" ? "+" + num(x[1].sum) : x[1].out + "개") + "</b></button></li>"; }).join("") + '</ol><p class="nfm-note">' + (S.src === "video" ? "원 안 숫자는 그 나라 차트에 지금 있는 소재 수입니다(음악·예고편·경기 제외). " + (data().markets.length > 20 ? "큰 원은 조회수가 가장 빨리 느는 나라들과 한국이고, 작은 점도 누르면 열립니다. " : "") : "") + "↓는 다른 나라에서 먼저 뜬 뒤 들어온 것, ↑는 여기서 먼저 뜬 것입니다. " + '나라별 차트에서 처음 발견된 순서입니다. 실제 이동이나 원인을 증명하지는 않습니다.</p>';
   }
   function panel() {
     var d = data(), i = find(S.id);

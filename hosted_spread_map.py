@@ -12,7 +12,8 @@ Everything is derived from stored observations (public_trend_signal_observations
   charts; they are listed in ``charts`` and give a category, but never count as "in Korea's
   chart", otherwise Korea would look several times bigger than every other country.
 - Since 2027-01-01 the same seven category charts are read in all 46 countries
-  (``YouTube categoryCharts XX``) and count as being on that country's chart. When such a chart
+  (stored one row per video and run in public_trend_video_runs) and count as being on that
+  country's chart. When such a chart
   is read for the first time, its videos have an unknown arrival time, so they never become an
   "in" or "out"; they join the first step of the route.
 - "In the last N hours" means uploaded in that time OR new on a chart in that time
@@ -24,14 +25,16 @@ Nothing is written to the database and no external service is called.
 """
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
+logger = logging.getLogger(__name__)
 WINDOW_HOURS = 60
 MAX_AGE_HOURS = 168
 RANGE_HOURS = 48
-MAX_ROWS = 24000
+MAX_ROWS = 12000
 MAX_ITEMS = 900
 PER_CATEGORY = 80
 WIDE_PREFIX = "YouTube categoryCharts"
@@ -135,9 +138,31 @@ def _rate(history, published):
     return (round(last_views / hours), "average") if hours >= 0.5 else (None, None)
 
 
-def build_spread_map(rows, now=None):
+def wide_rows(payload):
+    """Unfold get_public_trend_video_map: one row per video, run and country, plus the runs themselves."""
+    payload = payload if isinstance(payload, dict) else {}
+    rows = [{
+        "region": code, "topic": video.get("title"), "source_name": f"{WIDE_PREFIX} {code}",
+        "source_url": f"https://www.youtube.com/watch?v={video.get('id')}", "observed_at": at, "views": views,
+        "published_at": video.get("published_at"), "subscriber_count": video.get("subscribers"),
+        "duration_seconds": video.get("duration"), "is_auto_music_topic": video.get("auto_music"),
+        "category_id": video.get("category_id"),
+    } for video in payload.get("videos") or [] for at, views, codes in video.get("runs") or [] for code in codes]
+    return rows, payload.get("scans") or []
+
+
+def build_spread_map(rows, now=None, scans=()):
     now = now or datetime.now(timezone.utc)
     videos, latest_run, first_run, stamps = {}, {}, {}, []
+    # when each country's charts were really read, also when none of its videos is shown here
+    for stamp, codes in scans:
+        at = _ts(stamp)
+        for code in codes if at else ():
+            source = f"{WIDE_PREFIX} {code}"
+            latest_run[source] = max(at, latest_run.get(source, at))
+            first_run[source] = min(at, first_run.get(source, at))
+        if at:
+            stamps.append(at)
     for row in rows or []:
         at, views, published = _ts(row.get("observed_at")), _count(row.get("views")), _ts(row.get("published_at"))
         match = _VIDEO_ID.search(str(row.get("source_url") or ""))
@@ -335,6 +360,11 @@ def load_spread_map(client, now=None):
         "observed_at": f"gte.{since}",
         "order": "observed_at.desc,observation_id.asc",
     }, max_rows=MAX_ROWS, page_size=1000) or []
-    result = build_spread_map(rows, now)
+    try:
+        extra, scans = wide_rows(client.rpc("get_public_trend_video_map", {}))
+    except Exception as exc:  # noqa: BLE001 - before the migration, or if it is slow, the older charts still show
+        logger.warning("wide trend map unavailable (%s)", type(exc).__name__)
+        extra, scans = [], []
+    result = build_spread_map(rows + extra, now, scans)
     result["truncated"] = len(rows) >= MAX_ROWS
     return result

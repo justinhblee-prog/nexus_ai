@@ -14,7 +14,6 @@ from shorts_trend_taxonomy import classify_shorts_topic
 from revenue_taxonomy import annotate_trend_item as _annotate_revenue_item, classify_revenue_topic
 import kr_search_shopping as _kr_search_shopping
 import social_viral_sources as _social_viral
-import youtube_category_discovery
 from youtube_shorts_discovery import (
     DEFAULT_VIRAL_SEARCH_MARKETS,
     KR_CHART_CATEGORIES,
@@ -1192,8 +1191,7 @@ def scan_global_trends(period_type="daily"):
                         failed_sources += int(not success)
                 # KR category charts (1 unit each): verified Shorts-rich categories
                 # only; daily scans only so the weekly re-scan stays at mostPopular.
-                # The wide scan reads the same charts for Korea as for everyone else.
-                if period_type == "daily" and not youtube_category_discovery.wide_discovery_enabled():
+                if period_type == "daily":
                     for category_id, category_label in KR_CHART_CATEGORIES.items():
                         source_name = f"{YOUTUBE_KR_CHART_SOURCE_PREFIX} {category_label}"
                         source_url = "https://www.youtube.com/feed/trending"
@@ -1262,31 +1260,6 @@ def scan_global_trends(period_type="daily"):
             market_languages = {region: language for region, _name, _locale, _geo, language in MARKET_REGIONS}
             identity_candidates = build_cross_language_candidates(all_items, market_languages, period_type=period_type)
             persist_identity_candidates(conn, identity_candidates, now)
-
-            # Same category charts in all configured countries. Added after identity matching:
-            # these rows only feed the flow map's history, not the shared topic list.
-            if period_type == "daily" and youtube_category_discovery.wide_discovery_enabled():
-                try:
-                    wide_rows, wide_sources, funnel = youtube_category_discovery.collect_wide_charts(
-                        [code for code, *_ in MARKET_REGIONS])
-                    print("Wide discovery: " + json.dumps(funnel, ensure_ascii=False))
-                except Exception as exc:  # noqa: BLE001 - keep everything collected so far
-                    wide_rows, wide_sources = [], {}
-                    print(f"Wide discovery unavailable: {type(exc).__name__}")
-                for source_name, details in wide_sources.items():
-                    source_summary[source_name] = details
-                    success = details["status"] == "success"
-                    record_source_health(conn, details["region"], source_name, "https://www.youtube.com/feed/trending",
-                                         success, details["item_count"], error=details["error"], now=now)
-                    successful_sources += int(success)
-                    failed_sources += int(not success)
-                for video in wide_rows:
-                    all_items.append({
-                        **video, "rank_no": video.get("source_rank") or 1, "is_global_top10": 0,
-                        "matched_channel": video.get("content_category"),
-                        "est_views": None, "avg_cat_views": None, "growth_pct": None, "viral_score": None,
-                        "ai_reason": video.get("shorts_recommendation_reason"),
-                    })
 
             # Replace rows for every successfully checked source, including valid empty
             # feeds and a curated fallback source. Failed feeds retain their last good

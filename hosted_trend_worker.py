@@ -86,9 +86,6 @@ def _unique_signal_rows(rows):
     return list(unique.values())
 
 
-# Category charts of every country go to the observation history only: the current-signal table
-# feeds the shared dashboard lists, and one cleanup call per country would be wasted there.
-HISTORY_ONLY_PREFIX = youtube_category_discovery.SOURCE_PREFIX
 BATCH_SIZE = 50
 WRITE_RETRY_SECONDS = 3
 # Morning retry slots (06:05 / 06:35 KST) skip collection when the latest daily
@@ -97,7 +94,7 @@ WRITE_RETRY_SECONDS = 3
 DEFAULT_FRESHNESS_GUARD_MINUTES = 75
 # The radar currently scans 46 markets and multiple feeds per market. Keep the
 # hosted sync bounded, but do not silently truncate a normal full scan at 500.
-MAX_SCAN_ROWS = 8000
+MAX_SCAN_ROWS = 5000
 OBSERVATION_REGIONS = frozenset(region for region, *_ in trend_radar.MARKET_REGIONS)
 
 
@@ -193,7 +190,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
             **collection_values,
         })
     payload = _unique_signal_rows(payload)
-    for batch in _chunks([row for row in payload if not row["source_name"].startswith(HISTORY_ONLY_PREFIX)]):
+    for batch in _chunks(payload):
         _upsert_with_collection_fallback(admin, "upsert_public_trend_signals", batch)
 
     observation_payload = [
@@ -234,7 +231,7 @@ def persist_period(admin, period_type: str, db_path: str | None = None) -> int:
 
     if scan_row:
         if scan_row["status"] in ("success", "partial") and scan_row["started_at"]:
-            for source_name in sorted(name for name in successful_sources if not name.startswith(HISTORY_ONLY_PREFIX)):
+            for source_name in sorted(successful_sources):
                 admin.delete_stale_public_trend_signals(
                     period_type, source_name, scan_row["started_at"]
                 )
@@ -355,6 +352,32 @@ def _emit_quota_report() -> None:
         logger.debug("quota meter report skipped", exc_info=True)
 
 
+def persist_wide_videos(admin, *, now=None) -> int:
+    """Read the category charts of every country and store one row per video for this run.
+
+    A failure is reported but never fails the cycle: the topic scan above is already saved.
+    """
+    if not youtube_category_discovery.wide_discovery_enabled():
+        return 0
+    run_at = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    try:
+        videos, regions, funnel = youtube_category_discovery.collect_wide_videos(
+            [code for code, *_ in trend_radar.MARKET_REGIONS], now=run_at)
+        print("Wide discovery: " + json.dumps(funnel, ensure_ascii=False))
+        if not videos:
+            raise RuntimeError("no_videos")
+        stamp = run_at.isoformat()
+        admin.insert_public_trend_video_run(
+            {"run_at": stamp, "regions": regions, "video_count": len(videos), "funnel": funnel},
+            [{"run_at": stamp, **video} for video in videos])
+        admin.purge_public_trend_video_runs(youtube_category_discovery.KEEP_DAYS)
+        return len(videos)
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning title=NEXUS wide discovery::not saved ({type(exc).__name__} "
+              f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)})")
+        return 0
+
+
 def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
     configured_path = db_path or os.getenv("NEXUS_TREND_RADAR_DB_PATH") or trend_radar.DB_PATH
     trend_radar.DB_PATH = configured_path
@@ -385,6 +408,9 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
                 type(exc).__name__, getattr(exc, "provider_status", None),
                 getattr(exc, "provider_code", None),
             )
+    wide = persist_wide_videos(admin)
+    if wide:
+        result["wide_videos"] = wide
     _emit_quota_report()
     _warn_failed_sources(configured_path)
     if cycle_errors:

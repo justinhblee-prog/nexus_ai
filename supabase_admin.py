@@ -91,6 +91,7 @@ _ALLOWED_RPCS = {
     "list_instagram_reels_deliveries",
     "reserve_naver_search_trend_request",
     "finish_hosted_studio_asset_cleanup",
+    "purge_public_trend_video_runs",
 }
 
 
@@ -326,6 +327,21 @@ class SupabaseAdminRestClient:
             payload=rows,
             prefer="resolution=ignore-duplicates,return=minimal",
         ) or []
+
+    def insert_public_trend_video_run(self, scan, videos):
+        """Store one wide-discovery run: the scan row first, then its videos in batches."""
+        if not isinstance(scan, dict) or not scan.get("run_at") or not scan.get("regions"):
+            raise ValueError("Trend video scan payload is invalid")
+        if not videos or any(video.get("run_at") != scan["run_at"] for video in videos):
+            raise ValueError("Trend video rows must belong to the scan")
+        self._call("POST", "public_trend_video_scans", params={"on_conflict": "run_at"}, payload=scan,
+                   prefer="resolution=merge-duplicates,return=minimal")
+        for start in range(0, len(videos), 500):
+            self._call("POST", "public_trend_video_runs", params={"on_conflict": "run_at,video_id"},
+                       payload=videos[start:start + 500], prefer="resolution=ignore-duplicates,return=minimal")
+
+    def purge_public_trend_video_runs(self, days):
+        return self.rpc("purge_public_trend_video_runs", {"p_days": int(days)})
 
     def upsert_public_trend_scan(self, payload):
         if not isinstance(payload, dict) or payload.get("period_type") not in ("daily", "weekly"):
