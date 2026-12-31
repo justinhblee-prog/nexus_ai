@@ -295,13 +295,13 @@
   /* ---------- loading: show the last result at once, then replace it ---------- */
   function load(force) {
     var s = S.src; if (S.mode !== "flow" || S.busy[s] || (!force && Date.now() - (S.asked[s] || 0) < FRESH)) return;
-    if (!S.data[s]) { try { var c = JSON.parse(window.localStorage.getItem(CACHE + s) || "null"); if (c && Array.isArray(c.items)) { S.data[s] = c; MEMO = {}; } } catch (e) { /* no saved result */ } }
+    if (!S.data[s]) { try { var c = JSON.parse(window.localStorage.getItem(CACHE + s) || "null"); if (c && Array.isArray(c.items) && Array.isArray(c.markets)) { S.data[s] = c; MEMO = {}; } } catch (e) { /* no saved result */ } }
     S.busy[s] = true; S.asked[s] = Date.now(); S.error[s] = "";
     document.dispatchEvent(new CustomEvent("nexus:spread-map-request", { detail: { source: s } })); render();
   }
   document.addEventListener("nexus:spread-map-result", function (e) {
     var d = (e && e.detail) || {}, s = d.source || "video"; S.busy[s] = false;
-    if (d.ok && d.data && Array.isArray(d.data.items)) {
+    if (d.ok && d.data && Array.isArray(d.data.items) && Array.isArray(d.data.markets)) {
       S.data[s] = d.data; MEMO = {}; if (S.src === s && S.id && !find(S.id)) S.id = "";
       try { window.localStorage.setItem(CACHE + s, JSON.stringify(d.data)); } catch (err) { /* storage full or blocked: next open waits again */ }
     } else S.error[s] = "나라별 흐름을 불러오지 못했습니다.";
