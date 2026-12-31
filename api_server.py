@@ -3264,6 +3264,26 @@ def hosted_spread_map_view(workspace_id: str, request: Request, source: str = "v
         _hosted_rest_error(exc)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/trend-collection")
+def hosted_trend_collection_status(workspace_id: str, request: Request):
+    """Whether the public trend collector is running and when it may be started by hand."""
+    _validate_workspace_id(workspace_id)
+    role = _require_workspace_member(_hosted_rest_client(request), workspace_id, request.state.hosted_user["user_id"])
+    from trend_collect_dispatch import collection_status
+    return {**collection_status(), "can_start": role == "owner"}
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/trend-collection")
+def hosted_trend_collection_start(workspace_id: str, request: Request):
+    """Start one collection run. The hourly and daily limits are checked on the server."""
+    _validate_workspace_id(workspace_id)
+    role = _require_workspace_member(_hosted_rest_client(request), workspace_id, request.state.hosted_user["user_id"])
+    if role != "owner":
+        raise HTTPException(status_code=403, detail="Only a workspace owner can start a collection")
+    from trend_collect_dispatch import start_collection
+    return {**start_collection(), "can_start": True}
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
 def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
     """Read shared public trend signals and market aggregates after membership verification."""
