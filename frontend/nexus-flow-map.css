@@ -24,6 +24,7 @@
 #global-intelligence-root:has([data-ngi-pane="map"]:not([hidden]) .ngi-market-map.nfm-on) :is(.ngi-kpis,#ngi-kpi-panel),.ngi-market-map.nfm-on .ngi-section-actions>span:first-child{display:none!important}
 #nfm-top .nfm-seg small{font-size:12.5px;font-weight:500;margin-left:2px}
 .nfm-tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#nfm-top .nfm-collect{min-height:38px;border:1px solid var(--nfm-main);background:none}#nfm-top .nfm-collect:disabled{border-color:var(--nfm-line)}
 .nfm-seg{display:inline-flex;border:1px solid var(--nfm-line);border-radius:8px;overflow:hidden}
 #nfm-top .nfm-seg button{min-height:38px;padding:0 13px;font-size:14px;font-weight:600;color:var(--nfm-dim)}
 #nfm-top .nfm-seg button[aria-pressed="true"]{background:var(--nfm-main);color:#fff}

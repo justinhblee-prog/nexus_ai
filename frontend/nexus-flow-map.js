@@ -147,6 +147,43 @@
   }
   function paintMap() { var f = S.mode === "flow" ? mapFlows() : null; handles().forEach(function (h) { h.setFlows(f); h.__nfm = true; }); }
 
+  /* ---------- 지금 수집: starts the existing collector; the server keeps the limits ---------- */
+  var C = { state: "", since: 0, busy: false, timer: null, asked: false };
+  function collectCall(action) { C.busy = action === "start"; document.dispatchEvent(new CustomEvent("nexus:trend-collect-request", { detail: { action: action } })); }
+  function collectLater(ms) { clearTimeout(C.timer); C.timer = setTimeout(function () { collectCall("status"); }, ms); }
+  function collectButton() {
+    if (!C.state || C.can === false) return "";
+    var run = C.busy || C.state === "running", wait = Date.parse(C.next) > Date.now();
+    return '<button type="button" class="nfm-btn nfm-collect" data-nfm-collect' + (run ? ' disabled aria-busy="true"' : "") + ">" + (run ? "수집 중…" : C.state === "unconfigured" ? "지금 수집 (연결 필요)" : wait ? "지금 수집 (" + clock(C.next).split(" ").pop() + "부터)" : "지금 수집") + "</button>";
+  }
+  function collectSay() {
+    return { running: "새로 수집하고 있습니다. 보통 몇 분 걸리고, 끝나면 지도가 자동으로 바뀝니다.",
+      cooldown: C.result && C.result !== "success" ? "마지막 수집이 실패했습니다. " + clock(C.next) + "부터 다시 시도할 수 있습니다." : "최근 1시간 안에 이미 수집했습니다. " + clock(C.next) + "부터 다시 할 수 있습니다.",
+      daily_limit: "오늘 수동 수집 6번을 모두 썼습니다. " + clock(C.next) + "부터 다시 할 수 있습니다.",
+      unconfigured: "수집을 시작할 GitHub 연결이 아직 없습니다. Vercel 환경 변수 NEXUS_TREND_DISPATCH_TOKEN을 등록하면 켜집니다.",
+      unavailable: "GitHub에 연결하지 못해 수집을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요." }[C.state] || "";
+  }
+  document.addEventListener("nexus:trend-collect-result", function (e) {
+    var d = (e && e.detail) || {}, r = d.ok ? d.data || {} : null, started = d.action === "start", waiting = C.since > 0; C.busy = false;
+    if (!r) {
+      if (started) S.say = "수집을 시작하지 못했습니다. 잠시 뒤 다시 눌러 주세요.";
+      if (waiting) collectLater(20000);
+      render(); return;
+    }
+    C.can = r.can_start !== false; C.next = r.next_at; C.result = r.last_result;
+    if (started && r.started) C.since = Date.parse(r.requested_at);
+    /* GitHub lists a new run a few seconds late: until ours appears, keep waiting (at most 3 minutes) */
+    var mine = Date.parse(r.last_started_at) >= C.since - 60000;
+    C.state = !started && waiting && r.state !== "running" && !mine && Date.now() - C.since < 180000 ? "running" : r.state || "unavailable";
+    if (C.state === "running") { if (!C.since) C.since = Date.parse(r.last_started_at) || Date.now(); collectLater(15000); if (started) S.say = collectSay(); }
+    else if (waiting && !started) {
+      C.since = 0;
+      if (mine && r.last_result === "success") { S.asked = {}; S.say = "수집이 끝났습니다. 지도를 새 데이터로 바꿨습니다."; load(true); }
+      else S.say = mine ? collectSay() : "수집이 시작됐는지 확인하지 못했습니다. 잠시 뒤 다시 확인해 주세요.";
+    } else if (started) S.say = collectSay();
+    render();
+  });
+
   /* ---------- pieces ---------- */
   function where(i) { return i.markets.length ? names(all(i), 3) : (i.charts || []).length ? names(i.charts) + " 분야별 차트" : "검색으로 발견, 나라 미확인"; }
   function tag(i, c) {
@@ -263,7 +300,7 @@
     var seg = function (attr, list, cur) { return '<div class="nfm-seg" role="group">' + list.map(function (x) { return '<button type="button" data-nfm-' + attr + '="' + x[0] + '" aria-pressed="' + (String(cur) === String(x[0])) + '">' + x[1] + "</button>"; }).join("") + "</div>"; };
     return '<ol class="nfm-rail" aria-label="제작 흐름">' + STAGES.map(function (s, k) { return '<li><button type="button" data-nfm-stage="' + k + '" class="' + (k === 2 && n[k] ? "is-wait" : n[k] ? "is-on" : "") + '"><i>' + n[k] + "</i><b>" + s + "</b><small>" + (k === 0 ? "소재" : k === 2 ? (n[k] ? "결정 필요" : "사람은 여기만") : "") + "</small></button></li>"; }).join("") + "</ol>" +
       (S.mode === "flow" ? '<div class="nfm-talk"><p aria-live="polite">' + esc(S.say || (d ? hello() : "")) + '</p><form data-nfm-ask><input type="text" autocomplete="off" aria-label="무엇을 볼지 쓰기" placeholder="예: 일본, 영국 나간 것, 가장 새로운 것"><button class="nfm-btn">보기</button></form></div>' : "") +
-      '<div class="nfm-tools">' + seg("mode", [["flow", "흐름 지도"], ["market", "시장 지도"]], S.mode) + (S.mode === "flow" ? seg("src", [["video", "유튜브 영상"], ["search", "검색어"]], S.src) + (S.src === "video" ? seg("max", RANGES.map(function (h) { return [h, h + "시간" + (d ? " <small>" + useful(ranked(h)).length + "</small>" : "")]; }), S.max) : "") +
+      '<div class="nfm-tools">' + seg("mode", [["flow", "흐름 지도"], ["market", "시장 지도"]], S.mode) + (S.mode === "flow" ? seg("src", [["video", "유튜브 영상"], ["search", "검색어"]], S.src) + (S.src === "video" ? seg("max", RANGES.map(function (h) { return [h, h + "시간" + (d ? " <small>" + useful(ranked(h)).length + "</small>" : "")]; }), S.max) : "") + collectButton() +
       (d ? '<span class="nfm-note">' + (d.collected_at ? "마지막 수집 " + clock(d.collected_at) + (age > 8 ? " (" + Math.round(age) + "시간 전)" : "") : "수집 기록 없음") + " · " + (S.src === "video" ? d.markets.length + "개 나라의 유튜브 인기 차트" : d.markets.length + "개 나라의 인기 검색어") + (S.busy[S.src] ? " · 새로 확인 중" : "") + "</span>" : "") : "") + "</div>";
   }
   function bar() {
@@ -376,6 +413,7 @@
     else if (has("world")) go({});
     else if (has("back")) { var p = S.back || {}; go(p, p.country ? sayCountry(p.country) : ""); }
     else if (has("play")) { S.play = true; render(); }
+    else if (has("collect")) { if (C.state === "unconfigured" || Date.parse(C.next) > Date.now()) S.say = collectSay(); else collectCall("start"); render(); }
     else if (has("reload")) load(true);
     else if (has("top")) { a("top").split("\n").forEach(function (x) { S.sel[x] = 1; }); render(); }
     else if (has("clear")) { S.sel = {}; render(); }
@@ -391,6 +429,7 @@
     var stale = !document.getElementById("nfm-top") || !m.querySelector("#nfm-panel") || handles().some(function (h) { return !h.__nfm; });
     if (stale) render();
     load(false);
+    if (!C.asked && S.mode === "flow") { C.asked = true; collectCall("status"); }
   }
   new MutationObserver(function () { clearTimeout(wait); wait = setTimeout(mount, 120); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   setInterval(function () { if (!document.hidden && document.getElementById("nfm-top") && !document.querySelector('[data-ngi-pane="map"][hidden]') && !S.play) render(); }, 15000);
