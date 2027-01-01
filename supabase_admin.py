@@ -95,6 +95,10 @@ _ALLOWED_RPCS = {
     "list_public_trend_videos_to_recheck",
     "plan_public_trend_candidates",
     "save_public_trend_candidates",
+    "get_public_trend_video_map",
+    "get_public_trend_expert_points",
+    "list_auto_make_plans",
+    "place_auto_make_orders",
 }
 
 

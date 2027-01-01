@@ -219,7 +219,7 @@
     el.innerHTML =
       '<div class="view-head"><div><h4>립싱크 영상 주문</h4>' +
       '<p class="muted">집 PC가 영상과 자막을 만듭니다. 완성되면 확인하고 <b>최종 승인</b>을 한 번만 누르세요. 승인 전에는 게시되지 않습니다.</p></div></div>' +
-      '<div data-lo-formhost></div><div class="lo-list" data-lo-list><p class="muted">불러오는 중…</p></div>';
+      '<div data-am-panel></div><div class="lo-list" data-lo-list><p class="muted">불러오는 중…</p></div><details class="lo-hand"><summary>직접 주문하기</summary><div data-lo-formhost></div></details>';
     el.querySelector("[data-lo-formhost]").innerHTML = canEdit() ? formHtml() : '<p class="muted">보기 권한만 있어 주문할 수 없습니다.</p>';
     if (canEdit()) fillPicker(el);
   }
@@ -231,7 +231,12 @@
       '<div class="lo-main"><b>' + esc(it.title) + '</b><span class="lo-badge">' + esc(STATUS[s]) + "</span>" +
       '<span class="muted">' + esc(when(it.created_at)) + "</span></div>";
     var au = it.order_spec && it.order_spec.auto;
-    if (au) out += '<p class="muted">자동 제작 · 대본은 집 PC의 AI가 잰 숫자로 씁니다.' + (/^https:\/\//.test(au.url || "") ? ' <a href="' + esc(au.url) + '" target="_blank" rel="noopener noreferrer">원본 영상</a>' : "") + "</p>";
+    var ck = it.check;
+    if (au && au.review_flag) out += '<div class="lo-clip"><p><b>짧은 클립 검토 필요</b> 멘트·자막 합성, 출처 표기, 유튜브 비공개 선테스트(Content ID 통과)를 확인한 뒤 공개하세요.</p>' +
+      ((au.clip_rules || []).length ? "<ul>" + au.clip_rules.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
+    if (au && ck) out += '<div class="lo-check"><p><b class="lo-advice is-' + (ck.advice === "approve" ? "ok" : "hold") + '">AI 의견: ' + (ck.advice === "approve" ? "승인 권함" : "한 번 더 보세요") + "</b> " + esc((ck.reasons || []).join(" · ")) + '</p><p class="lo-script">' + esc(ck.script || "") + "</p></div>";
+    if (au && (au.why || []).length) out += '<p class="muted"><b>고른 이유</b> ' + esc(au.why.join(" ")) + "</p>";
+    if (au) out += '<p class="muted">' + (au.by === "ai" ? "AI가 고른 소재" : "직접 고른 소재") + " · 숫자는 모두 수집 기록에서 가져왔습니다." + (/^https:\/\//.test(au.url || "") ? ' <a href="' + esc(au.url) + '" target="_blank" rel="noopener noreferrer">원본 영상</a>' : "") + "</p>";
     if (s === "rejected") {
       out += '<p class="lo-reason"><b>반려 사유</b> ' + esc(it.order_error || "") + "</p>";
       if (canEdit()) out += '<div class="lo-actions"><button class="btn primary" type="button" data-lo-redo="' + esc(it.request_id) + '">' + (au ? "다시 자동 제작" : "수정해서 다시 주문") + '</button></div>';
@@ -348,6 +353,7 @@
     var snap = snapshot(list);
     list.innerHTML = html;
     restore(list, snap);
+    if (window.NexusAutoMake && window.NexusAutoMake.panel) window.NexusAutoMake.panel(el, items);
   }
 
   /* read again only when it can have changed: every 20 s while the PC is making something, else every five minutes */
@@ -381,6 +387,7 @@
     if (v) v.value = sp.voice || "";
     f.querySelector("[data-lo-srt]").checked = sp.srt !== false;
     choose(el, sp.announcer || "");
+    var fold = f.closest && f.closest("details"); if (fold) fold.open = true;
     if (f.scrollIntoView) f.scrollIntoView({ block: "start" });
     say("이전 주문 내용을 불러왔습니다. 고칠 부분을 수정한 뒤 '주문하기'를 눌러 주세요.");
   }
@@ -473,7 +480,9 @@
       } else if (t.matches("[data-lo-redo]")) {
         redo(el, t.dataset.loRedo);
       } else if (t.matches("[data-lo-approve]")) {
-        if (typeof window.confirm === "function" && !window.confirm("이 영상을 최종 승인할까요? 승인하면 게시 담당 비서가 이 영상을 게시할 수 있습니다.")) return;
+        var aid = t.dataset.loApprove, aflagged = lastItems.some(function (x) { return x && x.request_id === aid && x.order_spec && x.order_spec.auto && x.order_spec.auto.review_flag; });
+        var aq = aflagged ? "짧은 클립 영상입니다. 멘트·자막 합성과 출처 표기, 유튜브 비공개 선테스트(Content ID 통과)를 확인했나요? 최종 승인하면 게시 담당 비서가 이 영상을 게시할 수 있습니다." : "이 영상을 최종 승인할까요? 승인하면 게시 담당 비서가 이 영상을 게시할 수 있습니다.";
+        if (typeof window.confirm === "function" && !window.confirm(aq)) return;
         t.disabled = true;
         bridge.api(base() + "/" + encodeURIComponent(t.dataset.loApprove) + "/approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
           .then(function () { say("최종 승인했습니다. 게시 대기 상태입니다."); return load(el); })

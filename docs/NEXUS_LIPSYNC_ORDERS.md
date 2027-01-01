@@ -45,3 +45,18 @@ A reviewer can send a finished order back instead of approving it.
 - `lipsync_approved_by_api_key` lists only status `approved`, so a rejected order is never handed to the publishing assistant.
 - UI: "반려" button next to "최종 승인" (reason box, required); the row shows "보완 필요" with the reason; "수정해서 다시 주문" copies the old settings into the order form. A corrected order is a new order made from scratch and reviewed again.
 - The migration must be applied in a separately approved window; until then the reject button answers with an error and nothing changes.
+
+## Short clips (film · entertainment · comedy)
+
+- Film, entertainment and comedy topics are allowed in automatic production only as short clips. Their
+  `order_spec.auto` carries `review_flag: true` and `clip_rules`: a 3–7 second key cut, narration and subtitles as the
+  main track, a source credit, and an unlisted YouTube pre-test (Content ID check) before public release.
+- The API model `LipsyncAutoFacts` accepts `review_flag` and `clip_rules`, and sets them itself when `category` is
+  `영화·애니`, `연예·방송` or `코미디`, or the title names a film · drama · variety · comedy clip. Safety exclusions
+  stay: accident · disaster · death · politics · greeting · low-quality and empty titles are still never ordered;
+  music, sports, news and public-interest categories stay excluded.
+- The approval screen shows a "짧은 클립 검토 필요" box with the rules and repeats the check in the approval
+  confirmation. `review_flag` is advice for the person; it never approves or publishes anything by itself.
+- Home PC contract (`ai_studio tools/local_musetalk/nexus_agent.py`): the agent must honour `review_flag` /
+  `clip_rules` and, because automatic orders send `script: ""` with the measured facts in `auto`, write the narration
+  script from those facts (current agent refuses an empty script — a separate ai_studio change is required).

@@ -8,7 +8,7 @@ from fastapi import FastAPI, BackgroundTasks, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from types import SimpleNamespace
 from hosted_auth import (
     HostedAuthConfigurationError, HostedAuthError, HostedAuthUnavailableError,
@@ -1087,6 +1087,44 @@ def hosted_workspace_member_remove(workspace_id: str, member_id: UUID, request: 
         _require_workspace_role(client, workspace_id, user_id, {"owner"}, "내보낼 수 있는 사람은 소유자뿐입니다.")
         client.delete("workspace_members", {"workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{member_id}", "role": "neq.owner"})
         return {"removed": True}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+class AutoMakeReq(BaseModel):
+    enabled: bool
+    per_day: int = Field(default=3, ge=1, le=10)
+
+    class Config:
+        extra = "forbid"
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/auto-make")
+def hosted_auto_make(workspace_id: str, request: Request):
+    """Whether the AI orders videos by itself, and how many a day."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        rows = client.select("workspace_auto_make", {"select": "enabled,per_day,updated_at", "workspace_id": f"eq.{workspace_id}", "limit": "1"}) or []
+        row = rows[0] if rows else {"enabled": False, "per_day": 3, "updated_at": None}
+        return {**row, "can_change": role == "owner"}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/auto-make")
+def hosted_auto_make_save(workspace_id: str, req: AutoMakeReq, request: Request):
+    """The owner's switch. Turning it on lets videos be made, never approved or published."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_role(client, workspace_id, request.state.hosted_user["user_id"], {"owner"}, "AI 자동 제작은 소유자만 켜고 끌 수 있습니다.")
+        client.insert("workspace_auto_make", {
+            "workspace_id": workspace_id, "enabled": req.enabled, "per_day": req.per_day,
+            "updated_by": request.state.hosted_user["user_id"], "updated_at": datetime.now(timezone.utc).isoformat(),
+        }, params={"on_conflict": "workspace_id"}, prefer="resolution=merge-duplicates,return=minimal")
+        return {"enabled": req.enabled, "per_day": req.per_day, "can_change": True}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -2213,6 +2251,19 @@ class LipsyncAutoFacts(BaseModel):
     markets: list[str] = Field(default_factory=list, max_length=10)
     countries: int | None = Field(default=None, ge=0, le=250)
     in_korea: bool | None = None
+    why: list[str] = Field(default_factory=list, max_length=6)
+    review_flag: bool = False
+    clip_rules: list[str] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def _clip_review_flag(self):
+        """Film, entertainment and comedy are short clips only: flag them and attach the clip rules."""
+        from auto_make import CLIP_RULES, needs_clip_review
+        if needs_clip_review(self.category, self.title):
+            self.review_flag = True
+            if not self.clip_rules:
+                self.clip_rules = list(CLIP_RULES)
+        return self
 
 
 class LipsyncOrderSpec(BaseModel):
@@ -2242,10 +2293,18 @@ class LipsyncFileInfo(BaseModel):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class LipsyncCheck(BaseModel):
+    """What the home PC's own review says. Advice only: a person decides."""
+    advice: str = Field(pattern="^(approve|hold)$")
+    script: str = Field(default="", max_length=1500)
+    reasons: list[str] = Field(default_factory=list, max_length=8)
+
+
 class LipsyncResultReq(BaseModel):
     request_id: UUID
     mp4: LipsyncFileInfo
     srt: LipsyncFileInfo
+    check: LipsyncCheck | None = None
 
 
 class LipsyncFailReq(BaseModel):
@@ -2361,6 +2420,8 @@ def hosted_lipsync_orders_list(workspace_id: str, request: Request):
             continue
         item = dict(row)
         item["result_files"] = _lipsync_files_from_row(row, workspace_id, str(row.get("request_id")))
+        stored = row.get("result_files")
+        item["check"] = stored.get("check") if isinstance(stored, dict) and isinstance(stored.get("check"), dict) else None
         items.append(item)
     return {"items": items}
 
@@ -2508,6 +2569,8 @@ def lipsync_order_result(req: LipsyncResultReq, request: Request):
         "mp4": {"path": prefix + "video.mp4", **req.mp4.model_dump()},
         "srt": {"path": prefix + "subtitles.srt", **req.srt.model_dump()},
     }
+    if req.check:
+        files["check"] = {**req.check.model_dump(), "reasons": [reason[:200] for reason in req.check.reasons]}
     payload = _lipsync_rpc("lipsync_order_result_by_api_key", {"p_key": key, "p_request_id": rid, "p_files": files})
     return {"workspace_id": payload.get("workspace_id"), "item": payload.get("item")}
 
