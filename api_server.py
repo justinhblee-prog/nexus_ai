@@ -949,6 +949,11 @@ def _validate_workspace_id(workspace_id: str):
 def hosted_workspaces(request: Request):
     client = _hosted_rest_client(request)
     try:
+        # someone who was given access by e-mail joins on the first visit; a failure never blocks the list
+        client.rpc("accept_workspace_invites", {})
+    except SupabaseRestError as exc:
+        logger.info("workspace invites were not checked (%s)", exc.provider_code or exc.status_code)
+    try:
         items = client.select("workspaces", {
             "select": "workspace_id,workspace_name,owner_id,created_at",
             "order": "created_at.asc",
@@ -995,6 +1000,93 @@ def hosted_update_workspace_member_role(
             "user_id": f"eq.{member_id}",
         }, {"role": req.role}) or []
         return {"updated": bool(updated), "user_id": str(member_id), "role": req.role}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+class WorkspaceInviteReq(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+    role: str = Field(pattern="^(admin|editor|viewer)$")
+
+    class Config:
+        extra = "forbid"
+
+
+class WorkspaceInviteRemoveReq(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+    class Config:
+        extra = "forbid"
+
+
+def _require_workspace_role(client, workspace_id: str, user_id, allowed: set[str], detail: str) -> str:
+    role = _require_workspace_member(client, workspace_id, user_id)
+    if role not in allowed:
+        raise HTTPException(status_code=403, detail=detail)
+    return role
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/team")
+def hosted_workspace_team(workspace_id: str, request: Request):
+    """People with access (owner/admin) and, for the owner, addresses that have not joined yet."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        role = _require_workspace_role(client, workspace_id, request.state.hosted_user["user_id"], {"owner", "admin"}, "소유자와 관리 권한만 볼 수 있습니다.")
+        members = client.rpc("workspace_member_list", {"p_workspace_id": workspace_id}) or []
+        invites = client.select("workspace_invites", {
+            "select": "email,role,created_at,expires_at",
+            "workspace_id": f"eq.{workspace_id}",
+            "accepted_at": "is.null",
+            "order": "created_at.desc",
+            "limit": "100",
+        }) or [] if role == "owner" else []
+        return {"members": members, "invites": invites}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/invites")
+def hosted_workspace_invite(workspace_id: str, req: WorkspaceInviteReq, request: Request):
+    """The owner gives an e-mail address a role; the person joins by signing in with that confirmed address."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_role(client, workspace_id, request.state.hosted_user["user_id"], {"owner"}, "권한을 줄 수 있는 사람은 소유자뿐입니다.")
+        return client.rpc("workspace_invite_create", {"p_workspace_id": workspace_id, "p_email": req.email, "p_role": req.role})
+    except SupabaseRestError as exc:
+        if exc.provider_code == "23505":
+            raise HTTPException(status_code=409, detail="이미 들어와 있는 사람입니다. 아래 목록에서 권한을 바꿔 주세요.") from exc
+        if exc.provider_code == "54000":
+            raise HTTPException(status_code=409, detail="기다리는 초대가 50개입니다. 필요 없는 것을 먼저 취소해 주세요.") from exc
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/invites/remove")
+def hosted_workspace_invite_remove(workspace_id: str, req: WorkspaceInviteRemoveReq, request: Request):
+    """Take back access that was not used yet (the address stays out of the URL)."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_role(client, workspace_id, request.state.hosted_user["user_id"], {"owner"}, "권한을 취소할 수 있는 사람은 소유자뿐입니다.")
+        client.delete("workspace_invites", {"workspace_id": f"eq.{workspace_id}", "email": f"eq.{req.email.strip().lower()}", "accepted_at": "is.null"})
+        return {"removed": True}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/members/{member_id}/remove")
+def hosted_workspace_member_remove(workspace_id: str, member_id: UUID, request: Request):
+    """The owner ends someone's access at once. Their work stays in the workspace."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    user_id = request.state.hosted_user["user_id"]
+    if str(member_id) == str(user_id):
+        raise HTTPException(status_code=400, detail="소유자 자신은 내보낼 수 없습니다.")
+    try:
+        _require_workspace_role(client, workspace_id, user_id, {"owner"}, "내보낼 수 있는 사람은 소유자뿐입니다.")
+        client.delete("workspace_members", {"workspace_id": f"eq.{workspace_id}", "user_id": f"eq.{member_id}", "role": "neq.owner"})
+        return {"removed": True}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -2281,8 +2373,8 @@ def hosted_lipsync_order_approve(workspace_id: str, request_id: UUID, request: R
     user_id = request.state.hosted_user["user_id"]
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
-        if role not in {"owner", "admin", "editor"}:
-            raise HTTPException(status_code=403, detail="Editor access required")
+        if role not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="최종 승인과 반려는 소유자와 관리 권한만 할 수 있습니다.")
         result = client.rpc("lipsync_order_approve", {"p_workspace_id": workspace_id, "p_request_id": str(request_id)})
     except SupabaseRestError as exc:
         if exc.provider_code == "55000":
@@ -2302,8 +2394,8 @@ def hosted_lipsync_order_reject(workspace_id: str, request_id: UUID, req: Lipsyn
     user_id = request.state.hosted_user["user_id"]
     try:
         role = _require_workspace_member(client, workspace_id, user_id)
-        if role not in {"owner", "admin", "editor"}:
-            raise HTTPException(status_code=403, detail="Editor access required")
+        if role not in {"owner", "admin"}:
+            raise HTTPException(status_code=403, detail="최종 승인과 반려는 소유자와 관리 권한만 할 수 있습니다.")
         result = client.rpc("lipsync_order_reject", {"p_workspace_id": workspace_id, "p_request_id": str(request_id), "p_reason": reason})
     except SupabaseRestError as exc:
         if exc.provider_code == "55000":

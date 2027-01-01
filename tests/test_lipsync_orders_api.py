@@ -118,7 +118,7 @@ class LipsyncOrdersApiTests(unittest.TestCase):
         self.assertEqual(c.exception.status_code, 403)
 
     def test_approve_goes_through_the_bearer_rpc_only(self):
-        client = FakeClient(rpc_result={"request_id": str(RID), "status": "approved"})
+        client = FakeClient(role="admin", rpc_result={"request_id": str(RID), "status": "approved"})
         self._client(client)
         out = api_server.hosted_lipsync_order_approve(WS, RID, _hosted_request())
         self.assertEqual(out["status"], "approved")
@@ -126,7 +126,7 @@ class LipsyncOrdersApiTests(unittest.TestCase):
         self.assertEqual(FakeAnon.calls, [])  # no API-key client is involved in approval
 
     def test_approve_conflict_maps_to_409(self):
-        client = FakeClient()
+        client = FakeClient(role="admin")
         client.rpc = lambda name, payload: (_ for _ in ()).throw(SupabaseRestError(400, "x", provider_code="55000"))
         self._client(client)
         with self.assertRaises(HTTPException) as c:

@@ -165,6 +165,7 @@
     var s = bridge && typeof bridge.state === "function" ? bridge.state() || {} : {};
     return { ws: s.active && s.active.workspace_id, role: String((s.active && s.active.member_role) || "").toLowerCase() };
   }
+  function canApprove() { var r = ctx().role; return r === "owner" || r === "admin"; }
   function canEdit() { var r = ctx().role; return r === "owner" || r === "admin" || r === "editor"; }
   function say(msg, err) { if (bridge && typeof bridge.say === "function") bridge.say(msg, err); }
   function errorText(e) { return e && e.message ? " (" + e.message + ")" : ""; }
@@ -238,13 +239,14 @@
     if (s === "failed" && it.order_error) out += '<p class="muted">' + esc(it.order_error) + "</p>";
     if (s === "queued" || s === "running") out += '<p class="muted">만료: ' + esc(when(it.order_expires_at)) + " (PC가 꺼져 있으면 만료됩니다)</p>";
     if ((s === "queued" || s === "running") && canEdit()) out += '<div class="lo-actions"><button class="btn" type="button" data-lo-cancel="' + esc(it.request_id) + '">제작 취소</button></div>';
+    if (s === "review" && canEdit() && !canApprove()) out += '<p class="muted">최종 승인은 소유자와 관리 권한이 합니다.</p>';
     if (files.mp4 && (s === "review" || s === "approved" || s === "published")) {
       out += '<div class="lo-actions"><button class="btn" type="button" data-lo-preview="' + esc(it.request_id) + '">영상 미리보기</button>' +
         (files.srt ? '<button class="btn" type="button" data-lo-srt-link="' + esc(it.request_id) + '">자막 받기</button>' : "") +
-        (s === "review" && canEdit() ? '<button class="btn primary" type="button" data-lo-approve="' + esc(it.request_id) + '">최종 승인</button>' : "") +
-        (s === "review" && canEdit() ? '<button class="btn" type="button" data-lo-reject-open="' + esc(it.request_id) + '">반려</button>' : "") + "</div>" +
+        (s === "review" && canApprove() ? '<button class="btn primary" type="button" data-lo-approve="' + esc(it.request_id) + '">최종 승인</button>' : "") +
+        (s === "review" && canApprove() ? '<button class="btn" type="button" data-lo-reject-open="' + esc(it.request_id) + '">반려</button>' : "") + "</div>" +
         '<div class="lo-preview" data-lo-preview-box hidden></div>' +
-        (s === "review" && canEdit() ? '<div class="lo-reject-box" data-lo-reject-box hidden><label>반려 사유 (필수)<textarea data-lo-reject-reason maxlength="500" rows="2" placeholder="무엇을 고쳐야 하는지 적어 주세요. 예: 입 모양이 어색함, 3번째 문장 발음 수정"></textarea></label>' +
+        (s === "review" && canApprove() ? '<div class="lo-reject-box" data-lo-reject-box hidden><label>반려 사유 (필수)<textarea data-lo-reject-reason maxlength="500" rows="2" placeholder="무엇을 고쳐야 하는지 적어 주세요. 예: 입 모양이 어색함, 3번째 문장 발음 수정"></textarea></label>' +
           '<div class="lo-actions"><button class="btn primary" type="button" data-lo-reject-submit="' + esc(it.request_id) + '">반려 확정</button><button class="btn" type="button" data-lo-reject-cancel>취소</button></div></div>' : "");
     }
     if (s === "published" && it.publish_url && /^https:\/\//.test(it.publish_url)) {
