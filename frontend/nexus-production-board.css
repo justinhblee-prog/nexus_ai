@@ -244,3 +244,4 @@ button.nx-is-busy:after,.btn.nx-is-busy:after{content:"";display:inline-block;wi
 
 .pb-selall{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--inset);font-size:12.5px;font-weight:800;cursor:pointer}
 .pb-selall span{margin-left:auto;font-weight:600;color:var(--muted)}
+#workspace-members .mb-form{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}#workspace-members :is(input,select){min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:inherit;font:inherit}#workspace-members input{flex:1 1 220px;max-width:360px}#workspace-members .mb-list{list-style:none;margin:8px 0 14px;padding:0}#workspace-members .mb-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 0;border-top:1px solid var(--line)}#workspace-members .mb-list b{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;font-weight:600}

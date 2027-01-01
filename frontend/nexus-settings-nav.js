@@ -20,6 +20,7 @@
 
   /* Each box is one existing element of the settings screen. Only the first box starts open. */
   var SECTIONS = [
+    { key: "members", title: "사용자와 권한", nodes: ["#workspace-members"], open: true },
     { key: "platforms", title: "연결 가능한 플랫폼", nodes: ["#social-platforms"], open: true },
     { key: "accounts", title: "연결된 소셜 계정", nodes: ["#settings-accounts-section .v3-settings-cols"], open: false },
     { key: "manual", title: "수동 계정 · 블로그 등록", nodes: ["#manual-channel-panel"], open: false },

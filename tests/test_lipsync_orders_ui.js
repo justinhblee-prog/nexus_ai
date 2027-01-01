@@ -64,7 +64,7 @@ assert.equal(calls(), 0);
 
 // A viewer's panel has no order form and no approve button.
 assert.ok(/canEdit\(\) \? formHtml\(\)/.test(src));
-assert.ok(/s === "review" && canEdit\(\)/.test(src));
+assert.ok(/s === "review" && canApprove\(\)/.test(src));
 
 // Approval needs a confirmation, goes through the bearer API only, and publishing is never triggered here.
 assert.ok(/window\.confirm\(/.test(src));
