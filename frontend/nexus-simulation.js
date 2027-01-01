@@ -273,7 +273,7 @@
     if (!d.every.length) return head() + '<p class="nsim-empty">' + (S.src === "rising" ? "아직 모은 후보가 없습니다. 다음 수집부터 쌓입니다." : "아직 모은 영상이 없습니다.") + "</p>";
     return head() + '<div class="nsim-strip"><div class="nsim-chips">' + dims().map(function (m) { return chip(m.key, m.title); }).join("") + choice("cat", "분야", [["", "전체"]].concat(d.cats.map(function (c) { return [c, c]; }))) + choice("country", "나라", [["", "전체"]].concat(d.codes.map(function (c) { return [c, nm(c)]; }))) +
       chip("lead", "제작 시간") + chip("daily", "하루 개수") + '<label class="nsim-pick"><span>적중 기준</span><select data-nsim-goal>' + GOAL.filter(function (o) { return o[0] !== "chart" || S.src === "rising"; }).map(function (o) { return '<option value="' + o[0] + '"' + (S.goal === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></label><button type="button" class="nsim-link" data-nsim-clear>조건 지우기</button><button type="button" class="nsim-link" data-nsim-pin>고정해 비교</button></div><div class="nsim-pop" data-nsim-pop hidden></div></div>' +
-      '<div class="nsim-lab"><section class="nsim-graph"><div class="nsim-tabs" role="group" aria-label="그래프">' + VIEWS.map(function (v) { return '<button type="button" data-nsim-view="' + v[0] + '">' + v[1] + "</button>"; }).join("") + '</div><div data-nsim-graph></div></section><div class="nsim-side" data-nsim-side></div></div><div data-nsim-more></div><div data-nsim-now></div>';
+      '<div class="nsim-lab"><section class="nsim-graph"><div class="nsim-tabs" role="group" aria-label="그래프">' + VIEWS.map(function (v) { return '<button type="button" data-nsim-view="' + v[0] + '">' + v[1] + "</button>"; }).join("") + '</div><div data-nsim-graph></div></section><div class="nsim-side" data-nsim-verdicts></div></div><div data-nsim-more></div><div data-nsim-now></div>';
   }
   /* ---------- five ways to look at the same videos ---------- */
   function chosen() { return S.data[S.src].every.filter(function (p) { return fits(S.rule, p); }); }
@@ -399,7 +399,7 @@
     var t = pop.querySelector("[data-nsim-lead-text],[data-nsim-daily-text]"); if (t) t.textContent = S.chip === "lead" ? (S.lead ? S.lead + "시간" : "바로 게시") : S.daily + "개";
     Array.prototype.forEach.call(h.querySelectorAll(".nsim-tabs button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-nsim-view") === S.view)); });
     swap(h.querySelector("[data-nsim-graph]"), graph(s)); dots();
-    swap(h.querySelector("[data-nsim-side]"), side(s)); swap(h.querySelector("[data-nsim-more]"), more(s)); swap(h.querySelector("[data-nsim-now]"), nowView());
+    swap(h.querySelector("[data-nsim-verdicts]"), side(s)); swap(h.querySelector("[data-nsim-more]"), more(s)); swap(h.querySelector("[data-nsim-now]"), nowView());
   }
   var queued = 0;
   function soon() { if (queued) return; queued = window.requestAnimationFrame(function () { queued = 0; render(); }); }

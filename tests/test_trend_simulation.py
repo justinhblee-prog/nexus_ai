@@ -116,3 +116,12 @@ def test_a_failed_sample_never_loses_the_charts():
     import hosted_trend_worker as worker
     with patch.object(worker.rising_candidates, "enabled", return_value=True):
         assert worker.persist_candidates(object(), "x", []) == 0
+
+
+def test_each_part_of_the_screen_is_found_by_a_name_no_control_uses():
+    import re
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    parts = re.findall(r'swap\(h\.querySelector\("\[(data-nsim-[a-z]+)\]"\)', script)
+    assert len(parts) == 4  # graph, experts, more, today
+    for name in parts:  # a slider once shared the experts' name, so an open condition box swallowed the verdicts
+        assert name + '="' not in script, name
