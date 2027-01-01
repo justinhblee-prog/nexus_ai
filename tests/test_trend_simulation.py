@@ -56,3 +56,12 @@ def test_graphs_use_the_choosing_period_and_every_try_raises_the_bar():
     assert "!p.check && fits(S.rule, p, d.key)" in script
     assert "luck() * Math.sqrt" in script and "fragile(s)" in script
     assert "비슷한 과거 영상이 부족해 예상 범위를 그리지 않습니다" in script
+
+
+def test_graphs_without_an_outcome_still_show_the_collected_videos():
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    for view in ("영상 분포", "성장 곡선", "올린 시각", "발견 흐름", "분야 비교"):
+        assert view in script
+    # a graph of upload hours shows when charting videos went up, never that the hour makes a video succeed
+    assert "이 시각에 올리면 뜬다는 뜻은 아닙니다" in script
+    assert "S.data[S.src].every.filter" in script
