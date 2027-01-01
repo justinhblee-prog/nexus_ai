@@ -43,3 +43,16 @@ def test_music_trailers_and_matches_are_left_out_like_on_the_map():
     import hosted_spread_map as spread
     points = [["a", "고양이 일상", "15", False], ["b", "Movie | Official Trailer", "1", False], ["c", "song", "10", False], ["d", "A vs B highlights", "17", False]]
     assert [p[0] for p in spread.makeable_points(points)] == ["a"] and spread.makeable_points(None) == []
+
+
+def test_the_curve_adds_values_at_the_end_and_keeps_the_function_private():
+    sql = (ROOT / "supabase/migrations/20270101180000_nexus_simulation_curve.sql").read_text(encoding="utf-8")
+    assert "p.regions, later.views, round(later.hours::numeric, 1), p.subs, curve.steps" in sql
+    assert "FROM PUBLIC, anon" in sql and "SECURITY DEFINER" not in sql and "ALTER TABLE" not in sql
+
+
+def test_graphs_use_the_choosing_period_and_every_try_raises_the_bar():
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    assert "!p.check && fits(S.rule, p, d.key)" in script
+    assert "luck() * Math.sqrt" in script and "fragile(s)" in script
+    assert "비슷한 과거 영상이 부족해 예상 범위를 그리지 않습니다" in script
