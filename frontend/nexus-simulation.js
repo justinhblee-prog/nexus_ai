@@ -311,7 +311,7 @@
     if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
     var g = c.getContext("2d"), L = 52, R_ = 10, T = 10, B = 28, px = function (f) { return L + (w - L - R_) * f; }, py = function (f) { return h - B - (h - T - B) * f; };
     DOTS.box = { L: L, R: R_, T: T, B: B, w: w, h: h }; DOTS.list = [];
-    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = "13px " + css.fontFamily;
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = (parseFloat(css.getPropertyValue("--nx-fs")) < 1 ? "12px " : "13px ") + css.fontFamily;
     var vx = S.rule[S.x], vy = S.rule[S.y], nx = X_.edges.length - 1, ny = Y_.edges.length - 1, k;
     if (!open(X_, vx) || !open(Y_, vy)) { g.globalAlpha = 0.1; g.fillStyle = now; g.fillRect(px(vx[0] / nx), py(vy[1] / ny), px(vx[1] / nx) - px(vx[0] / nx), py(vy[0] / ny) - py(vy[1] / ny)); }
     g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 1;
@@ -383,7 +383,7 @@
     var t = today(), n = Object.keys(S.sel).length; if (t) ask(t.slice(0, 20).map(function (x) { return x.title; }));
     return '<section class="nsim-now"><h3>' + (S.src === "rising" ? "아직 차트에 없는, 이 조건에 맞는 후보" : "지금 이 조건에 맞는 영상") + (t ? " " + t.length + "개" : "") + '</h3><div class="nsim-panel"' + (S.src === "rising" ? " hidden" : "") + '><span>영상별 전문가 의견</span><div class="nsim-seg" role="group" aria-label="영상별 전문가 의견">' + PANEL.map(function (o) { return '<button type="button" data-nsim-panel="' + o[0] + '" aria-pressed="' + (S.panel === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></div>" +
       (!t ? '<p class="nsim-empty">지도 자료를 불러오는 중입니다.</p>' : t.length ? '<ol class="nsim-list is-pick">' + t.slice(0, 20).map(function (x) { var on = S.open === x.id; return '<li><label><input type="checkbox" data-nsim-pick="' + esc(x.id) + '"' + (S.sel[x.id] ? " checked" : "") + ' aria-label="' + esc(ko(x.title) || x.title) + ' 선택"></label><img src="https://i.ytimg.com/vi/' + esc(x.id) + '/mqdefault.jpg" alt="" loading="lazy" width="80" height="45"><span>' + link(x.url, x.title) + origin(x.title) + "<small>" + esc(x.cat || "분야 미확인") + " · " + esc(x.codes.slice(0, 3).map(nm).join("·") + (x.codes.length > 3 ? " 외 " + (x.codes.length - 3) + "개국" : "")) + " · 올린 지 " + hours(x.age) + '</small><button type="button" class="nx-open" data-nsim-open="' + esc(x.id) + '" aria-expanded="' + on + '">' + (X().badges(x.id) || "예상 범위 보기") + "</button></span><b>" + num(x.speed) + "<small>시간당 평균</small></b>" + (on ? '<div class="nsim-openbox">' + forecast(x) + X().details(x.id) + "</div>" : "") + "</li>"; }).join("") + "</ol>" + (t.length > 20 ? '<p class="nsim-note">빠른 순서로 20개입니다.</p>' : "") : '<p class="nsim-empty">지금은 맞는 영상이 없습니다.</p>') +
-      '<div class="nsim-acts"><button type="button" class="nsim-btn is-main" data-nsim-make="video"' + (n ? "" : " disabled") + ">" + (n ? n + "개 " : "") + '쇼츠로 의뢰</button><button type="button" class="nsim-btn" data-nsim-make="blog"' + (n ? "" : " disabled") + '>블로그로 의뢰</button></div><p class="nsim-note">게시는 완성본을 보고 최종 승인한 뒤에만 진행됩니다.</p></section>';
+      '<div class="nsim-acts">' + [["auto", (n ? n + "개 " : "") + "쇼츠 자동 제작"], ["video", "쇼츠 직접 제작"], ["blog", "블로그 직접 쓰기"]].map(function (o, k) { return '<button type="button" class="nsim-btn' + (k ? "" : " is-main") + '" data-nsim-make="' + o[0] + '"' + (n ? "" : " disabled") + ">" + o[1] + "</button>"; }).join("") + '</div><p class="nsim-note">게시는 완성본을 보고 최종 승인한 뒤에만 진행됩니다.</p></section>';
   }
   /* titles in the reader's language, through the page's own translation setting; the original stays beside it */
   function ko(t) { var n = window.NexusContentTranslate; return (n && n.text && n.text(t)) || ""; }
@@ -523,6 +523,12 @@
     else if (has("make")) {
       var picked = (today() || []).filter(function (x) { return S.sel[x.id]; }); if (!picked.length) return;
       S.sel = {}; render();
+      if (a("make") === "auto") {
+        document.dispatchEvent(new CustomEvent("nexus:auto-make", { detail: { items: picked.map(function (x) {
+          return { title: x.title.slice(0, 300), title_ko: ko(x.title).slice(0, 300), category: (x.cat || "").slice(0, 60), url: x.url, age_hours: Math.round(x.age * 10) / 10, views: Math.round(x.views || 0), rate_per_hour: Math.round(x.speed || 0), markets: S.src === "rising" ? [] : x.codes.slice(0, 5).map(nm), countries: S.src === "rising" ? 0 : x.codes.length, in_korea: x.codes.indexOf("KR") >= 0 };
+        }) } }));
+        return;
+      }
       document.dispatchEvent(new CustomEvent("nexus:studio-queue", { detail: { items: picked.map(function (x) { return { topic: x.title, platform: "YouTube", region: x.codes[0] || "", category: x.cat || "", sourceName: "YouTube", sourceUrl: x.url, format: a("make") }; }) } }));
     }
   });

@@ -36,7 +36,7 @@ MAX_BATCH = 25
 MAX_PARALLEL_REQUESTS = 6
 
 _CACHE_TTL_SECONDS = 6 * 60 * 60
-_FAILURE_TTL_SECONDS = 5 * 60
+_FAILURE_TTL_SECONDS = 20
 _CACHE_MAX_ENTRIES = 2000
 
 _CACHE: dict[tuple[str, str], tuple[float, str | None]] = {}

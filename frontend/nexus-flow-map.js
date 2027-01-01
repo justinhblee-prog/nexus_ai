@@ -16,7 +16,7 @@
   var STAGES = ["발견", "제작", "최종 승인", "게시", "성과"];
   var CACHE = "nexus-flow-map-v1:", FRESH = 300000, RANGES = [12, 24, 48];
   var S = { mode: "flow", src: "video", max: 48, country: "", id: "", cat: "", em: "", sel: {}, play: false, back: null, data: {}, asked: {}, busy: {}, error: {}, say: "" };
-  var MEMO = {}, JOBS = {};
+  var MEMO = {}, JOBS = {}, FAILED = {};
   try { if (window.localStorage.getItem("nexus-map-lens") === "market") S.mode = "market"; } catch (e) { /* default */ }
 
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -93,6 +93,11 @@
       var at = x.step >= 6 ? (/배포됨|발행됨/.test(x.label) ? 4 : 3) : x.step === 5 ? 2 : 1;
       n[at] += 1; if (!JOBS[norm(x.title)]) JOBS[norm(x.title)] = { at: at, label: x.label || STAGES[at] };
     });
+    var m = window.NexusAutoMake; FAILED = {};
+    if (m) { m.refresh(); m.items().slice().reverse().forEach(function (x) { /* newest last, so that it wins */
+      if (x.at) { n[x.at] += 1; JOBS[norm(x.title)] = { at: x.at, label: x.label, auto: true }; delete FAILED[norm(x.title)]; }
+      else if (x.auto) { delete JOBS[norm(x.title)]; FAILED[norm(x.title)] = x.label; }
+    }); }
     return n;
   }
   function job(i) { return JOBS[norm(i.title)] || null; }
@@ -266,9 +271,15 @@
     var v = l.filter(function (i) { return !S.cat || category(i) === S.cat; }), top = v.filter(function (i) { return !job(i); }).slice(0, 5);
     return { top: top.length ? '<button type="button" class="nfm-btn" data-nfm-top="' + esc(top.map(function (i) { return i.id; }).join("\n")) + '">상위 ' + top.length + "개 선택</button>" : "", html: v.length ? '<ol class="nfm-list">' + v.slice(0, 30).map(row).join("") + "</ol>" + (v.length > 30 ? '<p class="nfm-note">빠른 순서로 30개까지 보여 줍니다. 전체 ' + v.length + "개.</p>" : "") : '<p class="nfm-empty">' + esc(empty) + "</p>" };
   }
+  /* automatic: the home PC does everything up to the final approval. By hand: the topic opens in the studio. */
+  function choices(attr) {
+    var b = function (kind, label, main) { return '<button type="button" class="nfm-btn' + (main ? " is-main" : "") + '" data-nfm-' + attr + '="' + kind + '">' + label + "</button>"; }, video = S.src === "video";
+    return (video ? b("auto", "쇼츠 자동 제작", true) : "") + b("video", "쇼츠 직접 제작", !video) + b("blog", "블로그 직접 쓰기");
+  }
   function makes(i) {
     var w = job(i);
-    if (!w) return '<button type="button" class="nfm-btn is-main" data-nfm-make="video">쇼츠로 의뢰</button><button type="button" class="nfm-btn" data-nfm-make="blog">블로그로 의뢰</button>';
+    if (!w) return choices("make");
+    if (w.auto && w.at === 1) return '<button type="button" class="nfm-btn" data-goto="review">제작 상태 보기</button>';
     return w.at === 1 ? '<button type="button" class="nfm-btn is-main" data-nfm-studio>제작 이어가기</button>' : w.at === 2 ? '<button type="button" class="nfm-btn is-main" data-goto="review">완성본 보고 승인하기</button>' : '<button type="button" class="nfm-btn is-main" data-goto="publishing">게시 상태 보기</button>';
   }
   function home() {
@@ -276,9 +287,22 @@
     if (!pool.length && next) a.html += '<button type="button" class="nfm-btn is-main" data-nfm-max="' + next + '">' + next + "시간으로 보기 (" + useful(ranked(next)).length + "개)</button>";
     return '<div class="nfm-head"><h3>' + (S.src === "video" ? "지금 만들 소재" : "여러 나라로 번진 검색어") + "</h3>" + a.top + "</div>" + (l.length ? origin(l) : "") + (S.cat || !l.length || S.src === "video" ? "" : '<p class="nfm-note">' + (S.src === "video" ? "음악·예고편·경기" : "경기·날씨·새해") + "를 뺀 " + good.length + "개입니다.</p>") + a.html;
   }
+  function seen(c) {
+    return shown().filter(function (i) { var f = flow(i, c); return f && (!S.em || f === S.em); }).sort(function (x, y) { return S.src === "video" ? (y.rate_per_hour || 0) - (x.rate_per_hour || 0) : y.markets.length - x.markets.length; });
+  }
+  /* the videos of the list this one was opened from, in the same order */
+  function siblings() {
+    var b = S.back || {}, old = { cat: S.cat, em: S.em }; S.cat = b.cat || ""; S.em = b.em || "";
+    var l = b.country ? seen(b.country) : S.cat ? ranked().filter(function (i) { return category(i) === S.cat; }) : useful(ranked());
+    S.cat = old.cat; S.em = old.em; return l;
+  }
+  function pager(i) {
+    var l = siblings(), k = l.map(function (x) { return x.id; }).indexOf(i.id); if (k < 0 || l.length < 2) return "";
+    var b = function (n, label) { return '<button type="button" class="nfm-btn" data-nfm-step="' + (l[n] ? esc(l[n].id) : "") + '"' + (l[n] ? "" : " disabled") + ">" + label + "</button>"; };
+    return '<div class="nfm-pager" role="group" aria-label="목록에서 이동">' + b(k - 1, "← 이전") + "<span>" + (k + 1) + " / " + l.length + "</span>" + b(k + 1, "다음 →") + "</div>";
+  }
   function country() {
-    var c = S.country, l = shown().filter(function (i) { return flow(i, c); }).filter(function (i) { return !S.em || flow(i, c) === S.em; });
-    l.sort(function (x, y) { return S.src === "video" ? (y.rate_per_hour || 0) - (x.rate_per_hour || 0) : y.markets.length - x.markets.length; });
+    var c = S.country, l = seen(c);
     var h = matrix(c), v = l.filter(function (i) { return !S.cat || category(i) === S.cat; }), a = listOf(l, "해당하는 소재가 없습니다."); h += partners(v, c);
     return '<div class="nfm-head"><h3>' + esc(nm(c)) + "에서 보이는 것</h3>" + a.top + "</div>" + h + a.html;
   }
@@ -300,12 +324,12 @@
     if (i.started_before_window) why.push("자료를 읽은 기간 이전에 이미 떠 있었을 수 있습니다.");
     var media = !video ? "" : S.play ? '<div class="nfm-media' + (i.duration_seconds <= 180 ? " is-short" : "") + '"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(i.id) + '?autoplay=1&playsinline=1" title="원본 영상" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
       : '<button type="button" class="nfm-media" data-nfm-play aria-label="원본 영상 재생"><img src="https://i.ytimg.com/vi/' + esc(i.id) + '/hqdefault.jpg" alt=""><span>▶ 원본 재생</span></button>';
-    return '<div class="nfm-head"><button type="button" class="nfm-btn" data-nfm-back>← 목록</button><a class="nfm-btn" href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + (video ? "원문 열기" : "검색 결과 보기") + " ↗</a></div>" + media +
+    return '<div class="nfm-head"><button type="button" class="nfm-btn" data-nfm-back>목록</button>' + pager(i) + '<a class="nfm-btn" href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + (video ? "원문 열기" : "검색 결과 보기") + " ↗</a></div>" + media +
       '<h4 class="nfm-title" data-ko-original="' + esc(i.title) + '">' + esc(ko(i.title) || i.title) + "</h4>" + (ko(i.title) ? '<p class="nfm-note">' + esc(i.title) + "</p>" : "") + '<p class="nfm-note">' + esc(category(i)) + " · " + esc(where(i)) + "</p>" +
       (video ? '<dl class="nfm-kpi"><div><dt>조회수</dt><dd>' + num(i.views) + "</dd></div><div><dt>시간당" + (i.rate_basis === "average" ? " 평균" : "") + "</dt><dd>" + (i.rate_per_hour == null ? "측정 중" : "+" + num(i.rate_per_hour)) + "</dd></div><div><dt>올린 지</dt><dd>" + hours(i.age_hours) + "</dd></div><div><dt>구독자의</dt><dd>" + (ratio == null ? "미상" : ratio < 0.1 ? "0.1배 미만" : (ratio >= 10 ? Math.round(ratio).toLocaleString("ko-KR") : ratio.toFixed(1)) + "배") + "</dd></div></dl>" + spark(i) : "") +
       (i.route.length > 1 ? '<h5>퍼진 순서</h5><ol class="nfm-route">' + i.route.map(function (s, k) { return '<li class="' + (k ? "nfm-in" : "nfm-out") + '"><b>' + (k + 1) + "</b><span>" + esc(names(s.markets)) + "</span><small>" + (k ? s.after_hours + "시간 뒤 · " : "") + clock(s.at) + "</small></li>"; }).join("") + "</ol>" : "") +
       (video && X ? X.details(i.id).replace('<div class="nx-detail">', '<div class="nx-detail"><h5>전문가 의견</h5>') : "") + '<h5>판단 근거</h5><ul class="nfm-why">' + why.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
-      (w ? '<p class="nfm-note">현재 상태: ' + esc(w.label) + "</p>" : "") + '<div class="nfm-acts">' + makes(i) + '</div><p class="nfm-note">게시는 완성본을 보고 최종 승인한 뒤에만 진행됩니다.</p>';
+      (w ? '<p class="nfm-note">현재 상태: ' + esc(w.label) + "</p>" : "") + '<div class="nfm-acts">' + makes(i) + "</div>" + (FAILED[norm(i.title)] && !w ? '<p class="nfm-note" role="alert">' + esc(FAILED[norm(i.title)]) + "</p>" : "") + '<p class="nfm-note">' + (video && !w ? "자동 제작은 집 PC가 대본과 아나운서 영상까지 만듭니다. 약 10분 걸립니다. " : "") + "게시는 완성본을 보고 최종 승인한 뒤에만 진행됩니다.</p>" + pager(i);
   }
 
   /* ---------- layout ---------- */
@@ -347,7 +371,7 @@
     if (!d) return S.error[S.src] ? '<p class="nfm-empty" role="alert">' + esc(S.error[S.src]) + ' <button type="button" class="nfm-btn" data-nfm-reload>다시 불러오기</button></p>' : '<p class="nfm-empty" role="status">나라별 흐름을 불러오는 중입니다. 처음 한 번은 10초 넘게 걸릴 수 있습니다.</p>';
     return i ? detail(i) : S.country ? country() : home();
   }
-  function bulk() { var n = Object.keys(S.sel).length; return n ? "<b>" + n + '개 선택</b><button type="button" class="nfm-btn is-main" data-nfm-bulk="video">쇼츠로 의뢰</button><button type="button" class="nfm-btn" data-nfm-bulk="blog">블로그로 의뢰</button><button type="button" class="nfm-btn" data-nfm-clear>선택 해제</button>' : ""; }
+  function bulk() { var n = Object.keys(S.sel).length; return n ? "<b>" + n + '개 선택</b>' + choices("bulk") + '<button type="button" class="nfm-btn" data-nfm-clear>선택 해제</button>' : ""; }
   function render() {
     var m = section(); if (!m) return;
     var host = m.parentElement, side = m.querySelector(".ngi-map-side"), column = m.querySelector(".ngi-map-column"); if (!side || !column) return;
@@ -383,12 +407,24 @@
   }
   function openItem(id) {
     var i = find(id); if (!i) return; var back = { country: S.country, cat: S.cat, em: S.em };
-    go({ id: id, back: back }, i.route.length > 1 ? names(origins(i), 3) + "에서 먼저 발견되고 " + i.route[1].after_hours + "시간 뒤 " + names(i.route[1].markets, 3) + "에서 발견됐습니다." : "");
-    var p = document.getElementById("nfm-panel"); if (p && window.innerWidth < 1100) p.scrollIntoView({ block: "start" });
+    go({ id: id, back: back }, heard(i)); if (S.id === id) near();
+  }
+  function near() { var p = document.getElementById("nfm-panel"); if (p && (window.innerWidth < 1100 || p.getBoundingClientRect().top < 0)) p.scrollIntoView({ block: "start" }); }
+  function step(id) { var i = find(id); if (i) { go({ id: id, back: S.back }, heard(i)); near(); } }
+  function heard(i) {
+    return i.route.length > 1 ? names(origins(i), 3) + "에서 먼저 발견되고 " + i.route[1].after_hours + "시간 뒤 " + names(i.route[1].markets, 3) + "에서 발견됐습니다." : "";
   }
   function request(list, format) {
     if (!list.length) return;
     S.sel = {}; render();
+    if (format === "auto") {
+      document.dispatchEvent(new CustomEvent("nexus:auto-make", { detail: { items: list.map(function (i) {
+        var codes = all(i), many = i.route.length > 1;
+        return { title: i.title.slice(0, 300), title_ko: ko(i.title).slice(0, 300), category: category(i).slice(0, 60), url: i.url, age_hours: Math.round(i.age_hours * 10) / 10, views: i.views || 0, rate_per_hour: Math.round(i.rate_per_hour || 0),
+          first: many ? origins(i).slice(0, 3).map(nm) : [], then: many ? [].concat.apply([], i.route.slice(1).map(function (s) { return s.markets; })).slice(0, 4).map(nm) : [], markets: many ? [] : codes.slice(0, 5).map(nm), countries: codes.length, in_korea: codes.indexOf("KR") >= 0 || (i.charts || []).indexOf("KR") >= 0 };
+      }) } }));
+      return;
+    }
     document.dispatchEvent(new CustomEvent("nexus:studio-queue", { detail: { items: list.map(function (i) {
       return { topic: i.title, platform: i.network === "youtube" ? "YouTube" : "Google Trends", region: origins(i)[0] || (i.charts || [])[0] || (i.found_by_search || [])[0] || "", category: i.category || "", sourceName: i.network === "youtube" ? "YouTube" : "Google Trends", sourceUrl: i.url, format: format };
     }) } }));
@@ -421,6 +457,7 @@
     render();
   });
   document.addEventListener("nexus:experts-ready", function () { if (S.id) render(); });
+  document.addEventListener("nexus:auto-make-changed", function () { var m = section(); if (m && m.offsetParent && !S.play) render(); });
   document.addEventListener("nexus:titles-translated", function () { var m = section(); if (m && m.offsetParent) render(); });
   document.addEventListener("nexus:flow-hit", function (e) {
     var h = (e && e.detail) || {}; if (S.mode !== "flow") return;
@@ -439,6 +476,7 @@
     else if (has("src")) { S.src = a("src"); S.sel = {}; go({}); load(false); }
     else if (has("max")) { S.max = Number(a("max")); MEMO = {}; go(S.country ? { country: S.country } : {}); }
     else if (has("country")) pickCountry(a("country"));
+    else if (has("step")) step(a("step"));
     else if (has("id")) openItem(a("id"));
     else if (has("cat")) { S.cat = a("cat"); render(); }
     else if (has("cell")) { S.cat = a("of"); S.em = a("cell"); S.say = cellSay(); render(); }
@@ -454,6 +492,12 @@
     else if (has("make") && i) { b.disabled = true; request([i], a("make")); }
     else if (has("studio") && i) { var s = document.querySelector('.nav [data-view="studio"]'); if (s) s.click(); try { window.NexusProductionBoard.openTopic(i.title, ""); } catch (x) { /* the studio itself is open */ } }
     else if (has("stage")) { var k = Number(a("stage")); if (!k) go({}); else { var v = ["", "studio", "review", "publishing", "analytics"][k], n = document.querySelector('.nav [data-view="' + v + '"]'); if (n) n.click(); } }
+  });
+
+  document.addEventListener("keydown", function (e) { /* left and right move through the list while a video is open */
+    if (!S.id || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    var t = e.target, p = document.getElementById("nfm-panel"); if (!p || !p.offsetParent || (t instanceof Element && t.closest("input,select,textarea,[role=slider],svg,canvas,.ngi-map-column"))) return;
+    var b = p.querySelectorAll(".nfm-pager button")[e.key === "ArrowLeft" ? 0 : 1]; if (b && !b.disabled) { e.preventDefault(); step(b.getAttribute("data-nfm-step")); }
   });
 
   var wait = null;

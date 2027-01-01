@@ -229,9 +229,11 @@
     var out = '<div class="lo-row lo-' + esc(s) + '" data-lo-id="' + esc(it.request_id) + '">' +
       '<div class="lo-main"><b>' + esc(it.title) + '</b><span class="lo-badge">' + esc(STATUS[s]) + "</span>" +
       '<span class="muted">' + esc(when(it.created_at)) + "</span></div>";
+    var au = it.order_spec && it.order_spec.auto;
+    if (au) out += '<p class="muted">자동 제작 · 대본은 집 PC의 AI가 잰 숫자로 씁니다.' + (/^https:\/\//.test(au.url || "") ? ' <a href="' + esc(au.url) + '" target="_blank" rel="noopener noreferrer">원본 영상</a>' : "") + "</p>";
     if (s === "rejected") {
       out += '<p class="lo-reason"><b>반려 사유</b> ' + esc(it.order_error || "") + "</p>";
-      if (canEdit()) out += '<div class="lo-actions"><button class="btn primary" type="button" data-lo-redo="' + esc(it.request_id) + '">수정해서 다시 주문</button></div>';
+      if (canEdit()) out += '<div class="lo-actions"><button class="btn primary" type="button" data-lo-redo="' + esc(it.request_id) + '">' + (au ? "다시 자동 제작" : "수정해서 다시 주문") + '</button></div>';
     }
     if (s === "failed" && it.order_error) out += '<p class="muted">' + esc(it.order_error) + "</p>";
     if (s === "queued" || s === "running") out += '<p class="muted">만료: ' + esc(when(it.order_expires_at)) + " (PC가 꺼져 있으면 만료됩니다)</p>";
@@ -346,9 +348,14 @@
     restore(list, snap);
   }
 
+  /* read again only when it can have changed: every 20 s while the PC is making something, else every five minutes */
+  var readAt = 0;
+  function due() { return Date.now() - readAt > (lastItems.some(function (it) { var s = stateOf(it); return s === "queued" || s === "running"; }) ? 15000 : 300000); }
   function load(el) {
+    readAt = Date.now();
     return bridge.api(base()).then(function (res) { paint(el, (res && res.items) || []); })
       .catch(function (e) {
+        readAt = 0;
         el.querySelector("[data-lo-list]").innerHTML = '<p class="muted">주문 목록을 불러오지 못했습니다. ' + esc((e && e.message) || "") + "</p>";
       });
   }
@@ -363,6 +370,7 @@
     var it = null;
     lastItems.forEach(function (x) { if (x && x.request_id === id) it = x; });
     var f = el.querySelector("[data-lo-form]");
+    if (it && it.order_spec && it.order_spec.auto) { document.dispatchEvent(new CustomEvent("nexus:auto-make", { detail: { items: [it.order_spec.auto] } })); return; }
     if (!it || !f) return;
     var sp = it.order_spec || {};
     f.querySelector("[data-lo-title]").value = it.title || "";
@@ -414,7 +422,12 @@
         fileLink(t.dataset.loPreview, "mp4").then(function (res) {
           if (!res || !/^https:\/\//.test(res.url || "")) throw new Error("미리보기 링크가 올바르지 않습니다");
           box.hidden = false;
-          box.innerHTML = '<video controls playsinline preload="metadata" src="' + esc(res.url) + '"></video><div class="lo-actions"><button class="btn" type="button" data-lo-fullscreen>크게 보기</button></div><p class="muted">미리보기 링크는 5분 뒤 만료됩니다.</p>';
+          box.innerHTML = '<video controls playsinline preload="metadata" src="' + esc(res.url) + '"></video><div class="lo-actions"><button class="btn" type="button" data-lo-fullscreen>크게 보기</button></div><p class="muted">미리보기 링크는 5분 뒤 만료됩니다.</p><p data-lo-words></p>';
+          /* the spoken words, so that a fact can be checked before the approval */
+          fileLink(t.dataset.loPreview, "srt").then(function (s) { return fetch(s.url); }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (x) {
+            var p = box.querySelector("[data-lo-words]"), w = x.replace(/^\uFEFF/, "").split(/\r?\n/).filter(function (l) { return l.trim() && !/^\d+$/.test(l.trim()) && l.indexOf("-->") < 0; }).join(" ");
+            if (p && w) { p.textContent = w; var b = document.createElement("b"); b.textContent = "대본 "; p.insertBefore(b, p.firstChild); }
+          }).catch(function () {});
         }).catch(function (e) { say("영상을 불러오지 못했습니다." + errorText(e), true); })
           .then(function () { t.disabled = false; });
       } else if (t.matches("[data-lo-srt-link]")) {
@@ -485,11 +498,11 @@
       shell(el);
       el.dataset.loSig = "";
       if (!el.dataset.loReady) { wire(el); el.dataset.loReady = "1"; }
-      lastWs = c.ws;
+      lastWs = c.ws; readAt = 0;
     }
     if (visible()) {
-      load(el);
-      if (!timer && typeof setInterval === "function") timer = setInterval(function () { if (visible()) load(el); else stopTimer(); }, 20000);
+      if (due()) load(el);
+      if (!timer && typeof setInterval === "function") timer = setInterval(function () { if (!visible()) stopTimer(); else if (due()) load(el); }, 20000);
     } else {
       stopTimer();
     }
@@ -498,6 +511,7 @@
   function init(b) {
     bridge = b;
     refresh();
+    if (document.addEventListener) document.addEventListener("nexus:auto-make-changed", function () { readAt = 0; refresh(); });
     var view = document.getElementById("view-review");
     if (view && typeof MutationObserver === "function") {
       new MutationObserver(function () { refresh(); })

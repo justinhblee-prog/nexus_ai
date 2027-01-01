@@ -288,7 +288,10 @@
     wanting = true;
     run(batch, lang).then(function () {
       wanting = false;
-      batch.forEach(function (t) { var k = key(lang, t); if (failed[k] === "budget_exhausted" && (tries[k] = (tries[k] || 0) + 1) < 3) { delete failed[k]; wanted.push(t); } });
+      batch.forEach(function (t) { var k = key(lang, t); if (!failed[k] || (tries[k] = (tries[k] || 0) + 1) > 3) return;
+        if (failed[k] === "budget_exhausted") { delete failed[k]; wanted.push(t); return; }
+        window.setTimeout(function () { delete failed[k]; want([t]); }, 25000 * tries[k]); /* the service did not answer: ask again shortly */
+      });
       document.dispatchEvent(new CustomEvent("nexus:titles-translated")); if (wanted.length) drain();
     });
   }

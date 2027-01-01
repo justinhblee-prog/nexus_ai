@@ -108,7 +108,7 @@ def test_api_route_requires_membership_and_page_uses_the_new_module():
     # in/out can be opened by category, and the saved category number reaches the map
     assert "function matrix(c)" in script and "data-nfm-cell" in script
     # several topics can be requested at once
-    assert "data-nfm-pick" in script and "data-nfm-bulk" in script
+    assert "data-nfm-pick" in script and 'choices("bulk")' in script and 'has("bulk")' in script
     # publishing stays behind the existing human approval screens
     assert "nexus:studio-queue" in script and "/approve" not in script and "/publish" not in script
 
