@@ -8,7 +8,7 @@ from fastapi import FastAPI, BackgroundTasks, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from types import SimpleNamespace
 from hosted_auth import (
     HostedAuthConfigurationError, HostedAuthError, HostedAuthUnavailableError,
@@ -2252,6 +2252,18 @@ class LipsyncAutoFacts(BaseModel):
     countries: int | None = Field(default=None, ge=0, le=250)
     in_korea: bool | None = None
     why: list[str] = Field(default_factory=list, max_length=6)
+    review_flag: bool = False
+    clip_rules: list[str] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def _clip_review_flag(self):
+        """Film, entertainment and comedy are short clips only: flag them and attach the clip rules."""
+        from auto_make import CLIP_RULES, needs_clip_review
+        if needs_clip_review(self.category, self.title):
+            self.review_flag = True
+            if not self.clip_rules:
+                self.clip_rules = list(CLIP_RULES)
+        return self
 
 
 class LipsyncOrderSpec(BaseModel):

@@ -28,10 +28,29 @@ class AutoMakeTests(unittest.TestCase):
                     "v3": opinion("pick", ("yes", "yes", "no", "mixed"))}
         assert chosen(items, opinions) == []
 
-    def test_scenes_news_greetings_and_bare_hashtags_are_left_out(self):
-        titles = ["Best scene of this great film ever", "Man dies in terrible road accident", "Happy New Year 2027 to everyone", "wow #a #b #c #shorts", "Husband respect above everything #southmovie"]
+    def test_film_entertainment_and_comedy_are_kept_only_as_flagged_short_clips(self):
+        # film, variety/entertainment and comedy (category or title) are no longer dropped outright
+        items = [item(1, title="Best scene of this great film ever", category="영화·애니"),
+                 item(2, title="Legendary variety show moment nobody expected", category="연예·방송"),
+                 item(3, title="Husband respect above everything #southmovie"),
+                 item(4, title="웃긴 몸개그 모음 예능 레전드 장면", category="테크·AI")]
+        picked = auto.choose(items, {i["id"]: opinion() for i in items}, limit=4)
+        assert {i["id"] for i, _ in picked} == {"v1", "v2", "v3", "v4"}
+        for i, op in picked:
+            order = auto.order_item(i, op, "", auto.NAMES)
+            assert order["auto"]["review_flag"] is True, i["id"]
+            assert order["auto"]["clip_rules"] == list(auto.CLIP_RULES), i["id"]
+        assert any("3~7초" in rule for rule in auto.CLIP_RULES) and any("비공개 선테스트" in rule for rule in auto.CLIP_RULES)
+        ordinary = auto.order_item(item(9), opinion(), "", auto.NAMES)["auto"]
+        assert "review_flag" not in ordinary and "clip_rules" not in ordinary
+
+    def test_accidents_disasters_greetings_and_bare_hashtags_are_still_left_out(self):
+        titles = ["Man dies in terrible road accident", "Woman rescued from flood disaster scene", "Big wildfire scene from the film",
+                  "Happy New Year 2027 to everyone", "wow #a #b #c #shorts", "Best scene of this great film ever accident"]
         assert chosen([item(n, title=t) for n, t in enumerate(titles)]) == []
-        assert chosen([item(1, category="영화·애니"), item(2, category="뉴스"), item(3, kind="music"), item(4, age_hours=60), item(5, markets=[{"code": "US", "active": False}])]) == []
+        assert chosen([item(1, category="뉴스"), item(2, category="음악"), item(3, category="스포츠"), item(4, category="공익"),
+                       item(5, kind="music"), item(6, age_hours=60), item(7, markets=[{"code": "US", "active": False}])]) == []
+        assert chosen([item(8, category=""), item(9, category="연예·방송", title="x")]) == []
 
     def test_recent_orders_and_one_category_do_not_fill_the_day(self):
         items = [item(9), item(8), item(7, category="동물"), item(6, category="여행")]
@@ -51,6 +70,21 @@ class AutoMakeTests(unittest.TestCase):
         assert auto.run(Admin()) == 0 and Admin.calls == ["list_auto_make_plans"]  # a full day reads nothing more
         source = (ROOT / "auto_make.py").read_text(encoding="utf-8")
         assert "approve" not in source and "publish" not in source
+
+    def test_the_order_api_accepts_the_clip_flag_and_tags_clip_topics_itself(self):
+        from api_server import LipsyncOrderCreateReq
+        spec = {"announcer": "cg10_front", "rights_confirmed": True,
+                "auto": {"title": "Best film scene", "category": "영화·애니", "review_flag": True, "clip_rules": list(auto.CLIP_RULES)}}
+        made = LipsyncOrderCreateReq(title="영화 명장면", spec=spec).spec.model_dump(exclude_none=True)
+        assert made["auto"]["review_flag"] is True and made["auto"]["clip_rules"] == list(auto.CLIP_RULES)  # 다시 자동 제작 round trip
+        hand = LipsyncOrderCreateReq(title="예능", spec={"announcer": "cg10_front", "rights_confirmed": True,
+                                                         "auto": {"title": "레전드 예능 장면", "category": "테크·AI"}}).spec.model_dump(exclude_none=True)
+        assert hand["auto"]["review_flag"] is True and hand["auto"]["clip_rules"] == list(auto.CLIP_RULES)  # 손으로 고른 클립도 표시
+        plain = LipsyncOrderCreateReq(title="코끼리", spec={"announcer": "cg10_front", "rights_confirmed": True,
+                                                          "auto": {"title": "Elephant saves tourist", "category": "동물"}}).spec.model_dump(exclude_none=True)
+        assert plain["auto"]["review_flag"] is False and plain["auto"]["clip_rules"] == []
+        screen = (ROOT / "frontend/nexus-lipsync-orders.js").read_text(encoding="utf-8")
+        assert "au.review_flag" in screen and "짧은 클립 검토 필요" in screen and "clip_rules" in screen
 
     def test_the_switch_is_off_first_and_the_functions_are_for_the_collector_only(self):
         sql = (ROOT / "supabase/migrations/20270102150000_nexus_auto_make.sql").read_text(encoding="utf-8")

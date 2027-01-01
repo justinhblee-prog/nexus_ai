@@ -50,3 +50,5 @@
 #lipsync-orders .am-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; margin: 10px 0; border-radius: 8px; background: rgba(111, 84, 204, .1); }
 #lipsync-orders .am-bar p { flex: 1 1 260px; margin: 0; } #lipsync-orders .am-bar select { min-height: 34px; border-radius: 8px; padding: 2px 8px; background: transparent; color: inherit; border: 1px solid rgba(128, 128, 128, .5); font: inherit; } #lipsync-orders .am-bar option { color: CanvasText; background: Canvas; }
 #lipsync-orders .lo-preview video { max-height: 70vh; width: auto; max-width: 100%; }
+#lipsync-orders .lo-clip { margin: 8px 0; padding: 8px 12px; border-radius: 8px; border-left: 3px solid #c27c00; background: rgba(194, 124, 0, .1); }
+#lipsync-orders .lo-clip p { margin: 0 0 4px; } #lipsync-orders .lo-clip b { color: #8a5200; } #lipsync-orders .lo-clip ul { margin: 4px 0 0; padding-left: 18px; } #lipsync-orders .lo-clip li { margin: 2px 0; }

@@ -6,7 +6,9 @@ may still be ordered today and refuses repeats, and a person gives the final app
 A video is chosen only when
   - no data expert objects and at least one growth expert agrees (trend_experts: result "pick" or "near"),
   - it is still on a chart and at most 48 hours old,
-  - it does not depend on someone else's footage, match, song or news event (category and title),
+  - it is not about a death, accident, disaster, politics or a greeting (category and title),
+  - film, entertainment and comedy are allowed only as short clips flagged for a person's check
+    (review_flag + clip_rules: a 3-7 second key cut, narration and subtitles, source credit, unlisted pre-test),
   - nothing similar was ordered recently, and one run does not fill the day with a single category.
 """
 from __future__ import annotations
@@ -18,16 +20,28 @@ from trend_experts import REACH_YES, analyse, topic_words
 
 logger = logging.getLogger(__name__)
 MAX_AGE_HOURS = 48
-# film and series scenes, music, sport, news and causes: retelling them needs the original or careful judgement
-SKIP_CATEGORIES = frozenset({"영화·애니", "음악", "스포츠", "뉴스", "공익", ""})
-_FOOTAGE = re.compile(
+# music, sport, news and causes: the work itself is the content, or it needs the original footage or a news desk
+SKIP_CATEGORIES = frozenset({"음악", "스포츠", "뉴스", "공익", ""})
+# film, entertainment and comedy: allowed only as a short key cut with narration, subtitles, a source credit and an
+# unlisted pre-test; every such order carries review_flag=True and clip_rules so a person checks it before release
+CLIP_CATEGORIES = frozenset({"영화·애니", "연예·방송", "코미디"})
+_CLIP = re.compile(
     r"movie|\bclips?\b|\bfilms?\b|pel[ií]cula|\bcine\b|\bscenes?\b|\bepisode\b|\bseason\b|\bdrama\b|\bseries\b|\banime\b|netflix|disney|marvel|"
-    r"영화|드라마|예능|명장면|シーン|映画|アニメ|ドラマ|ภาพยนตร์|ละคร|فيلم|مسلسل|फिल्म", re.I)
+    r"comedy|sitcom|funny|\bgags?\b|variety show|"
+    r"영화|드라마|예능|연예|개그|코미디|명장면|시트콤|"
+    r"シーン|映画|アニメ|ドラマ|バラエティ|お笑い|ภาพยนตร์|ละคร|فيلم|مسلسل|फिल्म", re.I)
+CLIP_RULES = (
+    "짧은 클립: 핵심 컷 3~7초만 사용",
+    "멘트 합성: 해설·리액션 음성과 자막 중심",
+    "출처 표기: 원본 영상 주소·제목 표기",
+    "비공개 선테스트: 유튜브 비공개 업로드로 Content ID 통과 확인 뒤 공개",
+)
 _ROUTINE = re.compile(r"new ?year|happy 20\d\d|새해|año nuevo|christmas|크리스마스|giveaway|subscribe", re.I)
 _HASHTAG = re.compile(r"#\S+")
 _CARE = re.compile(
     r"\bdead\b|\bdeath\b|\bdies\b|\bkill|\bmurder|\bwar\b|\bbomb|shoot|\bgun\b|suicid|\brape|\bsex|\bnude|accident|\bcrash|funeral|\brip\b|"
-    r"election|president|minister|\btrump\b|\bputin\b|muert|asesin|guerra|accidente|사망|살인|전쟁|사고|자살|선거|대통령|死亡|殺|戦争|事故|선정", re.I)
+    r"election|president|minister|\btrump\b|\bputin\b|muert|asesin|guerra|accidente|disaster|earthquake|\bflood|typhoon|wildfire|"
+    r"사망|살인|전쟁|사고|자살|선거|대통령|재난|화재|지진|태풍|홍수|死亡|殺|戦争|事故|선정", re.I)
 NAMES = {
     "KR": "한국", "US": "미국", "JP": "일본", "GB": "영국", "CA": "캐나다", "AU": "호주", "DE": "독일", "FR": "프랑스", "ES": "스페인",
     "IT": "이탈리아", "BR": "브라질", "MX": "멕시코", "IN": "인도", "ID": "인도네시아", "AE": "아랍에미리트", "AR": "아르헨티나", "AT": "오스트리아",
@@ -43,6 +57,11 @@ _WHY = {"spread": "확산: 지금 속도가 전보다 {ratio}배입니다.", "ch
 def plain_title(title):
     """The title without its hashtags: what a viewer reads and what is worth translating."""
     return re.sub(r"\s+", " ", _HASHTAG.sub(" ", str(title))).strip()
+
+
+def needs_clip_review(category, title):
+    """Film, entertainment and comedy (by category or title) are kept only as short clips flagged for a person."""
+    return str(category or "") in CLIP_CATEGORIES or bool(_CLIP.search(str(title or "")))
 
 
 def reasons(opinion):
@@ -69,7 +88,7 @@ def choose(items, opinions, taken=(), limit=3):
         if (not opinion or opinion["result"] not in _RESULT or "no" in opinion["votes"] or item.get("kind") != "video"
                 or item.get("category") in SKIP_CATEGORIES or item["age_hours"] > MAX_AGE_HOURS or item["url"] in used_urls
                 or not any(market.get("active") for market in item.get("markets") or [])
-                or _FOOTAGE.search(item["title"]) or _CARE.search(item["title"])):
+                or _CARE.search(item["title"])):
             continue
         plain = plain_title(item["title"])
         words = topic_words(plain)
@@ -94,17 +113,18 @@ def order_item(item, opinion, title_ko, names):
     codes = [market["code"] for market in item["markets"]]
     many = len(item["route"]) > 1
     label = lambda group: [names.get(code, code) for code in group]  # noqa: E731
-    return {
-        "title": (title_ko or plain_title(item["title"]))[:200],
-        "auto": {
-            "title": item["title"][:300], "title_ko": (title_ko or "")[:300], "category": item["category"][:60], "url": item["url"],
-            "age_hours": item["age_hours"], "views": item["views"] or 0, "rate_per_hour": round(item.get("rate_per_hour") or 0),
-            "first": label(item["route"][0]["markets"][:3]) if many else [],
-            "then": label([code for step in item["route"][1:] for code in step["markets"]][:4]) if many else [],
-            "markets": [] if many else label(codes[:5]), "countries": len(codes), "in_korea": "KR" in codes or "KR" in item.get("charts", []),
-            "by": "ai", "why": reasons(opinion)[:4],
-        },
+    auto = {
+        "title": item["title"][:300], "title_ko": (title_ko or "")[:300], "category": item["category"][:60], "url": item["url"],
+        "age_hours": item["age_hours"], "views": item["views"] or 0, "rate_per_hour": round(item.get("rate_per_hour") or 0),
+        "first": label(item["route"][0]["markets"][:3]) if many else [],
+        "then": label([code for step in item["route"][1:] for code in step["markets"]][:4]) if many else [],
+        "markets": [] if many else label(codes[:5]), "countries": len(codes), "in_korea": "KR" in codes or "KR" in item.get("charts", []),
+        "by": "ai", "why": reasons(opinion)[:4],
     }
+    if needs_clip_review(item.get("category"), item.get("title")):
+        auto["review_flag"] = True
+        auto["clip_rules"] = list(CLIP_RULES)
+    return {"title": (title_ko or plain_title(item["title"]))[:200], "auto": auto}
 
 
 def run(admin, now=None):

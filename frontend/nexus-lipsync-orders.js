@@ -232,6 +232,8 @@
       '<span class="muted">' + esc(when(it.created_at)) + "</span></div>";
     var au = it.order_spec && it.order_spec.auto;
     var ck = it.check;
+    if (au && au.review_flag) out += '<div class="lo-clip"><p><b>짧은 클립 검토 필요</b> 멘트·자막 합성, 출처 표기, 유튜브 비공개 선테스트(Content ID 통과)를 확인한 뒤 공개하세요.</p>' +
+      ((au.clip_rules || []).length ? "<ul>" + au.clip_rules.map(function (r) { return "<li>" + esc(r) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
     if (au && ck) out += '<div class="lo-check"><p><b class="lo-advice is-' + (ck.advice === "approve" ? "ok" : "hold") + '">AI 의견: ' + (ck.advice === "approve" ? "승인 권함" : "한 번 더 보세요") + "</b> " + esc((ck.reasons || []).join(" · ")) + '</p><p class="lo-script">' + esc(ck.script || "") + "</p></div>";
     if (au && (au.why || []).length) out += '<p class="muted"><b>고른 이유</b> ' + esc(au.why.join(" ")) + "</p>";
     if (au) out += '<p class="muted">' + (au.by === "ai" ? "AI가 고른 소재" : "직접 고른 소재") + " · 숫자는 모두 수집 기록에서 가져왔습니다." + (/^https:\/\//.test(au.url || "") ? ' <a href="' + esc(au.url) + '" target="_blank" rel="noopener noreferrer">원본 영상</a>' : "") + "</p>";
@@ -478,7 +480,9 @@
       } else if (t.matches("[data-lo-redo]")) {
         redo(el, t.dataset.loRedo);
       } else if (t.matches("[data-lo-approve]")) {
-        if (typeof window.confirm === "function" && !window.confirm("이 영상을 최종 승인할까요? 승인하면 게시 담당 비서가 이 영상을 게시할 수 있습니다.")) return;
+        var aid = t.dataset.loApprove, aflagged = lastItems.some(function (x) { return x && x.request_id === aid && x.order_spec && x.order_spec.auto && x.order_spec.auto.review_flag; });
+        var aq = aflagged ? "짧은 클립 영상입니다. 멘트·자막 합성과 출처 표기, 유튜브 비공개 선테스트(Content ID 통과)를 확인했나요? 최종 승인하면 게시 담당 비서가 이 영상을 게시할 수 있습니다." : "이 영상을 최종 승인할까요? 승인하면 게시 담당 비서가 이 영상을 게시할 수 있습니다.";
+        if (typeof window.confirm === "function" && !window.confirm(aq)) return;
         t.disabled = true;
         bridge.api(base() + "/" + encodeURIComponent(t.dataset.loApprove) + "/approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
           .then(function () { say("최종 승인했습니다. 게시 대기 상태입니다."); return load(el); })
