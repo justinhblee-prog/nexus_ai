@@ -1,5 +1,10 @@
+import importlib
+import os
+import sys
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import auto_make as auto
 
@@ -71,22 +76,52 @@ class AutoMakeTests(unittest.TestCase):
         source = (ROOT / "auto_make.py").read_text(encoding="utf-8")
         assert "approve" not in source and "publish" not in source
 
-    def test_the_order_api_accepts_the_clip_flag_and_tags_clip_topics_itself(self):
-        from api_server import LipsyncOrderCreateReq
-        spec = {"announcer": "cg10_front", "rights_confirmed": True,
-                "auto": {"title": "Best film scene", "category": "영화·애니", "review_flag": True, "clip_rules": list(auto.CLIP_RULES)}}
-        made = LipsyncOrderCreateReq(title="영화 명장면", spec=spec).spec.model_dump(exclude_none=True)
-        assert made["auto"]["review_flag"] is True and made["auto"]["clip_rules"] == list(auto.CLIP_RULES)  # 다시 자동 제작 round trip
-        hand = LipsyncOrderCreateReq(title="예능", spec={"announcer": "cg10_front", "rights_confirmed": True,
-                                                         "auto": {"title": "레전드 예능 장면", "category": "테크·AI"}}).spec.model_dump(exclude_none=True)
-        assert hand["auto"]["review_flag"] is True and hand["auto"]["clip_rules"] == list(auto.CLIP_RULES)  # 손으로 고른 클립도 표시
-        plain = LipsyncOrderCreateReq(title="코끼리", spec={"announcer": "cg10_front", "rights_confirmed": True,
-                                                          "auto": {"title": "Elephant saves tourist", "category": "동물"}}).spec.model_dump(exclude_none=True)
-        assert plain["auto"]["review_flag"] is False and plain["auto"]["clip_rules"] == []
+    def test_the_approval_screen_shows_the_clip_flag_and_rules(self):
         screen = (ROOT / "frontend/nexus-lipsync-orders.js").read_text(encoding="utf-8")
-        assert "au.review_flag" in screen and "짧은 클립 검토 필요" in screen and "clip_rules" in screen
+        assert "au.review_flag" in screen and "짧은 클립 검토 필요" in screen and "au.clip_rules" in screen
+        assert "비공개 선테스트" in screen
+        api = (ROOT / "api_server.py").read_text(encoding="utf-8")
+        assert "review_flag: bool = False" in api and "clip_rules: list[str]" in api and "needs_clip_review(self.category, self.title)" in api
 
     def test_the_switch_is_off_first_and_the_functions_are_for_the_collector_only(self):
         sql = (ROOT / "supabase/migrations/20270102150000_nexus_auto_make.sql").read_text(encoding="utf-8")
         assert "enabled boolean NOT NULL DEFAULT false" in sql and "TO anon" not in sql
         assert "place_auto_make_orders(text, jsonb) FROM PUBLIC, anon, authenticated" in sql and "'approved'" not in sql
+
+
+class ClipOrderApiTests(unittest.TestCase):
+    """The order API model accepts the clip tag and adds it to clip topics it is handed by hand."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.env_patch = patch.dict(os.environ, {
+            "NEXUS_API_PASSWORD": "unit-test-password-12",
+            "NEXUS_SESSION_SECRET": "s" * 48,
+            "NEXUS_HOSTED_AUTH_ENABLED": "true",
+            "NEXUS_SUPABASE_URL": "https://example-project.supabase.co",
+            "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test_key",
+        })
+        cls.env_patch.start()
+        cls.stubs = {name: types.ModuleType(name) for name in ("video_maker", "yt_uploader", "trend_radar")}
+        cls.module_patch = patch.dict(sys.modules, cls.stubs)
+        cls.module_patch.start()
+        sys.modules.pop("api_server", None)
+        cls.api = importlib.import_module("api_server")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.module_patch.stop()
+        cls.env_patch.stop()
+        sys.modules.pop("api_server", None)
+
+    def test_review_flag_round_trips_and_clip_topics_are_flagged(self):
+        spec = {"announcer": "cg10_front", "rights_confirmed": True,
+                "auto": {"title": "Best film scene", "category": "영화·애니", "review_flag": True, "clip_rules": list(auto.CLIP_RULES)}}
+        made = self.api.LipsyncOrderCreateReq(title="영화 명장면", spec=spec).spec.model_dump(exclude_none=True)
+        assert made["auto"]["review_flag"] is True and made["auto"]["clip_rules"] == list(auto.CLIP_RULES)  # 다시 자동 제작 round trip
+        hand = self.api.LipsyncOrderCreateReq(title="예능", spec={"announcer": "cg10_front", "rights_confirmed": True,
+                                                                   "auto": {"title": "레전드 예능 장면", "category": "테크·AI"}}).spec.model_dump(exclude_none=True)
+        assert hand["auto"]["review_flag"] is True and hand["auto"]["clip_rules"] == list(auto.CLIP_RULES)  # 손으로 고른 클립도 표시
+        plain = self.api.LipsyncOrderCreateReq(title="코끼리", spec={"announcer": "cg10_front", "rights_confirmed": True,
+                                                                    "auto": {"title": "Elephant saves tourist", "category": "동물"}}).spec.model_dump(exclude_none=True)
+        assert plain["auto"]["review_flag"] is False and plain["auto"]["clip_rules"] == []
