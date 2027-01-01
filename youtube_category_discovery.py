@@ -133,5 +133,8 @@ if __name__ == "__main__":  # the workflow's dry_run step: counts only, no video
 
     _videos, _regions, _funnel = collect_wide_videos([code for code, *_ in trend_radar.MARKET_REGIONS])
     print("Wide discovery: " + json.dumps(_funnel, ensure_ascii=False))
+    import rising_candidates
+    _markets = [code for code, *_ in trend_radar.MARKET_REGIONS]
+    print("Rising candidates: " + json.dumps(rising_candidates.dry_run(_markets, _videos), ensure_ascii=False))
     youtube_shorts_discovery.emit_quota_report()
     raise SystemExit(0 if _videos else "No category chart returned a video")

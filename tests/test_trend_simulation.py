@@ -65,3 +65,63 @@ def test_graphs_without_an_outcome_still_show_the_collected_videos():
     # a graph of upload hours shows when charting videos went up, never that the hour makes a video succeed
     assert "이 시각에 올리면 뜬다는 뜻은 아닙니다" in script
     assert "S.data[S.src].every.filter" in script
+
+def test_candidates_include_the_ones_that_never_rise_and_respect_day_limits():
+    sql = (ROOT / "supabase/migrations/20270102090000_nexus_trend_candidates.sql").read_text(encoding="utf-8")
+    assert "80 - used.searches" in sql and "1800 - used.channels" in sql and "SECURITY DEFINER" not in sql
+    assert "get_public_trend_candidates(integer) FROM PUBLIC, anon" in sql
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    assert "p.done = last - p.at >= 48 * 3600000;" in script  # a hit is not counted earlier than a miss
+    assert '["rising", "뜰 후보"]' in script and "이틀 안에 차트 진입" in script
+
+
+def test_a_candidate_is_new_makeable_and_not_on_a_chart():
+    from datetime import datetime, timedelta, timezone
+    import rising_candidates as rising
+    now = datetime(2027, 1, 2, tzinfo=timezone.utc)
+    ago = lambda h: (now - timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    channel = "UC" + "a" * 22
+
+    def video(vid, hours, views, category="24"):
+        return {"id": vid, "snippet": {"title": vid, "publishedAt": ago(hours), "categoryId": category, "channelId": channel},
+                "statistics": {"viewCount": str(views)}, "contentDetails": {"duration": "PT45S"}}
+    store = {v["id"]: v for v in (video("new00000000", 1, 5), video("oncharts000", 1, 9), video("music000000", 1, 9, "10"),
+                                  video("fresh000000", 3, 700), video("old10000000", 60, 100), video("old20000000", 70, 300), video("old30000000", 90, 200))}
+
+    def get(url, params, key):
+        if url.endswith("/search"):
+            return [{"id": {"videoId": v}} for v in ("new00000000", "oncharts000", "music000000", "deleted0000")], None
+        if url.endswith("/playlistItems"):
+            return [{"contentDetails": {"videoId": v}} for v in ("fresh000000", "old10000000", "old20000000", "old30000000")], None
+        return [store[v] for v in params["id"].split(",") if v in store], None
+    with patch.object(rising, "_get", get), patch.object(rising.yt, "fetch_channel_subscriber_counts", lambda ids, api_key: {channel: 50}):
+        rows, baselines, counts = rising.collect(["KR"], [channel, "bad"], known={"oncharts000"}, searches=1, api_key="k", now=now)
+    found = {row["video_id"]: row for row in rows}
+    assert set(found) == {"new00000000", "fresh000000"} and baselines == {channel: 200}
+    assert found["fresh000000"]["source"] == "channel_watch" and found["fresh000000"]["channel_median"] == 200
+    assert found["new00000000"]["region"] == "KR" and counts["skipped"] == {"known": 1, "music_or_news": 1, "gone": 1}
+
+
+def test_searching_stops_when_the_free_bucket_is_empty():
+    import rising_candidates as rising
+    from datetime import datetime, timezone
+    with patch.object(rising, "_get", return_value=([], "HTTPError_403")) as get:
+        found, calls, errors = rising.newest_uploads([("KR", "24")] * 9, key="k", now=datetime.now(timezone.utc))
+    assert not found and calls == 1 == get.call_count and errors == {"HTTPError_403": 1}
+    jobs = rising.search_jobs([f"C{n}" for n in range(46)], 0, 322)
+    assert len(set(jobs)) == 322
+
+
+def test_a_failed_sample_never_loses_the_charts():
+    import hosted_trend_worker as worker
+    with patch.object(worker.rising_candidates, "enabled", return_value=True):
+        assert worker.persist_candidates(object(), "x", []) == 0
+
+
+def test_each_part_of_the_screen_is_found_by_a_name_no_control_uses():
+    import re
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    parts = re.findall(r'swap\(h\.querySelector\("\[(data-nsim-[a-z]+)\]"\)', script)
+    assert len(parts) == 4  # tiles, experts, more, today
+    for name in parts:  # a slider once shared the experts' name, so an open condition box swallowed the verdicts
+        assert name + '="' not in script, name

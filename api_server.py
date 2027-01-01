@@ -3273,11 +3273,12 @@ def hosted_trend_simulation(workspace_id: str, request: Request, source: str = "
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
     _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
-    if source not in ("wide", "chart"):
-        raise HTTPException(status_code=422, detail="source must be wide or chart")
+    if source not in ("wide", "rising", "chart"):
+        raise HTTPException(status_code=422, detail="source must be wide, rising or chart")
     from hosted_spread_map import CATEGORY_NAMES, makeable_points
     try:
-        data = client.rpc("get_public_trend_simulation", {"p_source": source, "p_days": 14}) or {}
+        data = (client.rpc("get_public_trend_candidates", {"p_days": 7}) if source == "rising"
+                else client.rpc("get_public_trend_simulation", {"p_source": source, "p_days": 14})) or {}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
     return {**data, "points": makeable_points(data.get("points")), "source": source, "categories": CATEGORY_NAMES}
