@@ -264,7 +264,7 @@ def translate_texts(
             if remaining <= 0.15:
                 return index, source, None, "budget_exhausted"
             try:
-                value = _request_translation(source, target, min(1.2, remaining))
+                value = _request_translation(source, target, min(2.0, remaining))
                 value = _refine_with_segments(source, value, target, deadline)
             except Exception:  # noqa: BLE001
                 value = None
