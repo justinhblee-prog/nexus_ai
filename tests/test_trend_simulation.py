@@ -125,3 +125,26 @@ def test_each_part_of_the_screen_is_found_by_a_name_no_control_uses():
     assert len(parts) == 4  # tiles, experts, more, today
     for name in parts:  # a slider once shared the experts' name, so an open condition box swallowed the verdicts
         assert name + '="' not in script, name
+
+
+def test_drawings_follow_the_real_size_and_text_keeps_the_size_the_reader_chose():
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    style = (ROOT / "frontend/nexus-simulation.css").read_text(encoding="utf-8")
+    assert 'room("curve")' in script and 'room("flow")' in script
+    assert "c.clientWidth / (b.width || 1)" in script  # a dot is found where it is seen, also when enlarged
+    assert "zoom:" not in style and "min-width:2200px" in style
+
+
+def test_a_condition_can_be_chosen_by_its_bars_not_only_by_the_small_handles():
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    assert "[data-nsim-box] .nsim-bars,#nexus-simulation [data-nsim-box] .nsim-two" in script
+    assert "막대를 누르거나 끌어 고릅니다" in script
+
+
+def test_foreign_titles_use_the_page_translation_and_orders_keep_the_original():
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    shared = (ROOT / "frontend/nexus-content-translate.js").read_text(encoding="utf-8")
+    assert "NexusContentTranslate" in script and "NexusContentTranslate" in (ROOT / "frontend/nexus-flow-map.js").read_text(encoding="utf-8")
+    assert "< 6000" in shared and "nexus:titles-translated" in shared  # the address of one request stays short
+    assert "/\\p{L}/u.test(text)" in shared  # Thai, Japanese or Arabic titles have no Latin letter
+    assert "topic: x.title" in script  # a request is made with the real title, not a machine reading

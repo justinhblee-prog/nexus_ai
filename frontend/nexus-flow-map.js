@@ -209,10 +209,11 @@
     return "<span>" + esc(where(i)) + "</span>";
   }
   function thumb(i) { return S.src === "video" ? '<img src="https://i.ytimg.com/vi/' + esc(i.id) + '/mqdefault.jpg" alt="" loading="lazy" width="96" height="54">' : ""; }
+  function ko(t) { var n = window.NexusContentTranslate; if (n && n.want) n.want([t]); return (n && n.text && n.text(t)) || ""; }
   function row(i) {
-    var w = job(i), on = !!S.sel[i.id];
+    var w = job(i), on = !!S.sel[i.id], k = ko(i.title);
     return '<li class="nfm-row' + (on ? " is-on" : "") + '">' + (w ? '<span class="nfm-state">' + esc(STAGES[w.at].replace("최종 ", "")) + "</span>" : '<label class="nfm-check"><input type="checkbox" data-nfm-pick="' + esc(i.id) + '"' + (on ? " checked" : "") + ' aria-label="' + esc(i.title) + ' 선택"></label>') +
-      '<button type="button" class="nfm-open" data-nfm-id="' + esc(i.id) + '">' + thumb(i) + "<span><strong>" + esc(i.title) + "</strong><small>" + tag(i, S.country) + "</small><small>" + esc(category(i)) + (S.src === "video" ? " · 올린 지 " : " · 처음 잡힌 지 ") + hours(i.age_hours) + entered(i) + "</small></span>" +
+      '<button type="button" class="nfm-open" data-nfm-id="' + esc(i.id) + '">' + thumb(i) + "<span><strong" + (k ? ' title="' + esc(i.title) + '"' : "") + ">" + esc(k || i.title) + "</strong><small>" + tag(i, S.country) + "</small><small>" + esc(category(i)) + (S.src === "video" ? " · 올린 지 " : " · 처음 잡힌 지 ") + hours(i.age_hours) + entered(i) + "</small></span>" +
       '<span class="nfm-rate">' + (S.src === "video" ? "<b>" + (i.rate_per_hour == null ? "—" : "+" + num(i.rate_per_hour)) + "</b><small>시간당" + (i.rate_basis === "average" ? " 평균" : "") + "</small>" : "<b>" + i.markets.length + "개국</b><small>검색어</small>") + "</span></button></li>";
   }
   function chips(l) {
@@ -300,7 +301,7 @@
     var media = !video ? "" : S.play ? '<div class="nfm-media' + (i.duration_seconds <= 180 ? " is-short" : "") + '"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(i.id) + '?autoplay=1&playsinline=1" title="원본 영상" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
       : '<button type="button" class="nfm-media" data-nfm-play aria-label="원본 영상 재생"><img src="https://i.ytimg.com/vi/' + esc(i.id) + '/hqdefault.jpg" alt=""><span>▶ 원본 재생</span></button>';
     return '<div class="nfm-head"><button type="button" class="nfm-btn" data-nfm-back>← 목록</button><a class="nfm-btn" href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + (video ? "원문 열기" : "검색 결과 보기") + " ↗</a></div>" + media +
-      '<h4 class="nfm-title" data-ko-original="' + esc(i.title) + '">' + esc(i.title) + '</h4><p class="nfm-note">' + esc(category(i)) + " · " + esc(where(i)) + "</p>" +
+      '<h4 class="nfm-title" data-ko-original="' + esc(i.title) + '">' + esc(ko(i.title) || i.title) + "</h4>" + (ko(i.title) ? '<p class="nfm-note">' + esc(i.title) + "</p>" : "") + '<p class="nfm-note">' + esc(category(i)) + " · " + esc(where(i)) + "</p>" +
       (video ? '<dl class="nfm-kpi"><div><dt>조회수</dt><dd>' + num(i.views) + "</dd></div><div><dt>시간당" + (i.rate_basis === "average" ? " 평균" : "") + "</dt><dd>" + (i.rate_per_hour == null ? "측정 중" : "+" + num(i.rate_per_hour)) + "</dd></div><div><dt>올린 지</dt><dd>" + hours(i.age_hours) + "</dd></div><div><dt>구독자의</dt><dd>" + (ratio == null ? "미상" : ratio < 0.1 ? "0.1배 미만" : (ratio >= 10 ? Math.round(ratio).toLocaleString("ko-KR") : ratio.toFixed(1)) + "배") + "</dd></div></dl>" + spark(i) : "") +
       (i.route.length > 1 ? '<h5>퍼진 순서</h5><ol class="nfm-route">' + i.route.map(function (s, k) { return '<li class="' + (k ? "nfm-in" : "nfm-out") + '"><b>' + (k + 1) + "</b><span>" + esc(names(s.markets)) + "</span><small>" + (k ? s.after_hours + "시간 뒤 · " : "") + clock(s.at) + "</small></li>"; }).join("") + "</ol>" : "") +
       (video && X ? X.details(i.id).replace('<div class="nx-detail">', '<div class="nx-detail"><h5>전문가 의견</h5>') : "") + '<h5>판단 근거</h5><ul class="nfm-why">' + why.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
@@ -315,7 +316,7 @@
     return el;
   }
   function set(el, html) { if (el.__html !== html) { el.__html = html; el.innerHTML = html; } }
-  function hello() { var i = useful(ranked())[0]; return !i ? whyEmpty() : S.src === "video" ? "지금 가장 먼저 볼 소재는 '" + i.title.slice(0, 40) + "'입니다. 시간당 " + num(i.rate_per_hour) + "회씩 늘고 있습니다." : "시차를 두고 다른 나라로 번진 검색어가 " + ranked().length + "개 있습니다."; }
+  function hello() { var i = useful(ranked())[0]; return !i ? whyEmpty() : S.src === "video" ? "지금 가장 먼저 볼 소재는 '" + (ko(i.title) || i.title).slice(0, 40) + "'입니다. 시간당 " + num(i.rate_per_hour) + "회씩 늘고 있습니다." : "시차를 두고 다른 나라로 번진 검색어가 " + ranked().length + "개 있습니다."; }
   function sayCountry(c) {
     var k = count(c), b = shown().filter(function (i) { return flow(i, c); }).sort(function (x, y) { return (y.rate_per_hour || 0) - (x.rate_per_hour || 0); })[0];
     return eun(nm(c)) + " 들어온 것 " + k.in + "개, 나간 것 " + k.out + "개, 동시에 뜬 것 " + k.same + "개입니다." + (S.src === "video" ? (b ? " 가장 빠른 것은 '" + b.title.slice(0, 34) + "'입니다." : " 잡힌 소재가 없습니다.") : "");
@@ -420,6 +421,7 @@
     render();
   });
   document.addEventListener("nexus:experts-ready", function () { if (S.id) render(); });
+  document.addEventListener("nexus:titles-translated", function () { var m = section(); if (m && m.offsetParent) render(); });
   document.addEventListener("nexus:flow-hit", function (e) {
     var h = (e && e.detail) || {}; if (S.mode !== "flow") return;
     if (h.kind === "arc") { S.say = nm(h.from) + "에서 먼저 발견되고 " + nm(h.to) + "에서 나중에 발견된 것 " + h.topics.length + "개: " + h.topics.slice(0, 2).map(function (t) { return t.slice(0, 30); }).join(", ") + (h.topics.length > 2 ? " 외" : ""); render(); }

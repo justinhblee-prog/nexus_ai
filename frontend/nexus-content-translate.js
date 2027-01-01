@@ -43,7 +43,7 @@
   /* Is the text already in the target language? Heuristic only; the manual
      button still asks the server, which auto-detects. */
   function inTarget(text, lang) {
-    if (!/[^\W\d_]/u.test(text)) return true;
+    if (!/\p{L}/u.test(text)) return true; /* any script counts: \w knows Latin letters only, so Thai or Japanese titles were skipped */
     if (lang === "ko") return /[\uac00-\ud7a3]/.test(text);
     if (lang === "ja") return /[\u3040-\u30ff]/.test(text);
     if (lang === "en") return /^[\x00-\x7f\u2000-\u206f\u00a0-\u00bf]*$/.test(text) && !/[ñáéíóúãõçàèìòùâêîôûäëïöüß]/i.test(text);
@@ -273,5 +273,31 @@
     schedule();
   }
 
-  window.NexusContentTranslate = { init: init, target: target, setting: setting, inTarget: inTarget, refresh: refresh };
+  /* ---------------- titles drawn by other screens (map, simulation) ----------------
+     want(titles) asks for what is missing and fires nexus:titles-translated; text(title) is the reading or "".
+     The request is a GET, so a batch is cut by its address length: one Thai letter takes nine characters there. */
+  var wanted = [], tries = {}, wantTimer = 0, wanting = false;
+  function clean(t) { return String(t || "").replace(/\s+/g, " ").trim().slice(0, 240); }
+  function text(t) { var s = clean(t), v = setting() === "off" ? "" : cache[key(target(), s)]; return v && v.toLowerCase() !== s.toLowerCase() ? v : ""; }
+  function missing(t, lang) { var k = key(lang, t); return !!t && cache[k] === undefined && !pending[k] && !failed[k] && !inTarget(t, lang); }
+  function drain() {
+    wantTimer = 0; if (wanting || setting() === "off" || !ctx().ws) return;
+    var lang = target(), batch = [], size = 0; wanted = wanted.filter(function (t) { return missing(t, lang); });
+    while (wanted.length && batch.length < 12 && (size += encodeURIComponent(wanted[0]).length) < 6000) batch.push(wanted.shift());
+    if (!batch.length) return;
+    wanting = true;
+    run(batch, lang).then(function () {
+      wanting = false;
+      batch.forEach(function (t) { var k = key(lang, t); if (failed[k] === "budget_exhausted" && (tries[k] = (tries[k] || 0) + 1) < 3) { delete failed[k]; wanted.push(t); } });
+      document.dispatchEvent(new CustomEvent("nexus:titles-translated")); if (wanted.length) drain();
+    });
+  }
+  function want(titles, first) {
+    var lang = target(), list = (titles || []).map(clean); if (first) list.forEach(function (t) { delete failed[key(lang, t)]; });
+    list = list.filter(function (t, i) { return list.indexOf(t) === i && missing(t, lang); }); if (!list.length) return;
+    wanted = first ? list.concat(wanted.filter(function (t) { return list.indexOf(t) < 0; })) : wanted.concat(list.filter(function (t) { return wanted.indexOf(t) < 0; })).slice(-120);
+    clearTimeout(wantTimer); wantTimer = window.setTimeout(drain, first ? 0 : 400);
+  }
+
+  window.NexusContentTranslate = { text: text, want: want, init: init, target: target, setting: setting, inTarget: inTarget, refresh: refresh };
 })();

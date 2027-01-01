@@ -56,7 +56,8 @@
   function nm(c) { return names()[c] || c; }
   function clock(ms) { var d = new Date(ms); return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + "시"; }
   function pct(r) { return r == null ? "—" : (r > 0 && r < 0.095 ? (r * 100).toFixed(1) : Math.round(r * 100)) + "%"; }
-  function times(v) { return v.toFixed(v >= 10 ? 0 : 1) + "배"; }
+  function times(v) { return v.toFixed(v >= 10 ? 0 : v < 1.2 ? 2 : 1) + "배"; }
+  function span_(h) { return h < 1 ? Math.round(h * 60) + "분" : (h % 1 ? h.toFixed(1) : h) + "시간"; }
   function quantile(list, q) { if (!list.length) return null; var a = list.slice().sort(function (x, y) { return x - y; }), k = (a.length - 1) * q, f = Math.floor(k); return a[f] + (a[Math.min(a.length - 1, f + 1)] - a[f]) * (k - f); }
 
   /* ---------- history ---------- */
@@ -98,11 +99,17 @@
     for (var i = 1; i < p.path.length; i += 1) if (p.path[i][0] >= h) { var a = p.path[i - 1], b = p.path[i]; return a[1] + (b[1] - a[1]) * (h - a[0]) / Math.max(0.1, b[0] - a[0]); }
     return p.path[p.path.length - 1][1];
   }
+  /* how far the curve can be drawn: a full day when it was measured, otherwise as long as enough videos were followed */
+  function horizon() {
+    var d = S.data[S.src]; if (d.reach_) return d.reach_;
+    var list = d.every; if (list.filter(function (p) { return p.later != null; }).length >= MIN) return (d.reach_ = END);
+    d.reach_ = [18, 12, 8, 6, 4, 2, 1].filter(function (h) { return list.filter(function (p) { return p.path[p.path.length - 1][0] >= h; }).length >= MIN; })[0] || 0; return d.reach_;
+  }
   function curve(list) {
-    var known = list.filter(function (p) { return p.later != null; }), out = [];
+    var far = horizon(), known = list.filter(function (p) { return far === END ? p.later != null : far && p.path[p.path.length - 1][0] >= far; }), out = [];
     if (known.length < BIN_MIN) return { n: known.length, steps: [] };
-    for (var h = 0; h <= END; h += 3) { var v = known.map(function (p) { return Math.max(1, at(p, h) / p.views); }); out.push({ h: h, mid: quantile(v, 0.5), low: quantile(v, 0.25), high: quantile(v, 0.75) }); }
-    return { n: known.length, steps: out, drawn: known.filter(function (p) { return !p.mid; }).length };
+    for (var k = 0; k <= 8; k += 1) { var h = far * k / 8, v = known.map(function (p) { return Math.max(1, at(p, h) / p.views); }); out.push({ h: h, mid: quantile(v, 0.5), low: quantile(v, 0.25), high: quantile(v, 0.75) }); }
+    return { n: known.length, steps: out, drawn: far === END ? known.filter(function (p) { return !p.mid; }).length : 0 };
   }
   /* part of the first day's growth still to come at hour h; only videos with a measurement in between can say */
   function remaining(list, h) {
@@ -206,7 +213,7 @@
     rows.push(["통계", v[0], v[1]]);
     var bad = rows.filter(function (r) { return r[1] === "no"; }).map(function (r) { return r[0]; }), unsure = rows.filter(function (r) { return r[1] === "unknown"; }).map(function (r) { return r[0]; });
     var end = none ? ["unknown", "조건을 정하면 전문가가 종합해 판단합니다."] : bad.length ? ["no", bad.join("·") + " 전문가가 반대합니다. 이 조건으로는 고르지 않는 편이 낫습니다."] : v[0] === "yes" ? ["yes", "써 볼 만한 조건입니다." + (unsure.length ? " 모르는 것: " + unsure.join("·") + "." : "")] : ["mixed", "아직 정하기 이릅니다. 기록이 더 쌓이면 다시 확인하세요."];
-    return '<p class="nsim-verdict is-' + end[0] + '"><i aria-hidden="true">' + ICON[end[0]] + "</i>" + esc(end[1]) + '</p><ul class="nsim-judges">' + rows.map(function (r) { return '<li class="is-' + r[1] + '"><b>' + r[0] + " <i>" + ICON[r[1]] + " " + SAY[r[1]] + "</i></b><span>" + esc(r[2]) + "</span></li>"; }).join("") + "</ul>";
+    return '<p class="nsim-verdict is-' + end[0] + '"><i aria-hidden="true">' + ICON[end[0]] + "</i>" + esc(end[1]) + '</p><ul class="nsim-judges">' + rows.map(function (r) { return '<li class="is-' + r[1] + '"><b>' + r[0] + " <i>" + ICON[r[1]] + " " + SAY[r[1]] + "</i></b><span title=\"" + esc(r[2]) + "\">" + esc(r[2]) + "</span></li>"; }).join("") + "</ul>";
   }
 
   /* ---------- graphs ---------- */
@@ -226,7 +233,7 @@
     return '<div class="nsim-bars" style="--n:' + list.length + '">' + list.map(function (b, i) {
       var on = i >= v[0] && i < v[1], few = rated && b.known < BIN_MIN, high = !rated ? size[i] / most * 44 : few ? 4 : b.rate / top * 44;
       return '<span class="' + (on ? "is-on" : "") + (few ? " is-few" : "") + '" title="' + esc(d.ends[i] + "~" + d.ends[i + 1] + " · " + (!rated ? size[i] + "개" : few ? "표본 부족(" + b.known + "개)" : "적중 " + pct(b.rate) + ", " + b.known + "개 중 " + b.hit + "개")) + '"><em>' + (!rated ? size[i] || "" : few ? "" : pct(b.rate)) + '</em><i style="height:' + Math.max(2, high).toFixed(0) + 'px"></i></span>';
-    }).join("") + (rated && base ? '<u style="bottom:' + (base / top * 44).toFixed(0) + 'px"></u>' : "") + '</div><p class="nsim-note">' + (rated ? "높이는 적중률, 점선은 전체 적중률" : "높이는 영상 수(하루 뒤 결과가 모이면 적중률로 바뀜)") + "</p>";
+    }).join("") + (rated && base ? '<u style="bottom:' + (base / top * 44).toFixed(0) + 'px"></u>' : "") + '</div><p class="nsim-note">' + "막대를 누르거나 끌어 고릅니다. " + (rated ? "높이는 적중률, 점선은 전체 적중률" : "높이는 영상 수(결과가 모이면 적중률)") + "</p>";
   }
   function chart(s, none) {
     var lines = [{ name: "아무거나", cls: "is-all", c: curve(S.data[S.src].points) }];
@@ -234,20 +241,20 @@
     if (!none) lines.push({ name: "지금 조건", cls: "is-now", c: curve(s.list) });
     lines = lines.filter(function (l) { return l.c.steps.length; });
     if (!lines.length) return '<p class="nsim-empty">곡선을 그릴 영상이 부족합니다. 하루 뒤 결과를 아는 영상이 ' + BIN_MIN + "개는 있어야 합니다.</p>";
-    var W = mini() ? 380 : 640, H = mini() ? 232 : 270, L = 46, R = 16, T = 14, B = 34, top = 1.2;
+    var far = horizon(), W = room("curve"), H = tall(), L = 50, R = 16, T = 14, B = 34, top = far === END ? 1.2 : 1.02;
     lines.forEach(function (l) { l.c.steps.forEach(function (p) { top = Math.max(top, l.cls === "is-now" ? p.high : p.mid); }); });
     top = 1 + (top - 1) * 1.06;
-    var x = function (h) { return L + (W - L - R) * h / END; }, y = function (v) { return H - B - (H - T - B) * (Math.min(v, top) - 1) / (top - 1); };
-    var step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 500].filter(function (q) { return (top - 1) / q <= 5; })[0] || 1000, grid = "";
-    for (var g = 1; g <= top; g += step) grid += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text x="' + (L - 7) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + (step < 1 ? g.toFixed(1) : Math.round(g)) + "배</text>";
-    (mini() ? [0, 12, 24] : [0, 6, 12, 18, 24]).forEach(function (h) { grid += '<text x="' + x(h) + '" y="' + (H - 10) + '" text-anchor="' + (h === 0 ? "start" : h === 24 ? "end" : "middle") + '">' + (h ? h + "시간" : "발견") + "</text>"; });
+    var x = function (h) { return L + (W - L - R) * h / far; }, y = function (v) { return H - B - (H - T - B) * (Math.min(v, top) - 1) / (top - 1); };
+    var step = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 500].filter(function (q) { return (top - 1) / q <= 5; })[0] || 1000, grid = "";
+    for (var g = 1; g <= top; g += step) grid += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text x="' + (L - 7) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + (step < 0.01 ? g.toFixed(3) : step < 0.1 ? g.toFixed(2) : step < 1 ? g.toFixed(1) : Math.round(g)) + "배</text>";
+    (W < 480 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).forEach(function (f) { var h = far * f; grid += '<text x="' + x(h) + '" y="' + (H - 10) + '" text-anchor="' + (f === 0 ? "start" : f === 1 ? "end" : "middle") + '">' + (h ? span_(h) : "발견") + "</text>"; });
     var now = lines.filter(function (l) { return l.cls === "is-now"; })[0], band = now ? '<path class="band" d="M' + now.c.steps.map(function (p) { return x(p.h).toFixed(1) + "," + y(p.high).toFixed(1); }).join("L") + "L" + now.c.steps.slice().reverse().map(function (p) { return x(p.h).toFixed(1) + "," + y(p.low).toFixed(1); }).join("L") + 'Z"/>' : "";
-    var lead = S.lead ? '<line class="lead" x1="' + x(S.lead) + '" x2="' + x(S.lead) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="leadt" x="' + (x(S.lead) - 6) + '" y="' + (T + 10) + '" text-anchor="end">' + (S.lead > 3 ? "우리 게시" : "") + "</text>" : "";
+    var lead = S.lead && S.lead <= far ? '<line class="lead" x1="' + x(S.lead) + '" x2="' + x(S.lead) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="leadt" x="' + (x(S.lead) - 6) + '" y="' + (T + 10) + '" text-anchor="end">' + (S.lead > 3 ? "우리 게시" : "") + "</text>" : "";
     var paths = lines.map(function (l) { var e = l.c.steps[l.c.steps.length - 1]; return '<path class="l ' + l.cls + '" d="M' + l.c.steps.map(function (p) { return x(p.h).toFixed(1) + "," + y(p.mid).toFixed(1); }).join("L") + '"/><circle class="' + l.cls + '" cx="' + x(e.h) + '" cy="' + y(e.mid) + '" r="4"/>'; }).join("");
     var info = lines.map(function (l) { return { n: l.name, c: l.cls, v: l.c.steps.map(function (p) { return Math.round(p.mid * 100) / 100; }) }; });
-    return '<div class="nsim-key">' + lines.slice().reverse().map(function (l) { return '<span class="' + l.cls + '"><i></i>' + l.name + " <b>" + times(l.c.steps[l.c.steps.length - 1].mid) + "</b> <small>" + l.c.n + "개</small></span>"; }).join("") + '</div><div class="nsim-plot" data-nsim-width="' + W + '" data-nsim-plot="' + esc(JSON.stringify(info)) + '"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="발견한 뒤 24시간 동안 조회수가 몇 배가 됐는지. ' + esc(lines.map(function (l) { return l.name + " " + times(l.c.steps[l.c.steps.length - 1].mid); }).join(", ")) + '">' + grid + band + lead + paths + '<line class="hair" y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/></svg><div class="nsim-tip" hidden></div></div>' +
-      (mini() ? "" : '<p class="nsim-note">발견 때를 1배로 놓은 가운데 값입니다.' + (now ? " 옅은 면에는 지금 조건 영상의 절반이 들어갑니다." : "") + (now && now.c.drawn ? " 중간 측정이 없는 " + now.c.drawn + "개는 처음과 끝을 직선으로 이었습니다." : "") + "</p>" +
-      '<details class="nsim-table"><summary>표로 보기</summary><table class="nx-board"><thead><tr><th scope="col">발견 뒤</th>' + lines.map(function (l) { return '<th scope="col">' + l.name + "</th>"; }).join("") + "</tr></thead><tbody>" + [0, 2, 4, 6, 8].map(function (k) { return '<tr><th scope="row">' + k * 3 + "시간</th>" + lines.map(function (l) { return "<td>" + times(l.c.steps[k].mid) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></details>");
+    return '<div class="nsim-key">' + lines.slice().reverse().map(function (l) { return '<span class="' + l.cls + '"><i></i>' + l.name + " <b>" + times(l.c.steps[l.c.steps.length - 1].mid) + "</b> <small>" + l.c.n + "개</small></span>"; }).join("") + '</div><div class="nsim-plot" data-nsim-width="' + W + '" data-nsim-far="' + far + '" data-nsim-plot="' + esc(JSON.stringify(info)) + '"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="발견한 뒤 ' + span_(far) + ' 동안 조회수가 몇 배가 됐는지. ' + esc(lines.map(function (l) { return l.name + " " + times(l.c.steps[l.c.steps.length - 1].mid); }).join(", ")) + '">' + grid + band + lead + paths + '<line class="hair" y1="' + T + '" y2="' + (H - B) + '" visibility="hidden"/></svg><div class="nsim-tip" hidden></div></div>' +
+      (far < END ? '<p class="nsim-note">아직 ' + span_(far) + '까지만 잰 기록입니다. 하루가 지나면 24시간 곡선으로 바뀝니다.</p>' : "") + (mini() ? "" : '<p class="nsim-note">발견 때를 1배로 놓은 가운데 값입니다.' + (now ? " 옅은 면에는 지금 조건 영상의 절반이 들어갑니다." : "") + (now && now.c.drawn ? " 중간 측정이 없는 " + now.c.drawn + "개는 처음과 끝을 직선으로 이었습니다." : "") + "</p>" +
+      '<details class="nsim-table"><summary>표로 보기</summary><table class="nx-board"><thead><tr><th scope="col">발견 뒤</th>' + lines.map(function (l) { return '<th scope="col">' + l.name + "</th>"; }).join("") + "</tr></thead><tbody>" + [0, 2, 4, 6, 8].map(function (k) { return '<tr><th scope="row">' + span_(far * k / 8) + "</th>" + lines.map(function (l) { return "<td>" + times(l.c.steps[k].mid) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></details>");
   }
   function forecast(x) {
     var r = neighbours(x, pool()); if (!r) return '<p class="nsim-note">비슷한 과거 영상이 부족해 예상 범위를 그리지 않습니다. 결과를 아는 영상이 ' + NEAR * 3 + "개 이상 쌓이면 나옵니다.</p>";
@@ -265,7 +272,7 @@
   function tile(title, value, note) { return "<div><dt>" + title + "</dt><dd>" + value + "</dd><small>" + note + "</small></div>"; }
   function head() {
     var d = S.data[S.src];
-    return '<div class="nsim-head"><h2>시뮬레이션</h2><div class="nsim-seg" role="group" aria-label="기록">' + SOURCES.map(function (o) { return '<button type="button" data-nsim-src="' + o[0] + '" aria-pressed="' + (S.src === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>" + (d ? '<p class="nsim-note">영상 ' + d.every.length.toLocaleString("ko-KR") + "개 · " + (S.goal === "chart" ? "이틀이 지나 결과를 아는 영상 " : "하루 뒤 결과를 아는 영상 ") + d.known.toLocaleString("ko-KR") + "개" + (S.src === "rising" ? " · 차트에 오른 영상 " + d.entered + "개" : "") + " · " + clock(d.last) + " 기준" + (S.src === "chart" ? " · 차트에 남은 영상만 측정돼 실제보다 좋게 보입니다" : "") + "</p>" : "") + "</div>";
+    return '<div class="nsim-head"><h2>시뮬레이션</h2><div class="nsim-seg" role="group" aria-label="기록">' + SOURCES.map(function (o) { return '<button type="button" data-nsim-src="' + o[0] + '" aria-pressed="' + (S.src === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>" + (d ? '<p class="nsim-note">영상 ' + d.every.length.toLocaleString("ko-KR") + "개 · " + (S.goal === "chart" ? "이틀이 지나 결과를 아는 영상 " : "하루 뒤 결과를 아는 영상 ") + d.known.toLocaleString("ko-KR") + "개" + (S.src === "rising" ? " · 차트에 오른 영상 " + d.entered + "개" : "") + " · " + clock(d.last) + " 기준" + (S.src === "chart" ? " · 차트에 남은 영상만 측정돼 실제보다 좋게 보입니다" : "") + '</p><span class="nsim-undo"><button type="button" class="nsim-link" data-nsim-clear>조건 지우기</button><button type="button" class="nsim-link" data-nsim-pin>고정해 비교</button></span>' : "") + "</div>";
   }
   function frame() {
     var d = S.data[S.src], chip = function (key, title) { return '<button type="button" class="nsim-chip" data-nsim-chip="' + key + '" aria-expanded="false"><span>' + title + "</span><b></b></button>"; };
@@ -273,7 +280,7 @@
     if (!d) return head() + '<p class="nsim-empty" role="status">기록을 불러오는 중입니다.</p>';
     if (!d.every.length) return head() + '<p class="nsim-empty">' + (S.src === "rising" ? "아직 모은 후보가 없습니다. 다음 수집부터 쌓입니다." : "아직 모은 영상이 없습니다.") + "</p>";
     return head() + '<div class="nsim-strip"><div class="nsim-chips">' + dims().map(function (m) { return chip(m.key, m.title); }).join("") + choice("cat", "분야", [["", "전체"]].concat(d.cats.map(function (c) { return [c, c]; }))) + choice("country", "나라", [["", "전체"]].concat(d.codes.map(function (c) { return [c, nm(c)]; }))) +
-      chip("lead", "제작 시간") + chip("daily", "하루 개수") + '<label class="nsim-pick"><span>적중 기준</span><select data-nsim-goal>' + GOAL.filter(function (o) { return o[0] !== "chart" || S.src === "rising"; }).map(function (o) { return '<option value="' + o[0] + '"' + (S.goal === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></label><button type="button" class="nsim-link" data-nsim-clear>조건 지우기</button><button type="button" class="nsim-link" data-nsim-pin>고정해 비교</button></div></div><div class="nsim-top"><div class="nsim-pop" data-nsim-pop></div><div data-nsim-tiles></div></div>' +
+      chip("lead", "제작 시간") + chip("daily", "하루 개수") + '<label class="nsim-pick"><span>적중 기준</span><select data-nsim-goal>' + GOAL.filter(function (o) { return o[0] !== "chart" || S.src === "rising"; }).map(function (o) { return '<option value="' + o[0] + '"' + (S.goal === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></label></div></div><div class="nsim-top"><div class="nsim-pop" data-nsim-pop></div><div data-nsim-tiles></div></div>' +
       '<div class="nsim-tabs"><div role="group" aria-label="그래프">' + VIEWS.map(function (v) { return '<button type="button" data-nsim-view="' + v[0] + '">' + v[1] + "</button>"; }).join("") + '</div><span class="nsim-key"><span class="is-now"><i class="dot"></i>조건에 맞음 <b data-nsim-in></b></span><span class="is-all"><i class="dot"></i>그 밖·전체</span><span class="is-pin"><i class="ring"></i>' + (S.goal === "chart" ? "차트 진입" : "하루 뒤 적중") + "</span></span></div>" +
       '<div class="nsim-board">' + VIEWS.slice(1).map(function (v) { return '<section class="nsim-cell is-' + v[0] + '" data-nsim-cell="' + v[0] + '"><h3>' + TITLE[v[0]] + '</h3><div data-nsim-body="' + v[0] + '"></div></section>'; }).join("") + '<section class="nsim-cell is-experts"><h3>전문가 판단</h3><div data-nsim-verdicts></div></section></div><div data-nsim-more></div><div data-nsim-now></div>';
   }
@@ -282,9 +289,11 @@
   function median(list, key) { return quantile(list.map(function (p) { return p[key]; }), 0.5); }
   function dim(key) { return DIMS.filter(function (d) { return d.key === key; })[0]; }
   function mini() { return S.view === "all"; }
+  function room(key) { var c = document.querySelector('#nexus-simulation [data-nsim-body="' + key + '"]'); return Math.max(260, Math.round((c && c.clientWidth) || 380)); }
+  function tall() { var c = document.querySelector("#nexus-simulation"), v = c ? parseInt(window.getComputedStyle(c).getPropertyValue("--tall"), 10) : 0; return (v || 212) + (mini() ? 20 : 170); }
   function graph(key, s) {
     var d = S.data[S.src], list = chosen(), axis = function (side) { return '<label class="nsim-pick"><span>' + (side === "x" ? "가로" : "세로") + '</span><select data-nsim-axis="' + side + '">' + dims().map(function (m) { return '<option value="' + m.key + '"' + (S[side] === m.key ? " selected" : "") + ">" + m.title + "</option>"; }).join("") + "</select></label>"; };
-    if (key === "curve") return (S.pin ? '<p class="nsim-note">고정: ' + esc(describe(S.pin.rule)) + ' <button type="button" class="nsim-link" data-nsim-unpin>비교 끝내기</button></p>' : "") + (d.points.filter(function (p) { return p.later != null; }).length >= BIN_MIN ? chart(s, empty(S.rule)) : '<p class="nsim-empty">하루 뒤 다시 잰 영상이 모이면 그려집니다.</p>');
+    if (key === "curve") return (S.pin ? '<p class="nsim-note">고정: ' + esc(describe(S.pin.rule)) + ' <button type="button" class="nsim-link" data-nsim-unpin>비교 끝내기</button></p>' : "") + (horizon() ? chart(s, empty(S.rule)) : '<p class="nsim-empty">같은 영상을 두 번 이상 재면 그려집니다. 다음 수집부터 나옵니다.</p>');
     if (key === "clock") return clockView(list);
     if (key === "flow") return flowView(d);
     if (key === "cats") return catsView();
@@ -298,11 +307,11 @@
   var DOTS = { list: [], box: null, drag: null };
   function dots() {
     var c = document.querySelector("#nexus-simulation [data-nsim-canvas]"); if (!c) return;
-    var w = c.clientWidth, h = c.clientHeight, r = window.devicePixelRatio || 1, X_ = dim(S.x), Y_ = dim(S.y), css = window.getComputedStyle(c), ink = css.color, now = css.getPropertyValue("--now").trim(), pin = css.getPropertyValue("--pin").trim(); if (!w) return;
+    var w = c.clientWidth, h = c.clientHeight, r = (window.devicePixelRatio || 1) * Math.max(1, c.getBoundingClientRect().width / (w || 1)), X_ = dim(S.x), Y_ = dim(S.y), css = window.getComputedStyle(c), ink = css.color, now = css.getPropertyValue("--now").trim(), pin = css.getPropertyValue("--pin").trim(); if (!w) return;
     if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
     var g = c.getContext("2d"), L = 52, R_ = 10, T = 10, B = 28, px = function (f) { return L + (w - L - R_) * f; }, py = function (f) { return h - B - (h - T - B) * f; };
     DOTS.box = { L: L, R: R_, T: T, B: B, w: w, h: h }; DOTS.list = [];
-    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = "12px " + css.fontFamily;
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = "13px " + css.fontFamily;
     var vx = S.rule[S.x], vy = S.rule[S.y], nx = X_.edges.length - 1, ny = Y_.edges.length - 1, k;
     if (!open(X_, vx) || !open(Y_, vy)) { g.globalAlpha = 0.1; g.fillStyle = now; g.fillRect(px(vx[0] / nx), py(vy[1] / ny), px(vx[1] / nx) - px(vx[0] / nx), py(vy[0] / ny) - py(vy[1] / ny)); }
     g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 1;
@@ -324,9 +333,10 @@
   function dotInfo(p) {
     var el = document.querySelector("#nexus-simulation [data-nsim-dot]"); if (!el) return;
     var now = (today(true) || []).some(function (x) { return x.id === p.id; });
-    el.innerHTML = '<a href="https://www.youtube.com/watch?v=' + esc(p.id) + '" target="_blank" rel="noopener noreferrer">' + esc(p.title) + "</a> " + esc(p.cat || "분야 미확인") + " · " + esc(p.codes.slice(0, 3).map(nm).join("·") + (p.codes.length > 3 ? " 외 " + (p.codes.length - 3) + "개국" : "")) + " · 발견 때 " + num(p.views) + "회, 시간당 " + num(p.speed) + "회" + (p.later != null ? " → 하루 뒤 " + num(p.later) + "회" : "") + (now ? ' <button type="button" class="nsim-link" data-nsim-add="' + esc(p.id) + '">' + (S.sel[p.id] ? "선택 취소" : "의뢰할 영상으로 선택") + "</button>" : "");
+    DOTS.shown = p;
+    el.innerHTML = link("https://www.youtube.com/watch?v=" + p.id, p.title) + " " + origin(p.title) + " " + esc(p.cat || "분야 미확인") + " · " + esc(p.codes.slice(0, 3).map(nm).join("·") + (p.codes.length > 3 ? " 외 " + (p.codes.length - 3) + "개국" : "")) + " · 발견 때 " + num(p.views) + "회, 시간당 " + num(p.speed) + "회" + (p.later != null ? " → 하루 뒤 " + num(p.later) + "회" : "") + (now ? ' <button type="button" class="nsim-link" data-nsim-add="' + esc(p.id) + '">' + (S.sel[p.id] ? "선택 취소" : "의뢰할 영상으로 선택") + "</button>" : "");
   }
-  function near(c, e) { var b = c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, best = null, d = e.pointerType === "touch" ? 400 : 144; DOTS.list.forEach(function (q) { var k = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (k <= d) { d = k; best = q; } }); return { x: x, y: y, q: best }; }
+  function near(c, e) { var b = c.getBoundingClientRect(), z = c.clientWidth / (b.width || 1), x = (e.clientX - b.left) * z, y = (e.clientY - b.top) * z, best = null, d = e.pointerType === "touch" ? 400 : 144; DOTS.list.forEach(function (q) { var k = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (k <= d) { d = k; best = q; } }); return { x: x, y: y, q: best }; }
   /* when were the charting videos uploaded (Korean time), by field */
   function clockView(list) {
     var by = {}; list.forEach(function (p) { if (!p.cat) return; var h = Math.floor(new Date(p.pub + 9 * 3600000).getUTCHours() / 3), o = by[p.cat] = by[p.cat] || { n: 0, h: [0, 0, 0, 0, 0, 0, 0, 0] }; o.n += 1; o.h[h] += 1; });
@@ -339,8 +349,8 @@
   /* how many new videos each collection found, and how many of them fit */
   function flowView(d) {
     var by = {}; d.points.forEach(function (p) { if (p.first) return; var k = Math.floor(p.at / 3600000) * 3600000, o = by[k] = by[k] || { n: 0, on: 0 }; o.n += 1; if (fits(S.rule, p)) o.on += 1; });
-    var runs = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).slice(mini() ? -10 : -28); if (!runs.length) return '<p class="nsim-empty">두 번째 수집부터 나옵니다.</p>';
-    var W = mini() ? 300 : 640, H = mini() ? 232 : 300, L = 34, B = 44, T = 20, top = Math.max.apply(null, runs.map(function (k) { return by[k].n; })), slot = (W - L - 8) / Math.max(mini() ? 4 : 6, runs.length), bw = Math.min(46, slot * 0.7), y = function (v) { return H - B - (H - T - B) * v / top; }, skip = Math.ceil(runs.length / (mini() ? 4 : 8));
+    var runs = Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).slice(-Math.max(6, Math.floor(W / 34))); if (!runs.length) return '<p class="nsim-empty">두 번째 수집부터 나옵니다.</p>';
+    var W = room("flow"), H = tall(), L = 38, B = 44, T = 22, top = Math.max.apply(null, runs.map(function (k) { return by[k].n; })), slot = (W - L - 8) / Math.max(mini() ? 4 : 6, runs.length), bw = Math.min(70, slot * 0.7), y = function (v) { return H - B - (H - T - B) * v / top; }, skip = Math.ceil(runs.length / Math.max(3, Math.floor(W / 64)));
     return '<div class="nsim-plot"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="수집할 때마다 새로 발견한 영상 수">' + [0, 0.5, 1].map(function (f) { var v = Math.round(top * f); return '<line class="g" x1="' + L + '" x2="' + (W - 8) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "</text>"; }).join("") + runs.map(function (k, i) {
       var o = by[k], x = L + slot * i + (slot - bw) / 2; return "<g><title>" + clock(k) + " · 새 영상 " + o.n + "개, 조건에 맞음 " + o.on + '개</title><rect class="rest" x="' + x + '" width="' + bw + '" y="' + y(o.n) + '" height="' + Math.max(0, y(o.on) - y(o.n)) + '"/><rect class="on" x="' + x + '" width="' + bw + '" y="' + y(o.on) + '" height="' + (H - B - y(o.on)) + '"/>' + (i % skip === 0 ? '<text x="' + (x + bw / 2) + '" y="' + (H - B + 17) + '" text-anchor="middle">' + clock(k).replace(" ", '</text><text x="' + (x + bw / 2) + '" y="' + (H - B + 33) + '" text-anchor="middle">') + "</text>" : "") + (runs.length <= 14 ? '<text class="leadt" x="' + (x + bw / 2) + '" y="' + (y(o.n) - 5) + '" text-anchor="middle">' + o.n + "</text>" : "") + "</g>";
     }).join("") + '</svg></div>' + (mini() ? "" : '<p class="nsim-note">수집할 때마다 새로 발견한 영상 수입니다. 수집 간격이 길수록 많아지고, 처음 모은 것은 언제 떴는지 몰라 뺐습니다.</p>');
@@ -365,16 +375,21 @@
     var narrow = tips.length ? '<section><h3>더 좁히면</h3><div class="nsim-tips">' + tips.map(function (x) { return '<button type="button" data-nsim-tip="' + esc(x.key) + '" data-nsim-value="' + esc(JSON.stringify(x.value)) + '"><b>' + esc(x.text) + "</b><small>적중 " + pct(x.t.rate) + " · " + x.t.known + "개</small></button>"; }).join("") + "</div></section>" : "";
     var trail = S.trail.length ? '<details class="nsim-more"><summary>좁혀 온 과정 ' + S.trail.length + '단계</summary><ol class="nsim-trail">' + S.trail.map(function (r, k) { return '<li><button type="button" data-nsim-back="' + k + '"><span>' + esc(describe(r.rule)) + "</span><small>" + esc(label(GOAL, r.goal)) + " · " + r.known + "개 중 적중 " + pct(r.rate) + " · 확인 기간 " + pct(r.check) + "</small></button></li>"; }).join("") + "</ol></details>" : "";
     var past = s.list.filter(function (p) { return p.later != null && knows(p); }).sort(function (a, b) { return b.later - b.views - (a.later - a.views); }).slice(0, 8);
-    var pastHtml = past.length ? '<details class="nsim-more"><summary>이 조건으로 골랐을 과거 영상</summary><ol class="nsim-list">' + past.map(function (p) { return '<li><a href="https://www.youtube.com/watch?v=' + esc(p.id) + '" target="_blank" rel="noopener noreferrer">' + esc(p.title) + "</a><small>" + esc(p.cat || "분야 미확인") + " · " + clock(p.at) + " 발견 · " + num(p.views) + " → " + num(p.later) + "</small><b class=\"" + (hit(p) ? "is-hit" : "") + '">' + (hit(p) ? "적중" : "아님") + "</b></li>"; }).join("") + "</ol></details>" : "";
+    var pastHtml = past.length ? '<details class="nsim-more"><summary>이 조건으로 골랐을 과거 영상</summary><ol class="nsim-list">' + past.map(function (p) { return '<li>' + link("https://www.youtube.com/watch?v=" + p.id, p.title) + "<small>" + esc(p.cat || "분야 미확인") + " · " + clock(p.at) + " 발견 · " + num(p.views) + " → " + num(p.later) + "</small><b class=\"" + (hit(p) ? "is-hit" : "") + '">' + (hit(p) ? "적중" : "아님") + "</b></li>"; }).join("") + "</ol></details>" : "";
     var board = d.known ? X().board(S.goal) : "", folds = trail + pastHtml + (board ? '<details class="nsim-more"><summary>영상별 전문가 성적</summary>' + board + "</details>" : "");
     return narrow + (folds ? '<div class="nsim-folds">' + folds + "</div>" : "");
   }
   function nowView() {
-    var t = today(), n = Object.keys(S.sel).length;
+    var t = today(), n = Object.keys(S.sel).length; if (t) ask(t.slice(0, 20).map(function (x) { return x.title; }));
     return '<section class="nsim-now"><h3>' + (S.src === "rising" ? "아직 차트에 없는, 이 조건에 맞는 후보" : "지금 이 조건에 맞는 영상") + (t ? " " + t.length + "개" : "") + '</h3><div class="nsim-panel"' + (S.src === "rising" ? " hidden" : "") + '><span>영상별 전문가 의견</span><div class="nsim-seg" role="group" aria-label="영상별 전문가 의견">' + PANEL.map(function (o) { return '<button type="button" data-nsim-panel="' + o[0] + '" aria-pressed="' + (S.panel === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></div>" +
-      (!t ? '<p class="nsim-empty">지도 자료를 불러오는 중입니다.</p>' : t.length ? '<ol class="nsim-list is-pick">' + t.slice(0, 20).map(function (x) { var on = S.open === x.id; return '<li><label><input type="checkbox" data-nsim-pick="' + esc(x.id) + '"' + (S.sel[x.id] ? " checked" : "") + ' aria-label="' + esc(x.title) + ' 선택"></label><img src="https://i.ytimg.com/vi/' + esc(x.id) + '/mqdefault.jpg" alt="" loading="lazy" width="80" height="45"><span><a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + "</a><small>" + esc(x.cat || "분야 미확인") + " · " + esc(x.codes.slice(0, 3).map(nm).join("·") + (x.codes.length > 3 ? " 외 " + (x.codes.length - 3) + "개국" : "")) + " · 올린 지 " + hours(x.age) + '</small><button type="button" class="nx-open" data-nsim-open="' + esc(x.id) + '" aria-expanded="' + on + '">' + (X().badges(x.id) || "예상 범위 보기") + "</button></span><b>" + num(x.speed) + "<small>시간당 평균</small></b>" + (on ? '<div class="nsim-openbox">' + forecast(x) + X().details(x.id) + "</div>" : "") + "</li>"; }).join("") + "</ol>" + (t.length > 20 ? '<p class="nsim-note">빠른 순서로 20개입니다.</p>' : "") : '<p class="nsim-empty">지금은 맞는 영상이 없습니다.</p>') +
+      (!t ? '<p class="nsim-empty">지도 자료를 불러오는 중입니다.</p>' : t.length ? '<ol class="nsim-list is-pick">' + t.slice(0, 20).map(function (x) { var on = S.open === x.id; return '<li><label><input type="checkbox" data-nsim-pick="' + esc(x.id) + '"' + (S.sel[x.id] ? " checked" : "") + ' aria-label="' + esc(ko(x.title) || x.title) + ' 선택"></label><img src="https://i.ytimg.com/vi/' + esc(x.id) + '/mqdefault.jpg" alt="" loading="lazy" width="80" height="45"><span>' + link(x.url, x.title) + origin(x.title) + "<small>" + esc(x.cat || "분야 미확인") + " · " + esc(x.codes.slice(0, 3).map(nm).join("·") + (x.codes.length > 3 ? " 외 " + (x.codes.length - 3) + "개국" : "")) + " · 올린 지 " + hours(x.age) + '</small><button type="button" class="nx-open" data-nsim-open="' + esc(x.id) + '" aria-expanded="' + on + '">' + (X().badges(x.id) || "예상 범위 보기") + "</button></span><b>" + num(x.speed) + "<small>시간당 평균</small></b>" + (on ? '<div class="nsim-openbox">' + forecast(x) + X().details(x.id) + "</div>" : "") + "</li>"; }).join("") + "</ol>" + (t.length > 20 ? '<p class="nsim-note">빠른 순서로 20개입니다.</p>' : "") : '<p class="nsim-empty">지금은 맞는 영상이 없습니다.</p>') +
       '<div class="nsim-acts"><button type="button" class="nsim-btn is-main" data-nsim-make="video"' + (n ? "" : " disabled") + ">" + (n ? n + "개 " : "") + '쇼츠로 의뢰</button><button type="button" class="nsim-btn" data-nsim-make="blog"' + (n ? "" : " disabled") + '>블로그로 의뢰</button></div><p class="nsim-note">게시는 완성본을 보고 최종 승인한 뒤에만 진행됩니다.</p></section>';
   }
+  /* titles in the reader's language, through the page's own translation setting; the original stays beside it */
+  function ko(t) { var n = window.NexusContentTranslate; return (n && n.text && n.text(t)) || ""; }
+  function ask(list, first) { var n = window.NexusContentTranslate; if (n && n.want) n.want(list, first); }
+  function link(url, t) { var k = ko(t); return '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"' + (k ? ' title="' + esc(t) + '"' : "") + ">" + esc(k || t) + "</a>"; }
+  function origin(t) { return ko(t) ? '<small class="nsim-orig">' + esc(t) + "</small>" : ""; }
   function pane() { return document.querySelector('[data-ngi-pane="sim"]'); }
   function swap(el, html) {
     if (!el || el.__html === html) return;
@@ -405,6 +420,8 @@
     }
     var t = pop.querySelector("[data-nsim-lead-text],[data-nsim-daily-text]"); if (t) t.textContent = S.chip === "lead" ? (S.lead ? S.lead + "시간" : "바로 게시") : S.daily + "개";
     Array.prototype.forEach.call(h.querySelectorAll(".nsim-tabs button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-nsim-view") === S.view)); });
+    /* a very wide screen has room beside the handles: the experts move there and every graph stays in view */
+    var judges = h.querySelector(".is-experts"), home = h.querySelector(window.matchMedia("(min-width:2200px)").matches ? ".nsim-top" : ".nsim-board"); if (judges.parentNode !== home) home.appendChild(judges);
     h.querySelector(".nsim-board").classList.toggle("is-all", mini());
     Array.prototype.forEach.call(h.querySelectorAll("[data-nsim-cell]"), function (c) { var k = c.getAttribute("data-nsim-cell"); c.hidden = !mini() && S.view !== k; if (!c.hidden) swap(c.querySelector("[data-nsim-body]"), graph(k, s)); });
     dots(); swap(h.querySelector("[data-nsim-tiles]"), tiles(s)); swap(h.querySelector("[data-nsim-verdicts]"), panel(s, empty(S.rule), today(true))); swap(h.querySelector("[data-nsim-more]"), more(s)); swap(h.querySelector("[data-nsim-now]"), nowView());
@@ -431,6 +448,10 @@
   });
   document.addEventListener("nexus:spread-map-result", function () { render(); });
   document.addEventListener("nexus:experts-ready", function () { render(); });
+  document.addEventListener("nexus:titles-translated", function () {
+    if (!pane() || pane().hidden) return; render(); if (DOTS.shown && DOTS.shown.id === S.dot) dotInfo(DOTS.shown);
+    var b = document.querySelector("#nexus-simulation .nsim-dots .nsim-tip:not([hidden]) b"); if (b && ko(DOTS.over)) b.textContent = ko(DOTS.over).slice(0, 60);
+  });
   var grabbed = null;
   document.addEventListener("input", function (e) {
     var t = e.target; if (!(t instanceof Element) || !t.closest("#nexus-simulation")) return;
@@ -449,15 +470,38 @@
     else if (t.hasAttribute("data-nsim-axis")) { S[t.getAttribute("data-nsim-axis")] = t.value; render(); }
     else if (t.hasAttribute("data-nsim-pick")) { var id = t.getAttribute("data-nsim-pick"); if (t.checked) S.sel[id] = 1; else delete S.sel[id]; render(); }
   });
+  /* the bars and the line under them answer too, not only the two small handles: a click takes one bar, a drag takes several */
+  var sweep = null;
+  function barAt(box, e) { var r = box.querySelector(".nsim-two").getBoundingClientRect(); return (e.clientX - r.left) / r.width * (dim(S.chip).edges.length - 1); }
+  function sweeping(e) {
+    var at = barAt(sweep.box, e), top = dim(sweep.key).edges.length - 1, n, v;
+    if (sweep.side < 0) { n = Math.max(0, Math.min(top - 1, Math.floor(at))); if (n !== sweep.from) sweep.moved = true; v = [Math.min(n, sweep.from), Math.max(n, sweep.from) + 1]; }
+    else { v = S.rule[sweep.key].slice(); n = Math.max(0, Math.min(top, Math.round(at))); v[sweep.side] = sweep.side ? Math.max(n, v[0] + 1) : Math.min(n, v[1] - 1); }
+    S.rule[sweep.key] = v; soon();
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var t = e.target instanceof Element && !e.button && !sweep ? e.target.closest("#nexus-simulation [data-nsim-box] .nsim-bars,#nexus-simulation [data-nsim-box] .nsim-two") : null; if (!t || e.target.closest("input")) return;
+    var box = t.closest("[data-nsim-box]"), key = box.getAttribute("data-nsim-box"), v = S.rule[key], at = barAt(box, e), bar = t.classList.contains("nsim-bars");
+    sweep = { box: box, key: key, id: e.pointerId, before: copy(S.rule), from: Math.max(0, Math.min(dim(key).edges.length - 2, Math.floor(at))), side: bar ? -1 : Math.abs(at - v[0]) <= Math.abs(at - v[1]) ? 0 : 1, moved: false };
+    box.setPointerCapture(e.pointerId); e.preventDefault(); sweeping(e);
+  });
+  document.addEventListener("pointermove", function (e) { if (sweep && e.pointerId === sweep.id) sweeping(e); });
+  document.addEventListener("pointerup", function (e) {
+    if (!sweep || e.pointerId !== sweep.id) return;
+    var w = sweep, old = w.before[w.key]; sweep = null;
+    if (w.side < 0 && !w.moved && old[0] === w.from && old[1] === w.from + 1) S.rule[w.key] = [0, dim(w.key).edges.length - 1]; /* the only chosen bar again: all of them */
+    settle(w.before, S.goal);
+  });
+  document.addEventListener("pointercancel", function (e) { if (sweep && e.pointerId === sweep.id) { S.rule = sweep.before; sweep = null; render(); } });
   function point(e) {
     var plot = e.target instanceof Element ? e.target.closest("#nexus-simulation .nsim-plot") : null;
     Array.prototype.forEach.call(document.querySelectorAll("#nexus-simulation .nsim-plot"), function (p) { if (p !== plot && p.querySelector(".nsim-tip")) { p.querySelector(".nsim-tip").hidden = true; p.querySelector(".hair").setAttribute("visibility", "hidden"); } });
     if (!plot || !plot.hasAttribute("data-nsim-plot")) return;
-    var box = plot.getBoundingClientRect(), full = Number(plot.getAttribute("data-nsim-width")), room = full - 62, px = (e.clientX - box.left) / box.width * full, k = Math.max(0, Math.min(8, Math.round((px - 46) / room * 8))), x = 46 + room * k / 8, hair = plot.querySelector(".hair"), tip = plot.querySelector(".nsim-tip");
+    var box = plot.getBoundingClientRect(), full = Number(plot.getAttribute("data-nsim-width")), wide = full - 66, px = (e.clientX - box.left) / box.width * full, k = Math.max(0, Math.min(8, Math.round((px - 50) / wide * 8))), x = 50 + wide * k / 8, hair = plot.querySelector(".hair"), tip = plot.querySelector(".nsim-tip");
     hair.setAttribute("x1", x); hair.setAttribute("x2", x); hair.setAttribute("visibility", "visible");
-    tip.textContent = ""; var title = document.createElement("small"); title.textContent = k ? "발견 " + k * 3 + "시간 뒤" : "발견한 때"; tip.appendChild(title);
+    tip.textContent = ""; var title = document.createElement("small"); title.textContent = k ? "발견 " + span_(Number(plot.getAttribute("data-nsim-far")) * k / 8) + " 뒤" : "발견한 때"; tip.appendChild(title);
     JSON.parse(plot.getAttribute("data-nsim-plot")).reverse().forEach(function (l) { var r = document.createElement("span"), i = document.createElement("i"), b = document.createElement("b"); r.className = l.c; b.textContent = times(l.v[k]); r.appendChild(i); r.appendChild(b); r.appendChild(document.createTextNode(" " + l.n)); tip.appendChild(r); });
-    tip.hidden = false; tip.style.left = Math.min(box.width - tip.offsetWidth - 4, Math.max(4, x / full * box.width + (k > 5 ? -tip.offsetWidth - 10 : 10))) + "px";
+    tip.hidden = false; tip.style.left = Math.min(plot.clientWidth - tip.offsetWidth - 4, Math.max(4, x / full * plot.clientWidth + (k > 5 ? -tip.offsetWidth - 10 : 10))) + "px";
   }
   document.addEventListener("pointermove", point); document.addEventListener("pointerdown", point);
   document.addEventListener("click", function (e) {
@@ -489,18 +533,19 @@
     var c = canvas(e), tip = document.querySelector("#nexus-simulation .nsim-dots .nsim-tip"); if (!c) { if (tip) tip.hidden = true; return; }
     var n = near(c, e), q = DOTS.drag;
     if (q && !q.touch) { q.x1 = n.x; q.y1 = n.y; q.moved = q.moved || Math.abs(q.x1 - q.x0) + Math.abs(q.y1 - q.y0) > 8; tip.hidden = true; dots(); return; }
-    tip.hidden = !n.q; if (!n.q) return;
-    tip.textContent = ""; var b = document.createElement("b"); b.textContent = n.q.p.title.slice(0, 42); tip.appendChild(b); var s = document.createElement("small"); s.textContent = (n.q.p.cat || "분야 미확인") + " · " + num(n.q.p.views) + "회 · 시간당 " + num(n.q.p.speed) + "회"; tip.appendChild(s);
+    tip.hidden = !n.q; clearTimeout(DOTS.rest); if (!n.q) return;
+    var full = n.q.p.title; if (!ko(full)) DOTS.rest = setTimeout(function () { ask([full], true); }, 350); /* only where the pointer rests */
+    DOTS.over = full; tip.textContent = ""; var b = document.createElement("b"); b.textContent = (ko(full) || full).slice(0, 60); tip.appendChild(b); var s = document.createElement("small"); s.textContent = (n.q.p.cat || "분야 미확인") + " · " + num(n.q.p.views) + "회 · 시간당 " + num(n.q.p.speed) + "회"; tip.appendChild(s);
     tip.style.left = Math.max(0, Math.min(c.clientWidth - tip.offsetWidth, n.q.x + 12)) + "px"; tip.style.top = (n.q.y > 70 ? n.q.y - 62 : n.q.y + 14) + "px";
   });
   document.addEventListener("pointerup", function (e) {
     var q = DOTS.drag, c = document.querySelector("#nexus-simulation [data-nsim-canvas]"); DOTS.drag = null; if (!q || !c) return;
-    if (!q.moved) { var n = near(c, e).q; if (n) { S.dot = n.p.id; dots(); dotInfo(n.p); } return; }
+    if (!q.moved) { var n = near(c, e).q; if (n) { S.dot = n.p.id; dots(); ask([n.p.title], true); dotInfo(n.p); } return; }
     var o = DOTS.box, cut = function (d, a, b) { var k = d.edges.length - 1, lo = Math.max(0, Math.min(k - 1, Math.round(Math.min(a, b) * k))), hi = Math.max(lo + 1, Math.min(k, Math.round(Math.max(a, b) * k))); return [lo, hi]; }, fx = function (x) { return (x - o.L) / (o.w - o.L - o.R); }, fy = function (y) { return (o.h - o.B - y) / (o.h - o.T - o.B); }, next = {};
     next[S.x] = cut(dim(S.x), fx(q.x0), fx(q.x1)); if (S.y !== S.x) next[S.y] = cut(dim(S.y), fy(q.y0), fy(q.y1)); change(next);
   });
   document.addEventListener("pointercancel", function () { DOTS.drag = null; });
-  window.addEventListener("resize", function () { if (pane() && !pane().hidden) dots(); });
+  window.addEventListener("resize", function () { if (pane() && !pane().hidden) soon(); });
   var wait = null;
   function mount() {
     var p = pane(); if (!p || p.hidden) return;
