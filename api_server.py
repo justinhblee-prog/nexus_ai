@@ -3446,12 +3446,53 @@ def hosted_trend_collection_start(workspace_id: str, request: Request):
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trends")
-def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily"):
-    """Read shared public trend signals and market aggregates after membership verification."""
+def hosted_workspace_trends(
+    workspace_id: str, request: Request, period: str = "daily",
+    q: str = "",
+    region: list[str] | None = Query(default=None),
+    source: list[str] | None = Query(default=None),
+    category: list[str] | None = Query(default=None),
+    opportunity: str = "",
+    freshness: str = "",
+    min_views: str = "",
+):
+    """Read shared public trend signals and market aggregates after membership verification.
+
+    Keyword search and multi-select filters (Discovery view):
+    - ``q``: case-insensitive substring over topic, ai_reason, canonical_topic_label, source_name.
+    - ``region`` / ``source`` / ``category``: several values at once.  A single
+      value (``?region=KR``) is the old call and still works; comma separated
+      (``?region=KR,US``) and repeated params (``?region=KR&region=US``) are also accepted.
+    - ``opportunity=monetizable``: only rows with a monetisation badge.
+    - ``freshness``: 24h | 48h | 7d measured from published_at.
+    - ``min_views``: minimum measured view count.
+    With no filter the response is exactly the previous behaviour (top 100 slice).
+    """
     if period not in ("daily", "weekly"):
         raise HTTPException(status_code=422, detail="period must be daily or weekly")
+    if len(str(q or "")) > 200:
+        raise HTTPException(status_code=422, detail="q is too long")
+    if freshness and freshness not in ("24h", "48h", "7d"):
+        raise HTTPException(status_code=422, detail="freshness must be 24h, 48h or 7d")
+    min_views_value = None
+    if str(min_views or "").strip():
+        try:
+            min_views_value = int(str(min_views).strip())
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="min_views must be a number") from exc
+        if min_views_value < 0:
+            raise HTTPException(status_code=422, detail="min_views must not be negative")
     _validate_workspace_id(workspace_id)
     client = _hosted_rest_client(request)
+
+    def _multi_query_param(value):
+        """Real requests give a list or a single string; a direct call keeps the Query default."""
+        if isinstance(value, (list, tuple)):
+            return [str(item) for item in value if item is not None]
+        if isinstance(value, str):
+            return [value]
+        return None
+
     try:
         memberships = client.select("workspace_members", {
             "select": "role",
@@ -3461,10 +3502,18 @@ def hosted_workspace_trends(workspace_id: str, request: Request, period: str = "
         }) or []
         if not memberships:
             raise HTTPException(status_code=404, detail="Workspace not found")
-        result = read_shared_trends(client, limit=100, period_type=period)
+        result = read_shared_trends(
+            client, limit=100, period_type=period,
+            keyword=q, regions=_multi_query_param(region), sources=_multi_query_param(source),
+            categories=_multi_query_param(category),
+            opportunity_only=str(opportunity or "").strip().lower() in {"monetizable", "1", "true", "yes"},
+            freshness=freshness, min_views=min_views_value,
+        )
         stored_items = result.get("items") or []
         fallback_enabled = os.getenv("NEXUS_TREND_ON_DEMAND_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
-        if not fallback_enabled:
+        if not fallback_enabled or result.get("filtered"):
+            # A keyword/filter query answers from stored signals; mixing in a live
+            # on-demand snapshot would silently drop the filter.
             return result
 
         # Fill only markets with no fresh shared signals. A healthy market's

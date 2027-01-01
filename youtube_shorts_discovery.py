@@ -65,6 +65,12 @@ VIRAL_SEARCH_QUERIES_BY_TRACK: dict[str, dict[str, tuple[str, ...]]] = {
             "자취 살림 꿀팁", "리빙 정리 수납 꿀팁", "가성비 살림템 추천",
         ),
         TRACK_VIRAL_ENTERTAINMENT: (
+            # 2027-01-02: the "체포하겠어" dance-challenge meme (ILLIT's song, KR
+            # Shorts: 1.0M-8.8M views, uploaded 12/26-12/31, verified live with
+            # search.list) was never matched by the previous 9 queries.  Put the
+            # challenge queries first so the rotation samples them next.  Both
+            # were verified live (3-day window, order=viewCount, videoDuration=short).
+            "아이돌 챌린지", "유행 챌린지",
             "직장인 공감", "부부 일상 썰",
             "AI 활용 꿀팁", "스마트폰 활용 꿀팁",
             "연말 시즌 이슈", "화제의 순간",

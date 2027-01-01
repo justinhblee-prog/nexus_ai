@@ -3891,3 +3891,18 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 #global-intelligence-root .ngi-subtabs:not(.is-more-open) .ngi-subtab[data-ngi-tab="ops"]:not(.is-active){display:none!important}
 #global-intelligence-root .ngi-subtab-more::after{content:" \25BE";font-size:.85em}
 #global-intelligence-root .ngi-subtab-more[aria-expanded="true"]::after{content:" \25B4"}
+
+/* Multi-select filters (2027-01-02): one filter holds several values at once */
+.ngi-multi{position:relative;min-width:140px;flex:1 1 150px}
+.ngi-multi>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:34px;padding:8px 10px;background:var(--inset,#060a14);color:var(--text);border:1px solid var(--line);border-radius:8px;font-size:11px;white-space:nowrap}
+.ngi-multi>summary::-webkit-details-marker{display:none}
+.ngi-multi>summary b{color:var(--accent,#5b91ff);font-weight:700;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.ngi-multi[open]>summary{border-color:var(--accent,#5b91ff)}
+.ngi-multi-panel{position:absolute;z-index:40;top:calc(100% + 4px);left:0;min-width:220px;max-width:min(340px,88vw);padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel,#0b101d);box-shadow:0 16px 40px #0008}
+.ngi-multi-actions{display:flex;gap:6px;margin-bottom:6px}
+.ngi-multi-actions button{flex:1;padding:5px 8px;font-size:10.5px;border:1px solid var(--line);border-radius:7px;background:var(--inset,#060a14);color:var(--text);cursor:pointer}
+.ngi-multi-list{display:grid;gap:2px;max-height:240px;overflow:auto}
+.ngi-multi-opt{display:flex!important;align-items:center;gap:7px;padding:5px 6px;border-radius:7px;font-size:11px;cursor:pointer;min-width:0!important;flex:none!important}
+.ngi-multi-opt:hover{background:var(--inset,#060a14)}
+.ngi-multi-opt input[type=checkbox]{width:14px;height:14px;min-width:0;margin:0;padding:0;flex:none;accent-color:var(--accent,#5b91ff)}
+.ngi-multi-opt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

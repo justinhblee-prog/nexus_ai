@@ -110,7 +110,8 @@ class SharedTrendStoreTests(unittest.TestCase):
         self.assertEqual(result["items"][0]["rank_scope"], "same_region_and_source")
         self.assertIsNone(result["items"][0]["source_rank_percentile"])
         self.assertEqual(client.select.call_args_list[0].args[0], "public_trend_signals")
-        self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.weekly")
+        # 2027-01-02: the weekly view reads the daily snapshot (the separate weekly copy was removed)
+        self.assertEqual(client.select.call_args_list[0].args[1]["period_type"], "eq.daily")
 
     def test_market_aggregates_count_all_signals_even_when_items_are_paginated(self):
         client = Mock()
@@ -512,8 +513,9 @@ class SharedTrendPersistenceTests(unittest.TestCase):
                  patch.object(worker, "persist_period", return_value=4) as persist:
                 result = worker.run_once(admin=admin, scanner=scanner)
                 self.assertEqual(worker.trend_radar.DB_PATH, path)
-                self.assertEqual(result, {"daily": 4, "weekly": 4})
-                self.assertEqual([call.args[0] for call in scanner.call_args_list], ["daily", "weekly"])
+                # Only the daily snapshot is collected now; the weekly pass duplicated it 1:1.
+                self.assertEqual(result, {"daily": 4})
+                self.assertEqual([call.args[0] for call in scanner.call_args_list], ["daily"])
                 self.assertEqual(persist.call_args_list[0].args, (admin, "daily", path))
                 self.assertTrue(Path(path).parent.is_dir())
 
@@ -578,7 +580,7 @@ class SharedTrendPersistenceTests(unittest.TestCase):
 
             self.assertEqual(
                 [call.args[0]["status"] for call in admin.upsert_public_trend_scan.call_args_list],
-                ["failed", "success"],
+                ["failed"],
             )
             self.assertEqual(admin.upsert_public_trend_scan.call_args_list[0].args[0]["failed_sources"], 5)
 

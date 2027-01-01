@@ -420,7 +420,10 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
     result = {}
     cycle_errors = []
     _quota_reset()
-    for period in ("daily", "weekly"):
+    # 2027-01-02: the weekly pass stored a 1:1 copy of the same live feeds (1,081 of
+    # 1,105 weekly rows were duplicates of daily rows), so only the daily snapshot is
+    # collected and stored; the weekly view reads that snapshot (read_shared_trends).
+    for period in ("daily",):
         try:
             scanner(period)
         except Exception as exc:

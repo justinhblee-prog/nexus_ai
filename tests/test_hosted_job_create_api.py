@@ -342,7 +342,8 @@ class HostedJobCreateIdempotencyApiTests(unittest.TestCase):
         self.assertEqual(result["period_type"], "weekly")
         self.assertEqual(result["market_summary"]["KR"]["signal_count"], 0)
         self.assertFalse(result["global_ranking_available"])
-        self.assertEqual(client.select.call_args_list[1].args[1]["period_type"], "eq.weekly")
+        # 2027-01-02: the weekly view reads the daily snapshot (weekly duplicate storage removed)
+        self.assertEqual(client.select.call_args_list[1].args[1]["period_type"], "eq.daily")
 
     def test_trend_endpoint_fills_only_missing_markets_from_on_demand_public_feeds(self):
         client = Mock()

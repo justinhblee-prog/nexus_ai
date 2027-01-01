@@ -95,3 +95,16 @@
 @media (min-width:2200px){#nexus-simulation{--tall:clamp(200px,20vh,300px)}.nsim-board{gap:12px 30px}
 .nsim-top{grid-template-columns:400px minmax(0,1fr) minmax(0,1.75fr);align-items:start}.nsim-top .nsim-kpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}.nsim-top .nsim-kpi dd{font-size:max(12px,calc(21px*var(--nx-fs)))}#nexus-simulation .nsim-top .is-experts h3{display:none}#nexus-simulation .nsim-top .nsim-verdict{padding:6px 11px;font-size:max(12px,calc(14px*var(--nx-fs)))}.nsim-top .nsim-judges li{grid-template-columns:128px minmax(0,1fr);padding:3px 0;font-size:max(12px,calc(13.5px*var(--nx-fs)))}.nsim-top .nsim-judges span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.nsim-top .nsim-judges{margin-top:2px!important}
 .is-all>.is-clock{grid-column:span 7}.is-all>.is-flow{grid-column:span 5}.is-all .nsim-dots canvas{height:calc(var(--tall) + 24px)}}
+/* 2027-01-02: multi-select 분야·나라 and title keyword search in the simulation strip */
+.nsim-multi{position:relative;display:inline-flex}
+.nsim-multi>summary{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 10px;border:1px solid var(--l);border-radius:8px;font-size:max(12px,calc(14px*var(--nx-fs)));white-space:nowrap;cursor:pointer;list-style:none}
+.nsim-multi>summary::-webkit-details-marker{display:none}
+.nsim-multi>summary b{color:var(--d);font-weight:600}
+.nsim-multi>summary.is-set{border-color:var(--now);background:color-mix(in srgb,var(--now) 11%,transparent)}
+.nsim-multi[open]>summary{border-color:var(--now)}
+.nsim-multi-panel{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:220px;max-width:min(320px,86vw);max-height:320px;overflow:auto;padding:8px;border:1px solid var(--l);border-radius:10px;background:var(--ngi-surface,Canvas);box-shadow:0 14px 34px #0006;display:grid;gap:4px}
+.nsim-multi-actions{display:flex;gap:6px}
+#nexus-simulation .nsim-multi-actions button{flex:1;min-height:32px;padding:0 8px;border:1px solid var(--l);border-radius:7px;font-size:max(12px,calc(13px*var(--nx-fs)));text-align:center}
+.nsim-multi-opt{display:flex;align-items:center;gap:7px;padding:4px;font-size:max(12px,calc(14px*var(--nx-fs)));cursor:pointer;min-width:0}
+.nsim-multi-opt input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--m)}
+.nsim-search input{width:150px;max-width:44vw;height:34px;border:1px solid var(--l);border-radius:7px;background:transparent;color:inherit;font:inherit;padding:0 8px;font-size:max(12px,calc(14px*var(--nx-fs)))}

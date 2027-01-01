@@ -239,6 +239,10 @@ _NEWS_FALSE_POSITIVE_GUARDS: tuple[tuple[str, str], ...] = (
     ("사고", "사고 싶"),
     ("정치", "정치적 올바름"),
     ("사건", "사건기"),
+    # 2027-01-02: the "체포하겠어" meme (registered 11/13, KR Shorts #4 on 1/1) is a
+    # lyric challenge, not an arrest report.  The bare news term "체포" hid the
+    # very topic the user searched for from the default (news-excluded) dashboard.
+    ("체포", "체포하겠어"),
     ("trial", "free trial"),
     ("war", "ward"),
     ("police", "policeman"),

@@ -30,7 +30,7 @@
   var ONES = { lead: ["제작에 걸리는 시간", 0, 18, 3], daily: ["하루에 만들 개수", 1, 10, 1] };
   var PANEL = [["", "모두"], ["near", "반대 없음"], ["pick", "확산·채널 모두 찬성"]];
   var ICON = { yes: "✓", no: "✕", mixed: "△", unknown: "?" }, SAY = { yes: "찬성", no: "반대", mixed: "보류", unknown: "모름" };
-  function blank() { var r = { cat: "", country: "" }; DIMS.forEach(function (d) { r[d.key] = [0, d.edges.length - 1]; }); return r; }
+  function blank() { var r = { cat: [], country: [], q: "" }; DIMS.forEach(function (d) { r[d.key] = [0, d.edges.length - 1]; }); return r; }
   function copy(r) { return JSON.parse(JSON.stringify(r)); }
   function X() { return window.NexusExperts || { load: function () {}, badges: function () { return ""; }, details: function () { return ""; }, board: function () { return ""; }, result: function () { return ""; }, votes: function () { return null; } }; }
   var S = { src: "wide", rule: blank(), goal: "x2", lead: 12, daily: 3, pin: null, tried: {}, data: {}, busy: {}, error: {}, trail: [], sel: {}, auto: true, panel: "", open: "", chip: "speed", view: "all", x: "age", y: "speed", dot: "" };
@@ -39,7 +39,9 @@
     var saved = JSON.parse(window.localStorage.getItem(KEY) || "null");
     if (saved && saved.rule) {
       DIMS.forEach(function (d) { var v = saved.rule[d.key], top = d.edges.length - 1; if (Array.isArray(v) && v[0] >= 0 && v[1] <= top && v[0] < v[1]) S.rule[d.key] = [v[0], v[1]]; });
-      S.rule.cat = String(saved.rule.cat || ""); S.rule.country = String(saved.rule.country || "");
+      S.rule.cat = Array.isArray(saved.rule.cat) ? saved.rule.cat.map(String).filter(Boolean) : (typeof saved.rule.cat === "string" && saved.rule.cat ? [saved.rule.cat] : []);
+      S.rule.country = Array.isArray(saved.rule.country) ? saved.rule.country.map(String).filter(Boolean) : (typeof saved.rule.country === "string" && saved.rule.country ? [saved.rule.country] : []);
+      S.rule.q = typeof saved.rule.q === "string" ? saved.rule.q : "";
       if (GOAL.some(function (g) { return g[0] === saved.goal; })) S.goal = saved.goal;
       S.lead = Math.min(18, Math.max(0, Number(saved.lead) || 0)); S.daily = Math.min(10, Math.max(1, Number(saved.daily) || 3));
       if (VIEWS.some(function (v) { return v[0] === saved.view; })) S.view = saved.view;
@@ -83,7 +85,10 @@
     return value >= d.edges[v[0]] && (value < d.edges[v[1]] || v[1] === d.edges.length - 1);
   }
   function fits(r, x, skip) {
-    if ((r.cat && x.cat !== r.cat) || (r.country && x.codes.indexOf(r.country) < 0)) return false;
+    /* 2027-01-02: several 분야/나라 at once (OR inside one filter) and a title keyword. */
+    if (r.cat && r.cat.length && r.cat.indexOf(x.cat) < 0) return false;
+    if (r.country && r.country.length && !(x.codes || []).some(function (c) { return r.country.indexOf(c) >= 0; })) return false;
+    if (r.q && String(x.title || "").toLocaleLowerCase().indexOf(String(r.q).toLocaleLowerCase()) < 0) return false;
     return DIMS.every(function (d) { return d.key === skip || inside(d, r[d.key], x[d.key]); });
   }
   function knows(p) { return S.goal === "chart" ? p.done : p.later != null; }
@@ -140,7 +145,7 @@
 
   /* ---------- words ---------- */
   function span(d, v) { var top = d.edges.length - 1; return v[0] === 0 && v[1] === top ? "전체" : v[0] === 0 ? d.ends[v[1]] + (d.key === "age" ? " 이내" : " 미만") : v[1] === top ? d.ends[v[0]] + " 이상" : d.ends[v[0]] + "~" + d.ends[v[1]]; }
-  function describe(r) { return [r.cat, r.country && nm(r.country)].concat(DIMS.map(function (d) { return open(d, r[d.key]) ? "" : d.title + " " + span(d, r[d.key]); })).filter(Boolean).join(" · ") || "조건 없음"; }
+  function describe(r) { return [(r.cat && r.cat.length ? r.cat.join(" · ") : ""), (r.country && r.country.length ? r.country.map(nm).join(" · ") : ""), (r.q ? '\"' + r.q + '\"' : "")].concat(DIMS.map(function (d) { return open(d, r[d.key]) ? "" : d.title + " " + span(d, r[d.key]); })).filter(Boolean).join(" · ") || "조건 없음"; }
   function label(list, v) { for (var i = 0; i < list.length; i += 1) if (list[i][0] === v) return list[i][1]; return v; }
   function empty(r) { return describe(r) === "조건 없음"; }
   function period() { return S.src + ":" + S.data[S.src].cut; }
@@ -178,8 +183,8 @@
       var v = S.rule[m.key], i;
       for (i = v[0] + 1; i < v[1]; i += 1) { add(m.key, [i, v[1]], m.title + " " + span(m, [i, v[1]])); add(m.key, [v[0], i], m.title + " " + span(m, [v[0], i])); }
     });
-    if (!S.rule.cat) d.cats.forEach(function (c) { add("cat", c, c); });
-    if (!S.rule.country) d.codes.forEach(function (c) { add("country", c, nm(c)); });
+    if (!(S.rule.cat || []).length) d.cats.forEach(function (c) { add("cat", [c], c); });
+    if (!(S.rule.country || []).length) d.codes.forEach(function (c) { add("country", [c], nm(c)); });
     var used = {}; return out.sort(function (a, b) { return b.t.rate - a.t.rate || b.t.known - a.t.known; }).filter(function (x) { if (used[x.key]) return false; used[x.key] = 1; return true; }).slice(0, 4);
   }
 
@@ -264,6 +269,8 @@
 
   /* ---------- screen: the frame is drawn once so a handle is never replaced while it is being dragged ---------- */
   function choice(key, title, list) { return '<label class="nsim-pick"><span>' + title + '</span><select data-nsim-rule="' + key + '">' + list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (S.rule[key] === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>"; }
+  /* 2027-01-02: 분야·나라를 여러 개 고를 수 있는 체크 목록. 아무것도 안 고르거나 전부 고르면 전체. */
+  function multi(key, title, items) { var picked = S.rule[key] || [], all = !picked.length || picked.length === items.length, text = all ? "전체" : (picked.length === 1 ? (key === "country" ? nm(picked[0]) : picked[0]) : picked.length + "개 선택"); return '<details class="nsim-multi" data-nsim-multi="' + key + '"><summary>' + title + ' <b data-nsim-multi-label>' + esc(text) + '</b></summary><div class="nsim-multi-panel"><div class="nsim-multi-actions"><button type="button" data-nsim-multi-all="' + key + '">전체 선택</button><button type="button" data-nsim-multi-none="' + key + '">전체 해제</button></div>' + items.map(function (o) { return '<label class="nsim-multi-opt"><input type="checkbox" data-nsim-multi-opt="' + key + '" value="' + esc(o[0]) + '"' + (picked.indexOf(o[0]) >= 0 ? " checked" : "") + "> " + esc(o[1]) + "</label>"; }).join("") + "</div></details>"; }
   function range(d) {
     var top = d.edges.length - 1, v = S.rule[d.key], input = function (side, name) { return '<input type="range" min="0" max="' + top + '" step="1" value="' + v[side] + '" data-nsim-dim="' + d.key + '" data-nsim-side="' + side + '" aria-label="' + d.title + " " + name + '">'; };
     return '<div class="nsim-dim" data-nsim-box="' + d.key + '"><p><b>' + d.title + '</b><span data-nsim-span></span></p><div data-nsim-bars></div><div class="nsim-two"><s></s>' + input(0, "최소") + input(1, "최대") + '</div><div class="nsim-ends" aria-hidden="true">' + d.ends.map(function (e) { return "<span>" + e + "</span>"; }).join("") + "</div></div>";
@@ -279,7 +286,7 @@
     if (S.error[S.src]) return head() + '<p class="nsim-empty" role="alert">기록을 불러오지 못했습니다. <button type="button" class="nsim-btn" data-nsim-reload>다시 불러오기</button></p>';
     if (!d) return head() + '<p class="nsim-empty" role="status">기록을 불러오는 중입니다.</p>';
     if (!d.every.length) return head() + '<p class="nsim-empty">' + (S.src === "rising" ? "아직 모은 후보가 없습니다. 다음 수집부터 쌓입니다." : "아직 모은 영상이 없습니다.") + "</p>";
-    return head() + '<div class="nsim-strip"><div class="nsim-chips">' + dims().map(function (m) { return chip(m.key, m.title); }).join("") + choice("cat", "분야", [["", "전체"]].concat(d.cats.map(function (c) { return [c, c]; }))) + choice("country", "나라", [["", "전체"]].concat(d.codes.map(function (c) { return [c, nm(c)]; }))) +
+    return head() + '<div class="nsim-strip"><div class="nsim-chips">' + dims().map(function (m) { return chip(m.key, m.title); }).join("") + multi("cat", "분야", d.cats.map(function (c) { return [c, c]; })) + multi("country", "나라", d.codes.map(function (c) { return [c, nm(c)]; })) + '<label class="nsim-pick nsim-search"><span>제목 검색</span><input type="search" data-nsim-search value="' + esc(S.rule.q || "") + '" placeholder="예: 체포하겠어" aria-label="영상 제목 키워드 검색"></label>' +
       chip("lead", "제작 시간") + chip("daily", "하루 개수") + '<label class="nsim-pick"><span>적중 기준</span><select data-nsim-goal>' + GOAL.filter(function (o) { return o[0] !== "chart" || S.src === "rising"; }).map(function (o) { return '<option value="' + o[0] + '"' + (S.goal === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + '</select></label></div></div><div class="nsim-top"><div class="nsim-pop" data-nsim-pop></div><div data-nsim-tiles></div></div>' +
       '<div class="nsim-tabs"><div role="group" aria-label="그래프">' + VIEWS.map(function (v) { return '<button type="button" data-nsim-view="' + v[0] + '">' + v[1] + "</button>"; }).join("") + '</div><span class="nsim-key"><span class="is-now"><i class="dot"></i>조건에 맞음 <b data-nsim-in></b></span><span class="is-all"><i class="dot"></i>그 밖·전체</span><span class="is-pin"><i class="ring"></i>' + (S.goal === "chart" ? "차트 진입" : "하루 뒤 적중") + "</span></span></div>" +
       '<div class="nsim-board">' + VIEWS.slice(1).map(function (v) { return '<section class="nsim-cell is-' + v[0] + '" data-nsim-cell="' + v[0] + '"><h3>' + TITLE[v[0]] + '</h3><div data-nsim-body="' + v[0] + '"></div></section>'; }).join("") + '<section class="nsim-cell is-experts"><h3>전문가 판단</h3><div data-nsim-verdicts></div></section></div><div data-nsim-more></div><div data-nsim-now></div>';
@@ -356,15 +363,15 @@
     }).join("") + '</svg></div>' + (mini() ? "" : '<p class="nsim-note">수집할 때마다 새로 발견한 영상 수입니다. 수집 간격이 길수록 많아지고, 처음 모은 것은 언제 떴는지 몰라 뺐습니다.</p>');
   }
   function catsView() {
-    var d = S.data[S.src], r = copy(S.rule); r.cat = ""; var by = {}; d.every.forEach(function (p) { if (p.cat && fits(r, p)) (by[p.cat] = by[p.cat] || []).push(p); });
+    var d = S.data[S.src], r = copy(S.rule); r.cat = []; r.q = ""; var by = {}; d.every.forEach(function (p) { if (p.cat && fits(r, p)) (by[p.cat] = by[p.cat] || []).push(p); });
     var rows = Object.keys(by).map(function (c) { var t = tally(by[c]); return { c: c, n: by[c].length, speed: median(by[c], "speed"), wide: by[c].filter(function (p) { return p.spread >= 2; }).length / by[c].length, t: t }; }).filter(function (x) { return x.n >= 5; }).sort(function (a, b) { return b.speed - a.speed; }).slice(0, 14), top = rows.length ? rows[0].speed : 1;
     if (mini()) {
       var all = {}; d.every.forEach(function (p) { if (p.cat) (all[p.cat] = all[p.cat] || []).push(p.speed); });
       var keep = Object.keys(all).sort(function (a, b) { return all[b].length - all[a].length; }).slice(0, 8).map(function (c) { return { c: c, all: quantile(all[c], 0.5), now: by[c] && by[c].length >= 5 ? median(by[c], "speed") : null, n: (by[c] || []).length }; }), most = Math.max.apply(null, [1].concat(keep.map(function (x) { return Math.max(x.all, x.now || 0); })));
-      return '<table class="nsim-rank is-mini"><tbody>' + keep.map(function (x) { return '<tr class="' + (S.rule.cat === x.c ? "is-on" : "") + '"><th scope="row"><button type="button" data-nsim-cat="' + esc(x.c) + '" aria-pressed="' + (S.rule.cat === x.c) + '">' + esc(x.c) + '</button></th><td title="' + esc(x.c + " 시간당 조회수 가운데 값: 조건 " + (x.now == null ? "영상 부족" : num(x.now)) + ", 전체 " + num(x.all)) + '"><i style="width:' + ((x.now || 0) / most * 100).toFixed(0) + '%"></i><u style="left:' + (x.all / most * 100).toFixed(0) + '%"></u></td><td>' + (x.now == null ? "—" : num(x.now)) + "</td></tr>"; }).join("") + "</tbody></table>";
+      return '<table class="nsim-rank is-mini"><tbody>' + keep.map(function (x) { return '<tr class="' + (S.rule.cat.indexOf(x.c) >= 0 ? "is-on" : "") + '"><th scope="row"><button type="button" data-nsim-cat="' + esc(x.c) + '" aria-pressed="' + (S.rule.cat.indexOf(x.c) >= 0) + '">' + esc(x.c) + '</button></th><td title="' + esc(x.c + " 시간당 조회수 가운데 값: 조건 " + (x.now == null ? "영상 부족" : num(x.now)) + ", 전체 " + num(x.all)) + '"><i style="width:' + ((x.now || 0) / most * 100).toFixed(0) + '%"></i><u style="left:' + (x.all / most * 100).toFixed(0) + '%"></u></td><td>' + (x.now == null ? "—" : num(x.now)) + "</td></tr>"; }).join("") + "</tbody></table>";
     }
     if (!rows.length) return '<p class="nsim-empty">조건에 맞는 영상이 너무 적습니다.</p>';
-    return '<div class="nsim-scroll"><table class="nsim-rank"><thead><tr><th scope="col">분야</th><th scope="col">시간당 조회수(가운데 값)</th><th scope="col">영상</th><th scope="col">2개국 이상</th><th scope="col">하루 뒤 적중</th></tr></thead><tbody>' + rows.map(function (x) { return '<tr class="' + (S.rule.cat === x.c ? "is-on" : "") + '"><th scope="row"><button type="button" data-nsim-cat="' + esc(x.c) + '" aria-pressed="' + (S.rule.cat === x.c) + '">' + esc(x.c) + '</button></th><td><i style="width:' + Math.max(1, x.speed / top * 62).toFixed(0) + '%"></i>' + num(x.speed) + "</td><td>" + x.n.toLocaleString("ko-KR") + "</td><td>" + pct(x.wide) + "</td><td>" + (x.t.known >= BIN_MIN ? pct(x.t.rate) : "결과 부족") + "</td></tr>"; }).join("") + '</tbody></table></div><p class="nsim-note">분야 이름을 누르면 조건에 들어갑니다. 영상이 적은 분야의 값은 쉽게 흔들립니다.</p>';
+    return '<div class="nsim-scroll"><table class="nsim-rank"><thead><tr><th scope="col">분야</th><th scope="col">시간당 조회수(가운데 값)</th><th scope="col">영상</th><th scope="col">2개국 이상</th><th scope="col">하루 뒤 적중</th></tr></thead><tbody>' + rows.map(function (x) { return '<tr class="' + (S.rule.cat.indexOf(x.c) >= 0 ? "is-on" : "") + '"><th scope="row"><button type="button" data-nsim-cat="' + esc(x.c) + '" aria-pressed="' + (S.rule.cat.indexOf(x.c) >= 0) + '">' + esc(x.c) + '</button></th><td><i style="width:' + Math.max(1, x.speed / top * 62).toFixed(0) + '%"></i>' + num(x.speed) + "</td><td>" + x.n.toLocaleString("ko-KR") + "</td><td>" + pct(x.wide) + "</td><td>" + (x.t.known >= BIN_MIN ? pct(x.t.rate) : "결과 부족") + "</td></tr>"; }).join("") + '</tbody></table></div><p class="nsim-note">분야 이름을 누르면 조건에 들어갑니다. 영상이 적은 분야의 값은 쉽게 흔들립니다.</p>';
   }
   function tiles(s) {
     var d = S.data[S.src], left = remaining(s.list, S.lead), top = daily(s.list, S.daily), base = daily(d.points, S.daily), fit = chosen().length;
@@ -410,6 +417,12 @@
     Array.prototype.forEach.call(h.querySelectorAll("[data-nsim-chip]"), function (b) {
       var k = b.getAttribute("data-nsim-chip"), m = dim(k), text = m ? span(m, S.rule[k]) : k === "lead" ? (S.lead ? S.lead + "시간" : "바로") : S.daily + "개";
       b.querySelector("b").textContent = text; b.classList.toggle("is-set", !!m && !open(m, S.rule[k])); b.setAttribute("aria-expanded", String(S.chip === k));
+    });
+    Array.prototype.forEach.call(h.querySelectorAll("[data-nsim-multi]"), function (box) {
+      var key = box.getAttribute("data-nsim-multi"), picked = S.rule[key] || [], opts = box.querySelectorAll("input[data-nsim-multi-opt]"), all = !picked.length || picked.length === opts.length, b = box.querySelector("[data-nsim-multi-label]");
+      if (b) b.textContent = all ? "전체" : (picked.length === 1 ? (key === "country" ? nm(picked[0]) : picked[0]) : picked.length + "개 선택");
+      Array.prototype.forEach.call(opts, function (x) { x.checked = picked.indexOf(x.value) >= 0; });
+      box.querySelector("summary").classList.toggle("is-set", !all);
     });
     Array.prototype.forEach.call(h.querySelectorAll(".nsim-strip select[data-nsim-rule]"), function (x) { x.parentNode.classList.toggle("is-set", !!x.value); });
     if (pop.__chip !== S.chip) { pop.__chip = S.chip; pop.innerHTML = dim(S.chip) ? range(dim(S.chip)) : one(S.chip); }
@@ -466,6 +479,8 @@
     if (t.hasAttribute("data-nsim-dim")) { var before = grabbed; grabbed = null; settle(before, S.goal); }
     else if (t.hasAttribute("data-nsim-one")) { remember(); render(); }
     else if (t.hasAttribute("data-nsim-rule")) { var o = {}; o[t.getAttribute("data-nsim-rule")] = t.value; change(o); }
+    else if (t.hasAttribute("data-nsim-multi-opt")) { var mk = t.getAttribute("data-nsim-multi-opt"), mb = t.closest("[data-nsim-multi]"), mv = mb ? Array.prototype.filter.call(mb.querySelectorAll("input[data-nsim-multi-opt]"), function (x) { return x.checked; }).map(function (x) { return x.value; }) : [], mo = {}; mo[mk] = mv; change(mo); }
+    else if (t.hasAttribute("data-nsim-search")) { change({ q: String(t.value || "").trim() }); }
     else if (t.hasAttribute("data-nsim-goal")) change({}, t.value);
     else if (t.hasAttribute("data-nsim-axis")) { S[t.getAttribute("data-nsim-axis")] = t.value; render(); }
     else if (t.hasAttribute("data-nsim-pick")) { var id = t.getAttribute("data-nsim-pick"); if (t.checked) S.sel[id] = 1; else delete S.sel[id]; render(); }
@@ -511,7 +526,8 @@
     else if (has("reload")) { S.error[S.src] = false; load(S.src); render(true); }
     else if (has("view")) { S.view = a("view"); remember(); render(); }
     else if (has("chip")) { S.chip = a("chip"); render(); var i = document.querySelector("#nexus-simulation [data-nsim-pop] input"); if (i) i.focus({ preventScroll: true }); }
-    else if (has("cat")) change({ cat: S.rule.cat === a("cat") ? "" : a("cat") });
+    else if (has("cat")) { var cAt = S.rule.cat.indexOf(a("cat")); change({ cat: cAt >= 0 ? S.rule.cat.filter(function (c) { return c !== a("cat"); }) : S.rule.cat.concat([a("cat")]) }); }
+    else if (has("multi-all") || has("multi-none")) { var mKey = a(has("multi-all") ? "multi-all" : "multi-none"), mBox = b.closest("[data-nsim-multi]"), mOn = has("multi-all"), mAll = mBox ? Array.prototype.map.call(mBox.querySelectorAll("input[data-nsim-multi-opt]"), function (x) { return x.value; }) : [], mNext = {}; mNext[mKey] = mOn ? mAll : []; change(mNext); }
     else if (has("add")) { if (S.sel[a("add")]) delete S.sel[a("add")]; else S.sel[a("add")] = 1; b.textContent = S.sel[a("add")] ? "선택 취소" : "의뢰할 영상으로 선택"; render(); }
     else if (has("panel")) { S.panel = a("panel"); S.sel = {}; render(); }
     else if (has("open")) { S.open = S.open === a("open") ? "" : a("open"); render(); }

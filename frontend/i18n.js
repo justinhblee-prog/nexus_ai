@@ -2833,4 +2833,8 @@ dictionaries.en["연관어"] = "Related terms"; dictionaries.ja["연관어"] = "
   dictionaries.en["조회수 ÷ 게시 후 경과 시간(최소 1시간)"] = "Views ÷ hours since publish (minimum 1h)"; dictionaries.ja["조회수 ÷ 게시 후 경과 시간(최소 1시간)"] = "再生数 ÷ 投稿からの経過時間(最低1時間)";
   dictionaries.en["더 보기"] = "More"; dictionaries.ja["더 보기"] = "もっと見る";
   dictionaries.en["제작 승인 요청"] = "Request production approval"; dictionaries.ja["제작 승인 요청"] = "制作承認を依頼";
+  dictionaries.en["전체 선택"] = "Select all"; dictionaries.ja["전체 선택"] = "すべて選択";
+  dictionaries.en["전체 해제"] = "Clear all"; dictionaries.ja["전체 해제"] = "すべて解除";
+  dictionaries.en["검색"] = "Search"; dictionaries.ja["검색"] = "検索";
+  dictionaries.en["초기화"] = "Reset"; dictionaries.ja["초기화"] = "リセット";
 })();

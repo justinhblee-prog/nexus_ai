@@ -162,7 +162,7 @@ class TrackRotationTests(unittest.TestCase):
         )
         # Queries advance within each track instead of repeating one query.
         self.assertEqual(len({query for query, _track in seen}), 6)
-        self.assertEqual(seen[1][0], "직장인 공감")
+        self.assertEqual(seen[1][0], "아이돌 챌린지")  # 2027-01-02: challenge query first
 
     def test_explicit_track_and_backward_compatible_signature(self):
         self.assertEqual(
@@ -538,7 +538,7 @@ class ViralSearchFetchTests(unittest.TestCase):
         # One search.list call, still videoDuration=short, viral-track query.
         search_params = get.call_args_list[0].kwargs["params"]
         self.assertEqual(search_params["videoDuration"], "short")
-        self.assertEqual(search_params["q"], "직장인 공감")
+        self.assertEqual(search_params["q"], "아이돌 챌린지")
         self.assertEqual([row["topic"] for row in rows], ["Flash mob fast", "Flash mob slow"])
         self.assertTrue(all(row["search_track"] == "viral_entertainment" for row in rows))
         self.assertTrue(all(row["track"] == "viral_entertainment" for row in rows))

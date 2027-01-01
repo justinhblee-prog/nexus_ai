@@ -233,6 +233,11 @@ def main() -> None:
         "fix/mobile-nav-row", "fix/mobile-version-card", "feat/spread-map", "feat/unified-map", "feat/production-editor",
         "fix/trend-category-and-daily-save", "fix/sync-time-label", "fix/map-one-basis", "feat/collect-now-button", "feat/wide-category-discovery", "feat/simulation", "feat/data-experts", "feat/graph-simulation", "feat/collection-watchdog", "feat/simulation-views", "feat/rising-candidates", "fix/simulation-big-screen", "fix/map-text-size", "feat/workspace-invites",
     }
+    # Search / multi-select filters + collector de-duplication (2027-01-02),
+    # commissioned directly on main as a Draft PR until the user approves the merge.
+    # Added as a separate union (not on the long line above) so PR #400's edit of
+    # that line merges cleanly.
+    commissioned_main_head = commissioned_main_head | {"feat/nexus-search-multifilter-collector-20270102"}
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
     if base_ref == "main" and (release_integration_head or commissioned_main_head):

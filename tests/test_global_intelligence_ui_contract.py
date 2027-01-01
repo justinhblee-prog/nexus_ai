@@ -1147,8 +1147,8 @@ def test_map_country_selection_syncs_country_filter_and_clears_unconfigured_choi
 
     assert "const countryFilter = root.querySelector('[data-filter=\"country\"]');" in load_block
     assert "option.value === normalizedRegion" in load_block
-    assert ' ? normalizedRegion : "";' in load_block
-    assert load_block.index("countryFilter.value") < load_block.index("const requestId = ++requestSequence")
+    assert ' ? [normalizedRegion] : []' in load_block
+    assert load_block.index("multiSetValues(countryFilter") < load_block.index("const requestId = ++requestSequence")
 
 def test_country_selection_preserves_map_and_updates_only_right_panels_from_snapshot():
     source = (ROOT / "frontend" / "global-intelligence.js").read_text(encoding="utf-8")
@@ -1317,7 +1317,7 @@ def test_unconfigured_map_country_clears_stale_trend_country_filter():
     branch = source[branch_start:branch_end]
 
     assert 'const countryFilter = root.querySelector(\'[data-filter="country"]\')' in branch
-    assert 'countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : ""' in branch
+    assert 'multiSetValues(countryFilter, multiInputs(countryFilter).some((option) => option.value === code) ? [code] : [])' in branch
     assert 'requestSequence += 1;' in branch
     assert branch.index("requestSequence += 1;") < branch.index("currentRegion = code;")
     assert 'detail.querySelector(".ngi-detail-loading")?.remove();' in branch
@@ -1363,10 +1363,11 @@ def test_trend_cards_filter_by_audience_interest_and_shorts_evidence_state():
     assert 'data-filter="shorts"' in source
     assert 'item.content_category || "unclassified"' in source
     assert 'item.shorts_recommendation_status || "review_required"' in source
-    assert 'interestFilter.addEventListener("change", applyFilters)' in source
-    assert 'shortsFilter.addEventListener("change", applyFilters)' in source
-    assert 'interestFilter.value = ""' in source
-    assert 'shortsFilter.value = ""' in source
+    assert 'interestFilter.addEventListener("change", onMultiFilterChange(interestFilter))' in source
+    assert 'shortsFilter.addEventListener("change", onMultiFilterChange(shortsFilter))' in source
+    assert 'multiSelected(interestFilter)' in source and 'multiSelected(shortsFilter)' in source
+    assert 'multiSetAll(interestFilter, true)' in source
+    assert 'multiSetAll(shortsFilter, true)' in source
     for label in ("전체 관심 분야", "전체 검증 상태", "필터 초기화"):
         assert label in (ROOT / "frontend" / "i18n.js").read_text(encoding="utf-8")
 
