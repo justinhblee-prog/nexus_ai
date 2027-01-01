@@ -3,7 +3,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
-import pytest
 from fastapi import HTTPException
 
 import api_server as api
@@ -39,11 +38,10 @@ def run(role, call):
             return exc.status_code, client
 
 
-@pytest.mark.parametrize("role", ["admin", "editor", "viewer"])
-def test_only_the_owner_gives_changes_and_ends_access(role):
-    for call in (lambda: api.hosted_workspace_invite(WS, api.WorkspaceInviteReq(email="a@b.co", role="editor"), REQUEST),
+def test_only_the_owner_gives_changes_and_ends_access():
+    for role, call in ((role, call) for role in ("admin", "editor", "viewer") for call in (lambda: api.hosted_workspace_invite(WS, api.WorkspaceInviteReq(email="a@b.co", role="editor"), REQUEST),
                  lambda: api.hosted_workspace_invite_remove(WS, api.WorkspaceInviteRemoveReq(email="a@b.co"), REQUEST),
-                 lambda: api.hosted_workspace_member_remove(WS, uuid4(), REQUEST)):
+                 lambda: api.hosted_workspace_member_remove(WS, uuid4(), REQUEST))):
         result, client = run(role, call)
         assert result == 403 and not [c for c in client.calls if c[0] != "select"]
 
@@ -53,8 +51,11 @@ def test_the_owner_cannot_be_removed_and_cannot_be_invited_as_owner():
     assert run("owner", lambda: api.hosted_workspace_member_remove(WS, UUID(ME), REQUEST))[0] == 400
     _, client = run("owner", lambda: api.hosted_workspace_member_remove(WS, uuid4(), REQUEST))
     assert client.calls[-1][2]["role"] == "neq.owner"
-    with pytest.raises(ValueError):
+    try:
         api.WorkspaceInviteReq(email="a@b.co", role="owner")
+    except ValueError:
+        return
+    raise AssertionError("an invite may not carry the owner role")
 
 
 def test_an_editor_orders_but_does_not_give_the_final_approval():
