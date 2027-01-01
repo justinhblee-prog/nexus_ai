@@ -47,4 +47,4 @@ def test_ui_has_reject_with_required_reason_and_redo():
     assert "반려 사유" in JS and "보완 필요" in JS and "수정해서 다시 주문" in JS
     assert 'item.status === "rejected" && os === "done"' in JS
     # the reject button only exists for review-state rows
-    assert re.search(r's === "review" && canEdit\(\) \? \'<button class="btn" type="button" data-lo-reject-open', JS)
+    assert re.search(r's === "review" && canApprove\(\) \? \'<button class="btn" type="button" data-lo-reject-open', JS)
