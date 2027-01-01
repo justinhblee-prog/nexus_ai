@@ -14,7 +14,10 @@
   var VIEWS = [[0, "제한 없음"], [10000, "1만 이상"], [50000, "5만 이상"], [200000, "20만 이상"]];
   var GOAL = [["x2", "하루 뒤 2배 이상"], ["100000", "하루 새 10만 회 이상 증가"], ["500000", "하루 새 50만 회 이상 증가"]];
   var EMPTY = { cat: "", country: "", age: 0, speed: 0, spread: 0, views: 0 };
-  var S = { src: "wide", rule: Object.assign({}, EMPTY), goal: "x2", data: {}, busy: {}, error: {}, trail: [], sel: {}, auto: true };
+  /* an opinion filter for today's list only: past points were first sightings, the experts judge at the second */
+  var PANEL = [["", "모두"], ["near", "반대 없음"], ["pick", "확산·채널 모두 찬성"]];
+  function X() { return window.NexusExperts || { load: function () {}, badges: function () { return ""; }, details: function () { return ""; }, board: function () { return ""; }, result: function () { return ""; } }; }
+  var S = { src: "wide", rule: Object.assign({}, EMPTY), goal: "x2", data: {}, busy: {}, error: {}, trail: [], sel: {}, auto: true, panel: "", open: "" };
   try { var saved = JSON.parse(window.localStorage.getItem(KEY) || "null"); if (saved && saved.rule) { S.rule = Object.assign({}, EMPTY, saved.rule); S.goal = saved.goal || "x2"; } } catch (e) { /* start empty */ }
 
   function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -84,7 +87,7 @@
     if (!d) return null;
     return d.items.filter(function (i) { return !{ music: 1, trailer: 1, sports: 1 }[i.kind]; }).map(function (i) {
       return { id: i.id, title: i.title, url: i.url, cat: i.category, codes: i.markets.map(function (m) { return m.code; }).concat(i.markets.length ? [] : i.charts || []), age: i.age_hours, views: i.views, speed: i.views / Math.max(1, i.age_hours) };
-    }).filter(function (x) { return fits(S.rule, x); }).sort(function (a, b) { return b.speed - a.speed; });
+    }).filter(function (x) { var r = X().result(x.id); return fits(S.rule, x) && (!S.panel || r === "pick" || (S.panel === "near" && r === "near")); }).sort(function (a, b) { return b.speed - a.speed; });
   }
 
   /* ---------- screen ---------- */
@@ -97,8 +100,7 @@
     var head = '<div class="nsim-head"><h2>시뮬레이션</h2><p>과거에 이 조건으로 골랐다면 하루 뒤 얼마나 컸는지 확인하고, 잘 맞는 조건으로 좁힌 뒤 오늘 영상에 적용합니다.</p></div><div class="nsim-seg" role="group" aria-label="기록">' + [["wide", "46개국 분야 차트"], ["chart", "14개국 인기 차트"]].map(function (o) { return '<button type="button" data-nsim-src="' + o[0] + '" aria-pressed="' + (S.src === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
     if (S.error[S.src]) return head + '<p class="nsim-empty" role="alert">기록을 불러오지 못했습니다. <button type="button" class="nsim-btn" data-nsim-reload>다시 불러오기</button></p>';
     if (!d) return head + '<p class="nsim-empty" role="status">과거 기록을 불러오는 중입니다.</p>';
-    if (!d.points.length) return head + '<p class="nsim-empty">아직 새로 발견한 기록이 없습니다. 첫 수집 다음 수집부터 쌓입니다. 그동안 14개국 기록으로 시험해 보세요.</p>';
-    var range = '<p class="nsim-note">기록 ' + clock(d.first) + " ~ " + clock(d.last) + " · 영상 " + d.points.length.toLocaleString("ko-KR") + "개(음악·예고편·경기와 첫 수집분 제외) · 하루 뒤 결과를 아는 영상 " + d.known + "개</p>";
+    var range = !d.points.length ? '<p class="nsim-note">과거 기록이 아직 없습니다. 두 번째 수집부터 쌓입니다. 지금 영상과 전문가 의견은 볼 수 있습니다.</p>' : '<p class="nsim-note">기록 ' + clock(d.first) + " ~ " + clock(d.last) + " · 영상 " + d.points.length.toLocaleString("ko-KR") + "개(음악·예고편·경기와 첫 수집분 제외) · 하루 뒤 결과를 아는 영상 " + d.known + "개</p>";
     var s = score(S.rule), base = !Object.keys(EMPTY).some(function (k) { return S.rule[k]; }), v = verdict(s, base), tips = suggestions(s);
     var form = '<div class="nsim-form">' + select("cat", "분야", [["", "전체"]].concat(d.cats.map(function (c) { return [c, c]; }))) + select("country", "처음 뜬 나라", [["", "전체"]].concat(d.codes.map(function (c) { return [c, nm(c)]; }))) + select("age", "올린 지", AGE) + select("speed", "시간당 조회수", SPEED) + select("spread", "뜬 나라 수", SPREAD) + select("views", "조회수", VIEWS) +
       '<label>적중 기준<select data-nsim-goal>' + GOAL.map(function (o) { return '<option value="' + o[0] + '"' + (S.goal === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label></div>" +
@@ -111,10 +113,10 @@
     var past = s.list.filter(function (p) { return p.later != null; }).sort(function (a, b) { return b.later - b.views - (a.later - a.views); }).slice(0, 8);
     var pastHtml = past.length ? '<section><h3>이 조건으로 골랐을 영상</h3><ol class="nsim-list">' + past.map(function (p) { return '<li><a href="https://www.youtube.com/watch?v=' + esc(p.id) + '" target="_blank" rel="noopener noreferrer">' + esc(p.title) + "</a><small>" + esc(p.cat || "분야 미확인") + " · " + clock(p.at) + " 발견 · " + num(p.views) + " → " + num(p.later) + "</small><b class=\"" + (hit(p) ? "is-hit" : "") + '">' + (hit(p) ? "적중" : "아님") + "</b></li>"; }).join("") + '</ol><p class="nsim-note">조회수가 많이 는 순서로 ' + past.length + "개입니다.</p></section>" : "";
     var t = today(), n = Object.keys(S.sel).length;
-    var nowHtml = '<section class="nsim-now"><h3>지금 이 조건에 맞는 영상' + (t ? " " + t.length + "개" : "") + "</h3>" + (v[0] !== "good" && d.known ? '<p class="nsim-note">이 조건은 아직 확인되지 않았습니다. 참고로만 보세요.</p>' : "") +
-      (!t ? '<p class="nsim-empty">지도 자료를 불러오는 중입니다.</p>' : t.length ? '<ol class="nsim-list is-pick">' + t.slice(0, 20).map(function (x) { return '<li><label><input type="checkbox" data-nsim-pick="' + esc(x.id) + '"' + (S.sel[x.id] ? " checked" : "") + ' aria-label="' + esc(x.title) + ' 선택"></label><img src="https://i.ytimg.com/vi/' + esc(x.id) + '/mqdefault.jpg" alt="" loading="lazy" width="80" height="45"><span><a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + "</a><small>" + esc(x.cat || "분야 미확인") + " · " + esc(x.codes.slice(0, 3).map(nm).join("·") + (x.codes.length > 3 ? " 외 " + (x.codes.length - 3) + "개국" : "")) + " · 올린 지 " + hours(x.age) + "</small></span><b>" + num(x.speed) + "<small>시간당 평균</small></b></li>"; }).join("") + "</ol>" + (t.length > 20 ? '<p class="nsim-note">빠른 순서로 20개입니다.</p>' : "") : '<p class="nsim-empty">지금은 맞는 영상이 없습니다.</p>') +
+    var nowHtml = '<section class="nsim-now"><h3>지금 이 조건에 맞는 영상' + (t ? " " + t.length + "개" : "") + "</h3>" + '<div class="nsim-panel"><span>전문가 의견</span><div class="nsim-seg" role="group" aria-label="전문가 의견">' + PANEL.map(function (o) { return '<button type="button" data-nsim-panel="' + o[0] + '" aria-pressed="' + (S.panel === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></div>" + (v[0] !== "good" && d.known ? '<p class="nsim-note">이 조건은 아직 확인되지 않았습니다. 참고로만 보세요.</p>' : "") +
+      (!t ? '<p class="nsim-empty">지도 자료를 불러오는 중입니다.</p>' : t.length ? '<ol class="nsim-list is-pick">' + t.slice(0, 20).map(function (x) { return '<li><label><input type="checkbox" data-nsim-pick="' + esc(x.id) + '"' + (S.sel[x.id] ? " checked" : "") + ' aria-label="' + esc(x.title) + ' 선택"></label><img src="https://i.ytimg.com/vi/' + esc(x.id) + '/mqdefault.jpg" alt="" loading="lazy" width="80" height="45"><span><a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + "</a><small>" + esc(x.cat || "분야 미확인") + " · " + esc(x.codes.slice(0, 3).map(nm).join("·") + (x.codes.length > 3 ? " 외 " + (x.codes.length - 3) + "개국" : "")) + " · 올린 지 " + hours(x.age) + "</small>" + (X().badges(x.id) ? '<button type="button" class="nx-open" data-nsim-open="' + esc(x.id) + '" aria-expanded="' + (S.open === x.id) + '">' + X().badges(x.id) + "</button>" : "") + "</span><b>" + num(x.speed) + "<small>시간당 평균</small></b>" + (S.open === x.id ? X().details(x.id) : "") + "</li>"; }).join("") + "</ol>" + (t.length > 20 ? '<p class="nsim-note">빠른 순서로 20개입니다.</p>' : "") : '<p class="nsim-empty">지금은 맞는 영상이 없습니다.</p>') +
       '<div class="nsim-acts"><button type="button" class="nsim-btn is-main" data-nsim-make="video"' + (n ? "" : " disabled") + ">" + (n ? n + "개 " : "") + '쇼츠로 의뢰</button><button type="button" class="nsim-btn" data-nsim-make="blog"' + (n ? "" : " disabled") + '>블로그로 의뢰</button></div><p class="nsim-note">게시는 완성본을 보고 최종 승인한 뒤에만 진행됩니다.</p></section>';
-    return head + range + form + (base ? "" : '<button type="button" class="nsim-btn" data-nsim-clear>조건 지우기</button>') + '<div class="nsim-cols"><div>' + result + narrow + trail + pastHtml + "</div>" + nowHtml + "</div>";
+    return head + range + form + (base ? "" : '<button type="button" class="nsim-btn" data-nsim-clear>조건 지우기</button>') + '<div class="nsim-cols"><div>' + result + narrow + trail + (X().board(S.goal) ? "<section>" + X().board(S.goal) + "</section>" : "") + pastHtml + "</div>" + nowHtml + "</div>";
   }
   function pane() { return document.querySelector('[data-ngi-pane="sim"]'); }
   function render() {
@@ -142,6 +144,7 @@
     render();
   });
   document.addEventListener("nexus:spread-map-result", function () { render(); });
+  document.addEventListener("nexus:experts-ready", function () { render(); });
   document.addEventListener("change", function (e) {
     var t = e.target; if (!(t instanceof Element) || !t.closest("#nexus-simulation")) return;
     if (t.hasAttribute("data-nsim-rule")) { var k = t.getAttribute("data-nsim-rule"), o = {}; o[k] = k === "cat" || k === "country" ? t.value : Number(t.value); change(o); }
@@ -153,6 +156,8 @@
     var a = function (n) { return b.getAttribute("data-nsim-" + n); }, has = function (n) { return b.hasAttribute("data-nsim-" + n); };
     if (has("src")) { S.auto = false; S.src = a("src"); S.trail = []; S.sel = {}; load(S.src); render(); }
     else if (has("reload")) { S.error[S.src] = false; load(S.src); render(); }
+    else if (has("panel")) { S.panel = a("panel"); S.sel = {}; render(); }
+    else if (has("open")) { S.open = S.open === a("open") ? "" : a("open"); render(); }
     else if (has("clear")) change(EMPTY);
     else if (has("tip")) { var o = {}, k = a("tip"); o[k] = k === "cat" || k === "country" ? a("value") : Number(a("value")); change(o); }
     else if (has("back")) { var t = S.trail[Number(a("back"))]; S.trail = S.trail.slice(0, Number(a("back"))); S.rule = t.rule; S.goal = t.goal; S.sel = {}; render(); }
@@ -165,7 +170,7 @@
   var wait = null;
   function mount() {
     var p = pane(); if (!p || p.hidden) return;
-    load("wide"); if (!today()) { if (!S.asked) { S.asked = true; document.dispatchEvent(new CustomEvent("nexus:spread-map-request", { detail: { source: "video" } })); } }
+    load("wide"); X().load(); if (!today()) { if (!S.asked) { S.asked = true; document.dispatchEvent(new CustomEvent("nexus:spread-map-request", { detail: { source: "video" } })); } }
     if (!p.querySelector("#nexus-simulation")) render();
   }
   new MutationObserver(function () { clearTimeout(wait); wait = setTimeout(mount, 120); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });

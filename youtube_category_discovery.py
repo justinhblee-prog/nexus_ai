@@ -82,6 +82,7 @@ def collect_wide_videos(markets, *, api_key: str | None = None, now=None):
         "duration_seconds": row.get("duration_seconds"),
         "is_auto_music_topic": bool(row.get("is_auto_music_topic")),
         "category_id": str(row["category_id"]), "regions": sorted(codes[row["video_id"]]),
+        "channel_id": row.get("channel_id"),
     } for row in chosen]
     # A partly read country counts as read; with every chart missing its absence means nothing.
     regions = [market for market in markets if missing[market] < len(WIDE_CATEGORIES)]
@@ -120,6 +121,7 @@ def recheck_videos(video_ids, *, api_key: str | None = None):
                     "video_id": item["id"], "title": title, "published_at": snippet["publishedAt"], "views": int(views),
                     "subscriber_count": None, "duration_seconds": None, "is_auto_music_topic": False,
                     "category_id": category if category.isdigit() else None, "regions": [],
+                    "channel_id": snippet.get("channelId") or None,
                 })
     return rows
 

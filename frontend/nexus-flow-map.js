@@ -288,6 +288,7 @@
     return '<svg class="nfm-spark" viewBox="0 0 400 62" role="img" aria-label="올린 뒤 조회수 증가 곡선"><path class="ax" d="M4 57H396"/><path class="ln" d="M' + p.map(function (x) { return x[0].toFixed(1) + " " + x[1].toFixed(1); }).join("L") + '"/>' + p.slice(1).map(function (x) { return '<circle cx="' + x[0].toFixed(1) + '" cy="' + x[1].toFixed(1) + '" r="3"/>'; }).join("") + "</svg>";
   }
   function detail(i) {
+    var X = window.NexusExperts; if (X) X.load();
     var video = S.src === "video", ratio = i.subscribers ? i.views / i.subscribers : null, why = [], w = job(i);
     if (video) {
       why.push("올린 지 " + hours(i.age_hours) + (i.age_hours <= 48 ? ". 지난 기록에서 이 나이대 영상은 10개 중 " + odds(i.age_hours) + "개가 하루 안팎에 2배로 컸습니다." : entered(i) + ". 이틀이 넘은 영상이 얼마나 더 크는지는 아직 기록이 없습니다."));
@@ -302,7 +303,7 @@
       '<h4 class="nfm-title" data-ko-original="' + esc(i.title) + '">' + esc(i.title) + '</h4><p class="nfm-note">' + esc(category(i)) + " · " + esc(where(i)) + "</p>" +
       (video ? '<dl class="nfm-kpi"><div><dt>조회수</dt><dd>' + num(i.views) + "</dd></div><div><dt>시간당" + (i.rate_basis === "average" ? " 평균" : "") + "</dt><dd>" + (i.rate_per_hour == null ? "측정 중" : "+" + num(i.rate_per_hour)) + "</dd></div><div><dt>올린 지</dt><dd>" + hours(i.age_hours) + "</dd></div><div><dt>구독자의</dt><dd>" + (ratio == null ? "미상" : ratio < 0.1 ? "0.1배 미만" : (ratio >= 10 ? Math.round(ratio).toLocaleString("ko-KR") : ratio.toFixed(1)) + "배") + "</dd></div></dl>" + spark(i) : "") +
       (i.route.length > 1 ? '<h5>퍼진 순서</h5><ol class="nfm-route">' + i.route.map(function (s, k) { return '<li class="' + (k ? "nfm-in" : "nfm-out") + '"><b>' + (k + 1) + "</b><span>" + esc(names(s.markets)) + "</span><small>" + (k ? s.after_hours + "시간 뒤 · " : "") + clock(s.at) + "</small></li>"; }).join("") + "</ol>" : "") +
-      '<h5>판단 근거</h5><ul class="nfm-why">' + why.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
+      (video && X ? X.details(i.id).replace('<div class="nx-detail">', '<div class="nx-detail"><h5>전문가 의견</h5>') : "") + '<h5>판단 근거</h5><ul class="nfm-why">' + why.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" +
       (w ? '<p class="nfm-note">현재 상태: ' + esc(w.label) + "</p>" : "") + '<div class="nfm-acts">' + makes(i) + '</div><p class="nfm-note">게시는 완성본을 보고 최종 승인한 뒤에만 진행됩니다.</p>';
   }
 
@@ -418,6 +419,7 @@
     } else S.error[s] = "나라별 흐름을 불러오지 못했습니다.";
     render();
   });
+  document.addEventListener("nexus:experts-ready", function () { if (S.id) render(); });
   document.addEventListener("nexus:flow-hit", function (e) {
     var h = (e && e.detail) || {}; if (S.mode !== "flow") return;
     if (h.kind === "arc") { S.say = nm(h.from) + "에서 먼저 발견되고 " + nm(h.to) + "에서 나중에 발견된 것 " + h.topics.length + "개: " + h.topics.slice(0, 2).map(function (t) { return t.slice(0, 30); }).join(", ") + (h.topics.length > 2 ? " 외" : ""); render(); }

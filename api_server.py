@@ -3280,6 +3280,21 @@ def hosted_trend_simulation(workspace_id: str, request: Request, source: str = "
     return {**data, "points": makeable_points(data.get("points")), "source": source, "categories": CATEGORY_NAMES}
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/trend-experts")
+def hosted_trend_experts(workspace_id: str, request: Request, source: str = "wide"):
+    """Read-only: what the four data experts say now and how the same opinions did in the past."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+    if source not in ("wide", "chart"):
+        raise HTTPException(status_code=422, detail="source must be wide or chart")
+    from trend_experts import analyse
+    try:
+        return {**analyse(client.rpc("get_public_trend_expert_points", {"p_source": source, "p_days": 14})), "source": source}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trend-collection")
 def hosted_trend_collection_status(workspace_id: str, request: Request):
     """Whether the public trend collector is running and when it may be started by hand."""
