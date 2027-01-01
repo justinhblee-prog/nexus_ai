@@ -71,3 +71,44 @@ def test_only_an_owner_can_start_and_the_map_never_calls_the_network():
     assert "_require_workspace_member(" in block and 'role != "owner"' in block
     script = (root / "frontend" / "nexus-flow-map.js").read_text(encoding="utf-8")
     assert "nexus:trend-collect-request" in script and "fetch(" not in script
+
+
+TICKET = "0b7f3c1e-1111-4222-8333-444455556666"
+
+
+def test_a_missed_collection_needs_a_ticket_the_database_confirms():
+    import trend_collect_dispatch as d
+    started = []
+    start = lambda: started.append(1) or {"state": "running", "started": True, "requested_at": "x"}  # noqa: E731
+    assert d.wake_collection(TICKET, claim=lambda t: False, start=start) is None and not started
+    assert d.wake_collection(TICKET, claim=lambda t: True, start=start) == {"started": True, "state": "running"}
+
+
+def test_a_ticket_check_that_fails_is_a_refusal():
+    import io
+    import trend_collect_dispatch as d
+    env = {"NEXUS_HOSTED_AUTH_ENABLED": "true", "NEXUS_SUPABASE_URL": "https://abcdefghijklmnopqrst.supabase.co", "NEXUS_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test"}
+    seen = []
+
+    def answer(text):
+        def opener(request, timeout):
+            seen.append(request)
+            return io.BytesIO(text)
+        return opener
+
+    def broken(request, timeout):
+        raise OSError("down")
+    assert d.claim_ticket(TICKET, answer(b"true"), env) is True
+    assert seen[0].full_url.endswith("/rpc/claim_trend_collection_ticket") and "Authorization" not in seen[0].headers
+    assert d.claim_ticket(TICKET, answer(b"false"), env) is False and d.claim_ticket(TICKET, broken, env) is False
+    count = len(seen)
+    assert d.claim_ticket("not-a-ticket", answer(b"true"), env) is False and len(seen) == count
+
+
+def test_the_watchdog_is_delivered_off_and_closed_to_everyone():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    sql = (root / "supabase/migrations/20270101210000_nexus_trend_collection_watchdog.sql").read_text(encoding="utf-8")
+    assert "enabled boolean NOT NULL DEFAULT false" in sql
+    assert "trend_collection_tickets FROM PUBLIC, anon, authenticated, service_role" in sql
+    assert "wake_trend_collection_if_stale() FROM PUBLIC, anon, authenticated, service_role" in sql

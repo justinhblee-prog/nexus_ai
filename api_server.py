@@ -478,6 +478,9 @@ async def enforce_local_origin_and_session(request, call_next):
             return await call_next(request)
         if path == "/api/health" and request.method == "GET":
             return await call_next(request)
+        # Called by the database schedule, which has no user session: the route itself claims a one-time ticket.
+        if path == "/api/hosted/trend-collection/wake" and request.method == "POST":
+            return await call_next(request)
         if path in {"/api/hosted/youtube/callback", "/api/hosted/tiktok/callback", "/api/hosted/instagram/callback"} and request.method == "GET":
             return await call_next(request)
         # The home-PC Naver/Tistory watcher uses these two stable paths with a
@@ -3293,6 +3296,20 @@ def hosted_trend_experts(workspace_id: str, request: Request, source: str = "wid
         return {**analyse(client.rpc("get_public_trend_expert_points", {"p_source": source, "p_days": 14})), "source": source}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
+
+
+class TrendCollectionWake(BaseModel):
+    ticket: str = Field(min_length=36, max_length=36)
+
+
+@app.post("/api/hosted/trend-collection/wake")
+def hosted_trend_collection_wake(req: TrendCollectionWake):
+    """Restart a missed collection. Only a fresh one-time ticket from our own database is accepted."""
+    from trend_collect_dispatch import wake_collection
+    result = wake_collection(req.ticket)
+    if result is None:
+        raise HTTPException(status_code=403, detail="A valid ticket is required")
+    return result
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trend-collection")

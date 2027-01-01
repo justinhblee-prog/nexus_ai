@@ -101,3 +101,32 @@ def start_collection(opener=urllib.request.urlopen, environ=None, now=None):
         logger.warning("trend_collect_start_failed: %s", type(exc).__name__)
         return {"state": "unavailable", "started": False}
     return {"state": "running", "started": True, "requested_at": _iso(now)}
+
+
+_TICKET_RE = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")
+
+
+def claim_ticket(ticket, opener=urllib.request.urlopen, environ=None):
+    """True when the database issued this one-time ticket within five minutes and nobody used it. Never raises."""
+    if not isinstance(ticket, str) or not _TICKET_RE.match(ticket):
+        return False
+    try:
+        from hosted_auth import public_auth_config
+        config = public_auth_config(os.environ if environ is None else environ)
+        request = urllib.request.Request(
+            config["supabase_url"].rstrip("/") + "/rest/v1/rpc/claim_trend_collection_ticket",
+            data=json.dumps({"p_ticket": ticket}).encode("utf-8"), method="POST",
+            headers={"apikey": config["publishable_key"], "Content-Type": "application/json", "Accept": "application/json"})
+        with opener(request, timeout=8) as response:
+            return json.loads(response.read()) is True
+    except Exception as exc:  # noqa: BLE001 - an unanswered check is a refusal
+        logger.warning("trend_collect_ticket_failed: %s", type(exc).__name__)
+        return False
+
+
+def wake_collection(ticket, claim=claim_ticket, start=start_collection):
+    """Start a missed collection for the database schedule. The manual limits still apply. None = refused."""
+    if not claim(ticket):
+        return None
+    result = start()
+    return {"started": bool(result.get("started")), "state": str(result.get("state") or "")}
