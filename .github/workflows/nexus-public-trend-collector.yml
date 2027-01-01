@@ -51,6 +51,8 @@ jobs:
       NEXUS_YOUTUBE_DATA_API_KEY: ${{ secrets.NEXUS_YOUTUBE_DATA_API_KEY }}
       # Same category charts in all 46 countries (1 quota unit each).
       NEXUS_YOUTUBE_WIDE_DISCOVERY_ENABLED: "true"
+      # Videos that are not on a chart yet. Day limits are kept in the database (80 searches, 1,800 channels).
+      NEXUS_YOUTUBE_CANDIDATES_ENABLED: "true"
       # 6 cron slots/day (06:05, 06:35 + every 6h). The freshness guard skips
       # the 06:35 retry when 06:05 already wrote, so the quota meter projects
       # against the full slot count to stay honest.

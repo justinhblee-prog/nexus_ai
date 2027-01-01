@@ -93,6 +93,8 @@ _ALLOWED_RPCS = {
     "finish_hosted_studio_asset_cleanup",
     "purge_public_trend_video_runs",
     "list_public_trend_videos_to_recheck",
+    "plan_public_trend_candidates",
+    "save_public_trend_candidates",
 }
 
 
@@ -344,6 +346,16 @@ class SupabaseAdminRestClient:
     def list_public_trend_videos_to_recheck(self, run_at):
         rows = self.rpc("list_public_trend_videos_to_recheck", {"p_run_at": str(run_at)})
         return [value for value in rows if isinstance(value, str)] if isinstance(rows, list) else []
+
+    def plan_public_trend_candidates(self, run_at):
+        plan = self.rpc("plan_public_trend_candidates", {"p_run_at": str(run_at)})
+        if not isinstance(plan, dict) or not isinstance(plan.get("channels"), list) or not isinstance(plan.get("measure"), list):
+            raise ValueError("Trend candidate plan is invalid")
+        return plan
+
+    def save_public_trend_candidates(self, run_at, scan, candidates, views, channels):
+        return self.rpc("save_public_trend_candidates", {
+            "p_run_at": str(run_at), "p_scan": scan, "p_candidates": candidates, "p_views": views, "p_channels": channels})
 
     def purge_public_trend_video_runs(self, days):
         return self.rpc("purge_public_trend_video_runs", {"p_days": int(days)})

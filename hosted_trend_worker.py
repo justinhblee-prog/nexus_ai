@@ -8,6 +8,7 @@ import sqlite3
 import time
 from datetime import datetime, timezone
 
+import rising_candidates
 import trend_radar
 import youtube_category_discovery
 from hosted_intelligence import normalize_source_url
@@ -352,6 +353,25 @@ def _emit_quota_report() -> None:
         logger.debug("quota meter report skipped", exc_info=True)
 
 
+def persist_candidates(admin, stamp, chart_videos) -> int:
+    """Sample videos that are not on a chart yet and measure the earlier ones again. Runs last and never fails the cycle."""
+    if not rising_candidates.enabled():
+        return 0
+    try:
+        plan = admin.plan_public_trend_candidates(stamp)
+        rows, baselines, counts = rising_candidates.collect(
+            [code for code, *_ in trend_radar.MARKET_REGIONS], plan["channels"], known={video["video_id"] for video in chart_videos},
+            rotation=int(plan.get("rotation") or 0), searches=int(plan.get("searches") or 0))
+        measured = {row["video_id"]: row["views"] for row in youtube_category_discovery.recheck_videos(plan["measure"])}
+        added = admin.save_public_trend_candidates(stamp, counts, rows, measured, list(baselines))
+        print("Rising candidates: " + json.dumps({**counts, "added": added, "measured": len(measured), "measure_asked": len(plan["measure"])}, ensure_ascii=False))
+        return int(added or 0)
+    except Exception as exc:  # noqa: BLE001
+        print(f"::warning title=NEXUS rising candidates::not saved ({type(exc).__name__} "
+              f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)})")
+        return 0
+
+
 def persist_wide_videos(admin, *, now=None) -> int:
     """Read the category charts of every country and store one row per video for this run.
 
@@ -380,6 +400,7 @@ def persist_wide_videos(admin, *, now=None) -> int:
             {"run_at": stamp, "regions": regions, "video_count": len(videos), "funnel": funnel},
             [{"run_at": stamp, **video} for video in videos + again])
         admin.purge_public_trend_video_runs(youtube_category_discovery.KEEP_DAYS)
+        persist_candidates(admin, stamp, videos)
         return len(videos)
     except Exception as exc:  # noqa: BLE001
         print(f"::warning title=NEXUS wide discovery::not saved ({type(exc).__name__} "
