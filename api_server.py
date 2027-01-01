@@ -3264,6 +3264,22 @@ def hosted_spread_map_view(workspace_id: str, request: Request, source: str = "v
         _hosted_rest_error(exc)
 
 
+@app.get("/api/hosted/workspaces/{workspace_id}/trend-simulation")
+def hosted_trend_simulation(workspace_id: str, request: Request, source: str = "wide"):
+    """Read-only: each stored video when it was first found and its views about a day later."""
+    _validate_workspace_id(workspace_id)
+    client = _hosted_rest_client(request)
+    _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+    if source not in ("wide", "chart"):
+        raise HTTPException(status_code=422, detail="source must be wide or chart")
+    from hosted_spread_map import CATEGORY_NAMES, makeable_points
+    try:
+        data = client.rpc("get_public_trend_simulation", {"p_source": source, "p_days": 14}) or {}
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+    return {**data, "points": makeable_points(data.get("points")), "source": source, "categories": CATEGORY_NAMES}
+
+
 @app.get("/api/hosted/workspaces/{workspace_id}/trend-collection")
 def hosted_trend_collection_status(workspace_id: str, request: Request):
     """Whether the public trend collector is running and when it may be started by hand."""

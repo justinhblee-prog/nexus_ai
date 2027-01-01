@@ -51,7 +51,7 @@ _CATEGORIES = {
     "Howto & Style": "생활정보", "Science & Technology": "테크·AI",
 }
 # YouTube's own category number for the video, saved with every chart row since 2027-01-01.
-_CATEGORY_IDS = {
+CATEGORY_NAMES = {
     "1": "영화·애니", "2": "자동차", "10": "음악", "15": "동물", "17": "스포츠", "19": "여행", "20": "게임",
     "22": "일상·인물", "23": "코미디", "24": "연예·방송", "25": "뉴스", "26": "생활정보", "27": "교육",
     "28": "테크·AI", "29": "공익",
@@ -97,6 +97,11 @@ def content_kind(title, auto_music=False):
         if pattern.search(str(title or "")):
             return kind
     return "video"
+
+
+def makeable_points(points):
+    """Simulation points without music, trailers and match footage: the same exclusions as the flow map."""
+    return [p for p in points or [] if content_kind(p[1], bool(p[3]) or str(p[2] or "") == "10") == "video"]
 
 
 def _route(markets, window_start):
@@ -184,7 +189,7 @@ def build_spread_map(rows, now=None, scans=()):
             video["duration"] = _count(row.get("duration_seconds"))
         video["music"] = video["music"] or bool(row.get("is_auto_music_topic"))
         category_id = str(row.get("category_id") or "").strip()
-        video["category"] = _CATEGORY_IDS.get(category_id, "") or video["category"]
+        video["category"] = CATEGORY_NAMES.get(category_id, "") or video["category"]
         video["music"] = video["music"] or category_id == "10"
         video["history"][at] = max(views, video["history"].get(at, 0))
         if searched:

@@ -12,10 +12,14 @@ Nothing here writes to a database.
 from __future__ import annotations
 
 import os
+import re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import requests
+
+import youtube_shorts_discovery
 from youtube_shorts_discovery import (
     attach_outlier_scores,
     fetch_market_shorts,
@@ -94,11 +98,36 @@ def collect_wide_videos(markets, *, api_key: str | None = None, now=None):
     return videos, regions, funnel
 
 
+def recheck_videos(video_ids, *, api_key: str | None = None):
+    """Views of videos that left every chart (videos.list by id, 50 for 1 unit). Deleted ones are simply absent."""
+    key = (api_key if api_key is not None else os.getenv("NEXUS_YOUTUBE_DATA_API_KEY", "")).strip()
+    ids = [value for value in dict.fromkeys(video_ids) if re.fullmatch(r"[A-Za-z0-9_-]{11}", str(value))]
+    rows: list[dict[str, Any]] = []
+    for start in range(0, len(ids) if key else 0, 50):
+        youtube_shorts_discovery._quota_add(1)
+        try:
+            response = requests.get(youtube_shorts_discovery.API_URL, timeout=youtube_shorts_discovery.REQUEST_TIMEOUT, params={
+                "part": "snippet,statistics", "id": ",".join(ids[start:start + 50]), "maxResults": 50, "key": key})
+            response.raise_for_status()
+            items = response.json().get("items") or []
+        except (requests.RequestException, ValueError, AttributeError):
+            continue
+        for item in items:
+            snippet, views = item.get("snippet") or {}, str((item.get("statistics") or {}).get("viewCount") or "")
+            title, category = str(snippet.get("title") or "").strip()[:240], str(snippet.get("categoryId") or "")
+            if views.isdigit() and title and snippet.get("publishedAt"):
+                rows.append({
+                    "video_id": item["id"], "title": title, "published_at": snippet["publishedAt"], "views": int(views),
+                    "subscriber_count": None, "duration_seconds": None, "is_auto_music_topic": False,
+                    "category_id": category if category.isdigit() else None, "regions": [],
+                })
+    return rows
+
+
 if __name__ == "__main__":  # the workflow's dry_run step: counts only, no video is printed or stored
     import json
 
     import trend_radar
-    import youtube_shorts_discovery
 
     _videos, _regions, _funnel = collect_wide_videos([code for code, *_ in trend_radar.MARKET_REGIONS])
     print("Wide discovery: " + json.dumps(_funnel, ensure_ascii=False))

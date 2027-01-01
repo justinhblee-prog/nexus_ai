@@ -367,9 +367,18 @@ def persist_wide_videos(admin, *, now=None) -> int:
         if not videos:
             raise RuntimeError("no_videos")
         stamp = run_at.isoformat()
+        # one more look at videos that left every chart, so that the simulation does not count survivors only
+        try:
+            listed = {video["video_id"] for video in videos}
+            gone = [value for value in admin.list_public_trend_videos_to_recheck(stamp) if value not in listed]
+            again = youtube_category_discovery.recheck_videos(gone)
+            funnel = {**funnel, "rechecked": len(again), "recheck_asked": len(gone)}
+        except Exception as exc:  # noqa: BLE001 - the charts themselves must still be saved
+            again = []
+            print(f"::warning title=NEXUS recheck::skipped ({type(exc).__name__})")
         admin.insert_public_trend_video_run(
             {"run_at": stamp, "regions": regions, "video_count": len(videos), "funnel": funnel},
-            [{"run_at": stamp, **video} for video in videos])
+            [{"run_at": stamp, **video} for video in videos + again])
         admin.purge_public_trend_video_runs(youtube_category_discovery.KEEP_DAYS)
         return len(videos)
     except Exception as exc:  # noqa: BLE001
