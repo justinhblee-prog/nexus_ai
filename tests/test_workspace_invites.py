@@ -1,11 +1,15 @@
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
+import unittest
 from uuid import uuid4
 
 from fastapi import HTTPException
 
-import api_server as api
+try:
+    import api_server as api
+except ModuleNotFoundError as exc:  # the light CI job has no video packages
+    raise unittest.SkipTest(str(exc)) from exc
 
 ROOT = Path(__file__).resolve().parents[1]
 ME = str(uuid4())
