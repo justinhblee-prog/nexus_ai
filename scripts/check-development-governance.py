@@ -231,7 +231,7 @@ def main() -> None:
         "fix/mobile-guide-left",
         "fix/mobile-brand-clip",
         "fix/mobile-nav-row", "fix/mobile-version-card", "feat/spread-map", "feat/unified-map", "feat/production-editor",
-        "fix/trend-category-and-daily-save", "fix/sync-time-label", "fix/map-one-basis", "feat/collect-now-button", "feat/wide-category-discovery", "feat/simulation", "feat/data-experts", "feat/graph-simulation", "feat/collection-watchdog", "feat/simulation-views", "feat/rising-candidates",
+        "fix/trend-category-and-daily-save", "fix/sync-time-label", "fix/map-one-basis", "feat/collect-now-button", "feat/wide-category-discovery", "feat/simulation", "feat/data-experts", "feat/graph-simulation", "feat/collection-watchdog", "feat/simulation-views", "feat/rising-candidates", "fix/simulation-big-screen",
     }
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}

@@ -125,3 +125,11 @@ def test_each_part_of_the_screen_is_found_by_a_name_no_control_uses():
     assert len(parts) == 4  # tiles, experts, more, today
     for name in parts:  # a slider once shared the experts' name, so an open condition box swallowed the verdicts
         assert name + '="' not in script, name
+
+
+def test_drawings_follow_the_real_size_and_big_screens_are_enlarged():
+    script = (ROOT / "frontend/nexus-simulation.js").read_text(encoding="utf-8")
+    style = (ROOT / "frontend/nexus-simulation.css").read_text(encoding="utf-8")
+    assert 'room("curve")' in script and 'room("flow")' in script
+    assert "c.clientWidth / (b.width || 1)" in script  # a dot is found where it is seen, also when enlarged
+    assert "@media (min-width:2200px){#nexus-simulation{zoom:" in style
