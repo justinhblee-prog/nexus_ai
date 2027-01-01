@@ -78,6 +78,7 @@ _ALLOWED_TABLES = {
     "coupang_link_requests",
     "workspace_api_keys",
     "workspace_invites",
+    "workspace_auto_make",
 }
 
 

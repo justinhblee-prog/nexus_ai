@@ -127,7 +127,7 @@ def _parse_response(payload: bytes) -> str | None:
     for segment in data[0]:
         if isinstance(segment, list) and segment and isinstance(segment[0], str):
             pieces.append(segment[0])
-    text = "".join(pieces).strip()
+    text = "".join(pieces).strip().replace("#반바지", "#쇼츠")  # "#shorts" is a format here, not clothes
     return text or None
 
 

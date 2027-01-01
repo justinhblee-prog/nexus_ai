@@ -44,3 +44,9 @@
 #lipsync-orders .lo-gitems .lo-pick img, #lipsync-orders .lo-gitems .lo-pick .lo-noimg { aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 18%; }
 #lipsync-orders .lo-gitems .lo-pick span:not(.lo-noimg) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #lipsync-orders .lo-gitems .lo-pick[aria-pressed=true]::after { content: "\2713"; position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: #6d4aff; color: #fff; font-size: 11px; font-weight: 800; }
+#lipsync-orders .lo-hand { margin-top: 16px; } #lipsync-orders .lo-hand > summary { cursor: pointer; font-weight: 600; min-height: 36px; }
+#lipsync-orders .lo-check p { margin: 6px 0; } #lipsync-orders .lo-script { padding: 8px 12px; border-radius: 8px; background: rgba(128, 128, 128, .1); line-height: 1.6; max-width: 72ch; }
+#lipsync-orders .lo-advice.is-ok { color: #14784f; } #lipsync-orders .lo-advice.is-hold { color: #a85a00; }
+#lipsync-orders .am-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; margin: 10px 0; border-radius: 8px; background: rgba(111, 84, 204, .1); }
+#lipsync-orders .am-bar p { flex: 1 1 260px; margin: 0; } #lipsync-orders .am-bar select { min-height: 34px; border-radius: 8px; padding: 2px 8px; background: transparent; color: inherit; border: 1px solid rgba(128, 128, 128, .5); font: inherit; } #lipsync-orders .am-bar option { color: CanvasText; background: Canvas; }
+#lipsync-orders .lo-preview video { max-height: 70vh; width: auto; max-width: 100%; }

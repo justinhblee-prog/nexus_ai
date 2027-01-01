@@ -441,6 +441,11 @@ def run_once(admin=None, scanner=None, db_path: str | None = None) -> dict:
     wide = persist_wide_videos(admin)
     if wide:
         result["wide_videos"] = wide
+        try:  # the AI's own orders follow fresh records; a failure never fails the collection
+            import auto_make
+            result["auto_orders"] = auto_make.run(admin)
+        except Exception as exc:  # noqa: BLE001
+            print(f"::warning title=NEXUS auto make::skipped ({type(exc).__name__} code={getattr(exc, 'provider_code', None)})")
     _emit_quota_report()
     _warn_failed_sources(configured_path)
     if cycle_errors:

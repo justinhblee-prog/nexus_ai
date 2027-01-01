@@ -61,6 +61,27 @@
     }).then(function () { busy = false; }, function () { busy = false; });
   }
   document.addEventListener("nexus:auto-make", function (e) { make(((e.detail && e.detail.items) || []).filter(function (a) { return a && a.title; })); });
+  /* the owner's switch, above the videos that wait for approval */
+  var plan = null, planWs = "";
+  function agree(list) { /* how often the person decided what the AI advised: the basis for handing approval over one day */
+    var n = 0, same = 0; list.forEach(function (o) {
+      var a = o.check && o.check.advice, d = o.order_state === "done" && (o.status === "approved" || o.status === "published" ? "approve" : o.status === "rejected" ? "hold" : ""); if (!a || !d) return; n += 1; if (a === d) same += 1;
+    }); return n ? "지금까지 결정 " + n + "건 중 " + same + "건이 AI 의견과 같았습니다." : "";
+  }
+  function panel(el, list) {
+    var box = el.querySelector("[data-am-panel]"), c = ctx(); if (!box || !c.ws || c.demo) return;
+    if (planWs !== c.ws) { planWs = c.ws; plan = null; bridge.api("/api/hosted/workspaces/" + encodeURIComponent(c.ws) + "/auto-make").then(function (p) { if (ctx().ws === c.ws) { plan = p; panel(el, list); } }, function () { planWs = ""; }); return; }
+    if (!plan) return;
+    var on = plan.enabled, mine = plan.can_change;
+    box.innerHTML = '<div class="am-bar"><p><b>AI 자동 제작 ' + (on ? "켜짐" : "꺼짐") + "</b> " + (on ? "AI가 소재를 골라 하루 " + plan.per_day + "편까지 만들어 아래에 올립니다. 보고 승인이나 반려만 누르면 됩니다." : "켜면 AI가 소재 선정부터 영상까지 합니다. 승인 전에는 게시되지 않습니다.") + " " + agree(list) + "</p>" +
+      (mine ? '<label>하루 <select data-am-day>' + [1, 2, 3, 5, 10].concat([1, 2, 3, 5, 10].indexOf(plan.per_day) < 0 ? [plan.per_day] : []).map(function (k) { return '<option value="' + k + '"' + (k === plan.per_day ? " selected" : "") + ">" + k + "편</option>"; }).join("") + '</select></label><button type="button" class="btn' + (on ? "" : " primary") + '" data-am-switch aria-pressed="' + on + '">' + (on ? "끄기" : "켜기") + "</button>" : "") + "</div>";
+    box.onclick = function (e) { if (e.target.closest("[data-am-switch]")) save(!plan.enabled, plan.per_day); };
+    box.onchange = function (e) { if (e.target.matches("[data-am-day]")) save(plan.enabled, Number(e.target.value)); };
+    function save(enabled, day) {
+      bridge.api("/api/hosted/workspaces/" + encodeURIComponent(c.ws) + "/auto-make", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: enabled, per_day: day }) })
+        .then(function (p) { plan = p; panel(el, list); say(enabled ? "켰습니다. 다음 수집이 끝나면 AI가 하루 " + day + "편까지 만들기 시작합니다." : "껐습니다. 이미 맡긴 영상은 그대로 완성됩니다."); }, function (x) { say("바꾸지 못했습니다. " + ((x && x.message) || ""), true); panel(el, list); });
+    }
+  }
   function init(b) { bridge = b; refresh(); }
-  window.NexusAutoMake = { init: init, items: items, refresh: function () { if (bridge && ctx().ws !== ws) refresh(); }, _stage: stage };
+  window.NexusAutoMake = { init: init, items: items, panel: panel, refresh: function () { if (bridge && ctx().ws !== ws) refresh(); }, _stage: stage };
 })();
