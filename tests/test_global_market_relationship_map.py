@@ -42,9 +42,9 @@ def test_country_selection_filters_discovery_cards_without_replacing_map():
     # Discovery cards carry their trend index; the shared filter hides cards whose
     # trend country does not match, so map selection never re-renders the map.
     assert 'const item = trends[Number(card.dataset.index)];' in js
-    assert 'country && item.country_code !== country' in js
-    assert '[...countryFilter.options].some((option) => option.value === normalizedRegion)' in js
-    assert '? normalizedRegion : "";' in js
+    assert 'countries.length && !countries.includes(item.country_code)' in js
+    assert 'multiInputs(countryFilter).some((option) => option.value === normalizedRegion)' in js
+    assert '? [normalizedRegion] : []' in js
     assert 'root.__nexusApplyTrendFilters?.();' in js
 
 def test_global_map_accessible_region_label_is_localized_for_english_and_japanese():

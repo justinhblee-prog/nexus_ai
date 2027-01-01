@@ -9,6 +9,33 @@
   })[c]);
   const activeLocale = () => window.NEXUS_I18N?.getLocale?.() || document.documentElement.lang || "ko";
   const tr = (value) => window.NEXUS_I18N?.translate?.(value) || value;
+  /* Multi-select filters (2027-01-02): the country / category / interest / Shorts
+     filters accept several values at once.  Nothing checked or everything checked
+     means 전체 (no restriction), and one checked box behaves exactly like the
+     single value the old <select> sent. */
+  const multiInputs = (box) => box ? [...box.querySelectorAll('[data-multi-list] input[type="checkbox"]')] : [];
+  const multiSelected = (box) => {
+    const inputs = multiInputs(box);
+    const picked = inputs.filter((input) => input.checked).map((input) => input.value).filter((value) => value && value !== "ALL");
+    return (!picked.length || picked.length === inputs.length) ? [] : picked;
+  };
+  const multiLabel = (box) => {
+    if (!box) return;
+    const inputs = multiInputs(box);
+    const picked = inputs.filter((input) => input.checked);
+    const text = !inputs.length || !picked.length || picked.length === inputs.length ? "전체"
+      : (picked.length === 1 ? String(picked[0].parentElement?.textContent || picked[0].value).trim() : picked.length + "개 선택");
+    const label = box.querySelector("[data-multi-label]");
+    if (label) label.textContent = text;
+  };
+  const multiSetAll = (box, on) => { multiInputs(box).forEach((input) => { input.checked = Boolean(on); }); multiLabel(box); };
+  const multiSetValues = (box, values) => {
+    if (!box) return;
+    const wanted = new Set(values || []);
+    multiInputs(box).forEach((input) => { input.checked = wanted.has(input.value); });
+    multiLabel(box);
+  };
+  const multiMarkup = (name, title, allLabel, options) => `<details class="ngi-multi" data-filter="${name}" aria-label="${esc(title)}"><summary><span>${esc(title)}</span> <b data-multi-label>${esc(allLabel)}</b></summary><div class="ngi-multi-panel"><div class="ngi-multi-actions"><button type="button" data-multi-all>${esc(tr("전체 선택"))}</button><button type="button" data-multi-none>${esc(tr("전체 해제"))}</button></div><div class="ngi-multi-list" data-multi-list>${options.map(([value, label]) => `<label class="ngi-multi-opt"><input type="checkbox" value="${esc(value)}" checked> <span>${esc(label)}</span></label>`).join("")}</div></div></details>`;
   const number = (value) => value === null || value === undefined || value === "" ? "—" : Number.isFinite(Number(value))
     ? new Intl.NumberFormat(activeLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(Number(value))
     : "—";
@@ -2688,7 +2715,7 @@
       : compactStateLine("카테고리별 신호 분포", "집계된 카테고리 신호가 없습니다");
     const trendListSection = `<div class="ngi-trend-panel">
         <div class="ngi-section-head ngi-trend-heading"><div><span class="ngi-kicker">${esc(tr("출처 기반 트렌드 탐색"))}</span><h3>${esc(tr("수집된 트렌드 신호"))}</h3></div><span>${countLabel(total, "개 신호")}</span></div>
-        <div class="ngi-toolbar"><label>${esc(tr("정렬"))} <select data-sort="outlier"><option value="">${esc(tr("기본 순서"))}</option><option value="outlier">${esc(tr("Outlier 높은 순"))}</option><option value="velocity">${esc(tr("초반 폭발 순 (views/hr)"))}</option></select></label><label><input type="checkbox" data-filter="no-topic"> ${esc(tr("자동 음원(- Topic) 제외"))}</label><label>${esc(tr("게시 시간"))} <select data-filter="freshness"><option value="">${esc(tr("전체"))}</option><option value="24h">${esc(tr("24시간 이내"))}</option><option value="48h">${esc(tr("48시간 이내"))}</option><option value="7d">${esc(tr("7일 이내"))}</option></select></label><label>${esc(tr("최소 조회수"))} <select data-filter="min-views"><option value="">${esc(tr("전체"))}</option><option value="5000">5,000+</option><option value="50000">50,000+</option><option value="100000">100,000+</option></select></label><label>${esc(tr("국가"))} <select data-filter="country"><option value="">${esc(tr("전체 국가"))}</option>${[...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>`<option value="${esc(c)}"${c === selectedRegion ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("카테고리"))} <select data-filter="category"><option value="">${esc(tr("전체 카테고리"))}</option>${[...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><label>${esc(tr("관심 분야"))} <select data-filter="interest"><option value="">${esc(tr("전체 관심 분야"))}</option>${[...new Set(trends.map(t=>t.content_category || "unclassified"))].sort().map(c=>`<option value="${esc(c)}">${esc(shortsInterestCategoryLabel(c))}</option>`).join("")}</select></label><label>${esc(tr("Shorts 검증"))} <select data-filter="shorts"><option value="">${esc(tr("전체 검증 상태"))}</option>${[...new Set(trends.map(t=>t.shorts_recommendation_status || "review_required"))].sort().map(status=>`<option value="${esc(status)}">${esc(shortsEvidenceStatusLabel(status))}</option>`).join("")}</select></label><span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>${esc(tr("필터 초기화"))}</button></div>
+        <div class="ngi-toolbar"><label>${esc(tr("정렬"))} <select data-sort="outlier"><option value="">${esc(tr("기본 순서"))}</option><option value="outlier">${esc(tr("Outlier 높은 순"))}</option><option value="velocity">${esc(tr("초반 폭발 순 (views/hr)"))}</option></select></label><label><input type="checkbox" data-filter="no-topic"> ${esc(tr("자동 음원(- Topic) 제외"))}</label><label>${esc(tr("게시 시간"))} <select data-filter="freshness"><option value="">${esc(tr("전체"))}</option><option value="24h">${esc(tr("24시간 이내"))}</option><option value="48h">${esc(tr("48시간 이내"))}</option><option value="7d">${esc(tr("7일 이내"))}</option></select></label><label>${esc(tr("최소 조회수"))} <select data-filter="min-views"><option value="">${esc(tr("전체"))}</option><option value="5000">5,000+</option><option value="50000">50,000+</option><option value="100000">100,000+</option></select></label>${multiMarkup("country", tr("국가"), tr("전체 국가"), [...new Set([...trends.map(t=>t.country_code), ...coverage.map(country => country.region)].filter(Boolean).map(code => String(code).toUpperCase()))].sort().map(c=>[c,c]))}${multiMarkup("category", tr("카테고리"), tr("전체 카테고리"), [...new Set(trends.map(t=>t.category).filter(Boolean))].sort().map(c=>[c,c]))}${multiMarkup("interest", tr("관심 분야"), tr("전체 관심 분야"), [...new Set(trends.map(t=>t.content_category || "unclassified"))].sort().map(c=>[c, shortsInterestCategoryLabel(c)]))}${multiMarkup("shorts", tr("Shorts 검증"), tr("전체 검증 상태"), [...new Set(trends.map(t=>t.shorts_recommendation_status || "review_required"))].sort().map(status=>[status, shortsEvidenceStatusLabel(status)]))}<span class="ngi-filter-summary" aria-live="polite"></span><button type="button" class="ngi-filter-reset" data-reset hidden>${esc(tr("필터 초기화"))}</button></div>
         <div class="ngi-trend-stats" data-filter-stats aria-live="polite"></div>
         <div class="ngi-grid">${cards || compactStateLine("수집된 트렌드 신호", "표시할 트렌드 데이터가 없습니다. 수집된 실제 소스가 연결되면 이곳에 표시됩니다.")}<div class="ngi-filter-empty" role="status" hidden>${esc(tr("조건에 맞는 트렌드가 없습니다. 필터를 변경하거나 초기화하세요."))}</div></div>
         <footer class="ngi-foot">${esc(tr("국가별 미관측은 트렌드 부재를 의미하지 않습니다. 출처별 점수와 순위는 서로 다른 소스 간 직접 비교하지 않습니다."))}</footer>
@@ -3943,10 +3970,10 @@
         .forEach((card) => card.parentNode.insertBefore(card, filterEmpty));
     };
     const applyFilters = () => {
-      const country = countryFilter.value;
-      const category = categoryFilter.value;
-      const interest = interestFilter.value;
-      const shortsStatus = shortsFilter.value;
+      const countries = multiSelected(countryFilter);
+      const categories = multiSelected(categoryFilter);
+      const interests = multiSelected(interestFilter);
+      const shortsStatuses = multiSelected(shortsFilter);
       const noTopic = noTopicFilter.checked;
       const freshness = freshnessFilter ? freshnessFilter.value : "";
       const minViews = minViewsFilter ? minViewsFilter.value : "";
@@ -3955,9 +3982,9 @@
       const visibleItems = [];
       root.querySelectorAll(".ngi-trend").forEach((card) => {
         const item = trends[Number(card.dataset.index)];
-        card.hidden = Boolean((country && item.country_code !== country) || (category && item.category !== category)
-          || (interest && (item.content_category || "unclassified") !== interest)
-          || (shortsStatus && (item.shorts_recommendation_status || "review_required") !== shortsStatus)
+        card.hidden = Boolean((countries.length && !countries.includes(item.country_code)) || (categories.length && !categories.includes(item.category))
+          || (interests.length && !interests.includes(item.content_category || "unclassified"))
+          || (shortsStatuses.length && !shortsStatuses.includes(item.shorts_recommendation_status || "review_required"))
           || (noTopic && item.is_auto_music_topic === true)
           || (freshness && !trendMatchesFreshness(item, freshness, nowMs))
           || (minViews && !trendMatchesMinViews(item, minViews)));
@@ -3965,23 +3992,36 @@
       });
       filterSummary.textContent = `${countLabel(visible, "개 표시")} / ${tr("조회된")} ${number(trends.length)} ${tr("개")} · ${tr("전체 관측")} ${number(total)} ${tr("개")}`;
       paintTrendStats(visibleItems);
-      resetFilters.hidden = !country && !category && !interest && !shortsStatus && !noTopic && !freshness && !minViews && !outlierSort.value;
+      resetFilters.hidden = !countries.length && !categories.length && !interests.length && !shortsStatuses.length && !noTopic && !freshness && !minViews && !outlierSort.value;
       filterEmpty.hidden = trends.length === 0 || visible > 0;
     };
     root.__nexusApplyTrendFilters = applyFilters;
-    countryFilter.addEventListener("change", () => { applyFilters(); onRegionSelect?.(countryFilter.value); });
-    categoryFilter.addEventListener("change", applyFilters);
-    interestFilter.addEventListener("change", applyFilters);
-    shortsFilter.addEventListener("change", applyFilters);
+    const onMultiFilterChange = (box) => () => { multiLabel(box); applyFilters(); };
+    countryFilter.addEventListener("change", onMultiFilterChange(countryFilter));
+    categoryFilter.addEventListener("change", onMultiFilterChange(categoryFilter));
+    interestFilter.addEventListener("change", onMultiFilterChange(interestFilter));
+    shortsFilter.addEventListener("change", onMultiFilterChange(shortsFilter));
     noTopicFilter.addEventListener("change", applyFilters);
     freshnessFilter?.addEventListener("change", applyFilters);
     minViewsFilter?.addEventListener("change", applyFilters);
     outlierSort.addEventListener("change", () => { applySort(); applyFilters(); });
+    if (!root.dataset.ngiMultiFilterBound) {
+      root.dataset.ngiMultiFilterBound = "true";
+      root.addEventListener("click", (event) => {
+        const action = event.target.closest?.("[data-multi-all], [data-multi-none]");
+        if (!action) return;
+        const box = action.closest(".ngi-multi");
+        if (!box) return;
+        event.preventDefault();
+        multiSetAll(box, action.hasAttribute("data-multi-all"));
+        root.__nexusApplyTrendFilters?.();
+      });
+    }
     resetFilters.addEventListener("click", () => {
-      countryFilter.value = "";
-      categoryFilter.value = "";
-      interestFilter.value = "";
-      shortsFilter.value = "";
+      multiSetAll(countryFilter, true);
+      multiSetAll(categoryFilter, true);
+      multiSetAll(interestFilter, true);
+      multiSetAll(shortsFilter, true);
       noTopicFilter.checked = false;
       if (freshnessFilter) freshnessFilter.value = "";
       if (minViewsFilter) minViewsFilter.value = "";
@@ -5038,7 +5078,7 @@
       // still clear the independent trend-list filter to avoid stale selection.
       const countryFilter = root.querySelector('[data-filter="country"]');
       if (countryFilter) {
-        countryFilter.value = [...countryFilter.options].some((option) => option.value === code) ? code : "";
+        multiSetValues(countryFilter, multiInputs(countryFilter).some((option) => option.value === code) ? [code] : []);
         root.__nexusApplyTrendFilters?.();
       }
       root.querySelectorAll(".ngi-country-shape").forEach((shape) => { const selected = shape.dataset.mapCountry === code; shape.classList.toggle("is-selected", selected); shape.setAttribute("aria-pressed", String(selected)); });
@@ -5167,8 +5207,8 @@
       // leaving a stale country selected beside the new map detail.
       const countryFilter = root.querySelector('[data-filter="country"]');
       if (countryFilter) {
-        countryFilter.value = normalizedRegion && [...countryFilter.options].some((option) => option.value === normalizedRegion)
-          ? normalizedRegion : "";
+        multiSetValues(countryFilter, normalizedRegion && multiInputs(countryFilter).some((option) => option.value === normalizedRegion)
+          ? [normalizedRegion] : []);
         root.__nexusApplyTrendFilters?.();
       }
 

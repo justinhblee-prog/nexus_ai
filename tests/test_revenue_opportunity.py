@@ -62,6 +62,17 @@ class RevenueOpportunityTests(unittest.TestCase):
         self.assertEqual(result["opportunity_badges"][0]["emoji"], "🎬")
         self.assertIn("숏폼 신호", result["opportunity_reason"])
 
+    def test_arrest_meme_topic_is_not_hidden_as_crime_news(self):
+        # 2027-01-02 "체포하겠어" 실측: 밈·챌린지 제목에 든 "체포"를 범죄 뉴스로
+        # 분류하면 대시보드 기본 응답에서 숨어 사용자가 찾을 수 없게 된다.
+        for topic in ("체포하겠어", "체포하겠어 챌린지", "체포하겠어 챌린지 shorts"):
+            with self.subTest(topic=topic):
+                result = classify_revenue_topic(topic)
+                self.assertFalse(result["revenue_excluded"], result)
+                self.assertNotEqual(result["revenue_category"], "news")
+        # A real arrest headline still stays excluded as news.
+        self.assertTrue(classify_revenue_topic("경찰 체포 현장")["revenue_excluded"])
+
     def test_category_only_monetisable_topic_gets_both_badges(self):
         result = classify_revenue_topic("가습기")
         self.assertEqual(result["revenue_category"], "living_appliance")

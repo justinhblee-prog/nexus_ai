@@ -335,6 +335,165 @@ _LEGACY_SIGNAL_SELECT_COLUMNS = (
     "growth_pct,viral_score,ai_reason,created_at"
 )
 
+# --- Keyword search and multi-select filters (Discovery / dashboard) ------------
+# A user can type a free keyword (for example "체포하겠어") and pick several
+# regions, sources and categories at once.  The single-value call from before
+# (?region=KR) still means the same one-item selection.
+_MAX_FILTER_ITEMS = 60
+_MAX_KEYWORD_LENGTH = 80
+_POSTGREST_FILTER_SYNTAX = "*,()%\\\"'"
+_KEYWORD_FIELDS = ("topic", "ai_reason", "canonical_topic_label", "source_name")
+_FRESHNESS_HOURS = {"24h": 24, "48h": 48, "7d": 168}
+
+
+def normalize_search_keyword(value) -> str:
+    """Return one bounded keyword, stripping PostgREST filter syntax.
+
+    `ilike.*keyword*` stays a literal substring: commas, parentheses, quotes,
+    asterisks and percent signs would otherwise change the PostgREST filter.
+    """
+    if value is None or isinstance(value, bool):
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    cleaned = "".join(ch for ch in text if ch not in _POSTGREST_FILTER_SYNTAX and ch not in ",.")
+    return " ".join(cleaned.split())[:_MAX_KEYWORD_LENGTH].strip()
+
+
+def normalize_multi_values(values, *, uppercase: bool = False, max_items: int = _MAX_FILTER_ITEMS,
+                           max_length: int = 120) -> list[str]:
+    """Accept one value, comma-separated text, repeated query params or a list.
+
+    ``?region=KR`` (the old single-value call), ``?region=KR,US``,
+    ``?region=KR&region=US`` and ``{"region": ["KR", "US"]}`` all produce the
+    same de-duplicated selection.  ``ALL``/``전체``/``*`` mean "no restriction".
+    """
+    if values is None:
+        return []
+    if isinstance(values, str):
+        raw = [values]
+    elif isinstance(values, (list, tuple, set)):
+        raw = [str(value) for value in values if value is not None]
+    else:
+        raw = [str(values)]
+    out: list[str] = []
+    seen: set[str] = set()
+    for chunk in raw:
+        for piece in str(chunk).split(","):
+            item = piece.strip()
+            if not item or item.casefold() in {"all", "전체", "*"} or len(item) > max_length:
+                continue
+            if uppercase:
+                item = item.upper()
+            key = item.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(item)
+            if len(out) >= max_items:
+                return out
+    return out
+
+
+def _keyword_or_filter(keyword: str, *, with_canonical: bool = True) -> str:
+    """PostgREST `or` expression: case-insensitive substring on the searchable text columns."""
+    pattern = f"*{keyword}*"
+    columns = ["topic", "ai_reason"] + (["canonical_topic_label"] if with_canonical else []) + ["source_name"]
+    return "(" + ",".join(f"{column}.ilike.{pattern}" for column in columns) + ")"
+
+
+def _signal_text_matches_keyword(item: dict, keyword: str) -> bool:
+    if not keyword:
+        return True
+    needle = keyword.casefold()
+    return any(needle in str(item.get(field) or "").casefold() for field in _KEYWORD_FIELDS)
+
+
+def signal_matches_filters(item, *, keyword: str = "", regions=None, sources=None, categories=None,
+                           opportunity_only: bool = False, freshness: str = "", min_views=None,
+                           now=None) -> bool:
+    """Apply the keyword + multi-select filters to one normalized signal.
+
+    Every category is combined with AND; the values inside one multi-select
+    (regions, sources, categories) are combined with OR.  Missing measurements
+    never match a measured condition (no published_at, no views).
+    """
+    if not isinstance(item, dict):
+        return False
+    if keyword and not _signal_text_matches_keyword(item, keyword):
+        return False
+    if regions:
+        wanted = {str(value).upper() for value in regions}
+        if str(item.get("region") or "").strip().upper() not in wanted:
+            return False
+    if sources:
+        wanted = {str(value).casefold() for value in sources}
+        if str(item.get("source_name") or "").strip().casefold() not in wanted:
+            return False
+    if categories:
+        wanted = {str(value).casefold() for value in categories}
+        values = {str(item.get("revenue_category") or "").strip().casefold(),
+                  str(item.get("content_category") or "").strip().casefold()}
+        values.discard("")
+        if not (values & wanted):
+            return False
+    if opportunity_only and not (item.get("affiliate_fit") is True or item.get("shorts_fit") is True):
+        return False
+    hours = _FRESHNESS_HOURS.get(str(freshness or "").strip().lower())
+    if hours:
+        published = _parse_timestamp(item.get("published_at"))
+        if published is None:
+            return False
+        moment = now or datetime.now(timezone.utc)
+        age_hours = max(0.0, (moment - published).total_seconds() / 3600)
+        if age_hours > hours:
+            return False
+    if min_views is not None and not isinstance(min_views, bool):
+        try:
+            floor = float(min_views)
+        except (TypeError, ValueError):
+            floor = 0.0
+        if floor > 0:
+            raw_views = item.get("views")
+            if raw_views is None or isinstance(raw_views, bool):
+                return False
+            try:
+                if float(raw_views) < floor:
+                    return False
+            except (TypeError, ValueError):
+                return False
+    return True
+
+
+def _read_keyword_signal_items(client, period_type: str, keyword: str, signal_select: str):
+    """Read every stored row whose text contains the keyword for this period.
+
+    The dashboard's 100-row slice is far too small for a search box, so the
+    keyword is matched in PostgREST over the whole period instead of filtering
+    only the first page in memory.  Falls back to the legacy projection when
+    the canonical identity columns are not installed yet.
+    """
+    params = {
+        "select": signal_select,
+        "period_type": f"eq.{period_type}",
+        "or": _keyword_or_filter(keyword),
+        "order": "rank_no.asc,created_at.desc",
+        "limit": "1000",
+    }
+    try:
+        rows, _ = _select_with_identity_fallback(
+            client, "public_trend_signals", params, _LEGACY_SIGNAL_SELECT_COLUMNS,
+        )
+    except SupabaseRestError as exc:
+        if not _is_missing_identity_column_error(exc):
+            raise
+        legacy = {**params, "select": _LEGACY_SIGNAL_SELECT_COLUMNS,
+                  "or": _keyword_or_filter(keyword, with_canonical=False)}
+        rows = client.select("public_trend_signals", legacy) or []
+    return _dedupe_shared_signal_rows(rows)
+
+
 
 def _dedupe_shared_signal_rows(rows) -> list[dict]:
     """Normalize and de-duplicate public trend signal rows."""
@@ -479,16 +638,46 @@ def read_region_shared_trends(
     return select_intelligence_rows(items, safe_limit)
 
 
-def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> dict:
-    """Return source-local ranks, measured history and honest per-market aggregates."""
+def read_shared_trends(client, limit: int = 30, period_type: str = "daily", *,
+                       keyword: str = "", regions=None, sources=None, categories=None,
+                       opportunity_only: bool = False, freshness: str = "", min_views=None) -> dict:
+    """Return source-local ranks, measured history and honest per-market aggregates.
+
+    Optional keyword search and multi-select filters (regions/sources/categories,
+    opportunity, freshness, min_views) narrow the returned ``items`` only; the
+    market/source aggregates still describe the whole collected snapshot so the
+    map and coverage figures do not silently change while searching.
+    """
     if period_type not in ("daily", "weekly"):
         raise ValueError("period_type must be daily or weekly")
+    # 2027-01-02 audit: the weekly pass stored a 1:1 copy of the same live feeds
+    # (1,081 of 1,105 weekly rows had the identical daily row: same region, source
+    # and title), so the duplicate weekly storage was removed.  The weekly view
+    # now reads the current daily snapshot instead of a second copy of it.
+    stored_period = "daily" if period_type == "weekly" else period_type
     safe_limit = max(1, min(100, int(limit)))
+    keyword = normalize_search_keyword(keyword)
+    region_filter = normalize_multi_values(regions, uppercase=True)
+    source_filter = normalize_multi_values(sources)
+    category_filter = normalize_multi_values(categories)
+    freshness_key = str(freshness or "").strip().lower()
+    if freshness_key not in _FRESHNESS_HOURS:
+        freshness_key = ""
+    try:
+        min_views_value = None if min_views in (None, "", False) else int(min_views)
+    except (TypeError, ValueError):
+        min_views_value = None
+    if min_views_value is not None and min_views_value <= 0:
+        min_views_value = None
+    filters_active = bool(
+        keyword or region_filter or source_filter or category_filter
+        or opportunity_only or freshness_key or min_views_value is not None
+    )
     signal_select = _SIGNAL_SELECT_COLUMNS
     rows, signal_identity_available = _select_with_identity_fallback(
         client, "public_trend_signals", {
             "select": signal_select,
-            "period_type": f"eq.{period_type}",
+            "period_type": f"eq.{stored_period}",
             "order": "rank_no.asc,created_at.desc",
             # Rank-1 rows of every market/source fill a 100-row slice on their own;
             # read deep enough (PostgREST caps at 1000) that YouTube most-popular
@@ -499,10 +688,28 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         _LEGACY_SIGNAL_SELECT_COLUMNS,
     )
     all_items = _dedupe_shared_signal_rows(rows)
+    # Keyword search reads the whole period from PostgREST instead of only the
+    # first page, so a low-ranked match (a returned meme, a small source) is
+    # still found.  Without a keyword the existing candidate set is unchanged.
+    if keyword:
+        candidates = _read_keyword_signal_items(client, stored_period, keyword, signal_select)
+    else:
+        candidates = all_items
+    if filters_active:
+        for candidate in candidates:
+            candidate.update(classify_revenue_topic(candidate.get("topic")))
+        candidates = [
+            candidate for candidate in candidates
+            if signal_matches_filters(
+                candidate, keyword=keyword, regions=region_filter, sources=source_filter,
+                categories=category_filter, opportunity_only=opportunity_only,
+                freshness=freshness_key, min_views=min_views_value,
+            )
+        ]
 
     scans = client.select("public_trend_scans", {
         "select": "status,completed_at,item_count,successful_sources,failed_sources,source_summary,updated_at",
-        "period_type": f"eq.{period_type}",
+        "period_type": f"eq.{stored_period}",
         "order": "updated_at.desc",
         "limit": "1",
     }) or []
@@ -524,7 +731,7 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         )
         observation_params = {
             "select": observation_select,
-            "period_type": f"eq.{period_type}",
+            "period_type": f"eq.{stored_period}",
             "order": "observed_at.desc,observation_id.asc",
         }
         try:
@@ -1019,7 +1226,20 @@ def read_shared_trends(client, limit: int = 30, period_type: str = "daily") -> d
         # collected video rows (YouTube most-popular etc.) exactly as
         # build_intelligence_snapshot does; otherwise rank-1 search/news rows of
         # 46 markets take every seat and the video channel tab stays at 0.
-        "items": select_intelligence_rows(all_items, safe_limit),
+        "items": select_intelligence_rows(candidates if filters_active else all_items, safe_limit),
+        "filters": {
+            "q": keyword or None,
+            "regions": region_filter or None,
+            "sources": source_filter or None,
+            "categories": category_filter or None,
+            "opportunity_only": bool(opportunity_only),
+            "freshness": freshness_key or None,
+            "min_views": min_views_value,
+            "active": filters_active,
+        },
+        "filtered": filters_active,
+        "matched_count": len(candidates) if filters_active else len(all_items),
+        "unfiltered_count": len(all_items),
         "scan": scan,
         "market_summary": market_summary,
         "global_summary": global_summary,

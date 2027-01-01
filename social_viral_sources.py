@@ -92,6 +92,8 @@ RSS_MAX_BYTES = 1_000_000
 # Only the title, link and date are kept (never the article text).
 YOZM_FEED_URL = "https://yozm.zip/rss.xml"
 YOZM_SOURCE = "요즘.zip 밈 RSS"
+# The RSS feed lists 3 monthly round-up pages + every meme page; keep headroom above 36.
+YOZM_RSS_ITEM_LIMIT = 80
 
 
 def _enabled(name: str, default: str = "true") -> bool:
@@ -564,6 +566,7 @@ def parse_rss_items(
 def fetch_rss_source(
     *, session=requests, timeout: float = REQUEST_TIMEOUT, now: str | None = None,
     url: str = RSS_FEED_URL, source_name: str = RSS_SOURCE, region: str = "GLOBAL",
+    limit: int = MAX_ITEMS_PER_SOURCE,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
     """Fetch one key-free public RSS/Atom feed. Never raises."""
     if not rss_enabled():
@@ -576,7 +579,7 @@ def fetch_rss_source(
         if not payload:
             payload = getattr(response, "text", "")
         rows = parse_rss_items(
-            payload, source_name=source_name, region=region, now=now,
+            payload, source_name=source_name, region=region, now=now, limit=limit,
         )
         if not rows:
             raise ValueError("empty provider payload")
@@ -639,9 +642,14 @@ def fetch_yozm_source(
     """Meme entries only; monthly round-up pages are not trends. Never raises."""
     if not yozm_enabled():
         return [], {}
+    # 2027-01-02 audit: the 12-item RSS cap counted the 3 monthly round-up pages
+    # first and left only 9 meme entries, so older memes still circulating (the
+    # "체포하겠어" meme page, published 11/13) were cut before the /meme/ filter.
+    # Read the whole feed (36 entries, a single request, no extra quota) first.
     rows, sources = fetch_rss_source(
         session=session, timeout=timeout, now=now,
         url=YOZM_FEED_URL, source_name=YOZM_SOURCE, region="KR",
+        limit=YOZM_RSS_ITEM_LIMIT,
     )
     rows = [row for row in rows if "/meme/" in str(row.get("source_url") or "")]
     for rank, row in enumerate(rows, 1):
