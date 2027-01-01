@@ -13,10 +13,7 @@
 .nsim-form select{width:100%;min-width:0;height:42px;padding:0 10px;border:1px solid var(--l);border-radius:8px;background:var(--ngi-surface,Canvas);color:inherit;font:inherit;font-size:14.5px}
 #nexus-simulation .nsim-btn{justify-self:start;min-height:40px;padding:0 14px;border-radius:8px;background:var(--s);font-weight:600;font-size:14.5px}
 #nexus-simulation .nsim-btn.is-main{background:var(--m);color:#fff}#nexus-simulation .nsim-btn:disabled{opacity:.5;cursor:default}
-.nsim-cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}.nsim-cols>div{display:grid;gap:18px;min-width:0}.nsim-now{min-width:0}
 .nsim-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.nsim-kpi dt{font-size:13.5px;color:var(--d)}.nsim-kpi dd{font-size:25px;font-weight:700;line-height:1.3}
-#nexus-simulation .nsim-verdict{padding:11px 14px;border-radius:8px;background:var(--s);font-weight:600}
-.nsim-verdict::before{margin-right:8px}.nsim-verdict.is-good::before{content:"✓";color:#16825d}.nsim-verdict.is-bad::before{content:"✕";color:#c2362b}.nsim-verdict.is-wait::before{content:"…"}
 .nsim-tips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}#nexus-simulation .nsim-tips button{display:grid;padding:8px 13px;border:1px solid var(--l);border-radius:8px}#nexus-simulation .nsim-tips button:hover{border-color:var(--m)}
 .nsim-trail li{border-top:1px solid var(--l)}#nexus-simulation .nsim-trail button{display:grid;width:100%;padding:8px 0}
 .nsim-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;border-top:1px solid var(--l);padding:8px 0}
@@ -26,7 +23,6 @@
 .nsim-list.is-pick label{display:grid;place-items:center;height:44px;cursor:pointer}.nsim-list.is-pick input{width:19px;height:19px;margin:0;accent-color:var(--m)}.nsim-list img{border-radius:4px;object-fit:cover}
 .nsim-list.is-pick span small{display:block}.nsim-acts{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px;padding:10px 0 max(10px,env(safe-area-inset-bottom,0px));background:var(--ngi-surface,Canvas);border-top:1px solid var(--l)}
 #global-intelligence-root:has([data-ngi-pane="sim"]:not([hidden])) :is(.ngi-kpis,#ngi-kpi-panel,.ngi-intel-drawer){display:none!important}
-@media (max-width:1000px){.nsim-cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){.nsim-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.nsim-form{grid-template-columns:repeat(2,minmax(0,1fr))}.nsim-list.is-pick>li{grid-template-columns:40px minmax(0,1fr) auto}.nsim-list.is-pick img{display:none}}
 /* 전문가 의견: also used in the video detail of 지도 보기 */
 .nx-votes{display:flex;flex-wrap:wrap;gap:4px 10px}.nx-votes i{font-style:normal;font-size:13px;font-weight:600;white-space:nowrap}
@@ -39,3 +35,35 @@
 :root[data-nexus-theme*="dark"] :is(.nx-votes i.is-yes,.nx-detail .is-yes>b),:root[data-nexus-theme="deep-blue"] :is(.nx-votes i.is-yes,.nx-detail .is-yes>b){color:#5fd3a6!important}
 :root[data-nexus-theme*="dark"] :is(.nx-votes i.is-no,.nx-detail .is-no>b),:root[data-nexus-theme="deep-blue"] :is(.nx-votes i.is-no,.nx-detail .is-no>b){color:#ff9a8f!important}
 @media (max-width:560px){.nx-detail li{grid-template-columns:minmax(0,1fr);gap:0}}
+/* graph, handles and the panel of experts */
+#nexus-simulation{--now:#5741d6;--pin:#c05000;--all:color-mix(in srgb,currentColor 55%,transparent);--good:#16825d;--bad:#c2362b}
+:root[data-nexus-theme*="dark"] #nexus-simulation,:root[data-nexus-theme="deep-blue"] #nexus-simulation{--now:#9485ff;--pin:#d9701a;--good:#5fd3a6;--bad:#ff9a8f}
+.nsim-lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:32px;align-items:start}.nsim-controls,.nsim-out{display:grid;gap:18px;min-width:0}.nsim-controls{padding:0 11px}
+.nsim-dim>p{display:flex;justify-content:space-between;gap:10px;margin-bottom:4px}.nsim-dim>p span{font-weight:600;color:var(--now)}
+.nsim-bars{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px;height:64px;align-items:end}
+.nsim-bars>span{display:grid;justify-items:center;align-content:end;height:100%;min-width:0}.nsim-bars em{font-style:normal;font-size:12px;line-height:18px;color:var(--d)}
+.nsim-bars i{display:block;width:100%;border-radius:3px 3px 0 0;background:color-mix(in srgb,currentColor 18%,transparent)}.nsim-bars .is-on i{background:var(--now)}.nsim-bars .is-on em{color:inherit;font-weight:600}
+.nsim-bars .is-few i{background:repeating-linear-gradient(90deg,var(--l) 0 3px,transparent 3px 6px)}.nsim-bars>span:hover i{filter:brightness(1.15)}
+.nsim-bars>u{position:absolute;inset:auto 0;border-top:1.5px dashed var(--d);pointer-events:none}
+.nsim-two{position:relative;height:30px}.nsim-two::before,.nsim-two s{content:"";position:absolute;top:13px;height:4px;border-radius:2px;left:0;right:0;background:var(--l)}.nsim-two s{background:var(--now)}
+#nexus-simulation .nsim-two input{position:absolute;left:-10px;width:calc(100% + 20px);max-width:none;min-width:0;top:0;height:30px;margin:0;padding:0;background:none;border:0;box-shadow:none;appearance:none;-webkit-appearance:none;pointer-events:none}
+.nsim-two input::-webkit-slider-runnable-track{background:none;height:30px}.nsim-two input::-moz-range-track{background:none}
+.nsim-two input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:20px;height:20px;margin-top:5px;border-radius:50%;background:var(--now);border:3px solid var(--ngi-surface,Canvas);box-shadow:0 0 0 1px var(--now);cursor:grab}
+.nsim-two input::-moz-range-thumb{pointer-events:auto;width:14px;height:14px;border-radius:50%;background:var(--now);border:3px solid var(--ngi-surface,Canvas);box-shadow:0 0 0 1px var(--now);cursor:grab}
+.nsim-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--d)}.nsim-ends span{width:0;display:flex;justify-content:center;white-space:nowrap}.nsim-ends span:first-child{justify-content:flex-start}.nsim-ends span:last-child{justify-content:flex-end}
+#nexus-simulation .nsim-one{width:100%;height:30px;margin:0;padding:0;accent-color:var(--now)}
+.nsim-more>summary,.nsim-table>summary{cursor:pointer;min-height:36px;padding:6px 0;font-weight:600;font-size:14.5px}.nsim-controls .nsim-more>div{display:grid;gap:16px;padding-top:8px}.nsim-row{display:flex;flex-wrap:wrap;gap:8px}
+#nexus-simulation .nsim-link{text-decoration:underline;font-weight:600;min-height:28px}
+.nsim-key{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:6px}.nsim-key>span{display:inline-flex;align-items:center;gap:6px}.nsim-key i,.nsim-tip i{display:inline-block;width:16px;height:3px;border-radius:2px;background:var(--c)}
+#nexus-simulation .is-now{--c:var(--now)}#nexus-simulation .is-pin{--c:var(--pin)}#nexus-simulation .is-all{--c:var(--all)}
+.nsim-plot{position:relative;touch-action:pan-y}.nsim-plot svg{display:block;width:100%;height:auto;overflow:visible}.nsim-plot text{font-size:12.5px;fill:var(--d)}.nsim-plot .g{stroke:var(--s);stroke-width:1}
+.nsim-plot .l{fill:none;stroke:var(--c);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.nsim-plot .l.is-all{stroke-dasharray:6 5}.nsim-plot circle{fill:var(--c);stroke:var(--ngi-surface,Canvas);stroke-width:2}
+.nsim-plot .band{fill:var(--now);opacity:.13}.nsim-plot .lead{stroke:currentColor;stroke-width:1.5}.nsim-plot .leadt{fill:currentColor;font-weight:600}.nsim-plot .hair{stroke:var(--d);stroke-width:1}
+.nsim-tip{position:absolute;top:10px;display:grid;gap:2px;padding:8px 11px;border-radius:8px;background:var(--ngi-surface,Canvas);border:1px solid var(--l);font-size:13.5px;pointer-events:none;white-space:nowrap}.nsim-tip[hidden]{display:none}.nsim-tip span{display:flex;align-items:center;gap:6px}
+#nexus-simulation .nsim-verdict{display:flex;gap:10px;padding:11px 14px;border-radius:8px;background:var(--s);font-weight:600}.nsim-verdict i{font-style:normal}
+#nexus-simulation .nsim-judges{list-style:none;margin:6px 0 0;padding:0}.nsim-judges li{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;padding:8px 0;border-top:1px solid var(--l);font-size:14.5px}.nsim-judges li:first-child{border-top:0}.nsim-judges b{display:flex;justify-content:space-between;gap:6px}.nsim-judges i{font-style:normal}
+#nexus-simulation :is(.is-yes>b>i,.nsim-verdict.is-yes>i){color:var(--good)}#nexus-simulation :is(.is-no>b>i,.nsim-verdict.is-no>i){color:var(--bad)}.nsim-judges :is(.is-mixed,.is-unknown)>b>i{color:var(--d)}
+.nsim-openbox{grid-column:1/-1;display:grid;gap:10px;padding:8px 0 6px 40px}.nsim-list .nsim-openbox .nx-detail{padding:0}.nsim-fore{display:grid;gap:6px}.nsim-range{position:relative;height:10px;border-radius:5px;background:var(--s)}.nsim-range i{position:absolute;top:0;bottom:0;border-radius:5px;background:color-mix(in srgb,var(--now) 45%,transparent)}.nsim-range b{position:absolute;top:-3px;width:3px;height:16px;margin-left:-1px;border-radius:2px;background:var(--now)}
+.nsim-live{display:none}
+@media (max-width:1000px){.nsim-lab{grid-template-columns:minmax(0,1fr)}#nexus-simulation .nsim-live{display:block;position:sticky;top:0;z-index:4;padding:10px 0;background:var(--ngi-surface,Canvas);border-bottom:1px solid var(--l);font-weight:600}}
+@media (max-width:560px){.nsim-judges li{grid-template-columns:minmax(0,1fr);gap:0}.nsim-judges b{justify-content:flex-start}.nsim-openbox{padding-left:0}.nsim-plot text{font-size:19px}.nsim-bars em{font-size:11px}}

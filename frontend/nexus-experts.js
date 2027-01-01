@@ -48,5 +48,5 @@
     else { failed[s] = true; setTimeout(function () { failed[s] = false; }, 60000); }
     document.dispatchEvent(new CustomEvent("nexus:experts-ready"));
   });
-  window.NexusExperts = { load: load, badges: badges, details: details, board: board, result: function (id) { var x = of(id); return x ? x.result : ""; } };
+  window.NexusExperts = { load: load, badges: badges, details: details, board: board, result: function (id) { var x = of(id); return x ? x.result : ""; }, votes: function (id) { var x = of(id); return x ? x.votes : null; } };
 })();
