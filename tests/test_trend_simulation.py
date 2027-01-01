@@ -148,3 +148,11 @@ def test_foreign_titles_use_the_page_translation_and_orders_keep_the_original():
     assert "< 6000" in shared and "nexus:titles-translated" in shared  # the address of one request stays short
     assert "/\\p{L}/u.test(text)" in shared  # Thai, Japanese or Arabic titles have no Latin letter
     assert "topic: x.title" in script  # a request is made with the real title, not a machine reading
+
+
+def test_map_and_simulation_text_has_one_size_setting_like_the_other_pages():
+    import re
+    for name in ("nexus-flow-map", "nexus-simulation"):
+        style = (ROOT / f"frontend/{name}.css").read_text(encoding="utf-8")
+        assert not re.search(r"font-size:[0-9.]+px", style), name  # every size follows --nx-fs
+    assert ":root{--nx-fs:.875}" in (ROOT / "frontend/nexus-flow-map.css").read_text(encoding="utf-8")

@@ -311,7 +311,7 @@
     if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
     var g = c.getContext("2d"), L = 52, R_ = 10, T = 10, B = 28, px = function (f) { return L + (w - L - R_) * f; }, py = function (f) { return h - B - (h - T - B) * f; };
     DOTS.box = { L: L, R: R_, T: T, B: B, w: w, h: h }; DOTS.list = [];
-    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = "13px " + css.fontFamily;
+    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.font = (parseFloat(css.getPropertyValue("--nx-fs")) < 1 ? "12px " : "13px ") + css.fontFamily;
     var vx = S.rule[S.x], vy = S.rule[S.y], nx = X_.edges.length - 1, ny = Y_.edges.length - 1, k;
     if (!open(X_, vx) || !open(Y_, vy)) { g.globalAlpha = 0.1; g.fillStyle = now; g.fillRect(px(vx[0] / nx), py(vy[1] / ny), px(vx[1] / nx) - px(vx[0] / nx), py(vy[0] / ny) - py(vy[1] / ny)); }
     g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 1;
