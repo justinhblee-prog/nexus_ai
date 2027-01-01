@@ -235,9 +235,10 @@ def main() -> None:
     }
     # Search / multi-select filters + collector de-duplication (2027-01-02),
     # commissioned directly on main as a Draft PR until the user approves the merge.
-    # Added as a separate union (not on the long line above) so PR #400's edit of
-    # that line merges cleanly.
-    commissioned_main_head = commissioned_main_head | {"feat/nexus-search-multifilter-collector-20270102"}
+    # Kept off the long allowlist line above so PR #400's edit of that line
+    # merges cleanly.
+    if head_ref == "feat/nexus-search-multifilter-collector-20270102":
+        commissioned_main_head = True
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
     if base_ref == "main" and (release_integration_head or commissioned_main_head):

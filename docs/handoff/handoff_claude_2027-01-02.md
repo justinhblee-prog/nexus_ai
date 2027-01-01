@@ -98,5 +98,5 @@
 ## 5. PR #400(빌드 26, `feat/ai-topic-orders`)과의 관계
 
 - 이 PR은 `main`(`eab10ed82f`) 위에 있다. #400이 바꾸는 파일: `BUILD`, `CHANGELOG.md`(빌드 26 한 줄, 38행 부근), `workspace.html`(3441행 버전 라벨), `api_server.py`(auto-make·lipsync 구간), `hosted_trend_worker.py`(run_once 끝 auto_orders 블록), `scripts/check-development-governance.py`(231행 긴 allowlist 한 줄).
-- 이 PR은 그 라인들을 건드리지 않는다: `BUILD` 미변경, CHANGELOG는 `## 1.0.1` 제목 바로 아래(13행 부근)에 추가, `api_server.py`는 `/trends`(≈3448행)·`/intelligence`는 미변경, `hosted_trend_worker.py`는 `run_once`의 for 루프 첫 줄만 수정, 거버넌스 allowlist는 **별도 union 줄**로 추가.
+- 이 PR은 그 라인들을 건드리지 않는다: `BUILD` 미변경, CHANGELOG는 `## 1.0.1` 제목 바로 아래(13행 부근)에 추가, `api_server.py`는 `/trends`(≈3448행)·`/intelligence`는 미변경, `hosted_trend_worker.py`는 `run_once`의 for 루프 첫 줄만 수정, 거버넌스 allowlist는 긴 한 줄을 건드리지 않고 **별도 `if head_ref == …: commissioned_main_head = True` 블록**으로 추가.
 - 예상: 두 PR 모두 머지 가능(충돌 0). 단 #400이 먼저 머지되면 빌드 번호 26 위에 이 PR의 CHANGELOG 줄이 함께 남는다.
