@@ -156,3 +156,32 @@ def test_map_and_simulation_text_has_one_size_setting_like_the_other_pages():
         style = (ROOT / f"frontend/{name}.css").read_text(encoding="utf-8")
         assert not re.search(r"font-size:[0-9.]+px", style), name  # every size follows --nx-fs
     assert ":root{--nx-fs:.875}" in (ROOT / "frontend/nexus-flow-map.css").read_text(encoding="utf-8")
+
+
+def test_a_video_can_be_left_for_the_next_one_without_the_list():
+    script = (ROOT / "frontend/nexus-flow-map.js").read_text(encoding="utf-8")
+    assert script.count("pager(i)") == 3 and "data-nfm-step" in script  # above and below the video, and its own definition
+
+
+def test_automatic_production_orders_carry_measured_facts_and_never_approve():
+    import pytest
+    from pydantic import ValidationError
+    from api_server import LipsyncOrderCreateReq
+    spec = {"announcer": "cg10_front", "rights_confirmed": True, "auto": {"title": "Elephant", "views": 20400000, "first": ["인도"]}}
+    made = LipsyncOrderCreateReq(title="코끼리", spec=spec).spec.model_dump(exclude_none=True)
+    assert made["script"] == "" and made["auto"]["views"] == 20400000 and "in_korea" not in made["auto"]
+    with pytest.raises(ValidationError):
+        LipsyncOrderCreateReq(title="x", spec={**spec, "auto": {"title": "x", "url": "javascript:alert(1)"}})
+    with pytest.raises(ValidationError):
+        LipsyncOrderCreateReq(title="x", spec={**spec, "auto": {"title": "x", "approve": True}})
+    block = (ROOT / "api_server.py").read_text(encoding="utf-8").split("def hosted_lipsync_order_create(")[1].split("@app.")[0]
+    assert "Script required" in block  # an order with neither a script nor facts is refused
+    script = (ROOT / "frontend/nexus-auto-make.js").read_text(encoding="utf-8")
+    for word in ("/approve", "/publish", "fetch("):
+        assert word not in script
+
+
+def test_a_menu_click_does_not_read_the_same_list_again():
+    page = (ROOT / "workspace.html").read_text(encoding="utf-8")
+    assert "loadReviewBlogQueue(300000)" in page and "reviewBlogRead.at<maxAgeMs" in page
+    assert "if (due()) load(el)" in (ROOT / "frontend/nexus-lipsync-orders.js").read_text(encoding="utf-8")

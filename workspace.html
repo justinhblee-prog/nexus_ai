@@ -3309,7 +3309,7 @@ body #global-intelligence-root .ngi-ops-row{display:block!important}
 <script src="/frontend/i18n.js"></script>
 <script src="/frontend/studio-cue-state.js"></script>
 <script src="/frontend/nexus-command-map.js"></script>
-<script src="/frontend/global-intelligence.js"></script><script src="/frontend/nexus-embed-preview.js"></script><script src="/frontend/nexus-experts.js"></script><script src="/frontend/nexus-flow-map.js"></script><script src="/frontend/nexus-simulation.js"></script><script src="/frontend/nexus-source-rights-gate.js"></script><script src="/frontend/nexus-guide.js"></script>
+<script src="/frontend/global-intelligence.js"></script><script src="/frontend/nexus-embed-preview.js"></script><script src="/frontend/nexus-experts.js"></script><script src="/frontend/nexus-auto-make.js"></script><script src="/frontend/nexus-flow-map.js"></script><script src="/frontend/nexus-simulation.js"></script><script src="/frontend/nexus-source-rights-gate.js"></script><script src="/frontend/nexus-guide.js"></script>
 <script src="/frontend/ai-studio-bridge.js"></script>
 <script src="/frontend/naver-blog-package.js"></script>
 <script src="/frontend/publish-status.js"></script>
@@ -3765,7 +3765,7 @@ document.addEventListener('nexus:studio-queue',async event=>{
 document.addEventListener('nexus:intelligence-sync',event=>{const detail=event.detail||{};if(detail.text)setSyncBadge(detail.text,detail.state==='warn'?'warn':detail.state==='error'?'error':'ok')});
 const setSyncBadge=(text,state='ok')=>{const node=$('sync-badge');if(!node)return;const label=node.querySelector('.top-sync-label');if(label)label.textContent=state==='error'?'동기화 실패':state==='warn'?'동기화 중…':'Live';const time=node.querySelector('[data-sync-time]');if(time)time.textContent=/^동기화(\s*(중…?|지연|실패))?$/.test(String(text||''))?'':String(text||'').replace(/^동기화\s*/,'');node.dataset.state=state;node.title=(state==='error'?'동기화 실패':state==='warn'?'일부 영역 동기화 지연':'데이터 동기화 완료')+' · '+text};
 applySidebarCollapsed(sidebarCollapsed);
-function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Global Intelligence',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name;document.documentElement.dataset.nexusView=name;document.documentElement.dataset.nexusStep=({dashboard:'01',discovery:'01',studio:'02',review:'03',publishing:'04',analytics:'05'})[name]||'admin';if(name==='settings'){syncSettings();void loadSocialAccounts()}if(name==='operations'||name==='review'){void loadApprovalGovernance()}const main=document.querySelector('.main');if(main)main.scrollTo({top:0,behavior:'auto'});document.documentElement.scrollTo({top:0,behavior:'auto'});window.scrollTo({top:0,behavior:'auto'});const modeGroup={dashboard:'dashboard',discovery:'dashboard',studio:'studio',review:'review',publishing:'publishing',analytics:'analytics',operations:'settings',settings:'settings'};document.querySelectorAll('.top-modes button').forEach(b=>b.classList.toggle('is-active',b.dataset.goto===modeGroup[name]));const activeGroup=viewGroup[name]||name;document.querySelectorAll('[data-menu]').forEach(b=>{const on=b.dataset.menu===activeGroup;b.classList.toggle('is-group-active',on);if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('.nav-sub .nav-sub-item').forEach(b=>b.classList.toggle('is-active',b.dataset.view===name));document.querySelectorAll('.view-tab').forEach(b=>{const on=b.dataset.goto===name;b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on))});renderWorkflowBridge();if(name==='review'||name==='publishing'){void loadReviewBlogQueue()}window.NexusConsoleV3?.sync?.();window.NexusProductionBoard?.render?.();if(name==='studio')window.NexusStudioSimplify?.apply?.();window.NexusStudioWorkbench?.onView?.(name);window.NexusShell?.sync?.(name);}
+function go(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));$('heading').textContent=({dashboard:'Global Intelligence',discovery:'Discovery',studio:'AI Content Studio',review:'Review',publishing:'Publishing',analytics:'Analytics',operations:'Operations',settings:'Settings'})[name]||name;document.documentElement.dataset.nexusView=name;document.documentElement.dataset.nexusStep=({dashboard:'01',discovery:'01',studio:'02',review:'03',publishing:'04',analytics:'05'})[name]||'admin';if(name==='settings'){syncSettings();void loadSocialAccounts()}if(name==='operations'||name==='review'){void loadApprovalGovernance()}const main=document.querySelector('.main');if(main)main.scrollTo({top:0,behavior:'auto'});document.documentElement.scrollTo({top:0,behavior:'auto'});window.scrollTo({top:0,behavior:'auto'});const modeGroup={dashboard:'dashboard',discovery:'dashboard',studio:'studio',review:'review',publishing:'publishing',analytics:'analytics',operations:'settings',settings:'settings'};document.querySelectorAll('.top-modes button').forEach(b=>b.classList.toggle('is-active',b.dataset.goto===modeGroup[name]));const activeGroup=viewGroup[name]||name;document.querySelectorAll('[data-menu]').forEach(b=>{const on=b.dataset.menu===activeGroup;b.classList.toggle('is-group-active',on);if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current')});document.querySelectorAll('.nav-sub .nav-sub-item').forEach(b=>b.classList.toggle('is-active',b.dataset.view===name));document.querySelectorAll('.view-tab').forEach(b=>{const on=b.dataset.goto===name;b.classList.toggle('is-active',on);b.setAttribute('aria-selected',String(on))});renderWorkflowBridge();if(name==='review'||name==='publishing'){void loadReviewBlogQueue(300000)}window.NexusConsoleV3?.sync?.();window.NexusProductionBoard?.render?.();if(name==='studio')window.NexusStudioSimplify?.apply?.();window.NexusStudioWorkbench?.onView?.(name);window.NexusShell?.sync?.(name);}
 /* One compact ⚙ button in the header opens the secondary display controls (theme,
    layout, language, sample preview) in a small popover, so the top bar stays clean. */
 function setHeaderToolsOpen(open){const tools=$('header-tools');if(!tools)return;const next=Boolean(open);tools.hidden=!next;const more=$('header-more');if(more){more.setAttribute('aria-expanded',String(next));more.classList.toggle('is-open',next)}}
@@ -5280,14 +5280,19 @@ function upsertLocalBlogItem(item){
  items.unshift(item);writeLocalBlogQueue(items);
 }
 function findReviewBlogItem(postId){return (reviewBlogItems||[]).find(item=>String(item.post_id)===String(postId))||null}
-async function loadReviewBlogQueue(){
+/* A menu click shows what was read in the last five minutes; an action (no argument) always reads again. */
+let reviewBlogRead={ws:'',at:0};
+async function loadReviewBlogQueue(maxAgeMs=0){
  if(!active?.workspace_id)return;
+ if(Number(maxAgeMs)>0&&reviewBlogRead.ws===active.workspace_id&&Date.now()-reviewBlogRead.at<maxAgeMs)return;
+ reviewBlogRead={ws:active.workspace_id,at:Date.now()};
  const local=readLocalBlogQueue();
  let server=[];reviewBlogServerMessage='';
  try{
   const result=await api('/api/hosted/workspaces/'+encodeURIComponent(active.workspace_id)+'/naver-blog/drafts?limit=50');
   server=Array.isArray(result.items)?result.items:[];
  }catch(error){
+  reviewBlogRead={ws:'',at:0};
   reviewBlogServerMessage=error.message||'블로그 초안 저장소를 불러오지 못했습니다.';
  }
  const byId=new Map();
@@ -5658,7 +5663,7 @@ try{window.NexusConsoleV3?.init({state:()=>({data,active,samplePreview,verify,se
 try{window.NexusProductionBoard?.init({state:()=>({data,active,samplePreview,verify,settings,layout,approvalCanReview,approvalPreventSelf,reviewBlogItems,reviewBlogServerMessage,workflowState,studioHandoff,selectedTrendContext,naverBlogPackage,activeStudioProject,activeStudioProjectEditable,activeStudioProjectJobId}),api,go,say,loadReviewBlogQueue,loadSocialAccounts})}catch(_){}
 try{window.NexusStudioWorkbench?.init({state:()=>({active,samplePreview,workflowState,studioHandoff}),say,go})}catch(_){}
 try{window.NexusApiKeys?.init({state:()=>({active}),api,say})}catch(_){}
-try{window.NexusLipsyncOrders?.init({state:()=>({active}),api,say})}catch(_){}try{window.NexusReviewNav?.init()}catch(_){}try{window.NexusSettingsNav?.init()}catch(_){}try{window.NexusNavPolish?.init()}catch(_){}try{window.NexusReviewRejected?.init()}catch(_){}
+try{window.NexusLipsyncOrders?.init({state:()=>({active}),api,say})}catch(_){}try{window.NexusAutoMake?.init({state:()=>({active,samplePreview}),api,say})}catch(_){}try{window.NexusReviewNav?.init()}catch(_){}try{window.NexusSettingsNav?.init()}catch(_){}try{window.NexusNavPolish?.init()}catch(_){}try{window.NexusReviewRejected?.init()}catch(_){}
 try{window.NexusContentTranslate?.init({state:()=>({active,samplePreview}),api,say})}catch(_){}
 try{window.NexusCoupangLinks?.init({state:()=>({active}),api,say})}catch(_){}
 applyTheme(currentThemeName());

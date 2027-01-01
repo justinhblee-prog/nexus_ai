@@ -2106,9 +2106,27 @@ _LIPSYNC_FILE_NAME = {"mp4": "video.mp4", "srt": "subtitles.srt"}
 _LIPSYNC_PRIVACY = ("private", "unlisted", "public")
 
 
+class LipsyncAutoFacts(BaseModel):
+    """Measured facts of a found video; the home PC writes the script from these only."""
+    model_config = {"extra": "forbid"}
+    title: str = Field(min_length=1, max_length=300)
+    title_ko: str = Field(default="", max_length=300)
+    category: str = Field(default="", max_length=60)
+    url: str = Field(default="", max_length=300, pattern=r"^(https://[^\s]+)?$")
+    age_hours: float | None = Field(default=None, ge=0, le=8760)
+    views: int | None = Field(default=None, ge=0)
+    rate_per_hour: int | None = Field(default=None, ge=0)
+    first: list[str] = Field(default_factory=list, max_length=10)
+    then: list[str] = Field(default_factory=list, max_length=10)
+    markets: list[str] = Field(default_factory=list, max_length=10)
+    countries: int | None = Field(default=None, ge=0, le=250)
+    in_korea: bool | None = None
+
+
 class LipsyncOrderSpec(BaseModel):
     announcer: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
-    script: str = Field(min_length=1, max_length=3000)
+    script: str = Field(default="", max_length=3000)
+    auto: LipsyncAutoFacts | None = None
     voice: str = Field(default="", max_length=40, pattern=r"^[A-Za-z0-9_-]*$")
     srt: bool = True
     rights_confirmed: bool = False
@@ -2198,6 +2216,8 @@ def hosted_lipsync_order_create(workspace_id: str, req: LipsyncOrderCreateReq, r
         if role not in {"owner", "admin", "editor"}:
             raise HTTPException(status_code=403, detail="Editor access required")
         title = req.title.strip()
+        if not req.spec.script.strip() and req.spec.auto is None:
+            raise HTTPException(status_code=422, detail="Script required")
         now = datetime.now(timezone.utc)
         rows = client.insert("production_requests", {
             "workspace_id": workspace_id,
@@ -2208,7 +2228,7 @@ def hosted_lipsync_order_create(workspace_id: str, req: LipsyncOrderCreateReq, r
             "source_name": "lipsync_order",
             "status": "new",
             "created_by": user_id,
-            "order_spec": req.spec.model_dump(),
+            "order_spec": req.spec.model_dump(exclude_none=True),
             "order_state": "queued",
             "order_expires_at": (now + timedelta(hours=_LIPSYNC_ORDER_TTL_HOURS)).isoformat(),
         }) or []
