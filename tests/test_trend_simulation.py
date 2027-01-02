@@ -229,7 +229,10 @@ def test_rising_candidates_run_even_when_the_wide_save_or_purge_fails():
     assert len(calls) == 1 and calls[0][2] == []
 
 
-def test_a_candidate_failure_names_its_stage(capsys):
+def test_a_candidate_failure_names_its_stage():
+    import contextlib
+    import io
+
     import hosted_trend_worker as worker
 
     class Admin:
@@ -239,11 +242,13 @@ def test_a_candidate_failure_names_its_stage(capsys):
         def save_public_trend_candidates(self, *args):
             raise RuntimeError("save failed")
 
-    with patch.object(worker.rising_candidates, "enabled", return_value=True), \
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), \
+            patch.object(worker.rising_candidates, "enabled", return_value=True), \
             patch.object(worker.rising_candidates, "collect",
                          return_value=([], {}, {"candidates": 0, "search_errors": {}})):
         assert worker.persist_candidates(Admin(), "2027-01-02T00:00:00+00:00", []) == 0
-    out = capsys.readouterr().out
+    out = out.getvalue()
     assert "stage=save" in out and "Rising candidates collected:" in out
 
 
