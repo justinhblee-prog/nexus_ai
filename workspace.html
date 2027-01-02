@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>NEXUS STUDIO PRO</title><link rel="stylesheet" href="/frontend/global-intelligence.css"><link rel="stylesheet" href="/frontend/studio-nle.css"><link rel="stylesheet" href="/frontend/nexus-console-v3.css"><link rel="stylesheet" href="/frontend/nexus-dashboard-v4.css">
-<link rel="stylesheet" href="/frontend/nexus-workflow-ia.css"><link rel="stylesheet" href="/frontend/nexus-design-pro.css"><link rel="stylesheet" href="/frontend/nexus-production-board.css"><link rel="stylesheet" href="/frontend/nexus-lipsync-orders.css"><link rel="stylesheet" href="/frontend/nexus-simulation.css"><link rel="stylesheet" href="/frontend/nexus-review-nav.css"><link rel="stylesheet" href="/frontend/nexus-settings-nav.css"><link rel="stylesheet" href="/frontend/nexus-nav-polish.css"><link rel="stylesheet" href="/frontend/nexus-mobile-shell.css"><link rel="stylesheet" href="/frontend/nexus-flow-map.css"><link rel="stylesheet" href="/frontend/nexus-review-rejected.css"><link rel="stylesheet" href="/frontend/nexus-studio-workbench.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="/frontend/nexus-workflow-ia.css"><link rel="stylesheet" href="/frontend/nexus-design-pro.css"><link rel="stylesheet" href="/frontend/nexus-production-board.css"><link rel="stylesheet" href="/frontend/nexus-lipsync-orders.css"><link rel="stylesheet" href="/frontend/nexus-simulation.css?v=29"><link rel="stylesheet" href="/frontend/nexus-review-nav.css"><link rel="stylesheet" href="/frontend/nexus-settings-nav.css"><link rel="stylesheet" href="/frontend/nexus-nav-polish.css"><link rel="stylesheet" href="/frontend/nexus-mobile-shell.css"><link rel="stylesheet" href="/frontend/nexus-flow-map.css"><link rel="stylesheet" href="/frontend/nexus-review-rejected.css"><link rel="stylesheet" href="/frontend/nexus-studio-workbench.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>/* Apply the saved NEXUS visual theme before first paint so the workspace never flashes the wrong palette. */
 (function(){var allowed=["modern-dark","clean-light","warm-amber","deep-blue"],theme="clean-light";try{var ls=window.localStorage;if(ls.getItem("nexus-theme-default-v2")!=="clean-light"){ls.setItem("nexus-theme-default-v2","clean-light");ls.setItem("nexus-theme","clean-light")}var stored=ls.getItem("nexus-theme");if(allowed.indexOf(stored)>=0)theme=stored}catch(_){}
 document.documentElement.setAttribute("data-nexus-theme",theme);})();</script>
@@ -3333,13 +3333,13 @@ body #global-intelligence-root .ngi-ops-row{display:block!important}
 <script src="/frontend/i18n.js"></script>
 <script src="/frontend/studio-cue-state.js"></script>
 <script src="/frontend/nexus-command-map.js"></script>
-<script src="/frontend/global-intelligence.js"></script><script src="/frontend/nexus-embed-preview.js"></script><script src="/frontend/nexus-experts.js"></script><script src="/frontend/nexus-auto-make.js"></script><script src="/frontend/nexus-members.js"></script><script src="/frontend/nexus-flow-map.js"></script><script src="/frontend/nexus-simulation.js"></script><script src="/frontend/nexus-source-rights-gate.js"></script><script src="/frontend/nexus-guide.js"></script>
+<script src="/frontend/global-intelligence.js"></script><script src="/frontend/nexus-embed-preview.js"></script><script src="/frontend/nexus-experts.js"></script><script src="/frontend/nexus-auto-make.js"></script><script src="/frontend/nexus-members.js"></script><script src="/frontend/nexus-flow-map.js"></script><script src="/frontend/nexus-simulation.js?v=29"></script><script src="/frontend/nexus-source-rights-gate.js"></script><script src="/frontend/nexus-guide.js"></script>
 <script src="/frontend/ai-studio-bridge.js"></script>
 <script src="/frontend/naver-blog-package.js"></script>
 <script src="/frontend/publish-status.js"></script>
 <script src="/frontend/approval-preview.js"></script>
 <script src="/frontend/studio-nle.js"></script><script src="/frontend/nexus-console-v3.js"></script><script src="/frontend/nexus-shorts-track.js"></script><script src="/frontend/nexus-blog-blocks.js"></script><script src="/frontend/nexus-production-board.js"></script><script src="/frontend/nexus-studio-workbench.js"></script><script src="/frontend/nexus-coupang-links.js"></script><script src="/frontend/nexus-api-keys.js"></script><script src="/frontend/nexus-lipsync-orders.js"></script><script src="/frontend/nexus-review-nav.js"></script><script src="/frontend/nexus-settings-nav.js"></script><script src="/frontend/nexus-nav-polish.js"></script><script src="/frontend/nexus-review-rejected.js"></script><script src="/frontend/nexus-studio-simplify.js"></script><script src="/frontend/nexus-shell.js"></script>
-<script src="/frontend/nexus-view-cache.js"></script>
+<script src="/frontend/nexus-view-cache.js?v=29"></script>
 <script>
 (async()=>{
 const root=document.getElementById('app'),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3357,6 +3357,9 @@ window.setTimeout(()=>{window.__nexusSoftBoot=false},2500);
 let networkOverlayAllowed=true;
 const allowNetworkOverlay=value=>{networkOverlayAllowed=Boolean(value);window.__nexusSoftBoot=true;if(networkLoading){window.clearTimeout(networkLoadingTimer);networkLoading.hidden=true;networkLoading.setAttribute('aria-hidden','true');networkLoading.style.display='none'}};
 const REQUEST_TIMEOUT_MS=30000;
+/* Persistent last-loaded snapshot cleanup: logout, session expiry (401) and an
+   account switch wipe every nexus:view-snapshot: key at once. */
+const wipeViewSnapshots=()=>{try{const store=window.NexusViewCache?.createSnapshotStore?.({storage:window.localStorage});return store?store.clearAll():0}catch(_){return 0}};
 const fetchWithTimeout=(input,init={},timeoutMs=REQUEST_TIMEOUT_MS)=>{
  const controller=new AbortController();
  const timer=window.setTimeout(()=>controller.abort(new DOMException('timeout','TimeoutError')),Math.max(500,Number(timeoutMs)||REQUEST_TIMEOUT_MS));
@@ -3396,6 +3399,7 @@ try{
  const cr=await fetch('/api/hosted/auth-config',{cache:'no-store'}),cfg=await cr.json();if(!cr.ok)throw Error(cfg.detail||'인증 설정 오류');
  const sb=window.supabase.createClient(cfg.supabase_url,cfg.publishable_key,{auth:{persistSession:true,storage: window.localStorage,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
  let {data:{session},error}=await sb.auth.getSession();if(error)throw error;if(!session){
+ wipeViewSnapshots();
  const returnParams=new URLSearchParams(window.location.search);
  const redirectParams=new URLSearchParams();
  const youtubeReturn=returnParams.get('youtube');
@@ -3422,7 +3426,7 @@ try{
     open. Keep the in-memory session and the mounted intelligence dashboard on the
     refreshed token so API and translation requests never reuse an expired JWT. */
  if(typeof sb.auth.onAuthStateChange==='function')sb.auth.onAuthStateChange((_event,nextSession)=>{if(nextSession&&nextSession.access_token){session=nextSession;window.NexusGlobalIntelligence?.setAccessToken?.(nextSession.access_token)}}); const [vr,wr]=await Promise.all([fetch('/api/hosted/session',{headers,cache:'no-store'}),fetch('/api/hosted/workspaces',{headers,cache:'no-store'})]);
- if(!vr.ok||!wr.ok){await sb.auth.signOut();location.replace('/signup?reason=session');return}
+ if(!vr.ok||!wr.ok){wipeViewSnapshots();await sb.auth.signOut();location.replace('/signup?reason=session');return}
  const verify=await vr.json(),workspaces=(await wr.json()).items||[];
  if(!verify.authenticated||!workspaces.length)throw Error('접근 가능한 워크스페이스가 없습니다.');
  const fixedVisualSettings={theme:'nexus',accent:'#4d8dff',card:'rounded',density:'comfortable',font:'pretendard',chart:'expanded'};
@@ -3455,6 +3459,24 @@ try{
   try{const serialized=JSON.stringify({savedAt:Date.now(),payload:snapshot});if(serialized.length>WORKSPACE_CACHE_MAX_CHARS)return;sessionStorage.setItem(workspaceDataCacheKey(),serialized)}catch(_){}
  };
  const clearWorkspaceDataCache=()=>{try{sessionStorage.removeItem(workspaceDataCacheKey())}catch(_){}}
+ /* Persistent last-loaded snapshot (2027-01-02): the workspace data survives F5 and a
+    fresh window in localStorage under nexus:view-snapshot:v1:{user_id}:{workspace_id}:{slice}.
+    Fresh for 15 minutes (first load skipped); older snapshots are painted first and
+    refreshed once in the background. Secrets are stripped by the store; quota/parse
+    failures fall back silently to the server. */
+ const PERSISTED_WORKSPACE_SLICES=['overview','jobs','channels','analytics','schedules','trendApprovals','topics','trends','publishReports','publishTotals','renderQueue'];
+ let snapshotStore=null;
+ const getSnapshotStore=()=>{
+  if(snapshotStore)return snapshotStore;
+  try{snapshotStore=window.NexusViewCache.createSnapshotStore({storage:window.localStorage,allowedSlices:PERSISTED_WORKSPACE_SLICES})}catch(_){snapshotStore=null}
+  return snapshotStore;
+ };
+ const snapshotUserKey=()=>String(verify&&verify.user&&verify.user.user_id||'');
+ const snapshotWorkspaceKey=()=>String(active&&active.workspace_id||'');
+ const persistWorkspaceSnapshot=()=>{const store=getSnapshotStore();if(!store)return 0;try{return store.writeWorkspace(snapshotUserKey(),snapshotWorkspaceKey(),data,PERSISTED_WORKSPACE_SLICES)}catch(_){return 0}};
+ const readPersistedWorkspaceSnapshot=()=>{const store=getSnapshotStore();if(!store)return null;try{return store.readWorkspace(snapshotUserKey(),snapshotWorkspaceKey(),PERSISTED_WORKSPACE_SLICES)}catch(_){return null}};
+ const prunePersistedSnapshotsForUser=()=>{const store=getSnapshotStore();if(!store)return 0;try{return store.clearOtherUsers(snapshotUserKey())}catch(_){return 0}};
+ const snapshotTimeLabel=savedAt=>{const at=new Date(Number(savedAt)||Date.now());return '이전 자료 · '+at.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false})+' 기준'};
  const menus=[['dashboard','▦','글로벌 인텔리전스'],['discovery','⌁','국가·소스별 탐색'],['studio','✦','AI 콘텐츠 스튜디오'],['review','✓','검토 및 승인 센터'],['publishing','⇧','게시 및 계정'],['analytics','◫','성과 및 수익 분석'],['operations','⚙','운영 및 자동화'],['settings','☷','워크스페이스 설정']];
  /* Five core menus in the real work order. The eight legacy view ids stay intact as
     each core menu's primary screen or sub screen, so every existing selector,
@@ -3722,7 +3744,7 @@ const $=id=>document.getElementById(id),api=async(path,opts={})=>{
    throw error;
   }
  }
- const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'요청 실패 ('+r.status+')');return j};
+ const j=await r.json().catch(()=>({}));if(r.status===401)wipeViewSnapshots();if(!r.ok)throw Error(typeof j.detail==='string'?j.detail:'요청 실패 ('+r.status+')');return j};
 const localAgentApi=async(path,opts={})=>{
  const bases=['http://127.0.0.1:8503','http://localhost:8503'];let lastError=null;
  for(const base of bases){
@@ -3827,7 +3849,7 @@ document.addEventListener('click',event=>{
  const navButton=node.closest('[data-view],[data-goto]');
  if(navButton){setHeaderToolsOpen(false);go(navButton.dataset.view||navButton.dataset.goto)}
 });
-$('settings-shortcut').onclick=()=>{setHeaderToolsOpen(false);go('settings')};document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));initManualChannelForm();$('refresh-accounts').onclick=()=>loadSocialAccounts(true);$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('connect-instagram').onclick=()=>startSocialConnect('instagram',$('connect-instagram'));$('logout').onclick=async()=>{await sb.auth.signOut();location.replace('/signup')};
+$('settings-shortcut').onclick=()=>{setHeaderToolsOpen(false);go('settings')};document.querySelectorAll('[data-open-account-management]').forEach(b=>b.onclick=()=>go('settings'));initManualChannelForm();$('refresh-accounts').onclick=()=>loadSocialAccounts(true);$('connect-youtube').onclick=()=>startSocialConnect('youtube',$('connect-youtube'));$('connect-tiktok').onclick=()=>startSocialConnect('tiktok',$('connect-tiktok'));$('connect-instagram').onclick=()=>startSocialConnect('instagram',$('connect-instagram'));$('logout').onclick=async()=>{wipeViewSnapshots();await sb.auth.signOut();location.replace('/signup')};
 $('workspace-choice').innerHTML=workspaces.map(w=>'<option value="'+esc(w.workspace_id)+'">'+esc(w.workspace_name)+' · '+esc(w.member_role)+'</option>').join('');
 $('workspace-choice').onchange=async e=>{const next=workspaces.find(w=>w.workspace_id===e.target.value);if(!next||next.workspace_id===active.workspace_id)return;if(studioCueRowsDirty()&&!window.confirm(studioMediaText('저장되지 않은 자막 수정은 취소됩니다. 계속할까요?'))){$('workspace-choice').value=active.workspace_id;return}active=next;loadRequestId++;workspaceSettingsRequestId++;socialAccountsRequestId++;analyticsRefreshRequestId++;tiktokInboxRequestId++;settingsSaveRequestId++;$('refresh-analytics').disabled=false;$('refresh-analytics').textContent='실제 Analytics 새로고침';lastSuccessfulLoadAt=null;data={overview:{},channels:[],jobs:[],schedules:null,topics:null,trends:null,analytics:null};clearWorkspaceDataCache();invalidateViewEntryCache();socialAccountsCacheKey='';socialAccountsCacheAt=0;socialAccountsInFlight=null;approvalGovernanceCacheKey='';approvalGovernanceCacheAt=0;approvalGovernanceInFlight=null;reviewBlogRead={ws:'',at:0};reviewBlogInFlight=null;tiktokInboxCacheKey='';tiktokInboxCacheAt=0;instagramPublishCacheKey='';instagramPublishCacheAt=0;selectedTrendContext=null;renderStudioTrendContext();resetStudioEditor();render();renderTopics();renderTrends();say('워크스페이스 변경됨 · 새 데이터 확인 전까지 이전 워크스페이스 데이터는 표시하지 않습니다.');await loadWorkspaceSettings();if(active.workspace_id===next.workspace_id){await loadApprovalGovernance();if(document.getElementById('view-settings')?.classList.contains('active'))await loadSocialAccounts();await load()}};
 const setMetric=(node,items)=>$(node).innerHTML=items.map(x=>'<article class="card metric"><span class="label">'+esc(x[0])+'</span><strong>'+esc(x[1])+'</strong><small>'+esc(x[2]||'실제 워크스페이스 데이터')+'</small></article>').join('');
@@ -4688,15 +4710,22 @@ async function loadGlobalIntelligence(forceRefresh){
    reload or a revisit never waits on every collector again. */
 async function hydrateWorkspaceCache(){
  if(samplePreview||!active?.workspace_id)return false;
- const cached=readWorkspaceDataCache();
+ /* localStorage snapshot first (survives F5 and a fresh window); the 5-minute
+    session snapshot stays as a fallback when localStorage is unavailable. */
+ const persisted=readPersistedWorkspaceSnapshot();
+ let cached=null;
+ if(persisted&&persisted.fields&&Object.keys(persisted.fields).length)cached={fields:persisted.fields,savedAt:Number(persisted.savedAt)||Date.now(),fresh:persisted.fresh===true&&persisted.complete!==false};
+ else{const session=readWorkspaceDataCache();if(session)cached={fields:session.payload||{},savedAt:Number(session.savedAt)||Date.now(),fresh:true};}
  if(!cached)return false;
- const payload=cached.payload||{};
+ const payload=cached.fields||{};
  data={overview:payload.overview||{},channels:payload.channels||[],jobs:payload.jobs||[],schedules:payload.schedules??null,topics:payload.topics??null,trends:payload.trends??null,trendApprovals:payload.trendApprovals||[],analytics:payload.analytics??null,publishReports:payload.publishReports||[],publishTotals:payload.publishTotals??null,renderQueue:payload.renderQueue??null};
- lastSuccessfulLoadAt=new Date(Number(cached.savedAt)||Date.now());
+ const savedAt=Number(cached.savedAt)||Date.now();
+ lastSuccessfulLoadAt=new Date(savedAt);
  render();renderTopics();renderTrends();void loadGlobalIntelligence(false);
- const ageMinutes=Math.max(0,Math.round((Date.now()-Number(cached.savedAt||Date.now()))/60000));
+ const ageMinutes=Math.max(0,Math.round((Date.now()-savedAt)/60000));
+ setSyncBadge(snapshotTimeLabel(savedAt),cached.fresh?'ok':'warn');
  say('저장된 화면 데이터로 즉시 표시했습니다 · '+ageMinutes+'분 전 동기화 · 새로고침을 누르면 서버에서 다시 불러옵니다.');
- return true;
+ return {painted:true,fresh:cached.fresh===true,savedAt};
 }
 
 async function refreshWorkspaceDataInBackground(){
@@ -4707,7 +4736,7 @@ async function refreshWorkspaceDataInBackground(){
 let loadRecoveryTimer=null;
 const setTopRefreshBusy=busy=>{const button=$('refresh');if(!button)return;if(busy){button.disabled=true;button.classList.add('is-loading');button.setAttribute('aria-busy','true');button.textContent=window.NEXUS_I18N?.translate?.('불러오는 중…')||'불러오는 중…'}else{button.disabled=false;button.classList.remove('is-loading');button.removeAttribute('aria-busy');button.textContent=window.NEXUS_I18N?.translate?.('새로고침')||'새로고침'}};
 const scheduleLoadRecovery=(requestId,workspaceId)=>{window.clearTimeout(loadRecoveryTimer);loadRecoveryTimer=window.setTimeout(()=>{if(requestId!==loadRequestId||workspaceId!==active.workspace_id||document.visibilityState==='hidden')return;void load({silent:true,force:true,recovery:true})},6000)};
-async function load(){const loadOptions=arguments.length?arguments[0]:null;const silent=Boolean(loadOptions&&typeof loadOptions==='object'&&loadOptions.silent);const recovery=Boolean(loadOptions&&typeof loadOptions==='object'&&loadOptions.recovery);const forceRefresh=loadOptions===true||(loadOptions&&typeof loadOptions==='object'&&(loadOptions.force===true||loadOptions.type==='click'));const requestId=++loadRequestId,workspaceId=active.workspace_id;allowNetworkOverlay(!silent);const userInitiated=!silent;if(userInitiated){setTopRefreshBusy(true);$('global-intelligence-root')?.__nexusSetRefreshState?.('loading')}if(!silent)say('워크스페이스 데이터를 불러오는 중…');else setSyncBadge(recovery?'동기화 재시도 중…':'동기화 중…','warn');window.clearTimeout(loadRecoveryTimer);try{const id=encodeURIComponent(workspaceId);const [o,c,j]=await Promise.all([api('/api/hosted/workspaces/'+id+'/overview'),api('/api/hosted/workspaces/'+id+'/channels'),api('/api/hosted/workspaces/'+id+'/jobs?limit=50')]);const optional=await Promise.allSettled([api('/api/hosted/workspaces/'+id+'/topic-queue'),api('/api/hosted/workspaces/'+id+'/trends'),api('/api/hosted/workspaces/'+id+'/analytics'),api('/api/hosted/workspaces/'+id+'/schedules'),api('/api/hosted/workspaces/'+id+'/trend-approvals'),api('/api/hosted/workspaces/'+id+'/publish/report'),api('/api/hosted/workspaces/'+id+'/render-queue')]);if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const errors=[];const topicResult=optional[0],trendResult=optional[1],analyticsResult=optional[2],scheduleResult=optional[3],trendApprovalResult=optional[4],publishResult=optional[5],renderQueueResult=optional[6];const topics=topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics;let trends=trendResult.status==='fulfilled'?trendResult.value:data.trends;let analytics=analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics;const trendApprovals=trendApprovalResult.status==='fulfilled'?(trendApprovalResult.value.items||[]):data.trendApprovals;const publishReports=publishResult.status==='fulfilled'?(publishResult.value.items||[]):(data.publishReports||[]);const publishTotals=publishResult.status==='fulfilled'&&publishResult.value.summary&&publishResult.value.by_channel&&publishResult.value.today?{summary:publishResult.value.summary,by_channel:publishResult.value.by_channel,today:publishResult.value.today}:(data.publishTotals||null);const renderQueue=renderQueueResult.status==='fulfilled'?(renderQueueResult.value||null):(data.renderQueue||null);if(trendApprovalResult.status==='rejected')errors.push('트렌드 승인 목록 조회 실패: '+trendApprovalResult.reason.message);if(topicResult.status==='rejected')errors.push('주제 큐 조회 실패: '+topicResult.reason.message);if(trendResult.status==='rejected')errors.push('트렌드 조회 실패: '+trendResult.reason.message);if(analyticsResult.status==='rejected')errors.push('Analytics 조회 실패: '+analyticsResult.reason.message);const schedules=scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules;if(scheduleResult.status==='rejected')errors.push('예약 목록 조회 실패: '+scheduleResult.reason.message);data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,trendApprovals,analytics};data.publishReports=publishReports;data.renderQueue=renderQueue;data.publishTotals=publishTotals;if(!errors.length)lastSuccessfulLoadAt=new Date();writeWorkspaceDataCache(data);render();renderTopics();renderTrends();await loadGlobalIntelligence(forceRefresh);if(forceRefresh)await refreshActiveViewData();const freshness=lastSuccessfulLoadAt?'마지막 전체 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR'):'전체 정상 동기화 기록 없음';setSyncBadge(lastSuccessfulLoadAt?lastSuccessfulLoadAt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'기록 없음',errors.length?'warn':'ok');allowNetworkOverlay(true);if(!silent)say(errors.length?'기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다. '+errors.join(' · ')+' · '+freshness:'데이터 동기화 완료 · '+freshness,errors.length>0)}catch(e){if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const freshness=lastSuccessfulLoadAt?' 마지막 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR')+' 데이터가 유지됩니다.':' 아직 정상 동기화 기록이 없습니다.';const detail=String(e?.message||'').replace(/[.。]+$/,'')||'요청 오류';setSyncBadge('실패','error');$('global-intelligence-root')?.__nexusSetRefreshState?.('warn');say('핵심 워크스페이스 데이터를 갱신하지 못했습니다: '+detail+'.'+freshness,true);if(!recovery){setSyncBadge('동기화 지연 · 자동 재시도','warn');scheduleLoadRecovery(requestId,workspaceId)}}finally{if(userInitiated&&requestId===loadRequestId)setTopRefreshBusy(false)}}
+async function load(){const loadOptions=arguments.length?arguments[0]:null;const silent=Boolean(loadOptions&&typeof loadOptions==='object'&&loadOptions.silent);const recovery=Boolean(loadOptions&&typeof loadOptions==='object'&&loadOptions.recovery);const forceRefresh=loadOptions===true||(loadOptions&&typeof loadOptions==='object'&&(loadOptions.force===true||loadOptions.type==='click'));const requestId=++loadRequestId,workspaceId=active.workspace_id;allowNetworkOverlay(!silent);const userInitiated=!silent;if(userInitiated){setTopRefreshBusy(true);$('global-intelligence-root')?.__nexusSetRefreshState?.('loading')}if(!silent)say('워크스페이스 데이터를 불러오는 중…');else setSyncBadge(recovery?'동기화 재시도 중…':'동기화 중…','warn');window.clearTimeout(loadRecoveryTimer);try{const id=encodeURIComponent(workspaceId);const [o,c,j]=await Promise.all([api('/api/hosted/workspaces/'+id+'/overview'),api('/api/hosted/workspaces/'+id+'/channels'),api('/api/hosted/workspaces/'+id+'/jobs?limit=50')]);const optional=await Promise.allSettled([api('/api/hosted/workspaces/'+id+'/topic-queue'),api('/api/hosted/workspaces/'+id+'/trends'),api('/api/hosted/workspaces/'+id+'/analytics'),api('/api/hosted/workspaces/'+id+'/schedules'),api('/api/hosted/workspaces/'+id+'/trend-approvals'),api('/api/hosted/workspaces/'+id+'/publish/report'),api('/api/hosted/workspaces/'+id+'/render-queue')]);if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const errors=[];const topicResult=optional[0],trendResult=optional[1],analyticsResult=optional[2],scheduleResult=optional[3],trendApprovalResult=optional[4],publishResult=optional[5],renderQueueResult=optional[6];const topics=topicResult.status==='fulfilled'?(topicResult.value.items||[]):data.topics;let trends=trendResult.status==='fulfilled'?trendResult.value:data.trends;let analytics=analyticsResult.status==='fulfilled'?analyticsResult.value:data.analytics;const trendApprovals=trendApprovalResult.status==='fulfilled'?(trendApprovalResult.value.items||[]):data.trendApprovals;const publishReports=publishResult.status==='fulfilled'?(publishResult.value.items||[]):(data.publishReports||[]);const publishTotals=publishResult.status==='fulfilled'&&publishResult.value.summary&&publishResult.value.by_channel&&publishResult.value.today?{summary:publishResult.value.summary,by_channel:publishResult.value.by_channel,today:publishResult.value.today}:(data.publishTotals||null);const renderQueue=renderQueueResult.status==='fulfilled'?(renderQueueResult.value||null):(data.renderQueue||null);if(trendApprovalResult.status==='rejected')errors.push('트렌드 승인 목록 조회 실패: '+trendApprovalResult.reason.message);if(topicResult.status==='rejected')errors.push('주제 큐 조회 실패: '+topicResult.reason.message);if(trendResult.status==='rejected')errors.push('트렌드 조회 실패: '+trendResult.reason.message);if(analyticsResult.status==='rejected')errors.push('Analytics 조회 실패: '+analyticsResult.reason.message);const schedules=scheduleResult.status==='fulfilled'?(scheduleResult.value.items||[]):data.schedules;if(scheduleResult.status==='rejected')errors.push('예약 목록 조회 실패: '+scheduleResult.reason.message);data={overview:o,channels:c.items||[],jobs:j.items||[],schedules,topics,trends,trendApprovals,analytics};data.publishReports=publishReports;data.renderQueue=renderQueue;data.publishTotals=publishTotals;if(!errors.length)lastSuccessfulLoadAt=new Date();writeWorkspaceDataCache(data);persistWorkspaceSnapshot();render();renderTopics();renderTrends();await loadGlobalIntelligence(forceRefresh);if(forceRefresh)await refreshActiveViewData();const freshness=lastSuccessfulLoadAt?'마지막 전체 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR'):'전체 정상 동기화 기록 없음';setSyncBadge(lastSuccessfulLoadAt?lastSuccessfulLoadAt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'기록 없음',errors.length?'warn':'ok');allowNetworkOverlay(true);if(!silent)say(errors.length?'기본 데이터는 갱신됐고 실패한 보조 영역은 마지막 정상 데이터를 유지했습니다. '+errors.join(' · ')+' · '+freshness:'데이터 동기화 완료 · '+freshness,errors.length>0)}catch(e){if(requestId!==loadRequestId||workspaceId!==active.workspace_id)return;const freshness=lastSuccessfulLoadAt?' 마지막 정상 동기화 '+lastSuccessfulLoadAt.toLocaleTimeString('ko-KR')+' 데이터가 유지됩니다.':' 아직 정상 동기화 기록이 없습니다.';const detail=String(e?.message||'').replace(/[.。]+$/,'')||'요청 오류';setSyncBadge('실패','error');$('global-intelligence-root')?.__nexusSetRefreshState?.('warn');say('핵심 워크스페이스 데이터를 갱신하지 못했습니다: '+detail+'.'+freshness,true);if(!recovery){setSyncBadge('동기화 지연 · 자동 재시도','warn');scheduleLoadRecovery(requestId,workspaceId)}}finally{if(userInitiated&&requestId===loadRequestId)setTopRefreshBusy(false)}}
 
 $('production-plan-form').onsubmit=async e=>{
  e.preventDefault();
@@ -5826,18 +5855,24 @@ applySettings();syncSettings();
 /* Non-blocking boot: paint the cached snapshot (or the empty workspace shell) first,
    then refresh settings/governance/data in the background through the header badge. */
 allowNetworkOverlay(false);window.setTimeout(()=>{if(!networkOverlayAllowed)allowNetworkOverlay(true)},2500);
+prunePersistedSnapshotsForUser();
 const bootPaint=await hydrateWorkspaceCache();
-setSyncBadge('','warn');
+const bootFresh=Boolean(bootPaint&&bootPaint.fresh);
+const bootSavedAtMs=bootPaint?Number(bootPaint.savedAt||0):0;
+const bootCachedLabel=bootPaint?snapshotTimeLabel(bootSavedAtMs):'';
+if(!bootPaint)setSyncBadge('','warn');
 const backgroundSync=(async()=>{
  const tasks=[
   loadWorkspaceSettings().catch(()=>null),
   loadApprovalGovernance().catch(()=>null)
  ];
  if(!bootPaint) tasks.push(load({silent:true}).catch(()=>null));
- /* A fresh snapshot is reused as-is: the server is only queried again on an
-    explicit refresh or after the 5-minute TTL expires. */
+ /* A snapshot inside the 15-minute fresh window is reused as-is: the server is only
+    queried again on an explicit refresh or after the window expires. An older
+    snapshot is painted first and refreshed once in the background (stale-while-revalidate). */
+ else if(!bootFresh) tasks.push(load({silent:true,recovery:true}).catch(()=>null));
  await Promise.allSettled(tasks);
-})().finally(()=>{allowNetworkOverlay(true);setSyncBadge(lastSuccessfulLoadAt?lastSuccessfulLoadAt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'동기화 지연',lastSuccessfulLoadAt?'ok':'warn')});
+})().finally(()=>{allowNetworkOverlay(true);if(bootPaint&&lastSuccessfulLoadAt&&lastSuccessfulLoadAt.getTime()===bootSavedAtMs)setSyncBadge(bootCachedLabel,bootFresh?'ok':'warn');else setSyncBadge(lastSuccessfulLoadAt?lastSuccessfulLoadAt.toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}):'동기화 지연',lastSuccessfulLoadAt?'ok':'warn')});
 if(!bootPaint){render();renderTopics();renderTrends();void loadGlobalIntelligence(false);}
  const returnParams=new URLSearchParams(window.location.search);
  const requestedView=returnParams.get('view');

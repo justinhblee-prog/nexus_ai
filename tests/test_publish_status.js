@@ -114,7 +114,7 @@ assert.equal(disclosed.images[0].ai_virtual_person, true);
     data: { overview: {}, channels: [], jobs: [], publishReports: [], publishTotals: null },
     loadRequestId: 0, loadRecoveryTimer: null, lastSuccessfulLoadAt: null,
     setTopRefreshBusy() {}, $() { return null; }, say() {}, setSyncBadge() {},
-    allowNetworkOverlay() {}, writeWorkspaceDataCache() {},
+    allowNetworkOverlay() {}, writeWorkspaceDataCache() {}, persistWorkspaceSnapshot() {},
     render() { renderedTotals = sandbox.data.publishTotals; },
     renderTopics() {}, renderTrends() {},
     loadGlobalIntelligence: async () => {}

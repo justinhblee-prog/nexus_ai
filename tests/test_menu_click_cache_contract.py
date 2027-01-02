@@ -24,9 +24,11 @@ class MenuClickCacheContract(unittest.TestCase):
 
     # ------------------------------------------------- view-entry cache wiring
     def test_view_cache_module_is_wired_before_the_workspace_script(self):
-        self.assertIn('<script src="/frontend/nexus-view-cache.js"></script>', self.html)
+        # ?v=29 busts the browser's copy of the cache module after this release
+        tag = '<script src="/frontend/nexus-view-cache.js?v=29"></script>'
+        self.assertIn(tag, self.html)
         self.assertLess(
-            self.html.index('<script src="/frontend/nexus-view-cache.js"></script>'),
+            self.html.index(tag),
             self.html.index("const viewEntryCache=window.NexusViewCache.createViewEntryCache();"),
         )
         self.assertIn("var TTL_MS = 60000;", self.cache_js)
