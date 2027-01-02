@@ -44,7 +44,7 @@
 #nexus-simulation .nsim-chip::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-2px,-2px);opacity:.6}
 .nsim-chip span,.nsim-pick span{color:var(--d)}#nexus-simulation :is(.nsim-chip,.nsim-pick).is-set{border-color:var(--now);background:color-mix(in srgb,var(--now) 11%,transparent)}#nexus-simulation .nsim-chip[aria-expanded="true"]{border-color:var(--now)}
 #nexus-simulation .nsim-pick select{border:0;background:transparent;color:inherit;font:inherit;font-weight:600;max-width:170px;height:34px;padding:0 2px;min-width:0;box-shadow:none}.nsim-pick option{background:var(--ngi-surface,Canvas);color:CanvasText}
-.nsim-top{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:18px 34px;align-items:center}.nsim-pop{padding:0 11px;min-height:128px}.nsim-pop .nsim-note{margin-top:2px;font-size:max(12px,calc(12.5px*var(--nx-fs)))!important}
+.nsim-top{display:grid;grid-template-columns:minmax(0,1fr);gap:18px 34px;align-items:start}.nsim-pop .nsim-note{margin-top:2px;font-size:max(12px,calc(12.5px*var(--nx-fs)))!important}
 .nsim-board{display:grid;gap:22px 28px}.nsim-board.is-all{grid-template-columns:repeat(12,minmax(0,1fr))}.nsim-cell{min-width:0}.nsim-cell[hidden]{display:none}#nexus-simulation .nsim-cell h3{font-size:max(12px,calc(15px*var(--nx-fs)));margin-bottom:6px}
 .is-all>.is-dots{grid-column:span 5}.is-all>.is-curve{grid-column:span 4}.is-all>.is-cats{grid-column:span 3}.is-all>.is-clock{grid-column:span 5;order:2}.is-all>.is-flow{grid-column:span 3;order:3}.is-all>.is-experts{grid-column:span 4;order:4}
 .is-all .nsim-dots canvas{height:var(--tall)}#nexus-simulation .is-all>.is-dots>h3{display:none}.is-all .nsim-heat td{height:26px;min-width:0;font-size:max(12px,calc(13px*var(--nx-fs)))}.is-all .nsim-heat{font-size:max(12px,calc(13.5px*var(--nx-fs)));border-spacing:1.5px}.is-all .nsim-judges li{grid-template-columns:104px minmax(0,1fr);font-size:max(12px,calc(13.5px*var(--nx-fs)));padding:5px 0}.is-all .nsim-judges span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#nexus-simulation .is-all .nsim-verdict{padding:8px 11px;font-size:max(12px,calc(14px*var(--nx-fs)))}.is-all .nsim-key{font-size:max(12px,calc(13px*var(--nx-fs)));gap:2px 12px}
@@ -87,23 +87,20 @@
 @media (max-width:560px){.nsim-judges li{grid-template-columns:minmax(0,1fr);gap:0}.nsim-judges b{justify-content:flex-start}.nsim-openbox{padding-left:0}.nsim-bars em{font-size:max(12px,calc(11px*var(--nx-fs)))}}
 @media (max-width:560px){.nsim-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}.nsim-chips>*{flex:none}#nexus-simulation .nsim-chip,.nsim-pick{height:36px;padding:0 9px;font-size:max(12px,calc(13.5px*var(--nx-fs)))}.nsim-axes .nsim-key{margin:0}}
 @media (max-width:1000px){.nsim-top{grid-template-columns:minmax(0,1fr)}.nsim-board.is-all{grid-template-columns:repeat(2,minmax(0,1fr))}.nsim-board.is-all>.nsim-cell{grid-column:auto}.nsim-board.is-all>:is(.is-dots,.is-experts){grid-column:1/-1}}
-@media (max-width:700px){.nsim-board.is-all{grid-template-columns:minmax(0,1fr)}.nsim-pop{position:sticky;top:0;z-index:6;background:var(--ngi-surface,Canvas);padding-block:8px}.nsim-top{display:contents}}
+@media (max-width:700px){.nsim-board.is-all{grid-template-columns:minmax(0,1fr)}.nsim-top{display:contents}}
 @media (max-width:700px){.is-all .nsim-heat{font-size:max(12px,calc(11.5px*var(--nx-fs)));border-spacing:1px}.is-all .nsim-heat td{font-size:max(12px,calc(10.5px*var(--nx-fs)))}.is-all .nsim-heat td:last-child,.is-all .nsim-heat thead th:last-child{display:none}#nexus-simulation .nsim-seg button{padding:0 10px;font-size:max(12px,calc(13.5px*var(--nx-fs)))}}
 #nexus-simulation .nsim-panel[hidden]{display:none}#nexus-simulation .nsim-heat td{color:inherit!important}
 /* wide screens: taller graphs and a fuller use of the width; text size stays with the browser's own zoom */
 @media (min-width:1700px){#nexus-simulation{--tall:clamp(200px,22vh,270px)}.nsim-list.is-pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}}
 @media (min-width:2200px){#nexus-simulation{--tall:clamp(200px,20vh,300px)}.nsim-board{gap:12px 30px}
-.nsim-top{grid-template-columns:400px minmax(0,1fr) minmax(0,1.75fr);align-items:start}.nsim-top .nsim-kpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}.nsim-top .nsim-kpi dd{font-size:max(12px,calc(21px*var(--nx-fs)))}#nexus-simulation .nsim-top .is-experts h3{display:none}#nexus-simulation .nsim-top .nsim-verdict{padding:6px 11px;font-size:max(12px,calc(14px*var(--nx-fs)))}.nsim-top .nsim-judges li{grid-template-columns:128px minmax(0,1fr);padding:3px 0;font-size:max(12px,calc(13.5px*var(--nx-fs)))}.nsim-top .nsim-judges span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.nsim-top .nsim-judges{margin-top:2px!important}
+.nsim-top{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);align-items:start}.nsim-top .nsim-kpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}.nsim-top .nsim-kpi dd{font-size:max(12px,calc(21px*var(--nx-fs)))}#nexus-simulation .nsim-top .is-experts h3{display:none}#nexus-simulation .nsim-top .nsim-verdict{padding:6px 11px;font-size:max(12px,calc(14px*var(--nx-fs)))}.nsim-top .nsim-judges li{grid-template-columns:128px minmax(0,1fr);padding:3px 0;font-size:max(12px,calc(13.5px*var(--nx-fs)))}.nsim-top .nsim-judges span{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}.nsim-top .nsim-judges{margin-top:2px!important}
 .is-all>.is-clock{grid-column:span 7}.is-all>.is-flow{grid-column:span 5}.is-all .nsim-dots canvas{height:calc(var(--tall) + 24px)}}
 /* 2027-01-02: multi-select 분야·나라 and title keyword search in the simulation strip */
-.nsim-multi{position:relative;display:inline-flex}
-.nsim-multi>summary{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 10px;border:1px solid var(--l);border-radius:8px;font-size:max(12px,calc(14px*var(--nx-fs)));white-space:nowrap;cursor:pointer;list-style:none}
-.nsim-multi>summary::-webkit-details-marker{display:none}
-.nsim-multi>summary b{color:var(--d);font-weight:600}
-.nsim-multi>summary.is-set{border-color:var(--now);background:color-mix(in srgb,var(--now) 11%,transparent)}
-.nsim-multi[open]>summary{border-color:var(--now)}
-.nsim-multi-panel{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:220px;max-width:min(320px,86vw);max-height:320px;overflow:auto;padding:8px;border:1px solid var(--l);border-radius:10px;background:var(--ngi-surface,Canvas);box-shadow:0 14px 34px #0006;display:grid;gap:4px}
+.nsim-pop-title{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:600}
+.nsim-pop-title span{color:var(--now);font-weight:600;font-size:max(12px,calc(13.5px*var(--nx-fs)))}
+.nsim-multi{display:grid;gap:8px}
 .nsim-multi-actions{display:flex;gap:6px}
+.nsim-multi-list{display:grid;gap:2px;max-height:min(42vh,300px);overflow:auto;margin:0 -4px;padding:0 4px}
 #nexus-simulation .nsim-multi-actions button{flex:1;min-height:32px;padding:0 8px;border:1px solid var(--l);border-radius:7px;font-size:max(12px,calc(13px*var(--nx-fs)));text-align:center}
 .nsim-multi-opt{display:flex;align-items:center;gap:7px;padding:4px;font-size:max(12px,calc(14px*var(--nx-fs)));cursor:pointer;min-width:0}
 .nsim-multi-opt input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--m)}
@@ -121,3 +118,22 @@
 .nsim-pending[hidden]{display:none}
 :root[data-nexus-theme*="dark"] .nsim-pending,:root[data-nexus-theme="deep-blue"] .nsim-pending{color:#b9aeff}
 @media (max-width:560px){.nsim-run{width:100%;margin-left:0}#nexus-simulation .nsim-apply{flex:1}}
+/* 2027-01-02: filter popover anchored right under the clicked chip (replaces the old fixed panel under the filter bar) */
+#nexus-simulation .nsim-chip.is-open{border-color:var(--now);background:color-mix(in srgb,var(--now) 12%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--now) 26%,transparent)}
+#nexus-simulation .nsim-chip.is-open span{color:var(--now);font-weight:600}
+#nexus-simulation .nsim-chip.is-open::after{transform:rotate(-135deg) translate(-2px,-2px);opacity:.95}
+#nexus-simulation .nsim-pop{position:fixed;z-index:60;top:0;left:0;box-sizing:border-box;width:min(360px,calc(100vw - 16px));max-width:calc(100vw - 16px);min-height:0;padding:0;border:1px solid color-mix(in srgb,var(--now) 42%,var(--l));border-radius:12px;background:var(--ngi-surface,Canvas);color:inherit;box-shadow:0 18px 44px #0006,0 3px 10px #00000033}
+#nexus-simulation .nsim-pop.is-multi{width:min(300px,calc(100vw - 16px))}
+#nexus-simulation .nsim-pop[hidden]{display:none}
+#nexus-simulation .nsim-pop::before{content:"";position:absolute;top:-7px;left:var(--arrow,24px);width:12px;height:12px;margin-left:-6px;transform:rotate(45deg);border-left:1px solid color-mix(in srgb,var(--now) 42%,var(--l));border-top:1px solid color-mix(in srgb,var(--now) 42%,var(--l));border-radius:3px 0 0 0;background:var(--ngi-surface,Canvas)}
+#nexus-simulation .nsim-pop.is-above::before{top:auto;bottom:-7px;transform:rotate(225deg);border-radius:0 3px 0 0}
+#nexus-simulation .nsim-pop-in{max-height:min(72vh,520px);overflow:auto;overscroll-behavior:contain;padding:12px 13px;border-radius:12px}
+/* narrow screens: the card spans the screen width, anchored under the strip */
+@media (max-width:640px){#nexus-simulation .nsim-pop,#nexus-simulation .nsim-pop.is-multi{width:auto}}
+/* 2027-01-02: keyword search finds music videos too (badge), and a condition with 0 matching videos shows an empty note instead of the whole dataset */
+.nsim-badge{font-style:normal;display:inline-block;margin-right:4px;padding:0 6px;border-radius:5px;background:color-mix(in srgb,var(--now) 16%,transparent);color:var(--now);font-size:max(12px,calc(12px*var(--nx-fs)));font-weight:700;vertical-align:1px}
+.nsim-chart-empty{margin:0;padding:26px 16px;border:1px dashed var(--l);border-radius:12px;background:var(--s);text-align:center;font-weight:600}
+.nsim-chart-empty[hidden]{display:none}
+.nsim-chart-empty b{display:block;font-size:max(12px,calc(15px*var(--nx-fs)))}
+.nsim-chart-empty span{color:var(--d);font-weight:400;font-size:max(12px,calc(13.5px*var(--nx-fs)))}
+#nexus-simulation.is-nomatch .nsim-board,#nexus-simulation.is-nomatch .nsim-tabs{display:none}
