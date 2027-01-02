@@ -29,21 +29,22 @@ class GoogleOAuthReauthRequired(GoogleOAuthError):
     pass
 
 
-# Uploads may be private (default) or unlisted (link-only). Public uploads are
-# never allowed through this path; publishing stays a separate human action.
-ALLOWED_UPLOAD_PRIVACY_STATUSES = ("private", "unlisted")
+# Uploads are private by default. Unlisted (link-only) or public visibility
+# is used only when a caller explicitly selects it; empty input never
+# becomes public.
+ALLOWED_UPLOAD_PRIVACY_STATUSES = ("private", "unlisted", "public")
 
 
 def normalize_upload_privacy_status(value) -> str:
-    """Return 'private'/'unlisted', defaulting empty input to 'private'.
+    """Return 'private'/'unlisted'/'public', defaulting empty to 'private'.
 
-    Anything else (including 'public') fails closed before any provider call.
+    'public' passes only as an explicit selection; any other value fails
+    closed before any provider call.
     """
     normalized = str(value or "").strip().lower() or "private"
     if normalized not in ALLOWED_UPLOAD_PRIVACY_STATUSES:
         raise GoogleOAuthError(
-            "YouTube upload visibility must be private or unlisted; "
-            "public uploads are not allowed"
+            "YouTube upload visibility must be private, unlisted or public"
         )
     return normalized
 

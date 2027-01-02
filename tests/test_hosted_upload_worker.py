@@ -331,12 +331,52 @@ class UnlistedHostedUploadTests(unittest.TestCase):
         report = admin.record_publish_report.call_args.args[1]
         self.assertEqual(report["status"], "uploaded_unlisted")
 
-    def test_public_job_privacy_fails_before_upload(self):
+    def test_public_job_uploads_public_and_records_published(self):
         import os
         from unittest.mock import patch as mock_patch
         with mock_patch.dict(os.environ, {}, clear=False):
             os.environ.pop("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", None)
-            result, admin, config = self._run({**JOB, "privacy_status": "public"})
+            result, admin, config = self._run(
+                {**JOB, "privacy_status": "public"}, returned_privacy="public")
+        self.assertTrue(result)
+        self.assertEqual(
+            config.upload_private_video.call_args.kwargs["privacy_status"], "public")
+        self.assertEqual(admin.record_shorts_upload_video_id.call_args.args[4], "public")
+        report = admin.record_publish_report.call_args.args[1]
+        self.assertEqual(report["status"], "published")
+        self.assertTrue(report["url"])
+
+    def test_worker_setting_public_overrides_job_privacy(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {"NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS": "public"}):
+            result, admin, config = self._run(
+                {**JOB, "privacy_status": "private"}, returned_privacy="public")
+        self.assertTrue(result)
+        self.assertEqual(
+            config.upload_private_video.call_args.kwargs["privacy_status"], "public")
+        report = admin.record_publish_report.call_args.args[1]
+        self.assertEqual(report["status"], "published")
+
+    def test_no_explicit_public_selection_stays_private(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", None)
+            result, admin, config = self._run(
+                dict(JOB), returned_privacy="private")
+        self.assertTrue(result)
+        self.assertEqual(
+            config.upload_private_video.call_args.kwargs["privacy_status"], "private")
+        report = admin.record_publish_report.call_args.args[1]
+        self.assertEqual(report["status"], "uploaded_private")
+
+    def test_invalid_job_privacy_fails_before_upload(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", None)
+            result, admin, config = self._run({**JOB, "privacy_status": "everyone"})
         self.assertTrue(result)
         config.upload_private_video.assert_not_called()
         config.refresh_access_token.assert_not_called()
@@ -344,6 +384,16 @@ class UnlistedHostedUploadTests(unittest.TestCase):
         self.assertFalse(admin.finish_shorts_upload.call_args.args[2])
         report = admin.record_publish_report.call_args.args[1]
         self.assertEqual(report["status"], "failed")
+
+    def test_public_request_with_private_response_is_not_finalized(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", None)
+            result, admin, config = self._run(
+                {**JOB, "privacy_status": "public"}, returned_privacy="private")
+        self.assertTrue(result)
+        admin.finish_shorts_upload.assert_not_called()
 
     def test_privacy_mismatch_is_not_finalized(self):
         import os
