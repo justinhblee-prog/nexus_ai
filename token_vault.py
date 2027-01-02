@@ -1,4 +1,4 @@
-"""Authenticated encryption for provider refresh tokens.
+"""Authenticated encryption for provider refresh tokens and workspace API keys.
 
 Keys are supplied only through server-side environment configuration. The
 database stores ciphertext and a key version; no token or key is logged.
@@ -77,6 +77,11 @@ def _refresh_token_aad(provider: str, key_version: str) -> bytes:
     return f"nexus:{provider}:refresh:{key_version}".encode("utf-8")
 
 
+def _workspace_api_key_aad(key_version: str) -> bytes:
+    # Distinct from every refresh-token AAD so a ciphertext can never be replayed across uses.
+    return f"nexus:workspace_api_key:reveal:{key_version}".encode("utf-8")
+
+
 def encrypt_refresh_token(
     token: str, env: Mapping[str, str] | None = None, provider: str = "youtube"
 ) -> dict[str, str]:
@@ -110,3 +115,42 @@ def decrypt_refresh_token(
         return AESGCM(key).decrypt(nonce, ciphertext, aad).decode("utf-8")
     except Exception as exc:
         raise TokenVaultError("Encrypted refresh token could not be authenticated") from exc
+
+
+def encrypt_workspace_api_key(
+    api_key: str, env: Mapping[str, str] | None = None
+) -> dict[str, str]:
+    """Encrypt a workspace API key for the owner/admin reveal endpoint.
+
+    The plaintext key never enters the database or logs; only the AES-GCM
+    ciphertext and its key version are stored next to the auth-only SHA-256 hash.
+    """
+    values = os.environ if env is None else env
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise TokenVaultError("API key must be a non-empty string")
+    version, keys = _keyring(values)
+    nonce = secrets.token_bytes(12)
+    aad = _workspace_api_key_aad(version)
+    ciphertext = AESGCM(keys[version]).encrypt(nonce, api_key.encode("utf-8"), aad)
+    return {"ciphertext_hex": (nonce + ciphertext).hex(), "key_version": version}
+
+
+def decrypt_workspace_api_key(
+    ciphertext_hex: str,
+    key_version: str,
+    env: Mapping[str, str] | None = None,
+) -> str:
+    values = os.environ if env is None else env
+    _, keys = _keyring(values)
+    key = keys.get(key_version)
+    if key is None:
+        raise TokenVaultError("Token encryption key version is unavailable")
+    try:
+        raw = bytes.fromhex(ciphertext_hex)
+        if len(raw) < 12 + 16:
+            raise ValueError("ciphertext too short")
+        nonce, ciphertext = raw[:12], raw[12:]
+        aad = _workspace_api_key_aad(key_version)
+        return AESGCM(key).decrypt(nonce, ciphertext, aad).decode("utf-8")
+    except Exception as exc:
+        raise TokenVaultError("Encrypted API key could not be authenticated") from exc

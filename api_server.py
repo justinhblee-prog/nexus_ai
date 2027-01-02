@@ -97,7 +97,10 @@ from publish_reporting import (
     record_safely as _record_publish_safely,
     resolve_coupang_placeholders as _resolve_coupang_placeholders,
 )
-from token_vault import encrypt_refresh_token, decrypt_refresh_token, TokenVaultError
+from token_vault import (
+    encrypt_refresh_token, decrypt_refresh_token,
+    encrypt_workspace_api_key, decrypt_workspace_api_key, validate_token_vault_config, TokenVaultError,
+)
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("nexus.api")
@@ -10085,12 +10088,35 @@ def publish_report_list(request: Request, workspace_id: str = "", channel: str =
 #   GET  /api/hosted/workspaces/{ws}/api-keys                -> list keys (owner/admin)
 #   POST /api/hosted/workspaces/{ws}/api-keys                -> issue key once (owner/admin)
 #   POST /api/hosted/workspaces/{ws}/api-keys/{id}/revoke    -> revoke key (owner/admin)
+#   POST /api/hosted/workspaces/{ws}/api-keys/{id}/reveal    -> re-view/copy active key (owner/admin, no-store)
 #   GET  /api/coupang-targets?status=pending  (X-Api-Key or Supabase bearer) -> bot targets
 #   POST /api/coupang-links                   (X-Api-Key or Supabase bearer) -> short_url + fill drafts
 # Local mode (NEXUS_HOSTED_AUTH_ENABLED=false) keeps the same two watcher paths
 # against SQLite with the optional NEXUS_WATCHER_API_KEY header check.
 # ---------------------------------------------------------------------------
 WORKSPACE_API_KEY_COLUMNS = "id,workspace_id,name,key_prefix,scopes,created_by,created_at,last_used_at,revoked_at"
+# Ciphertext columns added by 20270102200000_nexus_workspace_api_key_reveal.sql. The list and
+# reveal endpoints fall back to WORKSPACE_API_KEY_COLUMNS while the migration is not applied yet.
+WORKSPACE_API_KEY_REVEAL_COLUMNS = WORKSPACE_API_KEY_COLUMNS + ",encrypted_key,encrypted_key_version"
+WORKSPACE_API_KEY_MISSING_COLUMNS = {"42703", "PGRST204"}
+_WORKSPACE_API_KEY_ID_RE = re.compile(r"[0-9a-fA-F-]{36}")
+_WORKSPACE_API_KEY_RE = re.compile(r"nxk_[A-Za-z0-9_-]{40,}")
+
+
+def _workspace_api_key_view(row) -> dict:
+    """Safe client view: never returns key_hash or the encrypted copy."""
+    if not isinstance(row, dict):
+        return {}
+    item = {key: value for key, value in row.items()
+            if key not in {"key_hash", "encrypted_key", "encrypted_key_version"}}
+    item["can_reveal"] = bool(
+        row.get("encrypted_key") and row.get("encrypted_key_version") and not row.get("revoked_at")
+    )
+    return item
+
+
+def _workspace_api_key_missing_column(exc: SupabaseRestError) -> bool:
+    return exc.provider_code in WORKSPACE_API_KEY_MISSING_COLUMNS
 
 
 def _utc_now_iso() -> str:
@@ -10641,13 +10667,19 @@ def hosted_workspace_api_keys_list(workspace_id: str, request: Request):
     client = _hosted_rest_client(request)
     try:
         _require_workspace_api_key_admin(client, workspace_id, user_id)
-        rows = client.select("workspace_api_keys", {
-            "select": WORKSPACE_API_KEY_COLUMNS,
+        query = {
             "workspace_id": f"eq.{workspace_id}",
             "order": "created_at.desc",
             "limit": "100",
-        }) or []
-        items = [row for row in rows if isinstance(row, dict)]
+        }
+        try:
+            rows = client.select("workspace_api_keys", {"select": WORKSPACE_API_KEY_REVEAL_COLUMNS, **query}) or []
+        except SupabaseRestError as exc:
+            if not _workspace_api_key_missing_column(exc):
+                raise
+            # Migration not applied yet: every key behaves like a hash-only legacy key.
+            rows = client.select("workspace_api_keys", {"select": WORKSPACE_API_KEY_COLUMNS, **query}) or []
+        items = [_workspace_api_key_view(row) for row in rows if isinstance(row, dict)]
         return {"items": items, "count": len(items)}
     except HTTPException:
         raise
@@ -10668,18 +10700,40 @@ def hosted_workspace_api_key_create(workspace_id: str, req: WorkspaceApiKeyReq, 
         key = "nxk_" + secrets.token_urlsafe(32)
         key_hash = hashlib.sha256(key.encode("utf-8")).hexdigest()
         key_prefix = key[:12]
-        # workspace_api_keys grants the authenticated role SELECT only on the safe
-        # columns (key_hash is insert-only), so PostgREST's return=representation
-        # (INSERT ... RETURNING *) is rejected with 42501. Write without a
-        # representation and read the safe columns back explicitly.
-        client.insert("workspace_api_keys", {
+        # Encrypted copy for the owner/admin reveal endpoint (AES-GCM, server-side key).
+        # Without a configured token vault the key is still issued hash-only, like before.
+        try:
+            encrypted = encrypt_workspace_api_key(key)
+        except TokenVaultError as exc:
+            logger.warning("workspace api key encrypted copy was not stored: %s", exc)
+            encrypted = None
+        payload = {
             "workspace_id": workspace_id,
             "name": name,
             "key_prefix": key_prefix,
             "key_hash": key_hash,
             "scopes": ["coupang", "publish"],
             "created_by": user_id,
-        }, prefer="return=minimal")
+        }
+        # workspace_api_keys grants the authenticated role SELECT only on the safe
+        # columns (key_hash is insert-only), so PostgREST's return=representation
+        # (INSERT ... RETURNING *) is rejected with 42501. Write without a
+        # representation and read the safe columns back explicitly.
+        stored_encrypted = False
+        if encrypted:
+            try:
+                client.insert("workspace_api_keys", {
+                    **payload,
+                    "encrypted_key": encrypted["ciphertext_hex"],
+                    "encrypted_key_version": encrypted["key_version"],
+                }, prefer="return=minimal")
+                stored_encrypted = True
+            except SupabaseRestError as exc:
+                if not _workspace_api_key_missing_column(exc):
+                    raise
+        if not stored_encrypted:
+            # Legacy behavior when the reveal migration is not applied or the vault is off.
+            client.insert("workspace_api_keys", payload, prefer="return=minimal")
         rows = client.select("workspace_api_keys", {
             "select": WORKSPACE_API_KEY_COLUMNS,
             "workspace_id": f"eq.{workspace_id}",
@@ -10690,8 +10744,10 @@ def hosted_workspace_api_key_create(workspace_id: str, req: WorkspaceApiKeyReq, 
         if not rows:
             raise HTTPException(status_code=502, detail="Workspace API key was created but could not be read back")
         item = rows[0] if isinstance(rows[0], dict) else {}
-        item.pop("key_hash", None)
-        return {"item": item, "key": key}
+        if stored_encrypted:
+            item = {**item, "encrypted_key": encrypted["ciphertext_hex"],
+                    "encrypted_key_version": encrypted["key_version"]}
+        return {"item": _workspace_api_key_view(item), "key": key}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
@@ -10721,10 +10777,60 @@ def hosted_workspace_api_key_revoke(workspace_id: str, key_id: str, request: Req
         }) or []
         if not rows:
             raise HTTPException(status_code=404, detail="API key was not found")
-        item = rows[0] if isinstance(rows[0], dict) else {}
-        item.pop("key_hash", None)
+        item = _workspace_api_key_view(rows[0])
         return {"item": item}
     except HTTPException:
         raise
     except SupabaseRestError as exc:
+        _coupang_rpc_error(exc)
+
+
+@app.post("/api/hosted/workspaces/{workspace_id}/api-keys/{key_id}/reveal")
+def hosted_workspace_api_key_reveal(workspace_id: str, key_id: str, request: Request):
+    """Owner/admin re-view or copy of an active API key (decrypted from its stored copy)."""
+    _validate_workspace_id(workspace_id)
+    if not _WORKSPACE_API_KEY_ID_RE.fullmatch(key_id or ""):
+        raise HTTPException(status_code=422, detail="key id is invalid")
+    user_id = request.state.hosted_user["user_id"]
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_api_key_admin(client, workspace_id, user_id)
+        rows = client.select("workspace_api_keys", {
+            "select": WORKSPACE_API_KEY_REVEAL_COLUMNS,
+            "workspace_id": f"eq.{workspace_id}",
+            "id": f"eq.{key_id}",
+            "limit": "1",
+        }) or []
+        if not rows:
+            raise HTTPException(status_code=404, detail="API key was not found")
+        row = rows[0] if isinstance(rows[0], dict) else {}
+        if row.get("revoked_at"):
+            raise HTTPException(status_code=409, detail="Revoked API keys cannot be revealed")
+        ciphertext = str(row.get("encrypted_key") or "")
+        key_version = str(row.get("encrypted_key_version") or "")
+        if not ciphertext or not key_version:
+            raise HTTPException(
+                status_code=409,
+                detail="This key was issued before encrypted storage was added; revoke it and issue a new key to reveal it again",
+            )
+        try:
+            validate_token_vault_config()
+        except TokenVaultError as exc:
+            raise HTTPException(status_code=503, detail="API key encryption is not configured on the server") from exc
+        try:
+            key = decrypt_workspace_api_key(ciphertext, key_version)
+        except TokenVaultError as exc:
+            raise HTTPException(status_code=409, detail="Stored API key could not be verified") from exc
+        prefix = str(row.get("key_prefix") or "")
+        if not _WORKSPACE_API_KEY_RE.fullmatch(key) or (prefix and not key.startswith(prefix)):
+            raise HTTPException(status_code=409, detail="Stored API key could not be verified")
+        return JSONResponse(
+            content={"item": _workspace_api_key_view(row), "key": key},
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache", "Vary": "Authorization"},
+        )
+    except HTTPException:
+        raise
+    except SupabaseRestError as exc:
+        if _workspace_api_key_missing_column(exc):
+            raise HTTPException(status_code=503, detail="API key reveal migration is not applied") from exc
         _coupang_rpc_error(exc)

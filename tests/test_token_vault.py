@@ -6,6 +6,8 @@ from token_vault import (
     TokenVaultError,
     decrypt_refresh_token,
     encrypt_refresh_token,
+    decrypt_workspace_api_key,
+    encrypt_workspace_api_key,
     generate_encryption_key,
     validate_token_vault_config,
 )
@@ -69,6 +71,38 @@ class TokenVaultTests(unittest.TestCase):
                 "NEXUS_TOKEN_ENCRYPTION_KEY_VERSION": "v1",
             })
 
+
+    def test_workspace_api_key_round_trip_is_bound_to_its_own_context(self):
+        env = {"NEXUS_TOKEN_ENCRYPTION_KEY": generate_encryption_key()}
+        api_key = "nxk_" + "b" * 43
+        encrypted = encrypt_workspace_api_key(api_key, env)
+        self.assertEqual(encrypted["key_version"], "v1")
+        self.assertNotIn(api_key, encrypted["ciphertext_hex"])
+        self.assertEqual(decrypt_workspace_api_key(encrypted["ciphertext_hex"], "v1", env), api_key)
+        # An API-key ciphertext cannot be replayed as a refresh token (different AAD) and vice versa.
+        with self.assertRaises(TokenVaultError):
+            decrypt_refresh_token(encrypted["ciphertext_hex"], "v1", env)
+        refresh = encrypt_refresh_token("refresh-secret", env)
+        with self.assertRaises(TokenVaultError):
+            decrypt_workspace_api_key(refresh["ciphertext_hex"], "v1", env)
+        tampered = encrypted["ciphertext_hex"][:-2] + ("00" if encrypted["ciphertext_hex"][-2:] != "00" else "ff")
+        with self.assertRaises(TokenVaultError):
+            decrypt_workspace_api_key(tampered, "v1", env)
+        with self.assertRaises(TokenVaultError):
+            encrypt_workspace_api_key("", env)
+
+    def test_workspace_api_key_stays_decryptable_after_key_rotation(self):
+        old_key, new_key = generate_encryption_key(), generate_encryption_key()
+        old_env = {"NEXUS_TOKEN_ENCRYPTION_KEY": old_key, "NEXUS_TOKEN_ENCRYPTION_KEY_VERSION": "v1"}
+        encrypted = encrypt_workspace_api_key("nxk_" + "c" * 43, old_env)
+        keyring = {
+            "NEXUS_TOKEN_ENCRYPTION_KEYS_JSON": json.dumps({"v1": old_key, "v2": new_key}),
+            "NEXUS_TOKEN_ENCRYPTION_KEY_VERSION": "v2",
+        }
+        self.assertEqual(
+            decrypt_workspace_api_key(encrypted["ciphertext_hex"], "v1", keyring), "nxk_" + "c" * 43
+        )
+        self.assertEqual(encrypt_workspace_api_key("nxk_" + "d" * 43, keyring)["key_version"], "v2")
 
     def test_token_vault_configuration_preflight_validates_keyring(self):
         key = base64.urlsafe_b64encode(b"k" * 32).decode().rstrip("=")
