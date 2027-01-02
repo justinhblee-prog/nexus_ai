@@ -2028,3 +2028,18 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Dependencies**: `instagram_oauth.py`, `instagram_reels_publish.py`, `instagram_reels_consent.py`, `instagram_hosted_credentials.py`, `instagram_reels_delivery.py`, `api_server.py` (instagram endpoints), `supabase_admin.py`, `social_platforms.py`, `workspace.html`/`signup.html` (연결 버튼·게시 패널), migration `20261220120000_nexus_instagram_reels_publish.sql`.
 - **Tests**: local `pytest -q tests/` → 1996 passed (신규 34건). Migration replayed on a local PostgreSQL 16 with stub auth/tables: anon/editor refused, idempotent replay, duplicate-variant block, single-winner publish claim, failed-after-publishing refused, private table not readable by `authenticated`. Full `supabase migration up` replay pending in CI.
 - **Blocker and next safe action**: 사용자 Meta 앱 설정·Vercel 환경변수 입력(docs/INSTAGRAM_REELS_PUBLISH_SETUP.md) → 라이브 마이그레이션 적용 승인 → 본인 계정으로 1건 게시 검증. TikTok은 docs/TIKTOK_APP_REVIEW_CHECKLIST.md 대로 앱 심사 제출.
+
+
+## NEXUS-GLOBAL-FIRST-RADAR-20270102
+
+- **Status: IMPLEMENTED_UNVERIFIED** — Draft PR `feat/nexus-global-first-radar-20270102` (base `main` `fb4ac779f988e91d82b563091df31c09a4da463a`). No live Supabase migration applied, no worker activation, no deploy.
+- **Acceptance criteria**:
+  1. `public_trend_signal_observations` 최근 14일(1~14) daily 관측에서 서로 다른 해외 국가 `>= 3`(2~20) · KR 관측 0건 · 측정 조회수 1건 이상인 키워드 묶음을 `get_global_first_topics` RPC로 집계해 조회수 순으로 반환한다(중복 대표 제목은 접음).
+  2. 자동 음원(`is_auto_music_topic`)은 전부 자동 음원인 묶음만 기본 제외하고 `include_auto_music=true`로 포함; 자동 음원 행이 섞인 묶음은 `is_auto_music_topic=true`로 명확히 구분한다.
+  3. Discovery(`#view-discovery`)의 `🌍 글로벌 선점 (KR 미진입)` 칩 한 번으로 제목·국가 배지·첫 포착 시각·최고 조회수·원본 링크 카드를 보고, 기존 검색어·멀티 필터(국가/소스/분야/수익형)가 그대로 적용된다.
+  4. 마이그레이션 미적용 시 `available=false, reason="migration_required"`로 fail-closed 하고 데이터를 만들지 않는다. 기존 `public_trend_signals`·`/trends`·시뮬레이션·API 키 기능은 변하지 않는다.
+- **Dependencies**: `supabase/migrations/20270103090000_nexus_global_first_radar.sql`(신규, 운영 미적용), `hosted_global_first.py`(신규), `api_server.py`(import·캐시·`GET /api/hosted/workspaces/{ws}/global-first`), `supabase_rest.py`(허용 RPC 1개 추가), `frontend/nexus-global-first.js`(신규), `frontend/global-intelligence.css`, `frontend/i18n.js`, `workspace.html`(Discovery 칩·필터 바·목록·`renderTrends` 위임), `tests/test_global_first_radar.py`, `tests/test_global_first_ui.js`, `.github/workflows/shorts-runtime-checks.yml`, `scripts/check-development-governance.py`, `BUILD`(27), `CHANGELOG.md`.
+- **Exact branch + commit sha**: branch `feat/nexus-global-first-radar-20270102`, exact head recorded in the Draft PR after push.
+- **Tests**: local `python -m unittest tests.test_global_first_radar tests.test_app_version` 26 OK; related existing tests (`test_global_intelligence_ui`, `test_workspace_localization_coverage`, `test_workspace_dynamic_localization`, `test_trend_search_multifilter`) 148 tests OK (skipped 13); `node tests/test_global_first_ui.js` passed; `node --check` on `workspace.html` inline scripts, `frontend/global-intelligence.js`, `frontend/i18n.js`, `frontend/nexus-global-first.js` OK. Live read-only probe of production (`days=14, min_markets=3, include_auto_music=false`, 2027-01-02 03:48 UTC): `total_qualifying=666`, Top 3 includes `jumanji` — 17 markets, 32,734,401 max views, first observed 2026-12-19T05:15:23Z (KR absent), 58 observations / 14 titles.
+- **Exact GitHub Actions run ids**: pending — recorded in the PR body/comment after push.
+- **Blocker and next safe action**: 없음(로컬). 다음: CI 통과 확인 → 사용자 승인 후 merge → 운영 Supabase에 `20270103090000_nexus_global_first_radar.sql` 적용(별도 승인) → Discovery에서 칩 클릭 확인.
