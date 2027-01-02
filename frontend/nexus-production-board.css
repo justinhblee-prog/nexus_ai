@@ -164,6 +164,10 @@
 #watcher-api-keys .ak-key code{word-break:break-all}
 #watcher-api-keys .ak-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 #watcher-api-keys .ak-row.is-off{opacity:.55}
+#watcher-api-keys .ak-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#watcher-api-keys .ak-legacy{font-size:.88em;line-height:1.3;text-align:right}
+#watcher-api-keys .ak-reveal{grid-column:1/-1;padding:6px 8px;border:1px dashed var(--line);border-radius:8px;background:var(--panel)}
+#watcher-api-keys .ak-reveal code{word-break:break-all}
 #watcher-api-keys .ak-off{margin-top:8px}
 #watcher-api-keys .ak-off>summary{cursor:pointer;color:var(--muted,#667085);font-size:.9em;padding:6px 0}
 /* v2 header: one pipeline infographic (ring + connected stage nodes + next-step cards).

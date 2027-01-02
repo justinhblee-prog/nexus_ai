@@ -239,6 +239,10 @@ def main() -> None:
     # merges cleanly.
     if head_ref == "feat/nexus-search-multifilter-collector-20270102":
         commissioned_main_head = True
+    # API key re-view/copy for workspace owner/admin (encrypted copy + reveal endpoint),
+    # commissioned directly on main as a Draft PR until the user approves the merge.
+    if head_ref == "feat/nexus-api-key-reveal-20270102":
+        commissioned_main_head = True
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
     if base_ref == "main" and (release_integration_head or commissioned_main_head):
