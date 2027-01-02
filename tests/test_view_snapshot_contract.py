@@ -6,7 +6,7 @@ The last loaded workspace data is stored per user + workspace + slice under
 A snapshot inside the 15-minute fresh window skips the first server load; an
 older one is painted first and refreshed once in the background. Logout, 401
 session expiry and an account switch wipe the keys. Quota / corrupt JSON fall
-back silently to the server. The three touched assets carry `?v=29` so browsers
+back silently to the server. The three touched assets carry `?v=30` so browsers
 do not keep the pre-release JS/CSS after a deploy.
 """
 from __future__ import annotations
@@ -82,13 +82,13 @@ class ViewSnapshotContract(unittest.TestCase):
 
     # ------------------------------------------------------- cache busting
     def test_touched_assets_carry_build_query_cache_buster(self):
-        self.assertIn('<link rel="stylesheet" href="/frontend/nexus-simulation.css?v=29">', self.html)
-        self.assertIn('<script src="/frontend/nexus-simulation.js?v=29"></script>', self.html)
-        self.assertIn('<script src="/frontend/nexus-view-cache.js?v=29"></script>', self.html)
+        self.assertIn('<link rel="stylesheet" href="/frontend/nexus-simulation.css?v=30">', self.html)
+        self.assertIn('<script src="/frontend/nexus-simulation.js?v=30"></script>', self.html)
+        self.assertIn('<script src="/frontend/nexus-view-cache.js?v=30"></script>', self.html)
         for name in ("nexus-simulation.css", "nexus-simulation.js", "nexus-view-cache.js"):
-            bare = re.findall(r'(?:href|src)="/frontend/' + re.escape(name) + r'(?!\?v=29)"', self.html)
-            self.assertEqual(bare, [], f"{name} must be referenced only with ?v=29")
-            versioned = re.findall(r'(?:href|src)="/frontend/' + re.escape(name) + r'\?v=29"', self.html)
+            bare = re.findall(r'(?:href|src)="/frontend/' + re.escape(name) + r'(?!\?v=30)"', self.html)
+            self.assertEqual(bare, [], f"{name} must be referenced only with ?v=30")
+            versioned = re.findall(r'(?:href|src)="/frontend/' + re.escape(name) + r'\?v=30"', self.html)
             self.assertEqual(len(versioned), 1, f"{name} has exactly one versioned tag")
 
     # --------------------------------------------------------- behaviour
