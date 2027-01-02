@@ -249,6 +249,10 @@ def main() -> None:
     # Menu re-entry 60s cache (repeated tab clicks skip API reads; actions force fresh) (2027-01-02).
     if head_ref == "feat/nexus-menu-cache-20270102":
         commissioned_main_head = True
+    # Rising candidates stayed at zero: decouple candidate collection from the wide
+    # chart save/purge and harden the save path (2027-01-02), Draft PR on main.
+    if head_ref == "fix/rising-candidates-collection-20270102":
+        commissioned_main_head = True
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
     if base_ref == "main" and (release_integration_head or commissioned_main_head):

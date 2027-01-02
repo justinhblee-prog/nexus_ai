@@ -185,3 +185,88 @@ def test_a_menu_click_does_not_read_the_same_list_again():
     page = (ROOT / "workspace.html").read_text(encoding="utf-8")
     assert "loadReviewBlogQueue(300000)" in page and "reviewBlogRead.at<maxAgeMs" in page
     assert "if (due()) load(el)" in (ROOT / "frontend/nexus-lipsync-orders.js").read_text(encoding="utf-8")
+
+
+def test_rising_candidates_run_even_when_the_wide_save_or_purge_fails():
+    import hosted_trend_worker as worker
+    calls = []
+
+    class Admin:
+        def list_public_trend_videos_to_recheck(self, stamp):
+            return []
+
+        def insert_public_trend_video_run(self, scan, videos):
+            raise RuntimeError("insert failed")
+
+        def purge_public_trend_video_runs(self, days):
+            raise AssertionError("purge must not run after a failed insert")
+
+    videos = [{"video_id": "a" * 11}]
+    with patch.object(worker.youtube_category_discovery, "wide_discovery_enabled", return_value=True), \
+            patch.object(worker.youtube_category_discovery, "collect_wide_videos", return_value=(videos, ["KR"], {})), \
+            patch.object(worker, "persist_candidates", side_effect=lambda *a: calls.append(a) or 3):
+        assert worker.persist_wide_videos(Admin()) == 0
+    assert len(calls) == 1 and calls[0][2] == videos
+
+    class PurgeFails(Admin):
+        def insert_public_trend_video_run(self, scan, videos):
+            return None
+
+        def purge_public_trend_video_runs(self, days):
+            raise RuntimeError("purge timed out")
+
+    calls.clear()
+    with patch.object(worker.youtube_category_discovery, "wide_discovery_enabled", return_value=True), \
+            patch.object(worker.youtube_category_discovery, "collect_wide_videos", return_value=(videos, ["KR"], {})), \
+            patch.object(worker, "persist_candidates", side_effect=lambda *a: calls.append(a) or 3):
+        assert worker.persist_wide_videos(PurgeFails()) == 1
+    assert len(calls) == 1
+
+    calls.clear()
+    with patch.object(worker.youtube_category_discovery, "wide_discovery_enabled", return_value=False), \
+            patch.object(worker, "persist_candidates", side_effect=lambda *a: calls.append(a) or 3):
+        assert worker.persist_wide_videos(Admin()) == 0
+    assert len(calls) == 1 and calls[0][2] == []
+
+
+def test_a_candidate_failure_names_its_stage():
+    import contextlib
+    import io
+
+    import hosted_trend_worker as worker
+
+    class Admin:
+        def plan_public_trend_candidates(self, stamp):
+            return {"channels": [], "measure": [], "searches": 0, "rotation": 0}
+
+        def save_public_trend_candidates(self, *args):
+            raise RuntimeError("save failed")
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), \
+            patch.object(worker.rising_candidates, "enabled", return_value=True), \
+            patch.object(worker.rising_candidates, "collect",
+                         return_value=([], {}, {"candidates": 0, "search_errors": {}})):
+        assert worker.persist_candidates(Admin(), "2027-01-02T00:00:00+00:00", []) == 0
+    out = out.getvalue()
+    assert "stage=save" in out and "Rising candidates collected:" in out
+
+
+def test_candidate_rows_are_validated_before_the_save_transaction():
+    import rising_candidates as rising
+    item = {"id": "a" * 11,
+            "snippet": {"title": "bad\x00title", "publishedAt": "2027-01-02T00:00:00Z",
+                        "categoryId": "12345", "channelId": "not a channel!"},
+            "statistics": {"viewCount": "7"}, "contentDetails": {"duration": "PT30S"}}
+    with patch.object(rising, "_get", return_value=([item], None)):
+        rows = rising.video_details(["a" * 11], key="k")
+    row = rows["a" * 11]
+    assert row["title"] == "badtitle" and row["category_id"] is None and row["channel_id"] is None
+
+
+def test_the_rising_fix_migration_indexes_and_filters_instead_of_rolling_back():
+    sql = (ROOT / "supabase/migrations/20270103120000_nexus_rising_candidates_fix.sql").read_text(encoding="utf-8")
+    assert "public_trend_video_runs_video_idx" in sql and "public_trend_video_runs_channel_idx" in sql
+    assert "x.source IN ('new_upload', 'channel_watch')" in sql
+    assert "'last_run', (SELECT max(run_at) FROM public.public_trend_candidate_scans)" in sql
+    assert "SECURITY DEFINER" not in sql

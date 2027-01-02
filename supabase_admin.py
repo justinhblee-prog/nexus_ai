@@ -145,7 +145,7 @@ class SupabaseAdminRestClient:
             return {}
         return {"Authorization": f"Bearer {self.service_key}"}
 
-    def _call(self, method: str, path: str, params=None, payload=None, prefer=None):
+    def _call(self, method: str, path: str, params=None, payload=None, prefer=None, timeout=8):
         headers = {
             "apikey": self.service_key,
             **self._authorization_header(),
@@ -162,7 +162,7 @@ class SupabaseAdminRestClient:
                 params=params,
                 json=payload,
                 headers=headers,
-                timeout=8,
+                timeout=timeout,
             )
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase admin service is temporarily unavailable") from exc
@@ -180,10 +180,12 @@ class SupabaseAdminRestClient:
         except ValueError:
             return None
 
-    def rpc(self, name: str, payload: dict):
+    def rpc(self, name: str, payload: dict, timeout=8):
         if name not in _ALLOWED_RPCS:
             raise ValueError("Unsupported Supabase admin RPC")
-        return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload)
+        if timeout == 8:  # keep the default call shape for existing callers/tests
+            return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload)
+        return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload, timeout=timeout)
 
 
     def finish_hosted_studio_asset_cleanup(self, cleanup_id, success, error_code=None):
@@ -352,13 +354,28 @@ class SupabaseAdminRestClient:
         return [value for value in rows if isinstance(value, str)] if isinstance(rows, list) else []
 
     def plan_public_trend_candidates(self, run_at):
-        plan = self.rpc("plan_public_trend_candidates", {"p_run_at": str(run_at)})
+        # Aggregates a week of chart runs; the default 8s client timeout is too tight.
+        plan = self._candidate_rpc("plan_public_trend_candidates", {"p_run_at": str(run_at)})
         if not isinstance(plan, dict) or not isinstance(plan.get("channels"), list) or not isinstance(plan.get("measure"), list):
             raise ValueError("Trend candidate plan is invalid")
         return plan
 
+    def _candidate_rpc(self, name, payload):
+        """Candidate plan/save with a longer timeout and one retry.
+
+        Both are safe to retry: plan is read-only and save is idempotent for the
+        same run stamp (ON CONFLICT DO NOTHING on candidates, views and the scan).
+        A single 8s attempt used to lose the whole run silently.
+        """
+        for attempt in (1, 2):
+            try:
+                return self.rpc(name, payload, timeout=30)
+            except SupabaseAdminError as exc:
+                if attempt == 2 or not (exc.provider_status is None or exc.provider_status >= 500):
+                    raise
+
     def save_public_trend_candidates(self, run_at, scan, candidates, views, channels):
-        return self.rpc("save_public_trend_candidates", {
+        return self._candidate_rpc("save_public_trend_candidates", {
             "p_run_at": str(run_at), "p_scan": scan, "p_candidates": candidates, "p_views": views, "p_channels": channels})
 
     def purge_public_trend_video_runs(self, days):
@@ -924,7 +941,7 @@ class SupabaseAdminRestClient:
                 f"{self.base_url}/storage/v1/object/sign/nexus-shorts/{path}",
                 json={"expiresIn": max(60, min(900, int(expires_in)))},
                 headers=headers,
-                timeout=8,
+                timeout=timeout,
             )
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase signed media service is temporarily unavailable") from exc
@@ -955,7 +972,7 @@ class SupabaseAdminRestClient:
                 f"{self.base_url}/storage/v1/object/sign/nexus-shorts/{path}",
                 json={"expiresIn": max(60, min(900, int(expires_in)))},
                 headers=headers,
-                timeout=8,
+                timeout=timeout,
             )
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase signed media service is temporarily unavailable") from exc

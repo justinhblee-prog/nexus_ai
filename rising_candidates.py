@@ -112,14 +112,18 @@ def video_details(video_ids, *, key):
         items, _ = _get(yt.API_URL, {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[start:start + 50]), "maxResults": 50}, key)
         for item in items:
             snippet = item.get("snippet") or {}
-            views, title = str((item.get("statistics") or {}).get("viewCount") or ""), str(snippet.get("title") or "").strip()[:240]
+            views = str((item.get("statistics") or {}).get("viewCount") or "")
+            title = str(snippet.get("title") or "").replace("\x00", "").strip()[:240]
             published = yt._parse_published_at(snippet.get("publishedAt"))
             if not (views.isdigit() and title and published) or snippet.get("liveBroadcastContent") in ("live", "upcoming"):
                 continue
             category = str(snippet.get("categoryId") or "")
+            channel = str(snippet.get("channelId") or "")
             rows[item["id"]] = {
                 "video_id": item["id"], "title": title, "published_at": published, "views": int(views),
-                "category_id": category if category.isdigit() else None, "channel_id": snippet.get("channelId") or None,
+                # One malformed row must not roll back the whole save transaction.
+                "category_id": category if re.fullmatch(r"[0-9]{1,4}", category) else None,
+                "channel_id": channel if _CHANNEL.fullmatch(channel) else None,
                 "duration_seconds": _seconds((item.get("contentDetails") or {}).get("duration")) or None,
                 "music": yt.is_auto_music_topic(snippet.get("channelTitle"), category),
             }
