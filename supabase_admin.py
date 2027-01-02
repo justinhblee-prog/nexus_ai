@@ -773,7 +773,14 @@ class SupabaseAdminRestClient:
         except requests.RequestException as exc:
             raise SupabaseAdminError("Supabase media storage is temporarily unavailable") from exc
         if response.status_code not in (200, 201):
-            raise SupabaseAdminError("Rendered media could not be stored", response.status_code if 400 <= response.status_code < 500 else 502)
+            detail = ""
+            try:
+                detail = str(response.text or "")[:200]
+            except Exception:
+                detail = ""
+            raise SupabaseAdminError(
+                f"Rendered media could not be stored (HTTP {response.status_code}: {detail})",
+                response.status_code if 400 <= response.status_code < 500 else 502)
         return storage_key
 
     def get_job_studio_project(self, job_id, workspace_id):

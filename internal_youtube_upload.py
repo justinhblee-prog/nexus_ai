@@ -239,7 +239,13 @@ def dispatch_manifest(admin=None, manifest=None, downloader=None, process=None):
         workspace_id = channel["workspace_id"]
         job_id = str(uuid4())
         storage_key = f"{workspace_id}/{job_id}/{_secrets.token_hex(16)}.mp4"
-        admin.upload_storage_object(storage_key, content)
+        try:
+            admin.upload_storage_object(storage_key, content)
+        except SupabaseAdminError:
+            # Storage rejected the object (e.g. project upload size limit
+            # below the bucket limit). The worker can download the media
+            # directly from the manifest URL instead.
+            storage_key = manifest["file_url"]
         creator = channel.get("created_by")
         if not creator:
             raise HTTPException(status_code=503, detail="Channel row has no created_by")
@@ -260,10 +266,11 @@ def dispatch_manifest(admin=None, manifest=None, downloader=None, process=None):
                 "approved_at": datetime.now(timezone.utc).isoformat(),
             }, prefer="return=representation")
         except Exception:
-            try:
-                admin.delete_storage_object(storage_key)
-            except Exception:
-                pass
+            if not storage_key.startswith("https://"):
+                try:
+                    admin.delete_storage_object(storage_key)
+                except Exception:
+                    pass
             raise
     if process is None:
         from hosted_upload_worker import _configured_daily_limit, process_one_upload
