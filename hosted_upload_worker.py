@@ -35,6 +35,31 @@ MAX_DAILY_LIMIT = 2_147_483_647
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
 
+def _load_job_media(admin, storage_key):
+    """Load rendered media from Storage, or directly from an https URL.
+
+    The manifest dispatch falls back to the manifest file URL when the
+    Storage object upload is rejected (for example a project-wide upload
+    size limit below the bucket limit), so an https key is downloaded
+    here with the same size cap instead of going through Storage.
+    """
+    key = str(storage_key or "")
+    if not key.startswith("https://"):
+        return admin.download_storage_object(key)
+    import requests
+
+    chunks, total = [], 0
+    with requests.get(key, stream=True, timeout=180,
+                      headers={"User-Agent": "nexus-youtube-dispatch"}) as response:
+        response.raise_for_status()
+        for chunk in response.iter_content(chunk_size=1024 * 1024):
+            total += len(chunk)
+            if total > MAX_UPLOAD_BYTES:
+                raise RuntimeError("rendered media size is outside the upload limit")
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_seconds):
     # Renew within one third of the lease, even when the configured lease is short.
     interval = max(0.1, float(lease_seconds) / 3)
@@ -179,7 +204,7 @@ def process_one_upload(
                 except Exception:  # noqa: BLE001 - placeholder check still runs
                     done_links = {}
             description = resolve_coupang_placeholders(description, done_links)
-            content = admin.download_storage_object(job["output_storage_key"])
+            content = _load_job_media(admin, job["output_storage_key"])
             if not content or len(content) > MAX_UPLOAD_BYTES:
                 raise RuntimeError("rendered media size is outside the upload limit")
             if lost_event.is_set():

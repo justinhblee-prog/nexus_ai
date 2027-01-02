@@ -175,7 +175,7 @@ class YoutubeUploadDispatchScriptTests(unittest.TestCase):
         admin = Mock()
         calls = []
 
-        def fake_call(method, path, params=None, payload=None, prefer=None):
+        def fake_call(method, path, params=None, payload=None, prefer=None, **kwargs):
             calls.append((method, path, payload))
             if path == "shorts_jobs" and method == "GET" and params.get("topic"):
                 return []
@@ -197,7 +197,7 @@ class YoutubeUploadDispatchScriptTests(unittest.TestCase):
         payload_job_id = [None]
         original = fake_call
 
-        def tracking(method, path, params=None, payload=None, prefer=None):
+        def tracking(method, path, params=None, payload=None, prefer=None, **kwargs):
             if path == "shorts_jobs" and method == "POST":
                 payload_job_id[0] = payload["job_id"]
             return original(method, path, params=params, payload=payload, prefer=prefer)
@@ -217,6 +217,47 @@ class YoutubeUploadDispatchScriptTests(unittest.TestCase):
         self.assertEqual(insert["privacy_status"], "public")
         self.assertEqual(insert["topic"], "youtube-dispatch:n2")
         admin.upload_storage_object.assert_called_once()
+
+    def test_dispatch_manifest_falls_back_to_manifest_url_when_storage_rejects(self):
+        from supabase_admin import SupabaseAdminError
+
+        internal = _load("internal_youtube_upload", "internal_youtube_upload.py")
+        admin = Mock()
+        admin.upload_storage_object.side_effect = SupabaseAdminError(
+            "Rendered media could not be stored (HTTP 413: Payload too large)", 413)
+        inserts = []
+        job_id_holder = [None]
+
+        def fake_call(method, path, params=None, payload=None, prefer=None, **kwargs):
+            if path == "shorts_jobs" and method == "GET" and params.get("topic"):
+                return []
+            if path == "shorts_channels":
+                return [{"channel_id": "33333333-3333-4333-8333-333333333333",
+                         "workspace_id": "wsp_11111111-1111-4111-8111-111111111111",
+                         "connection_id": "44444444-4444-4444-8444-444444444444",
+                         "created_by": "55555555-5555-4555-8555-555555555555"}]
+            if path == "youtube_connections":
+                return [{"connection_id": "44444444-4444-4444-8444-444444444444",
+                         "status": "connected"}]
+            if path == "shorts_jobs" and method == "POST":
+                inserts.append(payload)
+                job_id_holder[0] = payload["job_id"]
+                return [payload]
+            if path == "shorts_jobs":
+                return [{"job_id": job_id_holder[0], "stage": "published",
+                         "privacy_status": "public", "provider_video_id": "xyz789"}]
+            raise AssertionError(path)
+
+        admin._call.side_effect = fake_call
+        manifest = {"nonce": "n3", "file_url": "https://example.com/a.mp4", "title": "제목",
+                    "description": "설명", "channel_name": "JTRENDS", "privacy_status": "public"}
+        result = internal.dispatch_manifest(
+            admin=admin, manifest=manifest,
+            downloader=lambda url: b"\x00\x00\x00\x18ftypmp42" + b"0" * 32,
+            process=lambda: True)
+        self.assertEqual(result["youtube_url"], "https://www.youtube.com/watch?v=xyz789")
+        self.assertEqual(inserts[0]["output_storage_key"], "https://example.com/a.mp4")
+
 
     def test_vercel_function_duration_covers_one_upload(self):
         config = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
