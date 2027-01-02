@@ -354,21 +354,34 @@ def _emit_quota_report() -> None:
 
 
 def persist_candidates(admin, stamp, chart_videos) -> int:
-    """Sample videos that are not on a chart yet and measure the earlier ones again. Runs last and never fails the cycle."""
+    """Sample videos that are not on a chart yet and measure the earlier ones again. Never fails the cycle.
+
+    A failure names its stage (plan/collect/measure/save) and the counts gathered so far:
+    a bare "not saved" warning hid why the rising table stayed at zero for days.
+    """
     if not rising_candidates.enabled():
+        print("Rising candidates: skipped (NEXUS_YOUTUBE_CANDIDATES_ENABLED is not true)")
         return 0
+    stage, counts = "plan", {}
     try:
         plan = admin.plan_public_trend_candidates(stamp)
+        stage = "collect"
         rows, baselines, counts = rising_candidates.collect(
             [code for code, *_ in trend_radar.MARKET_REGIONS], plan["channels"], known={video["video_id"] for video in chart_videos},
             rotation=int(plan.get("rotation") or 0), searches=int(plan.get("searches") or 0))
+        stage = "measure"
         measured = {row["video_id"]: row["views"] for row in youtube_category_discovery.recheck_videos(plan["measure"])}
+        stage = "save"
+        # Print the funnel before saving, so a save failure still shows what was collected.
+        print("Rising candidates collected: " + json.dumps(
+            {**counts, "measured": len(measured), "measure_asked": len(plan["measure"])}, ensure_ascii=False))
         added = admin.save_public_trend_candidates(stamp, counts, rows, measured, list(baselines))
         print("Rising candidates: " + json.dumps({**counts, "added": added, "measured": len(measured), "measure_asked": len(plan["measure"])}, ensure_ascii=False))
         return int(added or 0)
     except Exception as exc:  # noqa: BLE001
-        print(f"::warning title=NEXUS rising candidates::not saved ({type(exc).__name__} "
-              f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)})")
+        print(f"::warning title=NEXUS rising candidates::not saved stage={stage} ({type(exc).__name__} "
+              f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)} "
+              f"candidates={counts.get('candidates')} search_errors={counts.get('search_errors')})")
         return 0
 
 
@@ -377,16 +390,20 @@ def persist_wide_videos(admin, *, now=None) -> int:
 
     A failure is reported but never fails the cycle: the topic scan above is already saved.
     """
-    if not youtube_category_discovery.wide_discovery_enabled():
-        return 0
     run_at = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    stamp = run_at.isoformat()
+    if not youtube_category_discovery.wide_discovery_enabled():
+        # Rising candidates sample what is NOT on a chart; they must not depend on the
+        # wide chart scan being enabled or succeeding (that coupling kept them at zero).
+        persist_candidates(admin, stamp, [])
+        return 0
+    videos = []
     try:
         videos, regions, funnel = youtube_category_discovery.collect_wide_videos(
             [code for code, *_ in trend_radar.MARKET_REGIONS], now=run_at)
         print("Wide discovery: " + json.dumps(funnel, ensure_ascii=False))
         if not videos:
             raise RuntimeError("no_videos")
-        stamp = run_at.isoformat()
         # one more look at videos that left every chart, so that the simulation does not count survivors only
         try:
             listed = {video["video_id"] for video in videos}
@@ -396,15 +413,29 @@ def persist_wide_videos(admin, *, now=None) -> int:
         except Exception as exc:  # noqa: BLE001 - the charts themselves must still be saved
             again = []
             print(f"::warning title=NEXUS recheck::skipped ({type(exc).__name__})")
-        admin.insert_public_trend_video_run(
-            {"run_at": stamp, "regions": regions, "video_count": len(videos), "funnel": funnel},
-            [{"run_at": stamp, **video} for video in videos + again])
-        admin.purge_public_trend_video_runs(youtube_category_discovery.KEEP_DAYS)
+        saved = True
+        try:
+            admin.insert_public_trend_video_run(
+                {"run_at": stamp, "regions": regions, "video_count": len(videos), "funnel": funnel},
+                [{"run_at": stamp, **video} for video in videos + again])
+        except Exception as exc:  # noqa: BLE001 - candidates below must still run
+            saved = False
+            print(f"::warning title=NEXUS wide discovery::not saved ({type(exc).__name__} "
+                  f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)})")
+        if saved:
+            try:  # a purge backlog or timeout must not block candidate collection
+                admin.purge_public_trend_video_runs(youtube_category_discovery.KEEP_DAYS)
+            except Exception as exc:  # noqa: BLE001
+                print(f"::warning title=NEXUS wide purge::skipped ({type(exc).__name__} "
+                      f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)})")
         persist_candidates(admin, stamp, videos)
-        return len(videos)
+        return len(videos) if saved else 0
     except Exception as exc:  # noqa: BLE001
         print(f"::warning title=NEXUS wide discovery::not saved ({type(exc).__name__} "
               f"status={getattr(exc, 'provider_status', None)} code={getattr(exc, 'provider_code', None)})")
+        # Even when the chart scan itself failed, sample rising candidates with the
+        # chart ids we do have (possibly none); save filters chart history in the DB.
+        persist_candidates(admin, stamp, videos)
         return 0
 
 
