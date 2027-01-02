@@ -187,5 +187,47 @@ class GoogleOAuthTests(unittest.TestCase):
             config.refresh_access_token("revoked-refresh-token", http_post=http)
 
 
+
+class UnlistedUploadTests(unittest.TestCase):
+    def _upload(self, privacy_status, returned_privacy):
+        config = GoogleOAuthConfig.from_env(ENV)
+        init = Mock(status_code=200)
+        init.headers = {"Location": "https://upload.youtube.example/session"}
+        upload = Mock(status_code=200)
+        upload.json.return_value = {
+            "id": "video-123",
+            "snippet": {"channelId": "UC123"},
+            "status": {"privacyStatus": returned_privacy},
+        }
+        post = Mock(return_value=init)
+        with patch.object(GoogleOAuthConfig, "fetch_channels",
+                          return_value=[{"channel_id": "UC123", "title": "One"}]):
+            result = config.upload_private_video(
+                "fresh-access", b"video", "title", "desc", "UC123",
+                privacy_status=privacy_status,
+                http_post=post, http_put=Mock(return_value=upload),
+            )
+        return result, post
+
+    def test_unlisted_upload_requests_and_verifies_unlisted(self):
+        result, post = self._upload("unlisted", "unlisted")
+        self.assertEqual(result["privacy_status"], "unlisted")
+        self.assertEqual(post.call_args.kwargs["json"]["status"]["privacyStatus"], "unlisted")
+
+    def test_unlisted_request_rejects_private_or_public_response(self):
+        for returned in ("private", "public"):
+            with self.assertRaises(GoogleOAuthError):
+                self._upload("unlisted", returned)
+
+    def test_public_visibility_is_rejected_before_any_provider_call(self):
+        config = GoogleOAuthConfig.from_env(ENV)
+        with patch.object(GoogleOAuthConfig, "fetch_channels") as fetch:
+            with self.assertRaises(GoogleOAuthError):
+                config.upload_private_video(
+                    "token", b"video", "title", "desc", "UC123",
+                    privacy_status="public",
+                )
+        fetch.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()

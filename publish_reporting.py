@@ -9,6 +9,7 @@ the dashboard never stays at zero while work actually happened:
 Status semantics are deliberately honest about visibility:
   published        publicly visible; a URL is required
   uploaded_private YouTube private upload (human must publish separately)
+  uploaded_unlisted YouTube unlisted/link-only upload (not public)
   inbox_delivered  TikTok creator inbox (creator must post separately)
   draft_saved      blog draft saved by a watcher
   failed           the attempt failed (error carries the reason; an
@@ -28,9 +29,9 @@ from urllib.parse import urlparse
 logger = logging.getLogger("nexus.publish_reporting")
 
 PUBLISH_CHANNELS = ("tistory", "naver_blog", "youtube", "tiktok", "instagram", "threads")
-PUBLISH_STATUSES = ("draft_saved", "published", "uploaded_private", "inbox_delivered", "failed")
+PUBLISH_STATUSES = ("draft_saved", "published", "uploaded_private", "uploaded_unlisted", "inbox_delivered", "failed")
 # Statuses that claim a reachable artifact must carry its URL.
-URL_REQUIRED_STATUSES = ("published", "uploaded_private")
+URL_REQUIRED_STATUSES = ("published", "uploaded_private", "uploaded_unlisted")
 
 PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*(?:COUPANG_)?LINK_(\d{1,2})\s*\}\}")
 _COUPANG_URL_PATTERN = re.compile(r"https://link\.coupang\.com/[^\s\"'<>)\]]+")

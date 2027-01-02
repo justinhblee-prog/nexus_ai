@@ -253,6 +253,10 @@ def main() -> None:
     # chart save/purge and harden the save path (2027-01-02), Draft PR on main.
     if head_ref == "fix/rising-candidates-collection-20270102":
         commissioned_main_head = True
+    # YouTube unlisted (link-only) upload option, private default kept and
+    # public still rejected (2027-01-02), Draft PR on main.
+    if head_ref == "feat/youtube-unlisted-upload-20270102":
+        commissioned_main_head = True
     if head_ref == "feat/publish-report-producers-20261226":
         allowed_base_refs = allowed_base_refs | {"feat/publish-reports-all-channels-20261226"}
     if base_ref == "main" and (release_integration_head or commissioned_main_head):

@@ -653,7 +653,7 @@ class HostedApprovalPolicyReq(BaseModel):
     publishing_approval_mode: str = Field(default="required", pattern="^(required|delegated)$")
     prevent_self_approval: bool = True
     allow_auto_publish: bool = False
-    youtube_privacy_status: str = Field(default="private", pattern="^private$")
+    youtube_privacy_status: str = Field(default="private", pattern="^(private|unlisted)$")
 
     class Config:
         extra = "forbid"
@@ -3157,7 +3157,8 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
         if req.allow_auto_publish:
             raise HTTPException(status_code=422, detail="자동 공개 게시 기능은 안전 정책상 현재 활성화할 수 없습니다.")
         settings = req.dict()
-        settings["youtube_privacy_status"] = "private"
+        # youtube_privacy_status is private (default) or unlisted only; the
+        # request model pattern rejects public. allow_auto_publish stays off.
         payload = {
             "workspace_id": workspace_id, **settings,
             "updated_by": user_id, "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -6723,8 +6724,8 @@ def hosted_schedule_approved_job(
         job = jobs[0]
         if job.get("stage") != "approved" or job.get("approval_status") != "approved":
             raise HTTPException(status_code=409, detail="Only explicitly approved jobs can be scheduled")
-        if job.get("privacy_status") != "private":
-            raise HTTPException(status_code=409, detail="Only private-visibility jobs can be scheduled")
+        if job.get("privacy_status") not in ("private", "unlisted"):
+            raise HTTPException(status_code=409, detail="Only private or unlisted jobs can be scheduled")
         memberships = client.select("workspace_members", {
             "select": "role",
             "workspace_id": f"eq.{workspace_id}",
@@ -8845,9 +8846,10 @@ def hosted_workspace_global_intelligence(
 # resolved from ?workspace_id= or X-Nexus-Workspace.  Workspace-scoped UI
 # routes live under /api/hosted/workspaces/{workspace_id}/... as well.
 # ---------------------------------------------------------------------------
-PUBLISH_REPORT_STATUSES = ("draft_saved", "published", "uploaded_private", "inbox_delivered", "failed")
+PUBLISH_REPORT_STATUSES = ("draft_saved", "published", "uploaded_private", "uploaded_unlisted", "inbox_delivered", "failed")
 PUBLISH_STATUS_LABELS = {
     "draft_saved": "임시저장", "published": "발행", "uploaded_private": "비공개 업로드",
+    "uploaded_unlisted": "일부 공개 업로드",
     "inbox_delivered": "인박스 전달", "failed": "실패",
 }
 PUBLISH_CHANNELS = ("tistory", "naver_blog", "youtube", "tiktok", "instagram", "threads")
@@ -8956,7 +8958,7 @@ def _publish_report_status(value) -> str:
 
 def _validate_publish_report(status: str, editor_url: str) -> None:
     """A record claiming a reachable artifact must carry its URL."""
-    if status in ("published", "uploaded_private") and not str(editor_url or "").strip():
+    if status in ("published", "uploaded_private", "uploaded_unlisted") and not str(editor_url or "").strip():
         raise HTTPException(status_code=422, detail=f"url is required for status {status}")
 
 
@@ -9090,12 +9092,13 @@ def _publish_report_summary(items: list[dict]) -> dict:
         channel: {"label": PUBLISH_CHANNEL_LABELS[channel],
                   **{status: 0 for status in PUBLISH_REPORT_STATUSES},
                   "total": 0, "today_published": 0, "today_failed": 0,
-                  "today_uploaded_private": 0, "today_inbox_delivered": 0}
+                  "today_uploaded_private": 0, "today_uploaded_unlisted": 0,
+                  "today_inbox_delivered": 0}
         for channel in PUBLISH_CHANNELS
     }
     today = datetime.now(timezone(timedelta(hours=9))).date().isoformat()
     today_summary = {"published": 0, "failed": 0, "uploaded_private": 0,
-                     "inbox_delivered": 0, "total": 0}
+                     "uploaded_unlisted": 0, "inbox_delivered": 0, "total": 0}
     for item in items:
         status = item.get("status")
         if status in PUBLISH_REPORT_STATUSES:
@@ -9104,7 +9107,8 @@ def _publish_report_summary(items: list[dict]) -> dict:
         bucket = by_channel.setdefault(
             channel, {"label": channel, **{status: 0 for status in PUBLISH_REPORT_STATUSES},
                       "total": 0, "today_published": 0, "today_failed": 0,
-                      "today_uploaded_private": 0, "today_inbox_delivered": 0})
+                      "today_uploaded_private": 0, "today_uploaded_unlisted": 0,
+                      "today_inbox_delivered": 0})
         bucket["total"] += 1
         if status in PUBLISH_REPORT_STATUSES:
             bucket[status] += 1

@@ -1,7 +1,10 @@
 """Opt-in YouTube upload worker.
 
-Only explicitly approved jobs are eligible. Upload requests always specify private
-visibility, verify the connected channel, and stop without public publishing.
+Only explicitly approved jobs are eligible. Upload visibility is private by
+default, or unlisted when the job (``privacy_status``) or the worker setting
+(``NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS``) selects it; public uploads are
+rejected before any provider call. The connected channel and the returned
+visibility are verified, and publishing stays a separate human action.
 """
 from __future__ import annotations
 
@@ -13,7 +16,10 @@ import time
 
 from supabase_admin import SupabaseAdminError, SupabaseAdminRestClient
 from token_vault import TokenVaultError, decrypt_refresh_token, validate_token_vault_config
-from youtube_oauth import GoogleOAuthConfig, GoogleOAuthError, GoogleOAuthReauthRequired
+from youtube_oauth import (
+    GoogleOAuthConfig, GoogleOAuthError, GoogleOAuthReauthRequired,
+    normalize_upload_privacy_status,
+)
 from publish_reporting import (
     PublishReportError, build_publish_report, extract_coupang_links,
     record_safely, resolve_coupang_placeholders,
@@ -45,8 +51,9 @@ def _heartbeat_loop(admin, job_id, lease_token, stop_event, lost_event, lease_se
 def _report_upload_outcome(admin, job, status, *, video_id=None, error="", description=""):
     """Record the outcome in publish_reports; never break the upload flow.
 
-    A private upload is recorded as ``uploaded_private``, never as the
-    public ``published`` status.
+    A private upload is recorded as ``uploaded_private`` and an unlisted
+    (link-only) upload as ``uploaded_unlisted``, never as the public
+    ``published`` status.
     """
     recorder = getattr(admin, "record_publish_report", None)
     if recorder is None or not isinstance(job, dict):
@@ -69,6 +76,21 @@ def _report_upload_outcome(admin, job, status, *, video_id=None, error="", descr
         )
 
     return record_safely(_send, {"platform": "youtube", "status": status})
+
+
+def _job_privacy_status(job):
+    """Resolve upload visibility: worker setting, then job field, then private.
+
+    ``NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS`` (when set) is the operator override
+    for this worker; otherwise the job's ``privacy_status`` field decides and
+    legacy jobs without the field stay private. Only private/unlisted pass;
+    'public' or any other value raises before any provider call.
+    """
+    configured = os.getenv("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", "").strip()
+    if configured:
+        return normalize_upload_privacy_status(configured)
+    raw = job.get("privacy_status") if isinstance(job, dict) else None
+    return normalize_upload_privacy_status(raw)
 
 
 def _configured_daily_limit(raw_value=None):
@@ -123,7 +145,16 @@ def process_one_upload(
     upload_may_exist = False
     description = str(job.get("script") or "")
     try:
+        # Fail closed on an invalid/public visibility before any provider I/O.
+        privacy_status = _job_privacy_status(job)
+        report_privacy = privacy_status
         video_id = job.get("provider_video_id")
+        if video_id and job.get("recorded_privacy_status"):
+            # Finalizing a previously recorded upload: report the visibility
+            # verified at upload time, not today's setting.
+            report_privacy = normalize_upload_privacy_status(
+                job.get("recorded_privacy_status")
+            )
         if not video_id:
             credential = admin.get_credential(str(job["connection_id"]))
             if not credential:
@@ -160,8 +191,9 @@ def process_one_upload(
                 job.get("title") or "NEXUS Shorts",
                 description,
                 job["provider_channel_id"],
+                privacy_status=privacy_status,
             )
-            if uploaded["privacy_status"] != "private" or uploaded["channel_id"] != job["provider_channel_id"]:
+            if uploaded["privacy_status"] != privacy_status or uploaded["channel_id"] != job["provider_channel_id"]:
                 raise GoogleOAuthError("YouTube upload verification failed")
             video_id = uploaded["video_id"]
             recorded = admin.record_shorts_upload_video_id(
@@ -173,17 +205,22 @@ def process_one_upload(
             )
             if recorded is not True:
                 raise SupabaseAdminError("YouTube upload identity could not be recorded")
+            report_privacy = uploaded["privacy_status"]
         if lost_event.is_set():
             raise RuntimeError("upload lease was lost before completion")
         result = admin.finish_shorts_upload(
             job_id, lease_token, True, video_id=video_id, max_attempts=max_attempts
         )
         if result not in ("published", {"finish_shorts_upload": "published"}):
-            raise SupabaseAdminError("Private YouTube upload did not finalize")
+            raise SupabaseAdminError("YouTube upload did not finalize")
         _report_upload_outcome(
-            admin, job, "uploaded_private", video_id=video_id, description=description
+            admin, job,
+            "uploaded_unlisted" if report_privacy == "unlisted" else "uploaded_private",
+            video_id=video_id, description=description,
         )
-        logger.info("Approved Shorts job %s uploaded privately to YouTube", job_id)
+        logger.info(
+            "Approved Shorts job %s uploaded to YouTube (%s)", job_id, report_privacy
+        )
         return True
     except GoogleOAuthReauthRequired as exc:
         if upload_may_exist:
@@ -266,7 +303,7 @@ def run_worker():
     except ValueError:
         poll_seconds, max_attempts = 15, 2
     daily_limit = _configured_daily_limit()
-    logger.info("Hosted private YouTube upload worker started (daily cap=%s).", daily_limit)
+    logger.info("Hosted YouTube upload worker started (private/unlisted only, daily cap=%s).", daily_limit)
     while True:
         try:
             claimed = process_one_upload(

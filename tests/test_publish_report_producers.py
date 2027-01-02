@@ -192,5 +192,22 @@ class HostedWorkerReportTests(unittest.TestCase):
         self.assertIn("LINK_1", report["error"])
 
 
+
+class UploadedUnlistedReportTests(unittest.TestCase):
+    def test_uploaded_unlisted_requires_url_and_is_not_published(self):
+        report = build_publish_report(
+            post_id="job-2", platform="youtube", status="uploaded_unlisted",
+            url="https://www.youtube.com/watch?v=abc")
+        self.assertEqual(report["status"], "uploaded_unlisted")
+        with self.assertRaises(PublishReportError):
+            build_publish_report(post_id="job-2", platform="youtube",
+                                 status="uploaded_unlisted")
+
+    def test_worker_and_ui_distinguish_unlisted(self):
+        self.assertIn('"uploaded_unlisted"', WORKER)
+        self.assertIn("uploaded_unlisted", UI)
+        self.assertIn("일부 공개 업로드", UI)
+        self.assertIn('"uploaded_unlisted"', API)
+
 if __name__ == "__main__":
     unittest.main()
