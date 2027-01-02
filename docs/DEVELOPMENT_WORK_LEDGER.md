@@ -2043,3 +2043,18 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 - **Tests**: local `python -m unittest tests.test_global_first_radar tests.test_app_version` 26 OK; related existing tests (`test_global_intelligence_ui`, `test_workspace_localization_coverage`, `test_workspace_dynamic_localization`, `test_trend_search_multifilter`) 148 tests OK (skipped 13); `node tests/test_global_first_ui.js` passed; `node --check` on `workspace.html` inline scripts, `frontend/global-intelligence.js`, `frontend/i18n.js`, `frontend/nexus-global-first.js` OK. Live read-only probe of production (`days=14, min_markets=3, include_auto_music=false`, 2027-01-02 03:48 UTC): `total_qualifying=666`, Top 3 includes `jumanji` — 17 markets, 32,734,401 max views, first observed 2026-12-19T05:15:23Z (KR absent), 58 observations / 14 titles.
 - **Exact GitHub Actions run ids**: pending — recorded in the PR body/comment after push.
 - **Blocker and next safe action**: 없음(로컬). 다음: CI 통과 확인 → 사용자 승인 후 merge → 운영 Supabase에 `20270103090000_nexus_global_first_radar.sql` 적용(별도 승인) → Discovery에서 칩 클릭 확인.
+
+## NEXUS-SPREAD-VELOCITY-AUTO-MAKE-20270102
+
+- **Status: IMPLEMENTED_UNVERIFIED** — Draft PR `feat/nexus-spread-velocity-auto-make-20270102` (base `main` `41549685`). No migration, no env change, no worker activation, no deploy.
+- **Acceptance criteria**:
+  1. 수집마다(자동 제작이 켜져 있을 때만) 확산 지도 항목을 속도 순(조회수 증가 가속도 → 24시간 안 새 나라 수 → 시간당 조회수)으로 정렬하고, 회차 몫(`NEXUS_SPREAD_DAILY_UNITS` 기본 2,000 ÷ `NEXUS_TREND_RUNS_PER_DAY`) 안에서만 관련 영상 검색(search.list 최신순, 길이 제한 없음)을 한다. `NEXUS_SPREAD_SEARCH_ENABLED=false`면 검색하지 않는다.
+  2. 가속 x2 이상 또는 관련 영상 하루 2배 이상 + 관련 영상 10개 이상 + 2개국 이상이면 제작 후보. 전문가 추천 없이도 고르되 기존 안전 필터(나이·사고·인사·중복·하루 한도)는 유지하고 최종 승인은 사람이 한다.
+  3. 노래는 이 경로로만, 해설형으로만 주문한다: `category=음악`, `review_flag=true`, `clip_rules=SONG_RULES`. 모음·전체 음원은 주문하지 않는다. `LipsyncAutoFacts`가 음악 주문에 같은 표시·규칙을 강제한다.
+  4. wide 수집이 나라별 음악 차트도 읽는다(+1유닛/국가/회차). 화면 기본값의 음악 숨김은 그대로.
+- **Dependencies**: `spread_velocity.py`(신규), `auto_make.py`, `youtube_category_discovery.py`(`COLLECT_CATEGORIES`), `api_server.py`(`LipsyncAutoFacts`), `tests/test_spread_velocity.py`(신규), `tests/test_youtube_category_discovery.py`, `scripts/check-development-governance.py`, `docs/NEXUS_LIPSYNC_ORDERS.md`, `CHANGELOG.md`.
+- **Exact branch + commit sha**: branch `feat/nexus-spread-velocity-auto-make-20270102`, exact head recorded in the Draft PR after push.
+- **Tests**: local `pytest tests/test_spread_velocity.py tests/test_auto_make.py tests/test_youtube_category_discovery.py tests/test_spread_map.py tests/test_app_version.py` 37 passed; `ClipOrderApiTests` 1건은 로컬에 fastapi가 없어 실행 못 함(CI에서 확인). 전체 스위트의 기존 실패(fastapi 진입점·trend simulation 2건)는 `main`과 같다.
+- **Exact GitHub Actions run ids**: pending — recorded in the PR body/comment after push.
+- **Known limits**: 회차 예산은 실행마다 독립(수동 실행이 몫을 더 씀). "연속 두 번" 조건은 조회수 3회 측정 기반 가속도로 근사. 관련 영상 재측정 저장(새 테이블)은 후속. `place_auto_make_orders`가 `rights_confirmed=true`로 넣는 동작은 그대로.
+- **Blocker and next safe action**: 없음(로컬). 다음: CI 통과 확인 → 사용자 승인 후 merge·배포(Vercel 하루 배포 한도 주의). 운영 DB 변경 없음.

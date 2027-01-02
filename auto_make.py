@@ -10,18 +10,33 @@ A video is chosen only when
   - film, entertainment and comedy are allowed only as short clips flagged for a person's check
     (review_flag + clip_rules: a 3-7 second key cut, narration and subtitles, source credit, unlisted pre-test),
   - nothing similar was ordered recently, and one run does not fill the day with a single category.
+A video that is spreading fast (spread_velocity: speeding up or many new related uploads, in more than one country)
+may also be chosen without the experts' pick. A song is chosen only that way and only as an explainer under the song
+rules (review_flag + SONG_RULES: no original audio or re-upload, narration and subtitles, a 3-7 second cut with credit,
+unlisted pre-test), because the song itself is someone else's work.
 """
 from __future__ import annotations
 
 import logging
+import os
 import re
 
 from trend_experts import REACH_YES, analyse, topic_words
 
 logger = logging.getLogger(__name__)
 MAX_AGE_HOURS = 48
-# music, sport, news and causes: the work itself is the content, or it needs the original footage or a news desk
-SKIP_CATEGORIES = frozenset({"음악", "스포츠", "뉴스", "공익", ""})
+# sport, news and causes: they need the original footage or a news desk
+SKIP_CATEGORIES = frozenset({"스포츠", "뉴스", "공익", ""})
+# a song is someone else's work: it is made only as an explainer about a fast-spreading song, under SONG_RULES
+MUSIC_CATEGORY = "음악"
+SONG_RULES = (
+    "노래 화제: 원곡 재업로드·전체 음원 사용 금지",
+    "해설형만: 왜 뜨는지·어디서 퍼지는지 멘트와 자막 중심",
+    "짧은 인용: 핵심 컷 3~7초, 원본 주소·제목 표기",
+    "비공개 선테스트: 유튜브 비공개 업로드로 Content ID 통과 확인 뒤 공개",
+)
+# compilations and full-audio uploads cannot be explained without playing the song
+_SONG_BLOCK = re.compile(r"full album|playlist|\b1 ?hour\b|\bloop\b|1시간|연속 ?듣기|모음|노래모음|작업용|플레이리스트", re.I)
 # film, entertainment and comedy: allowed only as a short key cut with narration, subtitles, a source credit and an
 # unlisted pre-test; every such order carries review_flag=True and clip_rules so a person checks it before release
 CLIP_CATEGORIES = frozenset({"영화·애니", "연예·방송", "코미디"})
@@ -59,6 +74,15 @@ def plain_title(title):
     return re.sub(r"\s+", " ", _HASHTAG.sub(" ", str(title))).strip()
 
 
+def is_song(item):
+    return item.get("kind") == "music" or str(item.get("category") or "") == MUSIC_CATEGORY
+
+
+def song_allowed(item):
+    """A song passes only when it is not a compilation or full-audio upload; it is then made as an explainer."""
+    return not _SONG_BLOCK.search(str(item.get("title") or ""))
+
+
 def needs_clip_review(category, title):
     """Film, entertainment and comedy (by category or title) are kept only as short clips flagged for a person."""
     return str(category or "") in CLIP_CATEGORIES or bool(_CLIP.search(str(title or "")))
@@ -78,15 +102,25 @@ def reasons(opinion):
     return out
 
 
-def choose(items, opinions, taken=(), limit=3):
-    """Best first. ``taken`` holds titles and addresses of recent orders."""
+def choose(items, opinions, taken=(), limit=3, spread=None):
+    """Best first. ``taken`` holds titles and addresses of recent orders; ``spread`` maps video ids that are
+    spreading fast (spread_velocity.is_candidate) to their search result."""
+    spread = spread or {}
     used_urls = {t for t in taken if str(t).startswith("https://")}
     used_words = [topic_words(t) for t in taken if not str(t).startswith("https://")]
     ranked = []
     for item in items or []:
         opinion = opinions.get(item.get("id"))
-        if (not opinion or opinion["result"] not in _RESULT or "no" in opinion["votes"] or item.get("kind") != "video"
-                or item.get("category") in SKIP_CATEGORIES or item["age_hours"] > MAX_AGE_HOURS or item["url"] in used_urls
+        fast = spread.get(item.get("id"))
+        picked = bool(opinion and opinion["result"] in _RESULT and "no" not in opinion["votes"])
+        song = is_song(item)
+        if song and not (fast and song_allowed(item)):
+            continue  # a song only as a fast-spreading explainer
+        if not song and item.get("kind") != "video":
+            continue
+        if not (picked or fast):
+            continue
+        if (item.get("category") in SKIP_CATEGORIES or item["age_hours"] > MAX_AGE_HOURS or item["url"] in used_urls
                 or not any(market.get("active") for market in item.get("markets") or [])
                 or _CARE.search(item["title"])):
             continue
@@ -94,7 +128,10 @@ def choose(items, opinions, taken=(), limit=3):
         words = topic_words(plain)
         if len(words) < 2 or len(plain) < 12 or _ROUTINE.search(item["title"]) or any(len(words & old) >= 2 for old in used_words):
             continue
-        ranked.append(((_RESULT[opinion["result"]], opinion["votes"].count("yes"), item.get("rate_per_hour") or 0), item, opinion, words))
+        opinion = opinion or {"result": "spread", "votes": ["unknown"] * 4, "facts": {}}
+        rank = max(_RESULT.get(opinion["result"], 0), 2 if fast else 0)
+        ranked.append(((rank, bool(fast), opinion["votes"].count("yes"), item.get("rate_per_hour") or 0),
+                       item, {**opinion, "spread": fast}, words))
     ranked.sort(key=lambda row: row[0], reverse=True)
     chosen, categories = [], set()
     for fresh_only in (True, False):  # one per category first, then fill up
@@ -121,10 +158,37 @@ def order_item(item, opinion, title_ko, names):
         "markets": [] if many else label(codes[:5]), "countries": len(codes), "in_korea": "KR" in codes or "KR" in item.get("charts", []),
         "by": "ai", "why": reasons(opinion)[:4],
     }
-    if needs_clip_review(item.get("category"), item.get("title")):
+    if opinion.get("spread"):
+        from spread_velocity import reasons as spread_reasons
+        auto["why"] = (spread_reasons(opinion["spread"]) + auto["why"])[:6]
+    if is_song(item):
+        # the song rules come first and replace the clip rules: no original audio, an explainer only
+        auto["category"] = MUSIC_CATEGORY
+        auto["review_flag"] = True
+        auto["clip_rules"] = list(SONG_RULES)
+    elif needs_clip_review(item.get("category"), item.get("title")):
         auto["review_flag"] = True
         auto["clip_rules"] = list(CLIP_RULES)
     return {"title": (title_ko or plain_title(item["title"]))[:200], "auto": auto}
+
+
+def fast_spreading(items, now=None, env=None):
+    """{video id: search result} for seeds spreading fast enough to make; empty when switched off or without a key."""
+    import spread_velocity as sv
+
+    env = os.environ if env is None else env
+    key = str(env.get("NEXUS_YOUTUBE_DATA_API_KEY") or "").strip()
+    if not sv.enabled(env) or not key:
+        return {}
+    try:
+        results, spent = sv.spread_search(items, key=key, now=now, budget=sv.run_budget(env))
+    except Exception as exc:  # noqa: BLE001 - the ordinary picks still go ahead
+        logger.warning("spread search skipped (%s)", type(exc).__name__)
+        return {}
+    by_id = {item["id"]: item for item in items or []}
+    fast = {vid: result for vid, result in results.items() if sv.is_candidate(by_id.get(vid, {}), result)}
+    logger.info("spread search: %s seeds, %s units, %s fast", len(results), spent, len(fast))
+    return fast
 
 
 def run(admin, now=None):
@@ -138,10 +202,11 @@ def run(admin, now=None):
     rows, scans = wide_rows(admin.rpc("get_public_trend_video_map", {}))
     items = build_spread_map(rows, now, scans)["items"]
     opinions = analyse(admin.rpc("get_public_trend_expert_points", {"p_source": "wide", "p_days": 14}))["now"]
+    spread = fast_spreading(items, now)
     placed = 0
     for plan in plans:
         # a few spares: the database skips what it already knows
-        chosen = choose(items, opinions, plan.get("recent") or [], int(plan["remaining"]) + 2)
+        chosen = choose(items, opinions, plan.get("recent") or [], int(plan["remaining"]) + 2, spread=spread)
         korean = {t["source"]: t.get("text") for t in translate_texts([plain_title(item["title"]) for item, _ in chosen], "ko", budget_seconds=6) if t.get("translated")}
         orders = [order_item(item, opinion, korean.get(plain_title(item["title"])[:240]), NAMES) for item, opinion in chosen]
         count = int(admin.rpc("place_auto_make_orders", {"p_workspace_id": plan["workspace_id"], "p_items": orders}) or 0) if orders else 0

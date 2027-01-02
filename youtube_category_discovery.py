@@ -27,12 +27,16 @@ from youtube_shorts_discovery import (
 )
 
 SOURCE_PREFIX = "YouTube categoryCharts"
-# YouTube category number -> name shown to the user. Music (10) and news (25) are left out on
-# purpose: neither gives a topic this workspace can make.
+# YouTube category number -> name shown to the user. News (25) is left out on purpose. These are also
+# the fields the rising-candidate search walks through (rising_candidates.search_jobs).
 WIDE_CATEGORIES = {
     "24": "연예·방송", "23": "코미디", "22": "일상·인물", "26": "생활정보",
     "28": "테크·AI", "15": "동물", "20": "게임",
 }
+# 2027-01-02: the music chart is read too, so a spreading song is seen at all. Its rows carry the music flag,
+# the screens hide music unless a title search asks for it, and production takes a song only as an explainer
+# (auto_make.SONG_RULES). One more chart per country: +1 quota unit per country per run.
+COLLECT_CATEGORIES = {**WIDE_CATEGORIES, "10": "음악"}
 MAX_AGE_HOURS = 168.0
 KEEP_DAYS = 7
 MAX_VIDEOS = 10000  # a safety stop, far above a normal run (4,163 videos on 2027-01-01)
@@ -47,7 +51,7 @@ def wide_discovery_enabled() -> bool:
 def collect_wide_videos(markets, *, api_key: str | None = None, now=None):
     """Return (one row per video, countries that were really read, funnel counts)."""
     markets = list(dict.fromkeys(str(code).strip().upper() for code in markets))
-    jobs = [(market, category) for market in markets for category in WIDE_CATEGORIES]
+    jobs = [(market, category) for market in markets for category in COLLECT_CATEGORIES]
 
     def fetch(job):
         market, category = job
@@ -85,10 +89,10 @@ def collect_wide_videos(markets, *, api_key: str | None = None, now=None):
         "channel_id": row.get("channel_id"),
     } for row in chosen]
     # A partly read country counts as read; with every chart missing its absence means nothing.
-    regions = [market for market in markets if missing[market] < len(WIDE_CATEGORIES)]
+    regions = [market for market in markets if missing[market] < len(COLLECT_CATEGORIES)]
     by_category: dict[str, int] = defaultdict(int)
     for video in videos:
-        by_category[WIDE_CATEGORIES.get(video["category_id"], "그 밖")] += 1
+        by_category[COLLECT_CATEGORIES.get(video["category_id"], "그 밖")] += 1
     funnel = {
         "charts_requested": len(jobs), "charts_missing": sum(missing.values()), "countries": len(regions),
         "listed_rows": listed, "videos": len(videos),

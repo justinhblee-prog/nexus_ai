@@ -27,7 +27,7 @@ def test_one_row_per_video_with_all_its_countries():
     def answer(market, category_id=None, **_):
         return [video(market, "shared00000"), video(market, "only" + market + "00000"), video(market, "old" + category_id + "000000", age=200)], None
     videos, regions, funnel, fetch = collect(answer)
-    assert fetch.call_count == 2 * len(wide.WIDE_CATEGORIES) and regions == ["KR", "US"]
+    assert fetch.call_count == 2 * len(wide.COLLECT_CATEGORIES) and regions == ["KR", "US"]
     assert {v["video_id"]: v["regions"] for v in videos} == {"shared00000": ["KR", "US"], "onlyKR00000": ["KR"], "onlyUS00000": ["US"]}
     assert funnel["videos"] == 3 and funnel["in_two_or_more_countries"] == 1
 
@@ -36,7 +36,7 @@ def test_a_country_with_no_readable_chart_is_not_listed_as_read():
     def answer(market, category_id=None, **_):
         return ([], "HTTPError_404") if market == "US" or category_id == "20" else ([video(market, "k" + category_id + "00000000")], None)
     _, regions, funnel, _ = collect(answer)
-    assert regions == ["KR"] and funnel["charts_missing"] == 8
+    assert regions == ["KR"] and funnel["charts_missing"] == len(wide.COLLECT_CATEGORIES) + 1
 
 
 class Admin:

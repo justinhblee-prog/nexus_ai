@@ -2261,9 +2261,14 @@ class LipsyncAutoFacts(BaseModel):
 
     @model_validator(mode="after")
     def _clip_review_flag(self):
-        """Film, entertainment and comedy are short clips only: flag them and attach the clip rules."""
-        from auto_make import CLIP_RULES, needs_clip_review
-        if needs_clip_review(self.category, self.title):
+        """Film, entertainment and comedy are short clips only; songs are explainers only: flag them and attach the rules."""
+        from auto_make import CLIP_RULES, MUSIC_CATEGORY, SONG_RULES, needs_clip_review
+        if self.category == MUSIC_CATEGORY:
+            # a song is someone else's work: always flagged, always under the song rules
+            self.review_flag = True
+            if not set(SONG_RULES) <= set(self.clip_rules):
+                self.clip_rules = list(SONG_RULES)
+        elif needs_clip_review(self.category, self.title):
             self.review_flag = True
             if not self.clip_rules:
                 self.clip_rules = list(CLIP_RULES)
