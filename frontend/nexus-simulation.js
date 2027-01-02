@@ -245,17 +245,51 @@
     for (var i = 0; i < d.edges.length - 1; i += 1) out.push(tally(list.filter(function (p) { var v = p[d.key]; return v != null && v >= d.edges[i] && (v < d.edges[i + 1] || i === d.edges.length - 2); })));
     return out;
   }
-  function bars(d, base) {
-    var list = bins(d), v = S.draft.rule[d.key], rated = list.some(function (b) { return b.known >= BIN_MIN; }), top = Math.max(0.1, base || 0), size = [], most = 1;
+  /* the same distribution for the big popover bars and for the mini bar inside a chosen chip */
+  function barData(d, base) {
+    var list = bins(d), rated = list.some(function (b) { return b.known >= BIN_MIN; }), top = Math.max(0.1, base || 0), size = [], most = 1;
     if (!rated) { /* no outcome yet: show how many videos sit in each range instead of an empty graph */
       var all = S.data[S.src].every.filter(function (p) { return fits(S.rule, p, d.key); });
       size = list.map(function (b, i) { return all.filter(function (p) { var q = p[d.key]; return q != null && q >= d.edges[i] && (q < d.edges[i + 1] || i === d.edges.length - 2); }).length; }); most = Math.max.apply(null, size.concat(1));
     }
     list.forEach(function (b) { if (b.known >= BIN_MIN) top = Math.max(top, b.rate); });
-    return '<div class="nsim-bars" style="--n:' + list.length + '">' + list.map(function (b, i) {
-      var on = i >= v[0] && i < v[1], few = rated && b.known < BIN_MIN, high = !rated ? size[i] / most * 44 : few ? 4 : b.rate / top * 44;
-      return '<span class="' + (on ? "is-on" : "") + (few ? " is-few" : "") + '" title="' + esc(d.ends[i] + "~" + d.ends[i + 1] + " · " + (!rated ? size[i] + "개" : few ? "표본 부족(" + b.known + "개)" : "적중 " + pct(b.rate) + ", " + b.known + "개 중 " + b.hit + "개")) + '"><em>' + (!rated ? size[i] || "" : few ? "" : pct(b.rate)) + '</em><i style="height:' + Math.max(2, high).toFixed(0) + 'px"></i></span>';
+    return { rated: rated, top: top, rows: list.map(function (b, i) { var few = rated && b.known < BIN_MIN; return { b: b, i: i, few: few, count: rated ? 0 : size[i], high: !rated ? size[i] / most * 44 : few ? 4 : b.rate / top * 44 }; }) };
+  }
+  function bars(d, base) {
+    var v = S.draft.rule[d.key], data = barData(d, base), rated = data.rated, top = data.top;
+    return '<div class="nsim-bars" style="--n:' + data.rows.length + '">' + data.rows.map(function (r) {
+      var b = r.b, i = r.i, on = i >= v[0] && i < v[1], few = r.few;
+      return '<span class="' + (on ? "is-on" : "") + (few ? " is-few" : "") + '" title="' + esc(d.ends[i] + "~" + d.ends[i + 1] + " · " + (!rated ? r.count + "개" : few ? "표본 부족(" + b.known + "개)" : "적중 " + pct(b.rate) + ", " + b.known + "개 중 " + b.hit + "개")) + '"><em>' + (!rated ? r.count || "" : few ? "" : pct(b.rate)) + '</em><i style="height:' + Math.max(2, r.high).toFixed(0) + 'px"></i></span>';
     }).join("") + (rated && base ? '<u style="bottom:' + (base / top * 44).toFixed(0) + 'px"></u>' : "") + '</div><p class="nsim-note">' + "막대를 누르거나 끌어 고릅니다. " + (rated ? "높이는 적중률, 점선은 전체 적중률" : "높이는 영상 수(결과가 모이면 적중률)") + "</p>";
+  }
+  /* 2027-01-02: inside a chosen range chip (올린 지·시간당 조회수·구독자 대비 조회수·조회수·뜬 나라 수·채널 평소 대비) a mini distribution bar:
+     bars over the whole distribution (light) with the chosen range in purple, a thin rail with both ends, and short end ticks.
+     Heights come from barData() - the same current data as the big popover bars - and the chosen range follows S.draft only. */
+  function miniEnd(d, side) { var n = d.edges.length - 1; if (side) return d.edges[n] === INF ? d.ends[n - 1] + "+" : d.ends[n]; return /배/.test(d.ends[1] || "") ? "0배" : d.ends[0]; }
+  function miniHtml(d) {
+    var n = d.edges.length - 1, cells = "";
+    for (var i = 0; i < n; i += 1) cells += "<u></u>";
+    return '<em class="nsim-mini" data-nsim-mini="' + d.key + '" aria-hidden="true"><i class="nsim-mini-bars" style="--n:' + n + '">' + cells + '</i><i class="nsim-mini-rail"><u></u><s></s><s></s></i><i class="nsim-mini-ends"><u>' + esc(miniEnd(d, 0)) + "</u><u>" + esc(miniEnd(d, 1)) + "</u></i></em>";
+  }
+  var MB = { key: "", src: null, map: {} };
+  function miniBars(d) {
+    var src = S.data[S.src]; if (!src) return [];
+    var key = S.src + "|" + S.goal + "|" + JSON.stringify(S.rule) + "|" + (S.base || 0);
+    if (MB.key !== key || MB.src !== src) { MB.key = key; MB.src = src; MB.map = {}; }
+    if (MB.map[d.key]) return MB.map[d.key];
+    return (MB.map[d.key] = barData(d, S.base || 0).rows.map(function (r) { return Math.max(2, Math.min(10, Math.round(r.high / 44 * 10))); }));
+  }
+  function paintMini(b, d, v, set) {
+    var mi = b.querySelector("[data-nsim-mini]"), n = d.edges.length - 1; if (!mi) return;
+    var rail = mi.querySelector(".nsim-mini-rail");
+    if (rail) {
+      var seg = rail.querySelector("u"), dots = rail.querySelectorAll("s");
+      if (seg) { seg.style.left = (v[0] / n * 100) + "%"; seg.style.width = ((v[1] - v[0]) / n * 100) + "%"; }
+      if (dots.length > 1) { dots[0].style.left = (v[0] / n * 100) + "%"; dots[1].style.left = (v[1] / n * 100) + "%"; }
+    }
+    if (!set) return;
+    var hs = miniBars(d), box = mi.querySelector(".nsim-mini-bars"), cells = box ? box.querySelectorAll("u") : [];
+    Array.prototype.forEach.call(cells, function (el, i) { el.style.height = (hs[i] || 2) + "px"; el.classList.toggle("is-on", i >= v[0] && i < v[1]); });
   }
   function chart(s, none) {
     var lines = [{ name: "아무거나", cls: "is-all", c: curve(S.data[S.src].points) }];
@@ -306,7 +340,7 @@
     return '<div class="nsim-head"><h2>시뮬레이션</h2><div class="nsim-seg" role="group" aria-label="기록">' + SOURCES.map(function (o) { return '<button type="button" data-nsim-src="' + o[0] + '" aria-pressed="' + (S.src === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>" + (d ? '<p class="nsim-note">영상 ' + d.every.length.toLocaleString("ko-KR") + "개 · " + (S.goal === "chart" ? "이틀이 지나 결과를 아는 영상 " : "하루 뒤 결과를 아는 영상 ") + d.known.toLocaleString("ko-KR") + "개" + (S.src === "rising" ? " · 차트에 오른 영상 " + d.entered + "개" : "") + " · " + clock(d.last) + " 기준" + (S.src === "chart" ? " · 차트에 남은 영상만 측정돼 실제보다 좋게 보입니다" : "") + '</p><span class="nsim-undo"><button type="button" class="nsim-link" data-nsim-clear>조건 지우기</button><button type="button" class="nsim-link" data-nsim-pin>고정해 비교</button></span>' : "") + "</div>";
   }
   function frame() {
-    var d = S.data[S.src], chip = function (key, title) { return '<button type="button" class="nsim-chip" data-nsim-chip="' + key + '" aria-expanded="false" aria-controls="nsim-filter-pop"><span>' + title + "</span><b></b></button>"; };
+    var d = S.data[S.src], chip = function (key, title) { var m = dim(key); return '<button type="button" class="nsim-chip' + (m ? " is-range" : "") + '" data-nsim-chip="' + key + '" aria-expanded="false" aria-controls="nsim-filter-pop"><span>' + title + "</span><b></b>" + (m ? miniHtml(m) : "") + "</button>"; };
     if (S.error[S.src]) return head() + '<p class="nsim-empty" role="alert">기록을 불러오지 못했습니다. <button type="button" class="nsim-btn" data-nsim-reload>다시 불러오기</button></p>';
     if (!d) return head() + '<p class="nsim-empty" role="status">기록을 불러오는 중입니다.</p>';
     if (!d.every.length) return head() + '<p class="nsim-empty">' + (S.src === "rising" ? "아직 모은 후보가 없습니다. 다음 수집부터 쌓입니다." : "아직 모은 영상이 없습니다.") + "</p>";
@@ -443,6 +477,7 @@
       else { var pk = r[k] || [], pool = k === "cat" ? (S.data[S.src] || { cats: [] }).cats : (S.data[S.src] || { codes: [] }).codes, all = !pk.length || pk.length === pool.length; text = all ? "전체" : pk.length === 1 ? (k === "country" ? nm(pk[0]) : pk[0]) : pk.length + "개 선택"; set = !all; }
       var lab = b.querySelector("b"); if (lab) lab.textContent = text;
       b.classList.toggle("is-set", !!set); b.classList.toggle("is-open", on); b.setAttribute("aria-expanded", String(on));
+      if (m) paintMini(b, m, r[k], !!set);
     });
     var search = h.querySelector("[data-nsim-search]"); if (search && document.activeElement !== search && search.value !== (r.q || "")) search.value = r.q || "";
     var goal = h.querySelector("[data-nsim-goal]"); if (goal && goal.value !== S.draft.goal) goal.value = S.draft.goal;
@@ -689,5 +724,5 @@
   }
   new MutationObserver(function () { clearTimeout(wait); wait = setTimeout(mount, 120); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   mount();
-  window.NexusSimulation = { _state: S, _score: score, _curve: curve, _remaining: remaining, _trust: trust, _dirty: dirty, _apply: applyDraft, _edit: edit, _paint: paint, _sync: sync, _calls: CALLS };
+  window.NexusSimulation = { _state: S, _score: score, _curve: curve, _remaining: remaining, _trust: trust, _dirty: dirty, _apply: applyDraft, _edit: edit, _paint: paint, _sync: sync, _calls: CALLS, _minibar: function (key) { return miniBars(dim(key)); }, _barData: function (key, base) { return barData(dim(key), base); } };
 })();
