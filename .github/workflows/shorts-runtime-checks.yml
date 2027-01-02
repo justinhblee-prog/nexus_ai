@@ -47,6 +47,10 @@ jobs:
         run: |
           node --check frontend/nexus-api-keys.js
           node tests/test_api_keys_ui.js
+      - name: Check Global-first radar UI module
+        run: |
+          node --check frontend/nexus-global-first.js
+          node tests/test_global_first_ui.js
       - name: Run radar, queue, authentication, and audit-log tests
         run: python -m unittest discover -s tests -v
 

@@ -43,6 +43,7 @@ from supabase_rest import SupabaseRestClient, SupabaseRestError, SupabaseAnonRpc
 from supabase_admin import SupabaseAdminRestClient, SupabaseAdminError
 from studio_project import ProjectValidationError, apply_timeline_command, validate_project_document
 from hosted_trend_store import read_shared_trends
+from hosted_global_first import read_global_first
 from voice_profiles import SUPPORTED_EDGE_VOICES, voice_supports_language
 from trend_fallback_limits import (
     allocate_trend_fallback_items as _allocate_trend_fallback_items,
@@ -3650,6 +3651,41 @@ def hosted_workspace_trends(
         result["scope"] = "mixed_shared_and_on_demand_public_feeds" if stored_items else "on_demand_public_feeds"
         _hosted_refresh_display_summary(result)
         return result
+    except SupabaseRestError as exc:
+        _hosted_rest_error(exc)
+
+
+@app.get("/api/hosted/workspaces/{workspace_id}/global-first")
+def hosted_workspace_global_first(
+    workspace_id: str, request: Request,
+    days: int = 14, min_markets: int = 3, limit: int = 20,
+    include_auto_music: bool = False,
+):
+    """Read-only overseas-first radar: 3+ foreign markets, home market (KR) not reached yet.
+
+    Aggregates stored daily observations through ``get_global_first_topics``
+    (additive migration). A cluster whose every observation is auto-music
+    (``is_auto_music_topic``) is excluded unless ``include_auto_music=true``;
+    a mixed cluster stays and is flagged ``is_auto_music_topic=true``.
+    Before the migration is applied the response is 200 with
+    ``available=false, reason="migration_required"`` and an empty item list.
+    """
+    _validate_workspace_id(workspace_id)
+    if not 1 <= days <= 14:
+        raise HTTPException(status_code=422, detail="days must be between 1 and 14")
+    if not 2 <= min_markets <= 20:
+        raise HTTPException(status_code=422, detail="min_markets must be between 2 and 20")
+    if not 1 <= limit <= 50:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 50")
+    client = _hosted_rest_client(request)
+    try:
+        _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
+        return _cached_hosted_global_first(
+            client, workspace_id, days=days, min_markets=min_markets, limit=limit,
+            include_auto_music=bool(include_auto_music),
+        )
+    except HTTPException:
+        raise
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
 
@@ -8375,6 +8411,32 @@ _HOSTED_TREND_SNAPSHOT_CACHE = {}
 _HOSTED_TREND_SNAPSHOT_CACHE_LOCK = threading.Lock()
 _HOSTED_TREND_SNAPSHOT_CACHE_TTL_SECONDS = 20
 _HOSTED_TREND_SNAPSHOT_CACHE_MAX_ENTRIES = 256
+_GLOBAL_FIRST_CACHE = {}
+_GLOBAL_FIRST_CACHE_LOCK = threading.Lock()
+_GLOBAL_FIRST_CACHE_TTL_SECONDS = 300
+_GLOBAL_FIRST_CACHE_MAX_ENTRIES = 64
+
+
+def _cached_hosted_global_first(client, workspace_id: str, *, days: int, min_markets: int,
+                                limit: int, include_auto_music: bool) -> dict:
+    """Cache the observation-window aggregation per workspace and parameter set."""
+    now = time.monotonic()
+    cache_key = (str(workspace_id), int(days), int(min_markets), int(limit), bool(include_auto_music))
+    with _GLOBAL_FIRST_CACHE_LOCK:
+        cached = _GLOBAL_FIRST_CACHE.get(cache_key)
+        if cached and now - cached[0] < _GLOBAL_FIRST_CACHE_TTL_SECONDS:
+            return copy.deepcopy(cached[1])
+    result = read_global_first(
+        client, days=days, min_markets=min_markets, limit=limit,
+        include_auto_music=include_auto_music,
+    )
+    # Only a real answer is cached; a missing migration must retry after it is applied.
+    if result.get("available"):
+        with _GLOBAL_FIRST_CACHE_LOCK:
+            _GLOBAL_FIRST_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(result))
+            while len(_GLOBAL_FIRST_CACHE) > _GLOBAL_FIRST_CACHE_MAX_ENTRIES:
+                _GLOBAL_FIRST_CACHE.pop(next(iter(_GLOBAL_FIRST_CACHE)), None)
+    return result
 
 
 def _cached_hosted_workspace_trends(workspace_id: str, request: Request, period: str = "daily") -> dict:

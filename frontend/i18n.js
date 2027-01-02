@@ -2837,4 +2837,18 @@ dictionaries.en["연관어"] = "Related terms"; dictionaries.ja["연관어"] = "
   dictionaries.en["전체 해제"] = "Clear all"; dictionaries.ja["전체 해제"] = "すべて解除";
   dictionaries.en["검색"] = "Search"; dictionaries.ja["검색"] = "検索";
   dictionaries.en["초기화"] = "Reset"; dictionaries.ja["초기화"] = "リセット";
+  /* Global-first radar (Discovery chip + list, 2027-01-02) */
+  dictionaries.en["글로벌 선점 (KR 미진입)"] = "Global-first (not in KR yet)"; dictionaries.ja["글로벌 선점 (KR 미진입)"] = "グローバル先行 (KR未到達)";
+  dictionaries.en["해외 3개국 이상에서 먼저 확산 중이지만 한국(KR)에는 아직 관측되지 않은 선점 화제만 조회수 순으로 봅니다"] = "Shows only topics already spreading in 3+ overseas markets with no KR observation yet, ordered by measured views."; dictionaries.ja["해외 3개국 이상에서 먼저 확산 중이지만 한국(KR)에는 아직 관측되지 않은 선점 화제만 조회수 순으로 봅니다"] = "海外3か国以上で先行拡散中、韓国(KR)ではまだ未観測の先行トピックだけを再生数順に表示します。";
+  dictionaries.en["글로벌 선점 필터"] = "Global-first filters"; dictionaries.ja["글로벌 선점 필터"] = "グローバル先行フィルター";
+  dictionaries.en["기간"] = "Window"; dictionaries.ja["기간"] = "期間";
+  dictionaries.en["최소 국가"] = "Min markets"; dictionaries.ja["최소 국가"] = "最小国数";
+  dictionaries.en["최근 14일"] = "Last 14 days"; dictionaries.ja["최근 14일"] = "直近14日";
+  dictionaries.en["최근 7일"] = "Last 7 days"; dictionaries.ja["최근 7일"] = "直近7日";
+  dictionaries.en["자동 음원(- Topic) 전용 화제 포함"] = "Include auto-music-only (- Topic) topics"; dictionaries.ja["자동 음원(- Topic) 전용 화제 포함"] = "自動音源(- Topic)専用トピックを含める";
+  dictionaries.en["글로벌 선점 관측 기간"] = "Global-first observation window"; dictionaries.ja["글로벌 선점 관측 기간"] = "グローバル先行の観測期間";
+  dictionaries.en["최소 포착 국가 수"] = "Minimum markets observed"; dictionaries.ja["최소 포착 국가 수"] = "最小観測国数";
+  dictionaries.en["원본 보기 ↗"] = "View original ↗"; dictionaries.ja["원본 보기 ↗"] = "元を開く ↗";
+  dictionaries.en["원본 링크 없음"] = "No original link"; dictionaries.ja["원본 링크 없음"] = "元リンクなし";
+  dictionaries.en["포착 국가"] = "Observed markets"; dictionaries.ja["포착 국가"] = "観測国";
 })();

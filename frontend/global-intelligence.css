@@ -3906,3 +3906,45 @@ button.ngi-source-chip.is-active *,button.ngi-shorts-cat-chip.is-active *{color:
 .ngi-multi-opt:hover{background:var(--inset,#060a14)}
 .ngi-multi-opt input[type=checkbox]{width:14px;height:14px;min-width:0;margin:0;padding:0;flex:none;accent-color:var(--accent,#5b91ff)}
 .ngi-multi-opt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------------------------------------------------------------- Global-first radar
+   Discovery chip + list (2027-01-02): overseas 3+ markets, KR not reached yet.
+   Rendered by frontend/nexus-global-first.js into #trends when the chip is active. */
+.gf-chip{border:1px solid var(--line,#202a3d);background:var(--inset,#060a14);color:var(--text,#f4f7fb);font-weight:600}
+.gf-chip.is-active{border-color:var(--accent,#4d8dff);background:color-mix(in srgb,var(--accent,#4d8dff) 18%,var(--inset,#060a14));color:var(--text,#f4f7fb);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent,#4d8dff) 35%,transparent)}
+.gf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line,#202a3d);border-radius:12px;background:var(--inset,#060a14);font-size:11.5px;color:var(--muted,#91a0b8)}
+.gf-bar[hidden]{display:none}
+.gf-bar label{display:inline-flex;align-items:center;gap:6px;color:var(--text,#f4f7fb)}
+.gf-bar select{background:var(--panel,#0b101d);color:var(--text,#f4f7fb);border:1px solid var(--line,#202a3d);border-radius:8px;padding:4px 8px;font-size:11.5px}
+.gf-bar-label{font-weight:700;color:var(--text,#f4f7fb)}
+.gf-bar-check{color:var(--muted,#91a0b8)!important}
+.gf-bar-status{color:var(--amber,#f4c16b);font-size:11px}
+.gf-summary{font-size:12px;color:var(--muted,#91a0b8)}
+.gf-summary b{color:var(--text,#f4f7fb)}
+.gf-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.gf-item{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid var(--line,#202a3d);border-radius:14px;background:var(--panel,#0b101d)}
+.gf-rank{flex:none;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:color-mix(in srgb,var(--accent,#4d8dff) 18%,var(--inset,#060a14));color:var(--accent,#4d8dff);font-weight:700;font-size:12px}
+.gf-main{flex:1;min-width:0}
+.gf-title{font-size:14px;font-weight:600;line-height:1.5;word-break:break-word;color:var(--text,#f4f7fb)}
+.gf-keyword{display:inline-block;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--amber,#f4c16b) 16%,var(--inset,#060a14));color:var(--amber,#f4c16b);font-size:12px;font-weight:700;letter-spacing:.2px}
+.gf-topic-link{color:var(--text,#f4f7fb);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent,#4d8dff) 55%,transparent);text-underline-offset:3px}
+.gf-topic-link:hover{color:var(--accent,#4d8dff)}
+.gf-topic-text{color:var(--text,#f4f7fb)}
+.gf-auto-flag{display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--muted,#91a0b8) 55%,transparent);color:var(--muted,#91a0b8);font-size:11px;font-weight:500}
+.gf-auto-flag.is-only{border-style:solid}
+.gf-reach{margin-top:4px;font-size:12px;font-weight:600;color:var(--green,#39d6a0)}
+.gf-countries{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}
+.gf-country{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;border:1px solid var(--line,#202a3d);background:var(--inset,#060a14);color:var(--text,#f4f7fb);font-size:11px;white-space:nowrap}
+.gf-country.is-more{color:var(--muted,#91a0b8)}
+.gf-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;color:var(--muted,#91a0b8)}
+.gf-first{color:var(--text,#f4f7fb)}
+.gf-views{color:var(--amber,#f4c16b);font-weight:600}
+.gf-origin{flex:none;align-self:center}
+.gf-origin-missing{font-size:11px;color:var(--muted,#91a0b8)}
+.gf-loading,.gf-unavailable,.gf-error,.gf-empty{padding:18px;border:1px dashed var(--line,#202a3d);border-radius:12px;color:var(--muted,#91a0b8);font-size:12.5px;line-height:1.6}
+.gf-error{color:var(--rose,#fb8295);border-color:color-mix(in srgb,var(--rose,#fb8295) 45%,var(--line,#202a3d))}
+@media(max-width:680px){
+  .gf-item{flex-direction:column;gap:8px}
+  .gf-origin{align-self:flex-start}
+  .gf-bar{gap:8px}
+}
