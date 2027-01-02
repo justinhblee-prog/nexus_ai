@@ -5,7 +5,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
-from upload_safety import classify_upload_response
+from upload_safety import classify_upload_response, normalize_upload_privacy, normalize_upload_privacy
 from oauth_config import SCOPES, UPLOAD_SCOPES, ANALYTICS_SCOPES, get_channel_token_path
 
 SECRET_PATH = "tokens/client_secret.json"
@@ -56,7 +56,11 @@ def save_auth_code(channel_name, flow, redirected_url):
         token_file.write(flow.credentials.to_json())
 
 
-def upload_to_youtube(channel_name, video_path, title, description="AI 자동 생성 숏폼 #Shorts"):
+def upload_to_youtube(channel_name, video_path, title, description="AI 자동 생성 숏폼 #Shorts", privacy_status="private"):
+    try:
+        privacy_status = normalize_upload_privacy(privacy_status)
+    except ValueError:
+        return False, f"INVALID_PRIVACY_STATUS: {privacy_status}"
     token_file = _token_path(channel_name)
     if not os.path.exists(token_file):
         return False, "NEED_AUTH"
@@ -84,18 +88,22 @@ def upload_to_youtube(channel_name, video_path, title, description="AI 자동 �
                 "categoryId": "22",
             },
             "status": {
-                # Uploads remain private; a separate human action is required to publish.
-                "privacyStatus": "private",
+                # Private by default, or unlisted when explicitly selected;
+                # public is rejected above and publishing stays a human action.
+                "privacyStatus": privacy_status,
                 "selfDeclaredMadeForKids": False,
             },
         }
         media = MediaFileUpload(video_path, chunksize=-1, resumable=True, mimetype="video/mp4")
         upload_started = True
         response = youtube.videos().insert(part="snippet,status", body=body, media_body=media).execute()
-        outcome, video_id, privacy_status = classify_upload_response(response)
-        if outcome == "private":
-            return True, f"비공개 업로드 성공! 영상 ID: {video_id} 👉 https://www.youtube.com/watch?v={video_id}"
-        return False, f"UPLOAD_CREATED_PRIVACY_UNVERIFIED:{video_id or 'unknown'}:{privacy_status or outcome}"
+        outcome, video_id, returned_privacy = classify_upload_response(
+            response, expected_privacy=privacy_status
+        )
+        if outcome == privacy_status:
+            label = "일부 공개" if privacy_status == "unlisted" else "비공개"
+            return True, f"{label} 업로드 성공! 영상 ID: {video_id} 👉 https://www.youtube.com/watch?v={video_id}"
+        return False, f"UPLOAD_CREATED_PRIVACY_UNVERIFIED:{video_id or 'unknown'}:{returned_privacy or outcome}"
     except Exception as exc:
         if upload_started:
             return False, f"UPLOAD_RESULT_UNCERTAIN:{type(exc).__name__}"

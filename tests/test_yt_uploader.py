@@ -180,5 +180,57 @@ class YtUploaderTests(unittest.TestCase):
         self.assertTrue(result[1].startswith("YOUTUBE_UPLOAD_FAILED: RuntimeError:"))
 
 
+
+class UnlistedLocalUploadTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.previous_cwd = os.getcwd()
+        os.chdir(self.temp.name)
+        os.makedirs("tokens", exist_ok=True)
+        os.makedirs("output", exist_ok=True)
+        self.video_path = os.path.join("output", "sample.mp4")
+        with open(self.video_path, "wb") as handle:
+            handle.write(b"x" * 2048)
+        self.journal = []
+        self.creds = _FakeCreds()
+        path = os.path.join("tokens", "yt_token_FutureLeak.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("{}")
+
+    def tearDown(self):
+        os.chdir(self.previous_cwd)
+        self.temp.cleanup()
+
+    def _upload(self, privacy_status, returned):
+        youtube = _FakeYouTube(
+            self.journal,
+            response={"id": "abc123", "status": {"privacyStatus": returned}})
+        with patch.object(yt_uploader.Credentials, "from_authorized_user_file",
+                          return_value=self.creds), \
+             patch.object(yt_uploader, "build", return_value=youtube) as build, \
+             patch.object(yt_uploader, "MediaFileUpload", return_value=object()):
+            result = yt_uploader.upload_to_youtube(
+                "Future Leak", self.video_path, "제목",
+                privacy_status=privacy_status)
+        return result, build
+
+    def test_unlisted_local_upload(self):
+        result, _build = self._upload("unlisted", "unlisted")
+        self.assertTrue(result[0])
+        self.assertIn("일부 공개 업로드 성공!", result[1])
+        self.assertEqual(self.journal[0]["body"]["status"]["privacyStatus"], "unlisted")
+
+    def test_public_local_upload_is_rejected_before_provider(self):
+        result, build = self._upload("public", "public")
+        self.assertFalse(result[0])
+        self.assertTrue(result[1].startswith("INVALID_PRIVACY_STATUS:"))
+        build.assert_not_called()
+
+    def test_unlisted_request_with_private_response_is_unverified(self):
+        result, _build = self._upload("unlisted", "private")
+        self.assertFalse(result[0])
+        self.assertEqual(
+            result[1], "UPLOAD_CREATED_PRIVACY_UNVERIFIED:abc123:private")
+
 if __name__ == "__main__":
     unittest.main()

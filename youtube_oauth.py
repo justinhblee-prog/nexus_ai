@@ -29,6 +29,25 @@ class GoogleOAuthReauthRequired(GoogleOAuthError):
     pass
 
 
+# Uploads may be private (default) or unlisted (link-only). Public uploads are
+# never allowed through this path; publishing stays a separate human action.
+ALLOWED_UPLOAD_PRIVACY_STATUSES = ("private", "unlisted")
+
+
+def normalize_upload_privacy_status(value) -> str:
+    """Return 'private'/'unlisted', defaulting empty input to 'private'.
+
+    Anything else (including 'public') fails closed before any provider call.
+    """
+    normalized = str(value or "").strip().lower() or "private"
+    if normalized not in ALLOWED_UPLOAD_PRIVACY_STATUSES:
+        raise GoogleOAuthError(
+            "YouTube upload visibility must be private or unlisted; "
+            "public uploads are not allowed"
+        )
+    return normalized
+
+
 @dataclass(frozen=True)
 class GoogleOAuthConfig:
     client_id: str
@@ -197,9 +216,11 @@ class GoogleOAuthConfig:
         title: str,
         description: str,
         expected_channel_id: str,
+        privacy_status: str = "private",
         http_post: Callable = requests.post,
         http_put: Callable = requests.put,
     ) -> dict:
+        privacy_status = normalize_upload_privacy_status(privacy_status)
         # The job is bound to a workspace channel selected from Google's verified
         # channel inventory. Multiple Brand/managed channels are safe when the exact
         # selected provider ID is present exactly once; never infer or substitute one.
@@ -218,7 +239,7 @@ class GoogleOAuthConfig:
                 "tags": ["Shorts", "NEXUSStudioPro"],
             },
             "status": {
-                "privacyStatus": "private",
+                "privacyStatus": privacy_status,
                 "selfDeclaredMadeForKids": False,
             },
         }
@@ -239,7 +260,7 @@ class GoogleOAuthConfig:
         except requests.RequestException as exc:
             raise GoogleOAuthError("YouTube upload session could not be created") from exc
         if init_response.status_code not in (200, 201):
-            raise GoogleOAuthError("YouTube rejected the private upload request")
+            raise GoogleOAuthError("YouTube rejected the upload request")
         upload_url = init_response.headers.get("Location")
         if not upload_url or not upload_url.startswith("https://"):
             raise GoogleOAuthError("YouTube did not return a valid resumable upload URL")
@@ -257,20 +278,20 @@ class GoogleOAuthConfig:
         except requests.RequestException as exc:
             raise GoogleOAuthError("YouTube media transfer failed") from exc
         if upload_response.status_code not in (200, 201):
-            raise GoogleOAuthError("YouTube did not complete the private upload")
+            raise GoogleOAuthError("YouTube did not complete the upload")
         try:
             uploaded = upload_response.json()
         except ValueError as exc:
             raise GoogleOAuthError("YouTube returned an invalid upload response") from exc
         video_id = uploaded.get("id")
         channel_id = (uploaded.get("snippet") or {}).get("channelId")
-        privacy_status = (uploaded.get("status") or {}).get("privacyStatus")
-        if not video_id or channel_id != expected_channel_id or privacy_status != "private":
-            raise GoogleOAuthError("YouTube upload channel or private visibility verification failed")
+        returned_privacy = (uploaded.get("status") or {}).get("privacyStatus")
+        if not video_id or channel_id != expected_channel_id or returned_privacy != privacy_status:
+            raise GoogleOAuthError("YouTube upload channel or visibility verification failed")
         return {
             "video_id": video_id,
             "channel_id": channel_id,
-            "privacy_status": privacy_status,
+            "privacy_status": returned_privacy,
         }
 
     def revoke_refresh_token(self, refresh_token: str, http_post: Callable = requests.post):

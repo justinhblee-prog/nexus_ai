@@ -18,6 +18,7 @@
     draft_saved: "임시저장",
     published: "발행",
     uploaded_private: "비공개 업로드",
+    uploaded_unlisted: "일부 공개 업로드",
     inbox_delivered: "인박스 전달",
     failed: "실패",
     pending: "발행 대기",
@@ -69,7 +70,7 @@
     var key = clean(status).toLowerCase();
     if (key === "published") return "green";
     if (key === "failed") return "rose";
-    if (key === "draft_saved" || key === "uploaded_private" || key === "inbox_delivered") return "amber";
+    if (key === "draft_saved" || key === "uploaded_private" || key === "uploaded_unlisted" || key === "inbox_delivered") return "amber";
     return "";
   }
 
@@ -221,21 +222,21 @@
 
   function summarize(reports) {
     var list = Array.isArray(reports) ? reports.filter(function (item) { return item && typeof item === "object"; }) : [];
-    var summary = { draft_saved: 0, published: 0, uploaded_private: 0, inbox_delivered: 0, failed: 0, total: list.length };
+    var summary = { draft_saved: 0, published: 0, uploaded_private: 0, uploaded_unlisted: 0, inbox_delivered: 0, failed: 0, total: list.length };
     var byChannel = {};
     list.forEach(function (report) {
       var status = clean(report.status).toLowerCase();
       if (Object.prototype.hasOwnProperty.call(summary, status) && status !== "total") summary[status] += 1;
       var channel = clean(report.channel).toLowerCase() || "naver_blog";
-      if (!byChannel[channel]) byChannel[channel] = { draft_saved: 0, published: 0, uploaded_private: 0, inbox_delivered: 0, failed: 0, total: 0, today_published: 0, today_failed: 0, today_uploaded_private: 0, today_inbox_delivered: 0 };
+      if (!byChannel[channel]) byChannel[channel] = { draft_saved: 0, published: 0, uploaded_private: 0, uploaded_unlisted: 0, inbox_delivered: 0, failed: 0, total: 0, today_published: 0, today_failed: 0, today_uploaded_private: 0, today_uploaded_unlisted: 0, today_inbox_delivered: 0 };
       byChannel[channel].total += 1;
       if (Object.prototype.hasOwnProperty.call(byChannel[channel], status) && status !== "total") byChannel[channel][status] += 1;
     });
     CHANNELS.forEach(function (channel) {
-      if (!byChannel[channel]) byChannel[channel] = { draft_saved: 0, published: 0, uploaded_private: 0, inbox_delivered: 0, failed: 0, total: 0, today_published: 0, today_failed: 0, today_uploaded_private: 0, today_inbox_delivered: 0 };
+      if (!byChannel[channel]) byChannel[channel] = { draft_saved: 0, published: 0, uploaded_private: 0, uploaded_unlisted: 0, inbox_delivered: 0, failed: 0, total: 0, today_published: 0, today_failed: 0, today_uploaded_private: 0, today_uploaded_unlisted: 0, today_inbox_delivered: 0 };
     });
     var today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" });
-    var todaySummary = { published: 0, failed: 0, uploaded_private: 0, inbox_delivered: 0, total: 0 };
+    var todaySummary = { published: 0, failed: 0, uploaded_private: 0, uploaded_unlisted: 0, inbox_delivered: 0, total: 0 };
     list.forEach(function (report) {
       var stamp = clean(report.published_at || report.saved_at || report.created_at);
       var day = "";
@@ -260,7 +261,7 @@
     var source = serverTotals && typeof serverTotals === "object" ? serverTotals : null;
     if (!source || !source.summary) return local;
     var summary = {};
-    ["draft_saved", "published", "uploaded_private", "inbox_delivered", "failed", "total"].forEach(function (key) {
+    ["draft_saved", "published", "uploaded_private", "uploaded_unlisted", "inbox_delivered", "failed", "total"].forEach(function (key) {
       var value = Number(source.summary[key]);
       summary[key] = Number.isFinite(value) ? value : Number(local.summary[key] || 0);
     });
@@ -271,14 +272,14 @@
         ? source.by_channel[channel]
         : null;
       var bucket = {};
-      ["draft_saved", "published", "uploaded_private", "inbox_delivered", "failed", "total", "today_published", "today_failed", "today_uploaded_private", "today_inbox_delivered"].forEach(function (key) {
+      ["draft_saved", "published", "uploaded_private", "uploaded_unlisted", "inbox_delivered", "failed", "total", "today_published", "today_failed", "today_uploaded_private", "today_uploaded_unlisted", "today_inbox_delivered"].forEach(function (key) {
         var value = provided ? Number(provided[key]) : NaN;
         bucket[key] = Number.isFinite(value) ? value : Number(base[key] || 0);
       });
       byChannel[channel] = bucket;
     });
     var today = {};
-    ["published", "failed", "uploaded_private", "inbox_delivered", "total"].forEach(function (key) {
+    ["published", "failed", "uploaded_private", "uploaded_unlisted", "inbox_delivered", "total"].forEach(function (key) {
       var value = source.today ? Number(source.today[key]) : NaN;
       today[key] = Number.isFinite(value) ? value : Number(local.today[key] || 0);
     });
@@ -691,6 +692,7 @@
         '<span>임시저장 <b>' + totals.summary.draft_saved + '</b></span>' +
         '<span>발행 <b>' + totals.summary.published + '</b></span>' +
         '<span>비공개 업로드 <b>' + totals.summary.uploaded_private + '</b></span>' +
+        '<span>일부 공개 업로드 <b>' + totals.summary.uploaded_unlisted + '</b></span>' +
         '<span>인박스 전달 <b>' + totals.summary.inbox_delivered + '</b></span>' +
         '<span>실패 <b>' + totals.summary.failed + '</b></span>' +
         '<span>전체 <b>' + totals.summary.total + '</b></span>' +
@@ -704,6 +706,7 @@
         return '<span data-publish-channel-count="' + channel + '">' + esc(CHANNEL_LABELS[channel]) +
           ' 누적 발행 <b>' + bucket.published + '</b> · 오늘 <b>' + bucket.today_published + '</b>' +
           (bucket.uploaded_private ? ' · 비공개 업로드 <b>' + bucket.uploaded_private + '</b>' : '') +
+          (bucket.uploaded_unlisted ? ' · 일부 공개 업로드 <b>' + bucket.uploaded_unlisted + '</b>' : '') +
           (bucket.inbox_delivered ? ' · 인박스 전달 <b>' + bucket.inbox_delivered + '</b>' : '') +
           (bucket.failed ? ' · 실패 <b>' + bucket.failed + '</b>' : '') + '</span>';
       }).join("") + '</div>';

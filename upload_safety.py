@@ -6,11 +6,23 @@ SUCCESS_VIDEO_ID_MARKER = "영상 ID:"
 UNVERIFIED_PREFIX = "UPLOAD_CREATED_PRIVACY_UNVERIFIED:"
 UNCERTAIN_PREFIX = "UPLOAD_RESULT_UNCERTAIN:"
 VALID_PRIVACY_STATES = ("private", "public", "unlisted")
+# Visibility this app may request: private (default) or unlisted. Never public.
+ALLOWED_UPLOAD_PRIVACY_STATES = ("private", "unlisted")
+
+
+def normalize_upload_privacy(value):
+    """Return 'private'/'unlisted' (empty means private); reject the rest."""
+    normalized = str(value or "").strip().lower() or "private"
+    if normalized not in ALLOWED_UPLOAD_PRIVACY_STATES:
+        raise ValueError(
+            "upload visibility must be private or unlisted; public is not allowed"
+        )
+    return normalized
 # YouTube video IDs are short URL-safe tokens; anything else is not a provider ID.
 VIDEO_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
-def classify_upload_response(response):
+def classify_upload_response(response, expected_privacy="private"):
     if not isinstance(response, dict):
         return "invalid_response", None, None
     video_id = response.get("id")
@@ -19,9 +31,10 @@ def classify_upload_response(response):
     video_id = video_id.strip()
     status = response.get("status")
     privacy = status.get("privacyStatus") if isinstance(status, dict) else None
-    if privacy != "private":
+    expected = normalize_upload_privacy(expected_privacy)
+    if privacy != expected:
         return "privacy_unverified", video_id, privacy
-    return "private", video_id, privacy
+    return expected, video_id, privacy
 
 
 def parse_upload_result(message):
@@ -59,20 +72,22 @@ def parse_upload_result(message):
         remainder = text.split(SUCCESS_VIDEO_ID_MARKER, 1)[1].split()
         candidate = remainder[0] if remainder else ""
         if VIDEO_ID_PATTERN.fullmatch(candidate):
-            parsed.update(video_id=candidate, privacy_status="private", outcome="private")
+            privacy = "unlisted" if "일부 공개" in text else "private"
+            parsed.update(video_id=candidate, privacy_status=privacy, outcome=privacy)
             return parsed
         parsed["outcome"] = "missing_video_id"
         return parsed
     return parsed
 
 
-def evaluate_private_upload(ok, message):
-    """Final upload verdict: an unconfirmed private video is never treated as done."""
+def evaluate_private_upload(ok, message, expected_privacy="private"):
+    """Final upload verdict: visibility must match the requested private/unlisted."""
+    expected = normalize_upload_privacy(expected_privacy)
     parsed = parse_upload_result(message)
     video_id = parsed["video_id"]
     privacy_status = parsed["privacy_status"]
-    if ok and video_id and privacy_status == "private":
-        return {"ok": True, "video_id": video_id, "privacy_status": "private",
+    if ok and video_id and privacy_status == expected:
+        return {"ok": True, "video_id": video_id, "privacy_status": expected,
                 "privacy_unverified": False, "message": message}
     if ok:
         return {

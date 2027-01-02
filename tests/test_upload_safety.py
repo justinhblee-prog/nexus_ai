@@ -131,5 +131,31 @@ class EvaluatePrivateUploadTests(unittest.TestCase):
         self.assertEqual(verdict["privacy_status"], "unknown")
 
 
+
+class UnlistedUploadSafetyTests(unittest.TestCase):
+    def test_unlisted_confirmed_only_when_expected(self):
+        response = {"id": "abc123", "status": {"privacyStatus": "unlisted"}}
+        self.assertEqual(classify_upload_response(response, expected_privacy="unlisted"),
+                         ("unlisted", "abc123", "unlisted"))
+        self.assertEqual(classify_upload_response(response),
+                         ("privacy_unverified", "abc123", "unlisted"))
+        private = {"id": "abc123", "status": {"privacyStatus": "private"}}
+        self.assertEqual(classify_upload_response(private, expected_privacy="unlisted"),
+                         ("privacy_unverified", "abc123", "private"))
+
+    def test_public_expectation_is_rejected(self):
+        with self.assertRaises(ValueError):
+            classify_upload_response(
+                {"id": "abc123", "status": {"privacyStatus": "public"}},
+                expected_privacy="public")
+
+    def test_unlisted_success_message_parses_and_evaluates(self):
+        message = "일부 공개 업로드 성공! 영상 ID: abc123 👉 https://www.youtube.com/watch?v=abc123"
+        parsed = parse_upload_result(message)
+        self.assertEqual(parsed["privacy_status"], "unlisted")
+        self.assertEqual(parsed["outcome"], "unlisted")
+        self.assertTrue(evaluate_private_upload(True, message, expected_privacy="unlisted")["ok"])
+        self.assertFalse(evaluate_private_upload(True, message)["ok"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -285,5 +285,75 @@ class HostedUploadWorkerTests(unittest.TestCase):
         admin.finish_shorts_upload.assert_not_called()
 
 
+
+class UnlistedHostedUploadTests(unittest.TestCase):
+    def _run(self, job, returned_privacy="unlisted"):
+        admin = Mock()
+        admin.claim_next_due_scheduled_shorts_job.return_value = None
+        admin.claim_next_approved_shorts_job.return_value = job
+        admin.get_credential.return_value = {
+            "encrypted_refresh_token_hex": "aabb", "encryption_key_version": "v1"}
+        admin.download_storage_object.return_value = b"rendered-mp4"
+        admin.record_shorts_upload_video_id.return_value = True
+        admin.finish_shorts_upload.return_value = "published"
+        admin.record_publish_report.return_value = True
+        config = Mock()
+        config.refresh_access_token.return_value = "fresh-access"
+        config.upload_private_video.return_value = {
+            "video_id": "video-123", "channel_id": "UC123",
+            "privacy_status": returned_privacy}
+        result = process_one_upload(
+            admin, "upload-worker", oauth_config_factory=lambda: config,
+            decrypt_token=lambda *_a: "refresh-token")
+        return result, admin, config
+
+    def test_unlisted_job_uploads_unlisted_and_records_uploaded_unlisted(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", None)
+            result, admin, config = self._run({**JOB, "privacy_status": "unlisted"})
+        self.assertTrue(result)
+        self.assertEqual(
+            config.upload_private_video.call_args.kwargs["privacy_status"], "unlisted")
+        self.assertEqual(admin.record_shorts_upload_video_id.call_args.args[4], "unlisted")
+        report = admin.record_publish_report.call_args.args[1]
+        self.assertEqual(report["status"], "uploaded_unlisted")
+
+    def test_worker_setting_overrides_job_privacy(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {"NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS": "unlisted"}):
+            result, admin, config = self._run({**JOB, "privacy_status": "private"})
+        self.assertTrue(result)
+        self.assertEqual(
+            config.upload_private_video.call_args.kwargs["privacy_status"], "unlisted")
+        report = admin.record_publish_report.call_args.args[1]
+        self.assertEqual(report["status"], "uploaded_unlisted")
+
+    def test_public_job_privacy_fails_before_upload(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", None)
+            result, admin, config = self._run({**JOB, "privacy_status": "public"})
+        self.assertTrue(result)
+        config.upload_private_video.assert_not_called()
+        config.refresh_access_token.assert_not_called()
+        # Definite pre-upload failure: job is finished as failed, not quarantined.
+        self.assertFalse(admin.finish_shorts_upload.call_args.args[2])
+        report = admin.record_publish_report.call_args.args[1]
+        self.assertEqual(report["status"], "failed")
+
+    def test_privacy_mismatch_is_not_finalized(self):
+        import os
+        from unittest.mock import patch as mock_patch
+        with mock_patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NEXUS_HOSTED_UPLOAD_PRIVACY_STATUS", None)
+            result, admin, config = self._run(
+                {**JOB, "privacy_status": "unlisted"}, returned_privacy="private")
+        self.assertTrue(result)
+        admin.finish_shorts_upload.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main()
