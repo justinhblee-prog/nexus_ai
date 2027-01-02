@@ -499,6 +499,26 @@ html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]
 html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-sub.nav-sub-admin .nav-sub-item{font-size:12.5px!important}
 html:root[data-layout="global"][data-nexus-theme]:not([data-sidebar="collapsed"]) .sidebar .nav .nav-sub.nav-sub-admin .nav-sub-label{display:block!important;font-size:11px!important;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--accent) 55%,var(--muted))!important;opacity:.9!important;padding:2px 10px 5px!important}
 }
+/* 2027-01-02 — collapsed Global rail: the sub-menu items (탐색 · 운영 · 설정) get the same
+   small text label under their icon as the five main menus. The full sub-screen name stays
+   in the title tooltip and in .nav-sub-text for the expanded menu; .nav-sub-short is the
+   compact rail label and is hidden everywhere else. */
+:root[data-layout] .sidebar .nav .nav-sub-item .nav-sub-short{display:none}
+@media (min-width:1051px){
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub .nav-sub-item > span.nav-sub-text{display:none!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub .nav-sub-item{
+  flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  width:46px!important;min-width:0!important;height:42px!important;min-height:42px!important;padding:0!important;margin:0!important;gap:2px!important;
+  font-size:10.5px!important;line-height:1.2!important;border-radius:10px!important;
+}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub .nav-sub-item .nx-icon{width:16px!important;height:16px!important;flex:0 0 16px!important;margin:0!important}
+html:root[data-layout="global"][data-nexus-theme][data-sidebar="collapsed"] .sidebar .nav .nav-sub .nav-sub-item > span.nav-sub-short{
+  display:block!important;flex:0 0 auto!important;max-width:44px!important;margin:0!important;padding:0!important;
+  font-size:10.5px!important;font-weight:600!important;line-height:1.2!important;letter-spacing:-.03em!important;
+  color:inherit!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  writing-mode:horizontal-tb!important;word-break:keep-all!important;
+}
+}
 /* Selected step: never a dark image behind dark text, in any theme or layout. */
 :root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active{background-image:none!important}
 :root[data-layout][data-nexus-theme] .sidebar .nav > button[data-menu].is-group-active .nav-label{color:var(--text)!important}
