@@ -100,7 +100,7 @@ class HostedScheduleApiTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 409)
         client.insert.assert_not_called()
 
-    def test_public_visibility_job_cannot_be_scheduled(self):
+    def test_explicit_public_visibility_job_can_be_scheduled(self):
         client = Mock()
         client.select.side_effect = [
             [{"role": "owner"}],
@@ -108,6 +108,27 @@ class HostedScheduleApiTests(unittest.TestCase):
                 "job_id": str(JOB_ID), "workspace_id": WORKSPACE_ID,
                 "stage": "approved", "approval_status": "approved",
                 "privacy_status": "public",
+            }],
+            [{"role": "owner"}],
+        ]
+        scheduled = {"schedule_id": str(SCHEDULE_ID), "status": "scheduled"}
+        client.insert.return_value = [scheduled]
+        req = self.api.HostedScheduleCreateReq(
+            scheduled_at=datetime.now(timezone.utc) + timedelta(days=1)
+        )
+        with patch.object(self.api, "_hosted_rest_client", return_value=client):
+            result = self.api.hosted_schedule_approved_job(WORKSPACE_ID, JOB_ID, req, self.request())
+        self.assertEqual(result, {"schedule": scheduled, "execution_enabled": False})
+        client.insert.assert_called_once()
+
+    def test_unknown_visibility_job_cannot_be_scheduled(self):
+        client = Mock()
+        client.select.side_effect = [
+            [{"role": "owner"}],
+            [{
+                "job_id": str(JOB_ID), "workspace_id": WORKSPACE_ID,
+                "stage": "approved", "approval_status": "approved",
+                "privacy_status": "everyone",
             }],
         ]
         req = self.api.HostedScheduleCreateReq(
