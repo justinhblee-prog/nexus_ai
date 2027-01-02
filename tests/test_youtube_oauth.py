@@ -10,6 +10,7 @@ from youtube_oauth import (
     GoogleOAuthReauthRequired,
     create_oauth_state,
     create_pkce_pair,
+    normalize_upload_privacy_status,
 )
 
 
@@ -219,13 +220,30 @@ class UnlistedUploadTests(unittest.TestCase):
             with self.assertRaises(GoogleOAuthError):
                 self._upload("unlisted", returned)
 
-    def test_public_visibility_is_rejected_before_any_provider_call(self):
+    def test_public_upload_requests_and_verifies_public_when_explicit(self):
+        result, post = self._upload("public", "public")
+        self.assertEqual(result["privacy_status"], "public")
+        self.assertEqual(post.call_args.kwargs["json"]["status"]["privacyStatus"], "public")
+
+    def test_public_request_rejects_private_or_unlisted_response(self):
+        for returned in ("private", "unlisted"):
+            with self.assertRaises(GoogleOAuthError):
+                self._upload("public", returned)
+
+    def test_privacy_normalization_defaults_private_and_rejects_unknown(self):
+        self.assertEqual(normalize_upload_privacy_status(None), "private")
+        self.assertEqual(normalize_upload_privacy_status(""), "private")
+        self.assertEqual(normalize_upload_privacy_status(" Public "), "public")
+        with self.assertRaises(GoogleOAuthError):
+            normalize_upload_privacy_status("everyone")
+
+    def test_invalid_visibility_is_rejected_before_any_provider_call(self):
         config = GoogleOAuthConfig.from_env(ENV)
         with patch.object(GoogleOAuthConfig, "fetch_channels") as fetch:
             with self.assertRaises(GoogleOAuthError):
                 config.upload_private_video(
                     "token", b"video", "title", "desc", "UC123",
-                    privacy_status="public",
+                    privacy_status="everyone",
                 )
         fetch.assert_not_called()
 

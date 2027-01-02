@@ -203,6 +203,14 @@ class UploadedUnlistedReportTests(unittest.TestCase):
             build_publish_report(post_id="job-2", platform="youtube",
                                  status="uploaded_unlisted")
 
+    def test_worker_records_explicit_public_as_published(self):
+        self.assertIn('"public": "published"', WORKER)
+        self.assertIn('"unlisted": "uploaded_unlisted"', WORKER)
+        report = build_publish_report(
+            post_id="job-3", platform="youtube", status="published",
+            url="https://www.youtube.com/watch?v=abc")
+        self.assertEqual(report["status"], "published")
+
     def test_worker_and_ui_distinguish_unlisted(self):
         self.assertIn('"uploaded_unlisted"', WORKER)
         self.assertIn("uploaded_unlisted", UI)

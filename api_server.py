@@ -3157,8 +3157,9 @@ def hosted_approval_policy_put(workspace_id: str, req: HostedApprovalPolicyReq, 
         if req.allow_auto_publish:
             raise HTTPException(status_code=422, detail="자동 공개 게시 기능은 안전 정책상 현재 활성화할 수 없습니다.")
         settings = req.dict()
-        # youtube_privacy_status is private (default) or unlisted only; the
-        # request model pattern rejects public. allow_auto_publish stays off.
+        # Workspace policy youtube_privacy_status is private (default) or
+        # unlisted only; public is a per-job / worker-setting selection, not
+        # a workspace default. allow_auto_publish stays off.
         payload = {
             "workspace_id": workspace_id, **settings,
             "updated_by": user_id, "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -6724,8 +6725,8 @@ def hosted_schedule_approved_job(
         job = jobs[0]
         if job.get("stage") != "approved" or job.get("approval_status") != "approved":
             raise HTTPException(status_code=409, detail="Only explicitly approved jobs can be scheduled")
-        if job.get("privacy_status") not in ("private", "unlisted"):
-            raise HTTPException(status_code=409, detail="Only private or unlisted jobs can be scheduled")
+        if job.get("privacy_status") not in ("private", "unlisted", "public"):
+            raise HTTPException(status_code=409, detail="Only private, unlisted or explicitly public jobs can be scheduled")
         memberships = client.select("workspace_members", {
             "select": "role",
             "workspace_id": f"eq.{workspace_id}",
