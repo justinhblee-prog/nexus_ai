@@ -36,7 +36,11 @@ ALTER TABLE public.workspace_api_keys
   CHECK (
     (encrypted_key IS NULL AND encrypted_key_version IS NULL)
     OR (
-      encrypted_key ~ '^[0-9a-f]{58,8192}$'
+      -- PostgreSQL regex repetition bounds are capped at 255 (a bound such as
+      -- 58..8192 is rejected at evaluation time with SQLSTATE 2201B), so the
+      -- hex shape is checked by regex and the 58..8192 length by length().
+      encrypted_key ~ '^[0-9a-f]+$'
+      AND length(encrypted_key) BETWEEN 58 AND 8192
       AND encrypted_key_version ~ '^[A-Za-z0-9_-]{1,32}$'
     )
   );

@@ -33,7 +33,7 @@
 `supabase/migrations/20270102200000_nexus_workspace_api_key_reveal.sql`
 
 - `workspace_api_keys`에 `encrypted_key text`, `encrypted_key_version text` **nullable 컬럼 추가**(`ADD COLUMN IF NOT EXISTS`).
-- CHECK: 둘 다 NULL이거나, 둘 다 존재(암호문 hex 58~8192자, 버전 `[A-Za-z0-9_-]{1,32}`).
+- CHECK: 둘 다 NULL이거나, 둘 다 존재(암호문은 `^[0-9a-f]+$` + `length() BETWEEN 58 AND 8192`, 버전 `[A-Za-z0-9_-]{1,32}`). PostgreSQL 정규식 반복 상한이 255라 `{58,8192}`는 평가 시 2201B 오류가 나므로 길이 범위는 `length()`로 검사한다.
 - `authenticated` 역할에 두 컬럼의 `SELECT`/`INSERT`만 추가 부여. 기존 RLS 정책(owner/admin 행 제한)과 기존 컬럼 GRANT는 변경 없음. `key_hash`는 계속 insert-only.
 - 기존 컬럼·정책·RPC 삭제/변경 없음 → 코드 배포 전후 어느 순서로 적용해도 안전.
 

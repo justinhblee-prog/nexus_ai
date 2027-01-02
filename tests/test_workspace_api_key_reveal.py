@@ -130,7 +130,9 @@ class WorkspaceApiKeyRevealTests(unittest.TestCase):
         self.assertEqual(stored["key_prefix"], key[:12])
         self.assertNotIn(key, str(stored.values()))
         # Embedded encrypted copy: not plaintext, decrypts with the server vault key back to the key.
-        self.assertRegex(stored["encrypted_key"], r"^[0-9a-f]{58,8192}$")
+        self.assertRegex(stored["encrypted_key"], r"^[0-9a-f]+$")
+        self.assertGreaterEqual(len(stored["encrypted_key"]), 58)
+        self.assertLessEqual(len(stored["encrypted_key"]), 8192)
         self.assertNotIn(key, stored["encrypted_key"])
         self.assertEqual(stored["encrypted_key_version"], "v1")
         self.assertEqual(self.token_vault.decrypt_workspace_api_key(stored["encrypted_key"], "v1"), key)
@@ -361,6 +363,12 @@ class WorkspaceApiKeyRevealTests(unittest.TestCase):
         self.assertIn("ADD COLUMN IF NOT EXISTS encrypted_key text", sql)
         self.assertIn("ADD COLUMN IF NOT EXISTS encrypted_key_version text", sql)
         self.assertIn("CHECK (", sql)
+        # PostgreSQL regex repetition bounds cap at 255, so {58,8192} would fail at
+        # evaluation time (SQLSTATE 2201B); the SQL contract is hex regex + length().
+        self.assertIn("encrypted_key ~ '^[0-9a-f]+$'", sql)
+        self.assertIn("length(encrypted_key) BETWEEN 58 AND 8192", sql)
+        self.assertNotIn("{58,8192}", sql)
+        self.assertIn("encrypted_key_version ~ '^[A-Za-z0-9_-]{1,32}$'", sql)
         self.assertIn("GRANT SELECT (encrypted_key, encrypted_key_version)", sql)
         self.assertIn("GRANT INSERT (encrypted_key, encrypted_key_version)", sql)
         # No plaintext column, no RLS/policy weakening, no destructive statement.
