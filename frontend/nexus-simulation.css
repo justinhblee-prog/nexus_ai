@@ -108,3 +108,16 @@
 .nsim-multi-opt{display:flex;align-items:center;gap:7px;padding:4px;font-size:max(12px,calc(14px*var(--nx-fs)));cursor:pointer;min-width:0}
 .nsim-multi-opt input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--m)}
 .nsim-search input{width:150px;max-width:44vw;height:34px;border:1px solid var(--l);border-radius:7px;background:transparent;color:inherit;font:inherit;padding:0 8px;font-size:max(12px,calc(14px*var(--nx-fs)))}
+/* 2027-01-02: filter picks stay in draft; the purple [조회] button applies them (Enter in the title search does too) */
+.nsim-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nsim-chips{flex:1 1 0;min-width:0}
+.nsim-run{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
+#nexus-simulation .nsim-apply{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:38px;padding:0 18px;border-radius:8px;background:var(--m);color:#fff;font-weight:700;font-size:max(12px,calc(14.5px*var(--nx-fs)));white-space:nowrap}
+#nexus-simulation .nsim-apply:hover{filter:brightness(1.08)}
+#nexus-simulation .nsim-apply i{display:none;width:7px;height:7px;border-radius:50%;background:#ffd43b}
+#nexus-simulation .nsim-apply.is-dirty{box-shadow:0 0 0 3px color-mix(in srgb,var(--m) 32%,transparent)}
+#nexus-simulation .nsim-apply.is-dirty i{display:inline-block}
+.nsim-pending{font-size:max(12px,calc(13px*var(--nx-fs)));font-weight:600;color:var(--m);white-space:nowrap}
+.nsim-pending[hidden]{display:none}
+:root[data-nexus-theme*="dark"] .nsim-pending,:root[data-nexus-theme="deep-blue"] .nsim-pending{color:#b9aeff}
+@media (max-width:560px){.nsim-run{width:100%;margin-left:0}#nexus-simulation .nsim-apply{flex:1}}
