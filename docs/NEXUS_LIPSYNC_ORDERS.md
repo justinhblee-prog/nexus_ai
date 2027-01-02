@@ -60,3 +60,23 @@ A reviewer can send a finished order back instead of approving it.
 - Home PC contract (`ai_studio tools/local_musetalk/nexus_agent.py`): the agent must honour `review_flag` /
   `clip_rules` and, because automatic orders send `script: ""` with the measured facts in `auto`, write the narration
   script from those facts (current agent refuses an empty script — a separate ai_studio change is required).
+
+## Fast-spreading topics and songs (2027-01-02)
+
+- `spread_velocity.py` scores every flow-map item by speed, not size: views-per-hour growth against the
+  previous interval, countries that first showed it in the last 24 hours, then views per hour. After each
+  collection, when automatic production is on, it searches related uploads of the fastest seeds (search.list
+  newest first, every length: covers, dance/challenge, live/fancam, reaction, lyrics, Shorts) until this run's
+  share of `NEXUS_SPREAD_DAILY_UNITS` (default 3,000 a day, split over `NEXUS_TREND_RUNS_PER_DAY`) is spent.
+  `NEXUS_SPREAD_SEARCH_ENABLED=false` switches the searches off.
+- A seed becomes a production candidate when it is speeding up (x2) or its related uploads doubled day over day,
+  with at least 10 related uploads and at least two countries. `auto_make.choose` then takes it without the
+  experts' pick; every other safety rule (age, accidents, greetings, repeats, per-day limit) still applies and a
+  person still gives the final approval.
+- Songs (category `음악` or music-flagged videos) reach automatic production only this way and only as explainers:
+  `order_spec.auto` carries `category: 음악`, `review_flag: true` and `clip_rules` = `SONG_RULES` (no original
+  audio or re-upload, narration and subtitles, a 3-7 second cut with source credit, unlisted pre-test for
+  Content ID). Compilations and full-audio uploads are never ordered. `LipsyncAutoFacts` adds the same flag and
+  rules to any order whose category is `음악`, also one made by hand.
+- The wide collector now also reads each country's music chart (`COLLECT_CATEGORIES`, +1 quota unit per country
+  per run). The simulation and map screens keep hiding music unless a title search asks for it.
