@@ -98,6 +98,10 @@ def register_internal_youtube_upload(app):
                 return JSONResponse(result)
             except HTTPException as exc:
                 return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+            except Exception as exc:  # noqa: BLE001 - operator diagnostics, no secrets
+                return JSONResponse(
+                    status_code=500,
+                    content={"detail": f"{type(exc).__name__}: {str(exc)[:300]}"})
         return await call_next(request)
 
     app.middleware("http")(gate)
@@ -158,7 +162,7 @@ def _download_media(file_url):
 
 
 def _find_connected_channel(admin, channel_name):
-    rows = admin._call("GET", "shorts_channels", params={
+    rows = admin._call("GET", "shorts_channels", timeout=30, params={
         "select": "channel_id,workspace_id,connection_id,provider_channel_id,display_name,created_by",
         "display_name": f"eq.{channel_name}",
         "platform": "eq.youtube",
@@ -168,7 +172,7 @@ def _find_connected_channel(admin, channel_name):
     for row in rows:
         if not row.get("connection_id"):
             continue
-        connections = admin._call("GET", "youtube_connections", params={
+        connections = admin._call("GET", "youtube_connections", timeout=30, params={
             "select": "connection_id,status",
             "workspace_id": f"eq.{row['workspace_id']}",
             "connection_id": f"eq.{row['connection_id']}",
@@ -184,7 +188,7 @@ def _find_connected_channel(admin, channel_name):
 
 
 def _job_status(admin, job_id):
-    rows = admin._call("GET", "shorts_jobs", params={
+    rows = admin._call("GET", "shorts_jobs", timeout=30, params={
         "select": "job_id,stage,privacy_status,provider_video_id",
         "job_id": f"eq.{job_id}",
     }) or []
@@ -220,7 +224,7 @@ def dispatch_manifest(admin=None, manifest=None, downloader=None, process=None):
                 detail=f"YouTube upload worker is not configured ({type(exc).__name__})",
             ) from exc
     marker = f"youtube-dispatch:{manifest['nonce']}"
-    existing = admin._call("GET", "shorts_jobs", params={
+    existing = admin._call("GET", "shorts_jobs", timeout=30, params={
         "select": "job_id,stage,privacy_status,provider_video_id",
         "topic": f"eq.{marker}",
     }) or []
@@ -240,7 +244,7 @@ def dispatch_manifest(admin=None, manifest=None, downloader=None, process=None):
         if not creator:
             raise HTTPException(status_code=503, detail="Channel row has no created_by")
         try:
-            admin._call("POST", "shorts_jobs", payload={
+            admin._call("POST", "shorts_jobs", timeout=30, payload={
                 "job_id": job_id,
                 "workspace_id": workspace_id,
                 "channel_id": channel["channel_id"],
