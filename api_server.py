@@ -3454,13 +3454,16 @@ def hosted_trend_simulation(workspace_id: str, request: Request, source: str = "
     _require_workspace_member(client, workspace_id, request.state.hosted_user["user_id"])
     if source not in ("wide", "rising", "chart"):
         raise HTTPException(status_code=422, detail="source must be wide, rising or chart")
-    from hosted_spread_map import CATEGORY_NAMES, makeable_points
+    from hosted_spread_map import CATEGORY_NAMES, simulation_points
     try:
         data = (client.rpc("get_public_trend_candidates", {"p_days": 7}) if source == "rising"
                 else client.rpc("get_public_trend_simulation", {"p_source": source, "p_days": 14})) or {}
     except SupabaseRestError as exc:
         _hosted_rest_error(exc)
-    return {**data, "points": makeable_points(data.get("points")), "source": source, "categories": CATEGORY_NAMES}
+    # Music flagged by the data (p[3] / category 10) goes to the screen so a title search can find it;
+    # the screen keeps it out of the default counts until a search word is applied. Trailers and match
+    # footage stay out, as on the flow map (makeable_points itself is unchanged for the map).
+    return {**data, "points": simulation_points(data.get("points")), "source": source, "categories": CATEGORY_NAMES}
 
 
 @app.get("/api/hosted/workspaces/{workspace_id}/trend-experts")
