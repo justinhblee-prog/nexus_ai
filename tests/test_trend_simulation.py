@@ -301,8 +301,10 @@ class TrendSimulationMusicContractTests(unittest.TestCase):
         self.assertEqual([p[0] for p in spread.makeable_points([plain, self.MUSIC, trailer, category_music, sports])], ["a"])
 
     def test_the_route_returns_the_music_point_in_the_response_json(self):
+        import importlib
+        import sys
+        import types
         from types import SimpleNamespace
-        import api_server
         calls = []
         music = self.MUSIC
 
@@ -313,17 +315,25 @@ class TrendSimulationMusicContractTests(unittest.TestCase):
                         "points": [["b", "Movie | Official Trailer", "1", False], music]}
 
         request = SimpleNamespace(state=SimpleNamespace(hosted_user={"user_id": "user-1"}))
-        with patch.object(api_server, "_hosted_rest_client", return_value=Client()), \
-                patch.object(api_server, "_require_workspace_member", return_value="owner"):
-            result = api_server.hosted_trend_simulation("wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5", request, source="wide")
-            rising = api_server.hosted_trend_simulation("wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5", request, source="rising")
+        # CI's lightweight python-checks installs no media/LLM extras, so stub what api_server imports at load
+        stubs = {name: types.ModuleType(name) for name in ("video_maker", "yt_uploader", "trend_radar")}
+        with patch.dict(sys.modules, stubs):
+            sys.modules.pop("api_server", None)
+            try:
+                api_server = importlib.import_module("api_server")
+                with patch.object(api_server, "_hosted_rest_client", return_value=Client()), \
+                        patch.object(api_server, "_require_workspace_member", return_value="owner"):
+                    result = api_server.hosted_trend_simulation("wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5", request, source="wide")
+                    rising = api_server.hosted_trend_simulation("wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5", request, source="rising")
+            finally:
+                sys.modules.pop("api_server", None)
         self.assertEqual(calls[0], ("get_public_trend_simulation", {"p_source": "wide", "p_days": 14}))
         self.assertEqual(calls[1], ("get_public_trend_candidates", {"p_days": 7}))
-        self.assertEqual(result["points"], [self.MUSIC])
+        self.assertEqual(result["points"], [music])
         self.assertEqual(result["points"][0][3], True)
         self.assertEqual(result["source"], "wide")
         self.assertEqual(result["categories"]["10"], "음악")
-        self.assertEqual(rising["points"], [self.MUSIC])
+        self.assertEqual(rising["points"], [music])
 
     def test_the_route_no_longer_filters_points_with_makeable_points(self):
         block = (ROOT / "api_server.py").read_text(encoding="utf-8").split("def hosted_trend_simulation(")[1].split("@app.")[0]
