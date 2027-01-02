@@ -10,7 +10,7 @@ Nothing here writes to a database, approves or publishes. ``auto_make`` still pl
 owner's per-day limit, and a person gives the final approval of every finished video.
 
 Quota: one search.list call is 100 units and one videos.list call (50 ids) is 1 unit. The daily budget
-(NEXUS_SPREAD_DAILY_UNITS, default 3,000) is split evenly over the collection runs of a day
+(NEXUS_SPREAD_DAILY_UNITS, default 2,000) is split evenly over the collection runs of a day
 (NEXUS_TREND_RUNS_PER_DAY, default 6), so each run may spend at most its share.
 shortcut: the budget is per run, not a durable daily counter; a manual run on top of the schedule can
 spend one more share. Upgrade to a database counter if manual runs become frequent.
@@ -22,7 +22,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 SEARCH_UNITS = 100
-DEFAULT_DAILY_UNITS = 3000
+DEFAULT_DAILY_UNITS = 2000
 DEFAULT_RUNS_PER_DAY = 6
 RELATED_HOURS = 48
 MAX_RESULTS = 50

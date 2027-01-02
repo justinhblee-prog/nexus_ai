@@ -53,7 +53,8 @@ def test_seeds_are_ordered_by_speed_not_size_and_the_budget_stops_the_search():
 
 def test_run_budget_splits_the_daily_units_over_the_runs():
     assert sv.run_budget({"NEXUS_SPREAD_DAILY_UNITS": "3000", "NEXUS_TREND_RUNS_PER_DAY": "6"}) == 500
-    assert sv.run_budget({}) == sv.DEFAULT_DAILY_UNITS // sv.DEFAULT_RUNS_PER_DAY
+    assert sv.DEFAULT_DAILY_UNITS == 2000
+    assert sv.run_budget({}) == 2000 // sv.DEFAULT_RUNS_PER_DAY == 333
     assert sv.enabled({}) and not sv.enabled({"NEXUS_SPREAD_SEARCH_ENABLED": "false"})
 
 

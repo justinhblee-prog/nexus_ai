@@ -2048,7 +2048,7 @@ Vercel is the sole active hosting/Preview target. No Cloudflare work is required
 
 - **Status: IMPLEMENTED_UNVERIFIED** — Draft PR `feat/nexus-spread-velocity-auto-make-20270102` (base `main` `41549685`). No migration, no env change, no worker activation, no deploy.
 - **Acceptance criteria**:
-  1. 수집마다(자동 제작이 켜져 있을 때만) 확산 지도 항목을 속도 순(조회수 증가 가속도 → 24시간 안 새 나라 수 → 시간당 조회수)으로 정렬하고, 회차 몫(`NEXUS_SPREAD_DAILY_UNITS` 기본 3,000 ÷ `NEXUS_TREND_RUNS_PER_DAY`) 안에서만 관련 영상 검색(search.list 최신순, 길이 제한 없음)을 한다. `NEXUS_SPREAD_SEARCH_ENABLED=false`면 검색하지 않는다.
+  1. 수집마다(자동 제작이 켜져 있을 때만) 확산 지도 항목을 속도 순(조회수 증가 가속도 → 24시간 안 새 나라 수 → 시간당 조회수)으로 정렬하고, 회차 몫(`NEXUS_SPREAD_DAILY_UNITS` 기본 2,000 ÷ `NEXUS_TREND_RUNS_PER_DAY`) 안에서만 관련 영상 검색(search.list 최신순, 길이 제한 없음)을 한다. `NEXUS_SPREAD_SEARCH_ENABLED=false`면 검색하지 않는다.
   2. 가속 x2 이상 또는 관련 영상 하루 2배 이상 + 관련 영상 10개 이상 + 2개국 이상이면 제작 후보. 전문가 추천 없이도 고르되 기존 안전 필터(나이·사고·인사·중복·하루 한도)는 유지하고 최종 승인은 사람이 한다.
   3. 노래는 이 경로로만, 해설형으로만 주문한다: `category=음악`, `review_flag=true`, `clip_rules=SONG_RULES`. 모음·전체 음원은 주문하지 않는다. `LipsyncAutoFacts`가 음악 주문에 같은 표시·규칙을 강제한다.
   4. wide 수집이 나라별 음악 차트도 읽는다(+1유닛/국가/회차). 화면 기본값의 음악 숨김은 그대로.

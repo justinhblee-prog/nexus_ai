@@ -67,7 +67,7 @@ A reviewer can send a finished order back instead of approving it.
   previous interval, countries that first showed it in the last 24 hours, then views per hour. After each
   collection, when automatic production is on, it searches related uploads of the fastest seeds (search.list
   newest first, every length: covers, dance/challenge, live/fancam, reaction, lyrics, Shorts) until this run's
-  share of `NEXUS_SPREAD_DAILY_UNITS` (default 3,000 a day, split over `NEXUS_TREND_RUNS_PER_DAY`) is spent.
+  share of `NEXUS_SPREAD_DAILY_UNITS` (default 2,000 a day, split over `NEXUS_TREND_RUNS_PER_DAY`) is spent.
   `NEXUS_SPREAD_SEARCH_ENABLED=false` switches the searches off.
 - A seed becomes a production candidate when it is speeding up (x2) or its related uploads doubled day over day,
   with at least 10 related uploads and at least two countries. `auto_make.choose` then takes it without the
