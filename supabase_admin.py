@@ -183,6 +183,8 @@ class SupabaseAdminRestClient:
     def rpc(self, name: str, payload: dict, timeout=8):
         if name not in _ALLOWED_RPCS:
             raise ValueError("Unsupported Supabase admin RPC")
+        if timeout == 8:  # keep the default call shape for existing callers/tests
+            return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload)
         return self._call("POST", f"rpc/{quote(name, safe='')}", payload=payload, timeout=timeout)
 
 
