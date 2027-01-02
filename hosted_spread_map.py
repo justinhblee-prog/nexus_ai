@@ -104,6 +104,23 @@ def makeable_points(points):
     return [p for p in points or [] if content_kind(p[1], bool(p[3]) or str(p[2] or "") == "10") == "video"]
 
 
+def _is_music(p):
+    """The same music flag the simulation screen reads from a point: p[3] or YouTube category 10."""
+    return bool(p[3]) or str(p[2] or "") == "10"
+
+
+def simulation_points(points):
+    """Points the trend simulation keeps for the browser: videos, plus music flagged by the data.
+
+    Music stays in the response so a title search ("체포하겠어") can find it; the screen leaves it out
+    of the default counts and graphs on its own (p.music) and only adds it once a search word is applied.
+    Trailers and match footage stay out as on the flow map, and so does a title that only looks like
+    music (official video, lyrics) without the data's own music flag, because the screen would not
+    know to hide it from the default counts.
+    """
+    return [p for p in points or [] if _is_music(p) or content_kind(p[1], False) == "video"]
+
+
 def _route(markets, window_start):
     """Group countries by the run that first saw the video, oldest first."""
     steps = []

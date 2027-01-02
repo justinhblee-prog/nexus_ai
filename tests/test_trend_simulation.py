@@ -1,3 +1,4 @@
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -270,3 +271,62 @@ def test_the_rising_fix_migration_indexes_and_filters_instead_of_rolling_back():
     assert "x.source IN ('new_upload', 'channel_watch')" in sql
     assert "'last_run', (SELECT max(run_at) FROM public.public_trend_candidate_scans)" in sql
     assert "SECURITY DEFINER" not in sql
+
+
+class TrendSimulationMusicContractTests(unittest.TestCase):
+    """2027-01-02: the route used to run makeable_points() and drop every music video, so on production
+    searching "체포하겠어" (BACYGuQjvNQ, p[3]=true) could never reach the browser. The route now sends the
+    data-flagged music through; the screen (PR #407) keeps it out of the default counts and adds it when
+    a search word is applied. Trailers and match footage stay out as on the flow map."""
+
+    MUSIC = ["BACYGuQjvNQ", "ILLIT (아일릿) '체포하겠어 (You’re Under Arrest)' | PRESS START♥︎ ENCORE in JAPAN",
+             None, True, "2026-12-31T12:00:00+00:00", "2027-01-01T03:00:00+00:00", 152000, ["KR", "JP"],
+             240000, 24.0, 1200, [1.0, 152000]]
+
+    def test_simulation_keeps_music_flagged_by_the_data_and_still_drops_trailers_and_matches(self):
+        import hosted_spread_map as spread
+        plain = ["a", "고양이 일상", "15", False]
+        category_music = ["c", "song", "10", False]
+        trailer = ["b", "Movie | Official Trailer", "1", False]
+        sports = ["d", "A vs B highlights", "17", False]
+        title_only_music = ["e", "SZA - Low (Official Video) ft. Travis Scott", "24", False]
+        kept = spread.simulation_points([plain, trailer, self.MUSIC, category_music, sports, title_only_music])
+        self.assertEqual([p[0] for p in kept], ["a", "BACYGuQjvNQ", "c"])
+        self.assertIs(kept[1], self.MUSIC)  # the stored point goes through untouched
+        self.assertEqual(kept[1][1:4], self.MUSIC[1:4])
+        self.assertEqual(spread.simulation_points(None), [])
+        # title-only music has no p.music flag on the screen, so keeping it would change the default counts
+        self.assertNotIn("e", [p[0] for p in kept])
+        # the flow map keeps its own exclusion of music unchanged
+        self.assertEqual([p[0] for p in spread.makeable_points([plain, self.MUSIC, trailer, category_music, sports])], ["a"])
+
+    def test_the_route_returns_the_music_point_in_the_response_json(self):
+        from types import SimpleNamespace
+        import api_server
+        calls = []
+        music = self.MUSIC
+
+        class Client:
+            def rpc(self, name, args):
+                calls.append((name, args))
+                return {"first_run": "2026-12-30T00:00:00Z", "last_run": "2027-01-02T06:00:00Z",
+                        "points": [["b", "Movie | Official Trailer", "1", False], music]}
+
+        request = SimpleNamespace(state=SimpleNamespace(hosted_user={"user_id": "user-1"}))
+        with patch.object(api_server, "_hosted_rest_client", return_value=Client()), \
+                patch.object(api_server, "_require_workspace_member", return_value="owner"):
+            result = api_server.hosted_trend_simulation("wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5", request, source="wide")
+            rising = api_server.hosted_trend_simulation("wsp_d32a2b5b-2feb-4324-9c4e-4e2ea8c235f5", request, source="rising")
+        self.assertEqual(calls[0], ("get_public_trend_simulation", {"p_source": "wide", "p_days": 14}))
+        self.assertEqual(calls[1], ("get_public_trend_candidates", {"p_days": 7}))
+        self.assertEqual(result["points"], [self.MUSIC])
+        self.assertEqual(result["points"][0][3], True)
+        self.assertEqual(result["source"], "wide")
+        self.assertEqual(result["categories"]["10"], "음악")
+        self.assertEqual(rising["points"], [self.MUSIC])
+
+    def test_the_route_no_longer_filters_points_with_makeable_points(self):
+        block = (ROOT / "api_server.py").read_text(encoding="utf-8").split("def hosted_trend_simulation(")[1].split("@app.")[0]
+        self.assertNotIn('"points": makeable_points(', block)
+        self.assertIn('"points": simulation_points(data.get("points"))', block)
+        self.assertIn("makeable_points", (ROOT / "hosted_spread_map.py").read_text(encoding="utf-8"))
